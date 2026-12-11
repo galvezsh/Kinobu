@@ -31,8 +31,10 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
 - [ ] T12 Test VM (testing.md §5): create, snapshots, runs 1–6; fixes from them.
       - [x] VM created unattended, snapshots `clean` and `installed`.
       - [x] Run 1: install, restart, `kinobu plan` (it now tells the every-run steps apart).
-      - [ ] Run 2: 0.3.3 → `kinobu update`.
-      - [ ] Run 3: a second user.
+      - [x] Run 2: 0.3.3 → `kinobu update`: the theme, the picks, the dock, the user's own shortcut,
+            `.bashrc` and Claude Code's settings kept, the leftovers gone; after a restart `kinobu plan`
+            finds nothing. It also found the crash of open GTK 3 apps (facts.md), fixed.
+      - [x] Run 3: a second user: `kinobu user` opens at their first login, 2 minutes, no password.
       - [ ] Run 4: desktop in English.
       - [ ] Run 5: a cut download, a killed run.
       - [x] Run 6: the login screen's fail-safe.
