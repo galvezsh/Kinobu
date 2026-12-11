@@ -28,6 +28,10 @@ gnome-extensions enable|disable <uuid>
 gnome-extensions prefs <uuid>
 ```
 
+Touchpad gestures with 3 and 4 fingers: Ripple writes `~/.config/kinobu/ripple.json`
+(`{"gestures": {"3-sides": "windows", "4-up": "desktop"}}`; a missing one is GNOME's own) and the
+extension `shell@kinobu.os` follows it at once. GNOME has no setting for the scroll speed.
+
 User extensions live in `~/.local/share/gnome-shell/extensions/`; new ones load after logging out
 and in. The dock is Ubuntu Dock (`dash-to-dock` settings), with @APP_NAME@'s logo on its Show Apps
 button. Clipboard history: the clipboard-indicator extension (Super+V).

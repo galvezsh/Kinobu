@@ -1,7 +1,7 @@
 """kinobu-launch: what Kinobu's keyboard shortcuts and launchers open. Apps are found when they are opened,
 so changing the default browser or terminal needs no new setup.
 
-Usage: kinobu-launch terminal|files|browser|monitor|agent|dictation|emoji|keys|welcome|voice|themes [page]
+Usage: kinobu-launch terminal|files|browser|monitor|agent|dictation|emoji|keys|welcome|voice|gestures|themes [page]
                      |sound login|logout|user-setup
 """
 
@@ -16,11 +16,11 @@ from pathlib import Path
 from kinobu import NAME
 from kinobu.paths import ROOT, Paths
 
-APPS = {"keys": "keys", "welcome": "welcome", "themes": "seasons", "voice": "willow"}
+APPS = {"keys": "keys", "welcome": "welcome", "themes": "seasons", "gestures": "ripple", "voice": "willow"}
 MONITORS = ("mission-center", "resources", "gnome-system-monitor")
 SOUND_LIMIT = {"login": 10, "logout": 4}    # seconds: the session waits 5 s for the goodbye at most
-USAGE = ("Usage: kinobu-launch terminal|files|browser|monitor|agent|dictation|emoji|keys|welcome|voice|themes"
-         "|sound|user-setup")
+USAGE = ("Usage: kinobu-launch terminal|files|browser|monitor|agent|dictation|emoji|keys|welcome|voice|gestures"
+         "|themes|sound|user-setup")
 
 
 def notice(text: str) -> int:

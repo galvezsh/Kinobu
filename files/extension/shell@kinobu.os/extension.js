@@ -3,12 +3,13 @@
 // metadata.json does not name.
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {Gestures} from './gestures.js';
 import {PanelColours} from './colours.js';
 
 export default class Kinobu extends Extension {
     enable() {
         this._parts = [];
-        for (const Part of [PanelColours]) {
+        for (const Part of [PanelColours, Gestures]) {
             try {
                 this._parts.push(new Part());
             } catch (e) {   // one part failing must not take the others with it

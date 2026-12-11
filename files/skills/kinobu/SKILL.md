@@ -44,6 +44,7 @@ The user may call them by name; open them with `@LAUNCHER@ <command>`.
 | Sprout | the welcome tour (Super+F1) | `welcome` |
 | Trail | the shortcuts on screen (Super+K) | `keys` |
 | Seasons | themes, icons, cursors, fonts and wallpapers | `themes` |
+| Ripple | what a touchpad swipe with three or four fingers does | `gestures` |
 | Willow | the voice assistant (Super+Shift+Space) | `voice` |
 | Echo | the agents' notifications (no window) | — |
 | Gate | the window that approves an agent's permission request | — |

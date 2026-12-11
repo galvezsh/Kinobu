@@ -32,13 +32,22 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
         (the same library), snaps.
 
 ## Improvements
-- [ ] **I1 An app for the mouse and the touchpad** (a new app, next to Seasons):
-      - What each gesture does (3 and 4 fingers, each direction): change workspace, change window,
-        overview, show the desktop, nothing… Example: 3 fingers change window, 4 change workspace.
-      - What the mouse's extra buttons do.
-      - The speed of two-finger scrolling: the author finds it more than twice as fast as Windows.
-        GNOME has no setting for it (its touchpad keys checked on GNOME 50): find a safe way first.
-      - Back to GNOME's behaviour with one button. **By hand**: how the gestures feel.
+- [x] **I1 An app for the touchpad's gestures: Ripple** (a new app, next to Seasons).
+      - Three and four fingers; left or right, up, down: each its own action (change window, songs, the
+        desktop, maximise, close, the quick settings, an app, nothing…). What is not chosen is GNOME's
+        own gesture, with its animation; one button goes back to all of them. Nothing changes until the
+        user chooses.
+      - How: Ripple writes `~/.config/kinobu/ripple.json`; Kinobu's GNOME extension (`gestures.js`) takes
+        a chosen swipe before GNOME sees it. One swipe changes one window; going on (3 cm) changes another.
+        In the overview, on the lock screen and in dialogs the gestures are always GNOME's.
+      - Checked in the test VM with a touchpad that does not exist (`tests/vm/touchpad.py`): without
+        choices every swipe does the same as without the extension; the author's example (3 fingers change
+        window, 4 change workspace); the desktop, minimise, maximise, close and both panels.
+        **By hand**: how the gestures feel on a real touchpad.
+- [ ] **I1b The speed of two-finger scrolling**: the author finds it more than twice as fast as Windows.
+      GNOME has no setting for it, and an extension cannot change it before the apps get it.
+- [ ] **I1c The mouse's extra buttons**: GNOME has no setting, and an extension does not see them over
+      windows. They already go back and forward in browsers and Files.
 - [x] **I2 The theme's colours in GNOME's own panels**: the top bar, the notification centre with the
       calendar, and the quick settings, which were plain grey. Design and why it is safe: "GNOME's panels"
       in [themes.md](../themes.md) §2. On by default, with a switch in Seasons (Themes).

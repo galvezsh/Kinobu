@@ -4,6 +4,7 @@ Nothing here touches the desktop: themes are applied in test_desktop.py, on a pr
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -160,6 +161,48 @@ class TestShellCss(unittest.TestCase):
                         value = dict(pairs).get("background-color", "")
                         if selector.split(", ")[0] in (".popup-menu-content", ".message", ".quick-toggle") and value[:1] == "#":
                             self.assertGreaterEqual(theme.contrast(colours["foreground"], value), 4.0, f"{tid}/{pid} {selector}")
+
+
+class TestRipple(unittest.TestCase):
+    """What Ripple saves and what the extension understands."""
+
+    def setUp(self):
+        """Its file in a temp folder."""
+        from kinobu.apps import ripple
+        self.ripple = ripple
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.file = Path(folder.name) / "kinobu" / "ripple.json"
+        patch = mock.patch.object(ripple, "CONFIG", str(self.file))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_saved_and_read(self):
+        """GNOME's own gestures are left out; what else the file holds stays."""
+        self.assertEqual(self.ripple.gestures(), {})
+        self.file.parent.mkdir()
+        self.file.write_text('{"later": 1}')
+        self.ripple.save({"3-sides": "windows", "4-sides": "gnome", "3-up": "apps"})
+        self.assertEqual(json.loads(self.file.read_text()), {"later": 1, "gestures": {"3-sides": "windows", "3-up": "apps"}})
+        self.assertEqual(self.ripple.gestures(), {"3-sides": "windows", "3-up": "apps"})
+
+    def test_wrong_file(self):
+        """A broken file or an unknown action is GNOME's gesture, never a crash."""
+        self.file.parent.mkdir()
+        for text in ("{", "[]", '{"gestures": 3}', '{"gestures": {"3-up": "explode", "9-up": "apps", "3-sides": ["x"]}}'):
+            self.file.write_text(text)
+            self.assertEqual(self.ripple.gestures(), {}, text)
+
+    def test_same_actions_as_the_extension(self):
+        """The app's list, the extension's and the texts are one."""
+        js = (files_dir() / "extension" / self.ripple.shellext.UUID / "actions.js").read_text()
+        for name, ours in (("ACTIONS", self.ripple.ACTIONS), ("PAIRS", self.ripple.PAIRS)):
+            body = js.split(f"export const {name} = {{")[1].split("\n};")[0]
+            self.assertEqual(sorted(re.findall(r"^    '([a-z-]+)':", body, re.M)), sorted(ours))
+        for language in I18N.glob("*.json"):
+            texts = json.loads(language.read_text())["ripple"]
+            for action in (*self.ripple.ACTIONS, *self.ripple.PAIRS):
+                self.assertIn(f"do_{action}", texts, language.name)
 
 
 class TestWillow(unittest.TestCase):

@@ -48,11 +48,11 @@ Version 0.4.0 is the Python rebuild of the Bash 0.3.3 (branch `dev`, the behavio
 | `src/kinobu/system/` | The **only** code that runs commands or writes files: `proc`, `files`, `net`, `apt`, `dconf`… |
 | `src/kinobu/blocks/` | One module per block (`kinobu`, `apt`, `apps`, `ai`, `voice`, `drivers`, `services`, `shell`, `desktop`, `look`, `branding`, `shortcuts`, `context`, `finish`) |
 | `src/kinobu/catalogue.py` | The software menus (data) and the vendors' sources with their key fingerprints |
-| `src/kinobu/apps/` | The GTK apps (Seasons, Willow, Sprout, Trail, Gate, Echo's notices) and the theme engine |
+| `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo's notices) and the theme engine |
 | `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash` |
 | `src/kinobu/run.py` | What the `$PREFIX/bin` wrappers run: `run.py <tool or app> ARGS` |
 | `src/kinobu/selfupdate.py` | `kinobu update`: the latest GitHub release, checked, unpacked, handed the run |
-| `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels), installed for every user |
+| `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels, Ripple's gestures), installed for every user |
 | `files/` | Static files, read in place from the active version or rendered (`@NAME@` marks only in text files) |
 | `tools/` | Generators of the branding (logo, wordmark, splash frames, login background, sounds) and `release.py` |
 | `tests/` | `run` (all checks), `unit/` (fake system, whole runs), `desktop/` (real GNOME sessions) |

@@ -1,7 +1,7 @@
 """Block "desktop": GNOME extensions, clock, weather, workspaces, power, dock, Geary; the app grid
 (arranged by the finish block). The look is its own block (look.py)."""
 
-from kinobu.blocks.common import render
+from kinobu.blocks.common import render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
 from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
@@ -22,7 +22,7 @@ SYSTEM_EXTENSIONS = (               # shipped with Ubuntu / gnome-shell-extensio
     "places-menu@gnome-shell-extensions.gcampax.github.com", "drive-menu@gnome-shell-extensions.gcampax.github.com",
     "user-theme@gnome-shell-extensions.gcampax.github.com",
 )
-OWN_EXTENSION = "shell@kinobu.os"   # Kinobu's own (files/extension): the panels' colours
+OWN_EXTENSION = "shell@kinobu.os"   # Kinobu's own (files/extension): the panels' colours, Ripple's gestures
 IDLE_DELAY = 300                    # seconds before the screen turns off (AC and battery)
 SLEEP_ON_AC = 1800                  # seconds before suspending on AC power
 SLEEP_ON_BATTERY = 900              # seconds before suspending on battery
@@ -42,7 +42,8 @@ APP_FOLDERS = (   # (id, name, translate the name, apps)
         "org.gnome.DiskUtility.desktop", "org.gnome.baobab.desktop", "nm-connection-editor.desktop",
         "org.gnome.Logs.desktop", "org.gnome.Sysprof.desktop")),
     ("Settings", "Kinobu-Settings.directory", "true", (
-        "org.gnome.Settings.desktop", "os.kinobu.Themes.desktop", "org.gnome.Extensions.desktop")),
+        "org.gnome.Settings.desktop", "os.kinobu.Themes.desktop", "os.kinobu.Ripple.desktop",
+        "org.gnome.Extensions.desktop")),
     ("Utilities", "X-GNOME-Shell-Utilities.directory", "true", (
         "org.gnome.Papers.desktop", "org.gnome.Loupe.desktop", "org.gnome.Showtime.desktop",
         "org.gnome.Characters.desktop", "org.gnome.font-viewer.desktop", "gnome-language-selector.desktop",
@@ -125,7 +126,7 @@ def own_extension_step(ctx: Ctx) -> Step:
         c.sys.files.install_tree(source, target)
         c.ui.report.need_reboot("new GNOME extensions (logging out is enough)")
 
-    return Step("desktop.own-extension", "Kinobu's GNOME extension (the panels' colours)", check, apply, root=True)
+    return Step("desktop.own-extension", "Kinobu's GNOME extension (the panels' colours, the gestures)", check, apply, root=True)
 
 
 def merged_extensions(c: Ctx) -> tuple[list[str], list[str]]:
@@ -307,6 +308,11 @@ def steps(ctx: Ctx):
     for uuid in EGO_EXTENSIONS:
         yield extension_step(uuid)
     yield own_extension_step(ctx)
+    launcher = ctx.paths.command("kinobu-launch")
+    yield system_file("desktop.ripple", str(ctx.paths.applications / "os.kinobu.Ripple.desktop"),
+                      lambda c: render("apps/ripple.desktop", LAUNCHER=launcher), "Ripple is in the app grid")
+    yield system_file("desktop.ripple-icon", str(ctx.paths.icons / "hicolor/scalable/apps/os.kinobu.Ripple.svg"),
+                      lambda c: render("apps/ripple.svg"), "Ripple's icon is installed")
     yield extensions_step()
     yield Heading("Clock, weather, workspaces, power and files")
     yield settings_step()

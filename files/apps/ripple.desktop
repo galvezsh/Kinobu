@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Ripple
+Comment=Choose what the touchpad does when you swipe with three or four fingers
+Comment[es]=Elige qué hace el panel táctil al deslizar tres o cuatro dedos
+Exec=@LAUNCHER@ gestures
+Icon=os.kinobu.Ripple
+Terminal=false
+Categories=GNOME;GTK;Settings;HardwareSettings;
+Keywords=Kinobu;Ripple;Touchpad;Gestures;Swipe;Fingers;Trackpad;
+Keywords[es]=Kinobu;Ripple;Panel táctil;Gestos;Deslizar;Dedos;Touchpad;
+StartupNotify=true
+StartupWMClass=os.kinobu.Ripple
