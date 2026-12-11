@@ -11,7 +11,7 @@
 
 **The agentic Ubuntu desktop.** One command that turns a fresh Ubuntu 26.04 LTS into a computer ready to work with AI: the apps, the development tools, AI agents truly integrated into the system, a voice assistant and a familiar, good-looking desktop where everything works together from the first minute.
 
-By **Alberto Gálvez** ([agalvezsh](https://github.com/agalvezsh)) · version **0.4.0** (in development) · [AGPL-3.0-or-later](LICENSE)
+By **Alberto Gálvez** ([agalvezsh](https://github.com/galvezsh)) · version **0.4.0** (in development) · [AGPL-3.0-or-later](LICENSE)
 
 > [!WARNING]
 > Kinobu 0.4.0 is a rebuild of 0.3.3 in Python, still in development and tested in simulation and on a test computer: do not use it on a computer you care about yet.

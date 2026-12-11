@@ -41,11 +41,9 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
       1. The release key (optional, recommended): a signing-only GPG key for releases; its
          public part exported to `files/release-key.asc` and committed. From the version that
          ships it on, every later release must carry `SHA256SUMS.asc` or updates stop.
-      2. Decide the GitHub handle shown in README.md (the remote's owner and the credited
-         profile differ; CONTEXT.md).
-      3. `bash tests/run` green; the VM runs of testing.md §5 reviewed.
-      4. Merge `rebuild` into `dev` (and `dev` into `main` when published), signed.
-      5. Tag `v0.4.0` (signed), then `python3 tools/release.py [--sign]` and the
+      2. `bash tests/run` green; the VM runs of testing.md §5 reviewed.
+      3. Merge `rebuild` into `dev` (and `dev` into `main` when published), signed.
+      4. Tag `v0.4.0` (signed), then `python3 tools/release.py [--sign]` and the
          `gh release create v0.4.0 …` line it prints, with release notes written on GitHub.
-      6. On the owner's computer (0.3.3): download the release, `./kinobu plan`, then
+      5. On the owner's computer (0.3.3): download the release, `./kinobu plan`, then
          `./kinobu update`; from then on `kinobu update` alone.
