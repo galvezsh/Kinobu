@@ -1,0 +1,6 @@
+#!/bin/sh
+# Kinobu: the agentic Ubuntu desktop. Run it as your normal user from the GNOME desktop:
+#   ./kinobu install   set this computer up      ./kinobu update   bring it up to date
+#   ./kinobu plan      see what would change     ./kinobu help     everything else
+# Python isolated (-I: no user site or environment paths), UTF-8 always.
+exec python3 -I -X utf8 "$(dirname "$(readlink -f "$0")")/src/kinobu/__main__.py" "$@"

@@ -1,0 +1,299 @@
+"""The command line: one command decides what to do (no command shows the help)."""
+
+import os
+import sys as _sys
+import time
+from datetime import datetime
+
+from kinobu import NAME, VERSION
+from kinobu import paths as paths_mod
+from kinobu.check import probe, requirements, show_hardware, verdict
+from kinobu.engine.runner import Lock, Runner
+from kinobu.engine.step import INSTALL, UPDATE, USER, USER_UPDATE, Ctx
+from kinobu.errors import E_DOWNGRADE, E_NOT_INSTALLED, E_TTY, E_USAGE, KinobuError
+from kinobu.paths import Paths
+from kinobu.system import System
+from kinobu.ui import term
+from kinobu.ui.term import Ui
+
+EXIT_OK, EXIT_ERROR, EXIT_USAGE, EXIT_CHECK, EXIT_CANCELLED, EXIT_INTERRUPTED = 0, 1, 2, 3, 4, 130
+COMMANDS = ("install", "update", "user", "check", "plan", "version", "help")
+ALIASES = {"-i": "install", "--install": "install", "-u": "update", "--update": "update", "--user": "user",
+           "-c": "check", "--check": "check", "-v": "version", "--version": "version", "-h": "help",
+           "--help": "help"}
+KEEP_BACKUPS = 10
+
+
+def usage(ui: Ui) -> str:
+    """The help text."""
+    b, a, r = ui.c.bold, ui.c.accent, ui.c.reset
+    return f"""
+  {b}{a}{NAME}{r} v{VERSION} — the agentic Ubuntu desktop
+
+  {b}Usage{r}
+    kinobu <command>        (from the downloaded folder: ./kinobu <command>)
+
+  {b}Commands{r}
+    install    Set this computer up: check it, choose your software, install
+    update     Bring {NAME}, Ubuntu, your apps and your agents up to date (your look is kept)
+    user       Set {NAME} up for your user on a computer that already has it
+               (no password needed; it also runs by itself at your first login)
+    plan       Show what install or update would change now; nothing is changed
+    check      Only check this computer; nothing is changed
+    version    Show the version
+    help       Show this help
+
+  Run it as your normal user (not with sudo), from a terminal in the GNOME desktop.
+"""
+
+
+def parse(argv: list[str]) -> tuple[str, list[str]]:
+    """(command, extra arguments); the 0.3.3 options still work; --manual is gone."""
+    if not argv:
+        return "help", []
+    first, rest = argv[0], argv[1:]
+    if first in ("-m", "--manual"):
+        raise KinobuError(E_USAGE, "--manual is no longer there.", "kinobu plan shows what would change")
+    command = ALIASES.get(first, first)
+    if command not in COMMANDS:
+        raise KinobuError(E_USAGE, f"Unknown command: {first}", "see kinobu help")
+    for extra in rest:
+        if extra not in ("--continued", "install", "update", "user"):
+            raise KinobuError(E_USAGE, f"Unknown option: {extra}", "see kinobu help")
+    return command, rest
+
+
+def make_ui(system: System, paths: Paths) -> None:
+    """Colours from the theme's terminal accent or GNOME's accent (none without a terminal)."""
+    ui = system.ui
+    enabled = ui.tty and not os.environ.get("NO_COLOR")
+    if not enabled:
+        return
+    scheme = system.dconf.read("/org/gnome/desktop/interface/color-scheme")
+    mode = "dark" if "dark" in scheme else "light"
+    accent = system.dconf.read("/org/gnome/desktop/interface/accent-color")
+    ui.c = term.pick_colours(True, paths.state / f"terminal-{mode}", accent)
+
+
+def has_tty() -> bool:
+    """True when there is a terminal to ask questions on."""
+    try:
+        with open("/dev/tty"):
+            return True
+    except OSError:
+        return False
+
+
+def wait_enter(ui: Ui, text: str) -> bool:
+    """Wait for Enter (True) or Q (False); without a terminal, go on."""
+    if not has_tty():
+        return True
+    from kinobu.ui.checklist import read_key
+    ui.out.write(f"  {ui.c.bold}{text}{ui.c.reset} ")
+    ui.out.flush()
+    while True:
+        key = read_key()
+        if key in ("\r", "\n"):
+            ui.write("\n")
+            return True
+        if key in ("q", "Q", "\x1b", "\x03"):
+            ui.write("\n")
+            return False
+
+
+def cancelled(ui: Ui) -> int:
+    """Say nothing was changed."""
+    ui.note("Cancelled: nothing was changed.")
+    ui.write()
+    return EXIT_CANCELLED
+
+
+def confirm(ui: Ui, ctx: Ctx, blocks) -> bool:
+    """The last question before anything changes: what is going to happen, in order."""
+    if not has_tty():
+        raise KinobuError(E_TTY, "The setup needs a terminal to ask for your confirmation and your password.")
+    ui.section(f"What {NAME} will do now")
+    for i, block in enumerate(blocks, 1):
+        ui.write(f"   {ui.c.accent}{i:2d}{ui.c.reset} {block.title:<22} {ui.c.dim}{block.describe(ctx)}{ui.c.reset}")
+    ui.write()
+    notes = {
+        USER_UPDATE: f"This brings your user up to date with {NAME} {VERSION}. Your look is kept as it is.",
+        USER: f"This gives your user the desktop, the shortcuts and the AI agents of {NAME}.",
+        UPDATE: f"This updates Ubuntu, your apps, your agents and {NAME} itself. Your look is kept as it is.",
+        INSTALL: "This changes the computer: it updates Ubuntu, installs your software and sets it up.",
+    }
+    ui.note(notes[ctx.mode])
+    if ctx.sys.system_writes:
+        ui.note("It asks for your password once. You can run it again at any time: it only does what is missing.")
+    else:
+        ui.note("Only your user is set up: nothing else on the computer changes and no password is asked.")
+    ui.write()
+    return wait_enter(ui, "Do you want to continue? Press Enter to start, or Q to quit.")
+
+
+def version_tuple(text: str) -> tuple[int, ...]:
+    """"0.3.3" → (0, 3, 3); anything unreadable → ()."""
+    try:
+        return tuple(int(x) for x in text.strip().split("."))
+    except ValueError:
+        return ()
+
+
+def backup_settings(system: System, paths: Paths, run_id: str):
+    """Save every GNOME setting before anything changes; keep the last ten. The backup's path."""
+    if system.proc.which("dconf") is None:
+        return None
+    paths.state.mkdir(parents=True, exist_ok=True)
+    backup = paths.state / f"dconf-{run_id}.ini"
+    backup.write_text(system.dconf.dump("/"), encoding="utf-8")
+    old = sorted(paths.state.glob("dconf-*.ini"))
+    for extra in old[:-KEEP_BACKUPS]:
+        extra.unlink(missing_ok=True)
+    system.ui.ok("Your GNOME settings were saved first")
+    return backup
+
+
+def again_command(mode: str) -> str:
+    """The command to run again after a failure, for the mode that failed (F8)."""
+    return {INSTALL: "kinobu install", UPDATE: "kinobu update", USER: "kinobu user",
+            USER_UPDATE: "kinobu user"}.get(mode, "kinobu install")
+
+
+def main(argv: list[str]) -> int:
+    """Run one command; the exit code."""
+    paths = Paths.from_env()
+    ui = Ui()
+    system = System(ui)
+    try:
+        command, extra = parse(argv)
+    except KinobuError as e:
+        ui.write(f"✖ {e.message}" + (f" ({e.hint})" if e.hint else ""))
+        return EXIT_USAGE
+    make_ui(system, paths)
+    if command == "help":
+        ui.write(usage(ui))
+        return EXIT_OK
+    if command == "version":
+        ui.write(f"{NAME} {VERSION}")
+        return EXIT_OK
+    try:
+        return run_command(command, extra, ui, system, paths)
+    except KeyboardInterrupt:
+        ui.write(f"\r\033[K\n  {ui.c.warn}Stopped.{ui.c.reset} Run the same command again to finish: "
+                 "it only does what is missing.\n")
+        return EXIT_INTERRUPTED
+    finally:
+        system.proc.sudo_stop()
+        system.files.cleanup()
+
+
+def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: Paths) -> int:
+    """check, plan, install, update and user."""
+    from kinobu import blocks as registry
+    from kinobu.menus import choose_software, preselected, software_summary
+
+    installed = system.files.is_file(paths.system_version)
+    user_has = system.files.is_file(paths.user_version)
+    if command == "plan":
+        target = extra[0] if extra and extra[0] in ("install", "update", "user") else (
+            "update" if installed and user_has else "install")
+        mode = {"install": INSTALL, "update": UPDATE, "user": USER_UPDATE if user_has else USER}[target]
+    elif command == "user":
+        mode = USER_UPDATE if user_has else USER
+    elif command == "update":
+        mode = UPDATE
+    else:
+        mode = INSTALL
+    user_mode = mode in (USER, USER_UPDATE)
+    if user_mode:
+        system.files.system_writes = False
+
+    ui.banner(VERSION, paths_mod.files_dir() / "branding" / "wordmark.txt",
+              paths_mod.files_dir() / "branding" / "taglines.txt")
+    fails = requirements(ui, system, paths, user_mode)
+    hw = probe(system)
+    show_hardware(ui, hw)
+    ready = verdict(ui, fails)
+    if command == "check":
+        return EXIT_OK if ready else EXIT_CHECK
+    if not ready and command != "plan":
+        return EXIT_CHECK
+
+    if mode == UPDATE and not installed:
+        raise KinobuError(E_NOT_INSTALLED, f"This computer was not set up with {NAME} yet: run kinobu install")
+    if mode == UPDATE and "--continued" not in extra:
+        from kinobu import selfupdate
+        selfupdate.maybe_switch(ui, system, paths)        # execs the newer version when there is one
+
+    blocks = registry.for_mode(mode)
+    ctx = Ctx(paths=paths, sys=system, ui=ui, mode=mode, plan=command == "plan", hw=hw,
+              blocks=tuple(b.name for b in blocks))
+    if command == "plan":
+        ctx.chosen = preselected(ctx)
+        software_summary(ui, ctx)
+        return plan(ui, ctx, blocks)
+
+    if mode in (INSTALL, USER):
+        what = "your software" if mode == INSTALL else "your AI agents"
+        if not wait_enter(ui, f"Press Enter to choose {what}, or Q to quit."):
+            return cancelled(ui)
+        picked = choose_software(ui, ctx)
+        if picked is None:
+            return cancelled(ui)
+        ctx.chosen = picked
+        software_summary(ui, ctx)
+    elif mode == UPDATE:
+        ui.note(f"Updating {NAME} {system.files.read_text(paths.system_version).strip() or '(an earlier version)'}"
+                f" to {VERSION}.")
+    if not confirm(ui, ctx, blocks):
+        return cancelled(ui)
+    return apply(ui, ctx, blocks)
+
+
+def plan(ui: Ui, ctx: Ctx, blocks) -> int:
+    """Show every change the run would make now, changing nothing."""
+    runner = Runner(ctx, blocks)
+    runner.run()
+    ui.write()
+    if runner.planned:
+        ui.write(f"  {ui.c.accent}{runner.planned} change(s){ui.c.reset} would be made. "
+                 f"Nothing was changed.")
+    else:
+        ui.write(f"  {ui.c.ok}Everything is up to date.{ui.c.reset} Nothing was changed.")
+    ui.write()
+    return EXIT_OK
+
+
+def apply(ui: Ui, ctx: Ctx, blocks) -> int:
+    """The real run: lock, log, downgrade guard, sudo, settings backup, the blocks, the summary."""
+    system, paths = ctx.sys, ctx.paths
+    lock = Lock(paths.lock if system.system_writes else paths.user_lock)
+    lock.acquire()
+    runner = Runner(ctx, blocks)
+    log = runner.start_log()
+    start = time.monotonic()
+    backup = None
+    try:
+        previous = system.files.read_text(paths.system_version).strip()
+        if previous and version_tuple(VERSION) < version_tuple(previous):
+            raise KinobuError(E_DOWNGRADE, f"This copy of {NAME} is {VERSION}, but this computer has {previous}.",
+                              "kinobu update brings the latest one")
+        ui.step("Getting ready")
+        if system.system_writes:
+            system.proc.sudo_start()
+        backup = backup_settings(system, paths, datetime.now().strftime("%Y%m%d-%H%M%S"))
+        runner.run()
+    except KinobuError as e:
+        ui.failure(e.message, e.hint, runner.current_block, paths.home, again_command(ctx.mode))
+        return EXIT_ERROR
+    finally:
+        lock.release()
+    ui.log(f"Finished in {time.monotonic() - start:.0f} s, {runner.changed} change(s)")
+    ui.summary(log, backup, paths.home)
+    return EXIT_OK
+
+
+if __name__ == "__main__":
+    _sys.exit(main(_sys.argv[1:]))
+
+

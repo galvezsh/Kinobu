@@ -1,0 +1,17 @@
+# Kinobu needs no build or install step: this file only holds the linters' settings.
+[project]
+name = "kinobu"
+version = "0.4.0"
+requires-python = ">=3.12"
+license = "AGPL-3.0-or-later"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E9", "F", "B", "I", "UP", "PLE", "PLW"]
+ignore = ["PLW0603", "PLW2901"]
+
+[tool.ruff.lint.per-file-ignores]
+"tools/*" = ["B905", "PLW3301"]       # the branding generators: exact maths kept as written

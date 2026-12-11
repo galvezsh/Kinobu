@@ -4,11 +4,11 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
 `git show dev:<path>` (the Bash 0.3.3 code). Read core.md §10 rules before writing code.
 
 - [x] T0 Specs (this folder) committed.
-- [ ] T1 Skeleton: `kinobu` launcher, `src/kinobu/{__init__,__main__,cli,errors,paths}.py`,
+- [x] T1 Skeleton: `kinobu` launcher, `src/kinobu/{__init__,__main__,cli,errors,paths}.py`,
       `ui/term.py`, `engine/{step,runner}.py`, `system/` facade with `proc`, `files`, `net`,
       `dconf`, `hw`; `tests/unit/fake.py`; `tests/run`; pyproject.toml (ruff settings only).
       `kinobu help|version|check` work against the real computer (read-only).
-- [ ] T2 `ui/checklist.py` + `catalogue.py` + the software menus; `plan` end to end on the fake.
+- [x] T2 `ui/checklist.py` + `catalogue.py` + the software menus; `plan` end to end on the fake.
 - [ ] T3 Block `kinobu`: versions dir, `current`, wrappers, `run.py` dispatcher, login entry,
       0.3.3 leftovers cleanup; downgrade guard; lock.
 - [ ] T4 Blocks `apt` and `apps` (keys with fingerprints, Handy digest, GraalVM checksum,

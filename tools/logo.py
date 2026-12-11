@@ -5,7 +5,8 @@ the golden angle from the one before. logo.svg is the full logo (32 px and large
 the reduced one for small icons; the -light files are for light backgrounds. show-apps-symbolic.svg,
 in files/branding/, is the reduced logo in one ink with filled shapes, as GNOME's symbolic icons
 need: Ubuntu Dock's Show Apps button uses it instead of Ubuntu's logo."""
-import math, pathlib
+import math
+import pathlib
 
 GA = 137.5
 FULL = ([(282, 60, -45, 46), (204, 26, -45 + GA, 40), (152, 26, -45 + 2 * GA, 40), (100, 26, -45 + 3 * GA, 40)], 46)
