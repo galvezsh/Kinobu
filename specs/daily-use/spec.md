@@ -19,12 +19,17 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
         background answers wait in `to_read`; `Listener.talking` says when a person is speaking. Two
         more ways to the same fault found and fixed: the voice sample in the settings, and the end of a
         sentence noticed after the next one was queued. Tests: `TestWillowTurns`.
-- [ ] **F2 A tiny mouse cursor in some apps.** With Catppuccin Mocha Dark the cursor is several times
-      smaller in Spotify and VLC, and right in Files or Disks. The pack has sizes 12 to 72, so it is
-      probably not the pack. To check, not proven: both run through XWayland and
-      `xwayland-native-scaling` is on. Reproduce it in the test VM with a scaled screen, also with
-      other packs and sizes, before touching anything.
-      - The same size in Wayland, X11, snap and Flatpak apps, at 100 %, 125 %, 150 % and 200 %.
+- [x] **F2 A tiny mouse cursor in some apps.** With a cursor pack of Kinobu's, the cursor is several
+      times smaller in Spotify and VLC, and right in Files or Disks. It was not the pack nor GNOME's
+      scaling: X11 apps load the cursor with libXcursor, which on Ubuntu only looks in `~/.icons`,
+      `/usr/share/icons` and `/usr/share/pixmaps`. Kinobu's packs are in `/usr/local/share/icons`, linked
+      from `~/.local/share/icons`, so it found none and drew X11's built-in 10x16 arrow (5x8 on a scaled
+      screen). Every pack was affected except Yaru and Adwaita.
+      - Done: the cursor in use is also linked from `~/.icons` (`link_into_home`), removed with the next
+        change like the other links; a person's own folders are never touched.
+      - Checked: the real library in `test_x11_cursor`; VLC through XWayland in a private session at
+        100 %, 125 % and 150 %: the same size with Catppuccin, macOS and Yaru. Not checked: Spotify itself
+        (the same library), snaps.
 
 ## Improvements
 - [ ] **I1 An app for the mouse and the touchpad** (a new app, next to Seasons):

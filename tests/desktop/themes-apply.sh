@@ -69,6 +69,27 @@ echo "previous-link-kept=$([[ -e $HOME/.local/share/icons/Yaru-olive-dark ]] && 
 k set nord >/dev/null
 echo "old-link-gone=$([[ -e $HOME/.local/share/icons/Yaru-olive-dark ]] && echo no || echo yes) own-link-kept=$([[ -L $HOME/.local/share/icons/MyOwn ]] && echo yes || echo no)"
 echo "default-cursor=$(grep '^Inherits' "$HOME/.icons/default/index.theme")"
+# The cursor of X11 apps (Spotify, VLC): their library must find a pack that is not in /usr/share/icons
+# (a cursor with a name of its own, or the library would quietly take another theme's)
+mkdir -p "$HOME/.local/share/icons/TestCursors/cursors" "$HOME/.icons/MyCursors/cursors"
+cp -L /usr/share/icons/Yaru/cursors/left_ptr "$HOME/.local/share/icons/TestCursors/cursors/kinobu-test"
+x11_cursor() {   # the size of the test cursor libXcursor loads from a theme (apps use "default"), or "none"
+    python3 -I -c '
+import ctypes, sys
+try:
+    lib = ctypes.CDLL("libXcursor.so.1")
+except OSError:
+    sys.exit(print("no-library"))
+lib.XcursorLibraryLoadImage.restype = ctypes.POINTER(ctypes.c_uint32)
+image = lib.XcursorLibraryLoadImage(b"kinobu-test", sys.argv[1].encode(), 48)
+print(image[2] if image else "none")' "$1"
+}
+echo "x11-cursor-before=$(x11_cursor TestCursors)"
+k pick cursor TestCursors >/dev/null
+echo "x11-cursor=$(x11_cursor TestCursors) x11-default=$(x11_cursor default)"
+k pick cursor Adwaita >/dev/null
+k set nord >/dev/null
+echo "x11-link-gone=$([[ -e $HOME/.icons/TestCursors ]] && echo no || echo yes) own-cursors-kept=$([[ -d $HOME/.icons/MyCursors/cursors ]] && echo yes || echo no)"
 # Wallpapers: four; changing one makes the four yours; one on every workspace
 mkdir -p "$HOME/Pictures" && cp /usr/share/backgrounds/warty-final-ubuntu.png "$HOME/Pictures/a.png" 2>/dev/null \
     || printf 'x' >"$HOME/Pictures/a.png"

@@ -93,6 +93,14 @@ class TestThemesOnADesktop(unittest.TestCase):
         self.has("there are 4 wallpapers")
         self.has("default-cursor=Inherits=Adwaita")
 
+    def test_x11_cursor(self):
+        """X11 apps find a cursor pack outside /usr/share/icons: without its link they drew a tiny one."""
+        if "no-library" in self.out:
+            self.skipTest("libXcursor is not installed")
+        self.has("x11-cursor-before=none")
+        self.has("x11-cursor=48 x11-default=48")
+        self.has("x11-link-gone=yes own-cursors-kept=yes")
+
     @unittest.skipUnless(Path("/usr/share/icons/Papirus").is_dir(), "Papirus is not installed")
     def test_papirus_folders(self):
         """Papirus' folders take the theme's colour, one at a time, never over another pack."""

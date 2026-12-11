@@ -638,42 +638,51 @@ def current_wallpapers():
 
 
 LINKS_FILE = os.path.join(STATE, "kinobu", "icon-links")
+CURSOR_LINKS_FILE = os.path.join(STATE, "kinobu", "cursor-links")
 
 
-def link_into_home(names, before=()):
-    """Links the packs in use into ~/.local/share/icons: GNOME sees the system ones anyway, but
-    sandboxed (Flatpak) and older apps only look in the home folder. Links Kinobu made before and
-    no longer needed are removed; anything else there is the user's and is left alone. The packs in
+def link_into_home(icons, cursor, before=()):
+    """Links the packs in use into the home folder, for the apps that do not look where they are:
+    ~/.local/share/icons for sandboxed (Flatpak) and older ones, and ~/.icons for the cursor of X11
+    apps (Spotify, VLC…): their library only looks there and in /usr/share/icons, and draws a tiny
+    emergency cursor when it finds nothing."""
+    link_packs([icons, cursor], os.path.join(DATA, "icons"), LINKS_FILE, before)
+    seen = os.path.isdir(os.path.join("/usr/share/icons", cursor, "cursors"))
+    link_packs([] if seen else [cursor], os.path.join(HOME, ".icons"), CURSOR_LINKS_FILE, before)
+
+
+def link_packs(names, folder, record, before):
+    """Links these packs into a folder of the home. Links Kinobu made before (the record) and no
+    longer needed are removed; anything else there is the user's and is left alone. The packs in
     use until now (before) keep theirs until the next change: an open GTK 3 app still reads them
     for a moment, and it closes itself when an icon it had found is gone (Geary did)."""
-    home_icons = os.path.join(DATA, "icons")
     try:
-        with open(LINKS_FILE, encoding="utf-8") as f:
+        with open(record, encoding="utf-8") as f:
             old = [line.strip() for line in f if line.strip()]
     except OSError:
         old = []
     made = []
     for name in dict.fromkeys(n for n in names if n):
-        found, link = find_dir(name, "icons"), os.path.join(home_icons, name)
+        found, link = find_dir(name, "icons"), os.path.join(folder, name)
         target = os.path.realpath(found) if found else ""
-        if not target or target.startswith(os.path.realpath(home_icons) + os.sep):
-            continue   # not installed, or a real folder in the home folder
+        if not target or target.startswith(os.path.realpath(folder) + os.sep):
+            continue   # not installed, or a real folder in this one
         if os.path.lexists(link) and name not in old:
             continue   # the user's own folder or link: never touched
         if os.path.islink(link) and os.readlink(link) != target:
             os.unlink(link)
         if not os.path.lexists(link):
-            os.makedirs(home_icons, exist_ok=True)
+            os.makedirs(folder, exist_ok=True)
             os.symlink(target, link)
         made.append(name)
     for name in old:
-        link = os.path.join(home_icons, name)
+        link = os.path.join(folder, name)
         if name not in made and os.path.islink(link):
             if name in before:
                 made.append(name)
             else:
                 os.unlink(link)
-    write_if_changed(LINKS_FILE, "".join(f"{n}\n" for n in made))
+    write_if_changed(record, "".join(f"{n}\n" for n in made))
 
 
 def default_cursor(cursor):
@@ -1323,7 +1332,7 @@ def apply(theme_id, palette=None, mode=None, quiet=False):
             cursor = "Yaru"
         if find_dir(cursor, "icons"):
             interface.set_string("cursor-theme", cursor)
-        link_into_home([icons, cursor], before)
+        link_into_home(icons, cursor, before)
         default_cursor(cursor)
         # Fonts: the pick, or the theme's, or GNOME's own (a theme without fonts resets them)
         families = font_families() if use["interface_font"] or use["monospace_font"] else set()
