@@ -1,0 +1,196 @@
+# Kinobu rebuild — architecture (core)
+Part of [spec.md](spec.md). Everything here is decided; what is open is marked **Open**.
+
+## 1. Layout of the repository
+```
+kinobu                      launcher (sh): exec python3 -I -X utf8 <dir>/src/kinobu/__main__.py "$@"
+src/kinobu/
+  __init__.py               NAME, APP_ID, VERSION ("0.4.0"), SUPPORTED_UBUNTU
+  __main__.py               puts src/ on sys.path (python3 -I drops it), runs cli.main()
+  cli.py                    argument parsing, legacy option aliases, the modes, exit codes
+  errors.py                 KinobuError(code, message, hint); codes E-…; tests assert codes
+  paths.py                  Paths: every place Kinobu reads or writes (system and user)
+  catalogue.py              the software menus (data): SOFTWARE, MENUS, REPOS, BROWSERS
+  selfupdate.py             GitHub releases: find, download, verify, unpack, switch, rollback
+  ui/term.py                colours, wordmark banner, status lines, step/ok/info/warn, live line
+  ui/checklist.py           the full-screen checklist (raw terminal), menus of the software
+  engine/step.py            Change, Step, Block, Ctx
+  engine/runner.py          the run: lock, log, sudo, blocks → steps → check/apply/verify, summary
+  system/                   the ONLY code that runs commands or writes files
+    proc.py                 run commands (log + live line), sudo session, background launch
+    files.py                write system/user files only on change, managed blocks, JSON edits
+    net.py                  downloads (curl with the 0.3.3 options), resume, SHA-256, JSON GET
+    apt.py                  locks, wait, install, candidates, upgrade, keys with fingerprints
+    snap.py, systemd.py     snaps; system/user units, masks, global enables
+    dconf.py                gsettings/dconf read/write/dump/load, GVariant string arrays
+    gnome.py                shell version, extensions (EGO), app grid helpers
+    hardware.py             os-release, x86-64-v3, KVM, discrete GPU, Secure Boot, disk, online
+    accounts.py             AccountsService (the account picture)
+  blocks/                   what to do, one module per block; each returns a Block
+    kinobu.py  apt.py  apps.py  ai.py  voice.py  drivers.py  services.py  shell.py
+    desktop.py  look.py  branding.py  shortcuts.py  context.py
+  apps/                     the programs installed for every user (GTK 4 + libadwaita)
+    seasons.py  theme.py (kinobu-theme)  wallhaven.py  willow.py  tts_worker.py  welcome.py
+    keys.py  gate.py (approval window)  notice.py  screenshot.py  i18n.py
+  tools/                    commands that are not GUI apps, run through bin/ wrappers
+    launch.py (kinobu-launch)  do.py (kinobu-do)  notify.py (kinobu-notify)
+    login_screen.py (kinobu-login-screen)  boot_splash.py (kinobu-boot-splash)
+files/                      static files installed as they are or rendered (@NAME@ marks are
+                            allowed in text files only: .desktop, .service, .md, .list...)
+tests/unit/                 unittest + tests/unit/fake.py (FakeSystem); tests/integration/
+tests/vm/                   the test VM's helpers (testing.md)
+tools/                      branding generators (unchanged), release.py (builds a release)
+specs/                      designs and decisions; facts.md (verified facts)
+```
+`files/apps/*.py` and the Bash helpers move into `src/kinobu/apps` and `src/kinobu/tools`.
+`lib/`, `kinobu.sh` and `tests/run.sh` (Bash) are removed once the Python version passes the
+same checks (tasks.md).
+
+## 2. Installed layout (computer)
+- `$PREFIX` = `/usr/local` (or `KINOBU_PREFIX`, tests). `SYSTEM_DIR = $PREFIX/share/kinobu`.
+- `SYSTEM_DIR/versions/<X.Y.Z>/` = a whole release (launcher, `src/`, `files/`, LICENSE),
+  read-only for users. `SYSTEM_DIR/current` → the active version (relative link). At most two
+  versions are kept: current and the previous one (rollback).
+- Generated system data: `SYSTEM_DIR/data/` (shortcuts.tsv, fastfetch logo, taglines, sounds,
+  plymouth frames, login background), `SYSTEM_DIR/skills/<name>/`, `SYSTEM_DIR/i18n/` (no longer
+  needed: apps read `current/files/i18n`), `SYSTEM_DIR/themes/` (no longer copied: apps read
+  `current/files/themes`), `SYSTEM_DIR/login/` (built GDM theme), `SYSTEM_DIR/version`.
+- `$PREFIX/bin/`: `kinobu`, `kinobu-launch`, `kinobu-notify`, `kinobu-theme`, `kinobu-do`,
+  `kinobu-login-screen`, `kinobu-boot-splash`: each a 2-line sh wrapper
+  `exec python3 -I -X utf8 $SYSTEM_DIR/current/src/kinobu/run.py <tool> "$@"` (run.py puts the
+  version's src/ on sys.path and dispatches). The names stay those of 0.3.3, so hooks in the
+  users' `~/.claude/settings.json` and their shortcuts keep working across the update.
+- Per user: `~/.config/kinobu/` (version, agent, look.toml, voice.json, themes/),
+  `~/.local/share/kinobu/` (voice models, wallpapers, sounds), `~/.local/state/kinobu/` (logs,
+  dconf backups, terminal accents, lock).
+
+## 3. paths.py
+`Paths(prefix: Path, home: Path)` frozen dataclass with every location above as a property;
+`Paths.from_env()` reads `KINOBU_PREFIX` and `HOME`. Apps and tools call
+`paths.installed()` which derives `SYSTEM_DIR` from their own file location when they run from
+`versions/<v>/src` and from `KINOBU_PREFIX`/`/usr/local` otherwise (the repository, tests).
+`paths.files()` = the `files/` folder of the running version (repository or installed).
+No code is ever rendered.
+
+## 4. The engine
+```python
+@dataclass(frozen=True)
+class Change:        # what a check found different, one line for the user (plan and done)
+    text: str
+
+@dataclass
+class Step:
+    id: str                                  # "apps.vscode-repo": unique, stable (tests, logs)
+    title: str                               # plain words, shown on success
+    check: Callable[[Ctx], Change | None]    # never changes anything; None = as wanted
+    apply: Callable[[Ctx], None]
+    optional: bool = False                   # failure → warning + hint, the run goes on
+    hint: str = ""                           # what the user can do when it fails (optional)
+    always: bool = False                     # an action run every time (apt update): no verify
+    root: bool = False                       # needs sudo: skipped with a note in `user` mode
+
+@dataclass(frozen=True)
+class Block:
+    name: str; title: str; desc: str         # as 0.3.3's BLOCK_TITLE / BLOCK_DESC
+    steps: Callable[[Ctx], Iterable[Step]]   # a generator: later steps see earlier results
+    update_desc: str = ""                    # the description in an update run
+```
+`Ctx`: `paths`, `sys` (the System facade, §6), `ui`, `mode` (install | update | user-setup |
+user-update | plan), `chosen` (software ids), `hw` (Hardware facts), `run` (warnings,
+reboots, next steps, log path, temp dir), `system_writes` (False in user modes).
+
+Runner per step: `change = check()`. None → `ok(title)`. In plan → print `change.text`, count.
+Else `apply()`; if not `always`, `check()` again: still different → `VerifyError(E-VERIFY)`
+(optional step: warning). Exceptions: `KinobuError` from an optional step → warning with its
+hint; from a mandatory one → the run stops (error screen, AC7). `KeyboardInterrupt` → "Stopped:
+run the same command again to finish" (exit 130), temp files removed, the screen restored.
+
+Blocks are a fixed list; `install` runs all, `update` runs the update list, `user` runs the
+user list (as 0.3.3's PLAN in kinobu.sh `main`). A block whose steps are all `root` is skipped
+in user modes with one note.
+
+## 5. The run (runner.py) — order, as 0.3.3's run_plan
+1. Parse args → mode. `help`/`version` print and exit.
+2. Banner, system check (`check_system`, blocks.md "Check"): failures listed, exit 1.
+3. Self-update (only `update`, AC15): may switch version and re-exec the new one.
+4. Menus (install, first `user`): software checklist (as 0.3.3's choose_software). `plan` takes
+   the preselected software without asking.
+5. Confirmation screen: the blocks with their descriptions, the mode's note, Enter / Q.
+6. Lock (AC5): `fcntl.flock` on `/run/lock/kinobu.lock` (system runs) or
+   `~/.local/state/kinobu/run.lock` (user runs); held until exit.
+7. Log + temp dir; downgrade guard against `SYSTEM_DIR/version` (F7); sudo session when
+   system writes; dconf backup (keep 10); bootstrap (`curl ca-certificates gnupg` when missing; jq is no longer needed); Kinobu itself.
+8. Blocks in order. 9. finish (app grid, welcome tour, versions, next steps). 10. Summary.
+
+Exit codes: 0 ok, 1 error, 2 usage, 3 check failed, 4 cancelled, 130 interrupted.
+
+## 6. The System facade (system/)
+One object `System` with sub-objects (`proc`, `files`, `net`, `apt`, `snap`, `systemd`, `dconf`,
+`gnome`, `hw`, `accounts`), created once per run. Tests replace it with `FakeSystem` (records
+calls, keeps files in a temp root, answers from fixtures). Rules:
+- Commands are argv lists, never `shell=True`; output to the log; `env` passed explicitly.
+- `proc.run(argv, root=False, live=True, check=True, input=None, env=None) -> Result` — `root`
+  prefixes `sudo -n`; `live` shows the spinner with the last log line (when stdout is a tty).
+- `proc.sudo_start()` — `sudo -v` with the terminal as stdin, then a daemon thread `sudo -n -v`
+  every 50 s; `sudo_stop()` at exit.
+- `files.put(path, data: bytes|str, mode=0o644) -> bool` — system file: compares, writes through
+  a temp file + `sudo -n install -D -m` when the target is not writable (0.3.3's `sys`), no-op
+  when `system_writes` is False. `files.put_user(path, data) -> bool` — user file. Both return
+  whether they changed something (no global CHANGED).
+- `files.block(path, begin, end, content) -> bool` — managed block, `.kinobu.bak` on change.
+- `files.edit_json(path, fn) -> bool` — parses (a file with comments is left alone with a
+  warning), applies `fn(dict) -> dict`, writes sorted-compare on change, `.kinobu.bak`.
+- `net.download(url, dest, sha256=None, resume=False, live=True)` — curl with `-fsSL
+  --connect-timeout 20 --speed-limit 10240 --speed-time 60 --retry 3 --retry-delay 5
+  --retry-connrefused` (proven in 0.3.3); `.part` + rename; resume `-C -`, error 33 → restart;
+  SHA-256 checked before the rename; mismatch → `KinobuError(E-CHECKSUM)`.
+- `net.get_json(url)` — small API calls (GitHub, extensions.gnome.org), same timeouts.
+- `apt.wait_idle()` — 0.3.3's lock holder from /proc/locks, plain messages, 60 min limit.
+- `apt.get(*args)` — `sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -y -q -o
+  DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o
+  Dpkg::Options::=--force-confold`; `apt.installed(pkg)`, `apt.candidate(pkg)`,
+  `apt.reboot_required() -> list[str]` (`/var/run/reboot-required.pkgs`).
+- `apt.add_key(url, dest, fingerprints)` — downloads, dearmors with `gpg` into a temp keyring
+  (`gpg --show-keys --with-colons`), refuses when no fingerprint matches the pinned ones.
+
+## 7. Terminal UI (ui/)
+Same look as 0.3.3 (lib/ui.sh): accent from the theme engine's `terminal-<mode>` file or GNOME's
+accent, wordmark from `files/branding/wordmark.txt` with `$1 $2 $3` ring colours, random
+tagline; `section`, `line ok/fail/warn/fact`, `note`, `step →`, `ok ✔`, `info ·`, `warn !`;
+progress dots per block; the live line (spinner ⠋⠙⠹… + last log line or "N MB downloaded").
+`checklist(title, text, step, items) -> (result, picked)`: same keys (↑↓ j k, Space, A, Enter,
+B/← back, Q/Esc quit), alternate screen, restored on any exit. Without a terminal: preselected.
+`NO_COLOR` and a non-tty stdout disable colours and the live line.
+
+## 8. Self-update (selfupdate.py)
+- Source: `https://api.github.com/repos/galvezsh/Kinobu/releases/latest` (no token; on HTTP 403
+  rate limit: warning, re-apply installed). Release assets: `kinobu-X.Y.Z.tar.gz`,
+  `SHA256SUMS`, and later `SHA256SUMS.asc`.
+- Newer = `X.Y.Z` > installed (tuple compare; pre-releases are ignored).
+- Verify: the archive's SHA-256 against `SHA256SUMS` and against the asset's `digest` field
+  when the API gives one (**Open**: confirm the field exists, facts.md). Signature: when
+  `files/release-key.asc` exists in the running version, `SHA256SUMS.asc` must verify with
+  `gpgv` against it, else stop (E-SIGNATURE). The key file is added by the owner (it holds the
+  owner's key UID; never added by an agent).
+- Install: unpack into `versions/X.Y.Z.new` (as root, through `files`), check it contains
+  `src/kinobu/__init__.py` with that version, rename to `versions/X.Y.Z`, switch `current`
+  (new link + rename over), rewrite the wrappers, drop versions other than current and previous.
+  Then `os.execv` the new launcher with `update --continued`.
+- `kinobu rollback`: switch `current` to the previous version and re-run its `update`
+  (**Open**, after the rebuild: listed in tasks.md as optional).
+- A git checkout (`.git` next to `src/`): developer mode, installs itself as
+  `versions/<its version>` (replacing the same version) and goes on.
+
+## 9. Errors
+`KinobuError(code, message, hint="")`. Codes: E-ROOT, E-SESSION, E-OS, E-ARCH, E-SPACE,
+E-OFFLINE, E-NOT-INSTALLED, E-DOWNGRADE, E-LOCK, E-SUDO, E-APT, E-DOWNLOAD, E-CHECKSUM,
+E-KEY, E-SIGNATURE, E-VERIFY, E-COMMAND, E-TTY, E-USAGE. Messages are plain English for people
+new to Linux (0.3.3's texts are the reference). Tests check codes, never texts.
+
+## 10. Rules (AGENTS.md repeats them)
+- Python 3.14 on the computer; code must also run on 3.12 (tests use the system Python).
+  Standard library only in `kinobu` (installer, tools); `gi` only inside `apps/`.
+- Type hints; one-line docstring on every function and class; frozen dataclasses for data.
+- Blocks never import subprocess or open files for writing: only `system/`.
+- `except Exception` only in the runner (per step) and at the top of each app/tool.
+- No secrets or personal data in requests, `User-Agent` (curl's default) or tests.

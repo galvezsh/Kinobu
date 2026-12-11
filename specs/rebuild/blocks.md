@@ -1,0 +1,173 @@
+# Kinobu rebuild — the blocks
+Part of [spec.md](spec.md). Each block keeps the behaviour of 0.3.3 unless a **Change** says
+otherwise. The reference for every step is the Bash function named in brackets: read it with
+`git show dev:lib/<file>.sh` (dev = the last Bash version, 0.3.3). Texts on screen: reuse
+0.3.3's wording (plain English for people new to Linux).
+
+## Order and modes
+| Block | install | update | user (first) | user (update) | 0.3.3 function |
+|---|---|---|---|---|---|
+| kinobu (Kinobu itself) | ✔ | ✔ | – | – | `install_system` (core.sh) |
+| apt (optimised packages) | ✔ | – | – | – | `enable_apt_v3` (apps.sh) |
+| apps | ✔ | ✔ (update form) | – | – | `manage_applications` / `update_applications` |
+| ai | ✔ | ✔ (update form) | ✔ (agents only) | – | `install_ai_tools` / `update_ai_tools` (ai.sh) |
+| voice (Willow) | ✔ | ✔ | ✔ | ✔ | `install_voice` (ai.sh) — **Change**: its own block |
+| drivers | ✔ | – | – | – | `install_drivers` (drivers.sh) |
+| services | ✔ | – | – | – | `configure_services` (services.sh) |
+| shell (was "user") | ✔ | ✔ (update form) | ✔ | ✔ (update form) | `configure_user` / `update_user_files` (user.sh) |
+| desktop | ✔ | – | ✔ | – | `configure_desktop` (desktop.sh) without the look |
+| look | ✔ | ✔ | ✔ | ✔ | `install_look` + `apply_look` (look.sh) |
+| branding | ✔ | ✔ | – | – | `install_login_screen`, `install_boot_splash`, `install_session_sounds` |
+| shortcuts | ✔ | ✔ | ✔ | ✔ | `configure_shortcuts` (shortcuts.sh) |
+| context | ✔ | ✔ | ✔ | ✔ | `install_context` (context.sh) |
+The finish (app grid, welcome tour, versions, next steps) is `finish_run` (core.sh).
+Titles and descriptions: 0.3.3's `BLOCK_TITLE`, `BLOCK_DESC`, `UPDATE_DESC`; the new blocks:
+voice "Willow, the voice assistant" / "Its app and voices (about 450 MB the first time)";
+look "Look" / "Themes, icons, cursors and your theme"; branding "Start and login" / "The boot
+splash, the login screen and the session sounds".
+A user run keeps 0.3.3's rule: only the software that installs in the user's folder (coding
+agents) is offered, and every step marked `root` is skipped.
+
+## Check (before anything) — `check_requirements`, `check_hardware` (check.sh)
+Same checks and texts: regular user (not root), administrator rights (sudo/admin group; in a
+user mode: Kinobu installed instead), Ubuntu 26.04 (other Ubuntu = warning), amd64, a GNOME
+session (XDG_CURRENT_DESKTOP has GNOME and WAYLAND_DISPLAY or DISPLAY), free space ≥ 25 GB
+(not in user modes), internet (TCP 443/80 to Ubuntu's servers, 3 s each, any of four).
+Hardware facts: x86-64-v3 (`/lib64/ld-linux-x86-64.so.2 --help`), KVM (`/dev/kvm`, vmx/svm),
+discrete GPU (`lspci` + `NVIDIA|Radeon (RX|Pro)|Arc`), Secure Boot (`mokutil --sb-state`).
+**Change**: `plan` and `check` run it too; `plan` does not stop on a failed requirement (it
+shows the failures and the plan anyway).
+
+## Kinobu itself (block `kinobu`) — `install_system`, `bootstrap`
+1. bootstrap: `curl ca-certificates gnupg` when missing (apt update + install).
+2. The version: developer mode (git checkout) copies launcher, `src/`, `files/`, LICENSE into
+   `versions/<v>` (temp + rename), else the self-update already did it; `current` → it.
+3. Wrappers in `$PREFIX/bin` (core.md §2), 0755.
+4. Login entry `/etc/xdg/autostart/kinobu-user.desktop` (`$PREFIX/etc/xdg/autostart` for a
+   test prefix), from `files/apps/user-setup.desktop` (runs `kinobu-launch user-setup`).
+5. **Change (AC17)**: remove what 0.3.3 installed and no longer exists, when present:
+   `SYSTEM_DIR/src`, `SYSTEM_DIR/programs`, `SYSTEM_DIR/themes`, `SYSTEM_DIR/i18n`,
+   `SYSTEM_DIR/data/theme-templates`, `/etc/apt/apt.conf.d/99kinobu-login-screen`.
+   Per user (voice block): `~/.local/share/kinobu/voice/llama`, the Qwen model files
+   (`qwen3-tts-*.gguf`, `mmproj-qwen3-tts-*.gguf`, `qwen-ref-*.wav`), and `"engine": "qwen"` in
+   `~/.config/kinobu/voice.json` → `"kokoro"`.
+
+## apt — `enable_apt_v3`
+With x86-64-v3: `/etc/apt/apt.conf.d/99enable-amd64v3` = `APT::Architecture-Variants
+"amd64v3";`. Without: info line.
+
+## apps — `manage_applications` (apps.sh)
+Steps in order: repositories of the chosen apps → apt update + full-upgrade → base packages +
+chosen apt apps (missing ones only; unavailable = warning) → virt-manager extras when chosen
+(libvirt group kept out unless it was there before; default network autostart) → snaps (with
+flags) → vendor .debs → Handy → Handy settings → GraalVM → remove/purge unneeded (sssd kept when
+configured) → autoremove, clean → default browser.
+**Changes**:
+- Repositories: each REPOS entry gets the pinned key fingerprint(s) (`apt.add_key`, AC11).
+  The fingerprints are looked up from the vendor's official page and recorded in facts.md with
+  the date; a vendor that rotates keys gets a warning and its app is skipped.
+- Handy: the release's `.deb` asset is verified against the GitHub asset `digest` (sha256) when
+  the API gives it; without a digest it is not installed automatically (warning + link).
+- Chrome: Google's `.deb` only adds Google's own APT repository (facts.md). **Open, decide when
+  porting**: either the `.deb` checked with `dpkg-deb -f … Package` and, after install, the
+  repository's key checked against Google's pinned fingerprint; or Google's repository added
+  by Kinobu (pinned key) without the loose `.deb` (check facts.md: the package's cron job may
+  add a duplicate source). Prefer the second if no duplicate appears.
+- LM Studio `.deb`: the vendor publishes no checksum (re-check at porting time): check the
+  package name with `dpkg-deb -f`, log that it is unverified.
+- GraalVM: `GRAAL_SHA256` comes from Oracle's `<url>.sha256` file, fetched and compared (and the
+  value pinned in the code once read; facts.md).
+- After the upgrade: `apt.reboot_required()` → `need_reboot("system updates (new kernel)")`.
+- Update form (`update_applications`): upgrade, snap refresh, Handy (configure only when new),
+  GraalVM when present, autoremove/clean. No new apps.
+
+## ai — `install_ai_tools`, `update_ai_tools` (ai.sh)
+npm prefix `~/.local`; `~/.local/bin` on PATH for the run; official installers (Claude Code,
+Ollama) downloaded and run as the user (a failure = warning); LM Studio .deb; uv installer;
+default agent file `~/.config/kinobu/agent`. Update form: `claude update`, Ollama's installer,
+`uv self update`. Ollama only in system runs. Unchanged otherwise.
+
+## voice (Willow) — `install_voice` (ai.sh)
+Kokoro model and voices, Piper voices of the desktop language (en otherwise), `willow.py
+--prepare` (uv: Python 3.12 + kokoro-onnx + piper-tts in uv's cache), `voice.json` created
+with `"engine": "kokoro"` when missing, the `.desktop` and icon (system run). Downloads keep
+resuming (`fetch`). **Changes**: no Qwen3-TTS, no llama.cpp, no `VOICE_QWEN`; the 0.3.3 Qwen
+leftovers are removed (block "Kinobu itself" step 5); model files get pinned SHA-256s
+(Kokoro's release and Piper's Hugging Face files; values recorded in facts.md when first read).
+
+## drivers — `install_drivers` · services — `configure_services`
+Unchanged: `ubuntu-drivers list/install`, reboot when packages changed, MOK note with Secure
+Boot. Services: the uinput udev rule, ydotool user service + retry drop-in, ModemManager masked
+without a WWAN modem, openvpn.service disabled.
+
+## shell (was "user") — `configure_user`, `update_user_files` (user.sh)
+Oh My Bash cloned (never its installer), the Nerd Font (pinned SHA-256), the `~/.bashrc`
+managed block (`files/shell/bashrc.sh`), fastfetch (a config without the "Managed by" line is
+the user's), Ptyxis font + palette profile + `restore-session false`, VS Code terminal font
+(only when unset), JetBrains terminal font (product-info.json rules), the account picture
+(AccountsService). Update form: bashrc block, fastfetch, Ptyxis fresh start, ydotool retry,
+account picture. Unchanged.
+
+## desktop — `configure_desktop` (desktop.sh), without the look
+Extensions (EGO download for the GNOME Shell major + Ubuntu's own; merged with the user's
+enabled/disabled lists), dconf.ini (clock, weather city from the time zone, workspaces, power,
+files), dock favourites (installed ones only), Geary in the background.
+**Change (F4)**: each EGO extension is its own optional step: a failed download or install is a
+warning ("<uuid> could not be installed: try again later"), the run goes on.
+
+## look — `install_look`, `install_look_packs`, `apply_look` (look.sh)
+System part: Seasons' `.desktop` and icon, the `kinobu-theme` wrapper, the Show Apps icon
+(Yaru + hicolor), the LOOK_PACKS (pinned SHA-256, unchanged). **Change**: the themes, the CSS
+templates and the translations are no longer copied: the engine reads them from
+`current/files/`. User part: the Custom Accent Colors leftover cleanup, then
+`kinobu-theme refresh` (a look file with a theme) or `kinobu-theme set kinobu`.
+
+## branding — login screen, boot splash, session sounds (look.sh + helpers)
+- Login screen (D5, AC14). `kinobu-login-screen` (tools/login_screen.py) keeps 0.3.3's build:
+  Ubuntu's Yaru `gnome-shell-theme.gresource` copied with only `#lockDialogGroup`'s background
+  replaced by Kinobu's picture, registered as the `gdm-theme.gresource` alternative (priority
+  50); GDM settings file `/usr/share/gdm/dconf/95-kinobu-login` (no logo, green accent) +
+  `generate-config`. **Changes**:
+  - No apt hook. A system unit `kinobu-login-screen.service` (Type=oneshot,
+    `Before=display-manager.service`, `WantedBy=graphical.target`) runs `kinobu-login-screen
+    --if-needed` at every boot; a path unit `kinobu-login-screen.path`
+    (`PathChanged=/usr/share/gnome-shell/theme/Yaru/gnome-shell-theme.gresource`) runs it after
+    Ubuntu updates its theme.
+  - Fail-safe: the stamp holds the SHA-256 of Ubuntu's source, of the picture, the build version
+    and `gnome-shell --version`. `--if-needed` with a stale stamp rebuilds; if the build fails or
+    its result lacks a resource of the source (`gresource list` compared), the alternative is
+    **removed** (Ubuntu's screen comes back) and the reason goes to the journal.
+  - The service runs `/bin/sh -c 'if [ -x WRAPPER ]; then exec WRAPPER --if-needed; fi;
+    update-alternatives --remove gdm-theme.gresource SYSTEM_DIR/login/gdm-theme.gresource ||
+    true'`, so a removed Kinobu never leaves a stale theme behind.
+- Boot splash: `kinobu-boot-splash` (tools/boot_splash.py) as 0.3.3 (`files/apps/kinobu-boot-
+  splash`): own two-step theme with the maker's logo, frames in `SYSTEM_DIR/data/plymouth`,
+  chosen by hand with `update-alternatives --set`, initramfs rebuilt only when frames change.
+- Session sounds: unchanged (autostart entry for login, `kinobu-logout-sound.service` user unit
+  enabled `--global`).
+
+## shortcuts — `configure_shortcuts` (shortcuts.sh)
+SHORTCUTS table, SHORTCUT_RELEASES, custom keybindings `kinobu-N`, `free_kinobu_keys`, the
+cheat sheet data `SYSTEM_DIR/data/shortcuts.tsv`, the welcome tour `.desktop`. **Change**:
+stale `custom-keybindings/kinobu-N/` entries beyond the table are reset (`dconf reset -f`).
+
+## context — `install_context` (context.sh)
+Skills rendered into `SYSTEM_DIR/skills/{kinobu,kinobu-dev,kinobu-council}` (the shortcut table
+in shortcuts.md from SHORTCUTS), links in `~/.claude/skills`, the read-only subagent
+(`~/.claude/agents/kinobu-agent.md`, `adm` group once), the note in `~/.claude/CLAUDE.md`
+(managed block, the user's language), Concise output style unless chosen, `verbose` false, the
+hooks in `~/.claude/settings.json` (only entries running kinobu-notify replaced).
+**Change**: kinobu-notify is `tools/notify.py`; Gate is `apps/gate.py`.
+
+## Finish — `finish_run` (core.sh)
+App grid (install only, when desktop ran), welcome tour once after the first install,
+`SYSTEM_DIR/version` (system runs) and `~/.config/kinobu/version`, next steps.
+
+## Carried-over decisions (AGENTS.md §6 of 0.3.3, still valid)
+Two layers (system + each user, no `/etc/skel`, no dconf system defaults); `kinobu user` for
+other users; quiet screen with the log; a failing agent installer warns; weather city from the
+time zone; the app grid's three folders; Gate's focus rule (no initial focus, 0.8 s); Willow's
+powers, `kinobu-do` as its only action command, no memory of the user; the agents' note short
+and the skills read on demand; the boot splash under the maker's logo, chosen by hand; session
+sounds drawn by code; themes as data (specs/themes.md); always installed: Python, Node.js,
+GraalVM, the GNOME apps, Handy; app names never translated, technical IDs `os.kinobu.*`.
