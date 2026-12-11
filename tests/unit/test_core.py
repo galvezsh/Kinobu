@@ -8,6 +8,7 @@ from kinobu import catalogue, cli, menus
 from kinobu.engine.runner import Lock, Runner
 from kinobu.engine.step import UPDATE, USER, Block, Change, Heading, Note, Step
 from kinobu.errors import E_LOCK, E_USAGE, E_VERIFY, KinobuError
+from kinobu.system.apt import Apt
 from kinobu.ui import checklist as cl
 from kinobu.ui.term import Ui
 from tests.unit.fake import Machine
@@ -252,6 +253,43 @@ class TestMenus(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         for s in catalogue.software():
             self.assertTrue(s.source == "" or s.source.split(":")[0] in ("apt", "snap", "deb"), s.id)
+
+
+
+class TestAptRepair(unittest.TestCase):
+    """An installation cut halfway is finished before apt is asked for anything."""
+
+    def setUp(self):
+        """The real Apt over fake commands and files."""
+        self.m = Machine()
+        self.addCleanup(self.m.close)
+        s = self.m.sys
+        self.apt = Apt(s.proc, s.files, s.net, sleep=lambda _: None)
+
+    def root_calls(self):
+        """The commands run as root, without their options."""
+        return [" ".join(a) for a, root in self.m.sys.proc.calls if root]
+
+    def test_nothing_to_repair(self):
+        """A healthy dpkg: only what was asked."""
+        self.apt.get("update")
+        self.assertEqual(len(self.root_calls()), 1)
+
+    def test_cut_by_the_journal_or_the_audit(self):
+        """dpkg's journal or half-done packages: configure, fix, then what was asked."""
+        for cut in ("journal", "audit"):
+            self.m.sys.proc.calls.clear()
+            if cut == "journal":
+                self.m.write("/var/lib/dpkg/updates/0001", "x")
+            else:
+                self.m.real("/var/lib/dpkg/updates/0001").unlink()
+                self.m.sys.proc.on("dpkg", "--audit", out="The following packages are only half configured")
+            self.apt.get("full-upgrade")
+            calls = self.root_calls()
+            self.assertEqual(len(calls), 3, cut)
+            self.assertTrue(calls[0].endswith("--configure -a"), cut)
+            self.assertIn("--fix-broken", calls[1], cut)
+            self.assertTrue(calls[2].endswith("full-upgrade"), cut)
 
 
 if __name__ == "__main__":

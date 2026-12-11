@@ -38,7 +38,8 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
       - [ ] Run 4: desktop in English.
       - [ ] Run 5: a cut download, a killed run.
       - [x] Run 6: the login screen's fail-safe.
-- [ ] T13 After the rebuild: ask the owner for the bugs found in daily use of 0.3.3 (CONTEXT.md).
+- [x] T13 The owner's bugs and wishes from daily use of 0.3.3: [../daily-use/spec.md](../daily-use/spec.md),
+      to be done after T12 and before the release.
 - [ ] T14 Release checklist for the owner (the agent prepares, the owner does each step):
       1. The release key (optional, recommended): a signing-only GPG key for releases; its
          public part exported to `files/release-key.asc` and committed. From the version that

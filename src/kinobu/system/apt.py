@@ -69,14 +69,34 @@ class Apt:
 
     # --- packages ---
     def get(self, *args: str) -> None:
-        """Non-interactive apt-get with sudo: waits for other apt users, keeps changed config files."""
+        """Non-interactive apt-get with sudo: waits for other apt users, finishes what a cut left halfway,
+        keeps changed config files."""
         self.wait_idle()
+        self.repair()
         try:
             self.proc.run([*APT_GET, *args], root=True)
         except KinobuError as e:
             raise KinobuError(E_APT, f"apt-get {args[0]} failed",
-                              "if an upgrade stopped halfway, run first: sudo dpkg --configure -a && "
-                              "sudo apt -f install") from e
+                              "the log says why; running Kinobu again goes on from here") from e
+
+    def interrupted(self) -> bool:
+        """True when dpkg was cut halfway: its journal has entries, or packages are half done."""
+        journal = [n for n in self.files.listdir("/var/lib/dpkg/updates") if n.isdigit()]
+        return bool(journal) or bool(self.proc.run(["dpkg", "--audit"], capture=True, check=False).out.strip())
+
+    def repair(self) -> None:
+        """Finish an installation that was cut halfway (a power cut, a closed terminal): apt refuses to
+        do anything else until then."""
+        if not self.interrupted():
+            return
+        self.proc.ui.info("An earlier installation was cut halfway: it is finished first")
+        self.proc.run(["env", "DEBIAN_FRONTEND=noninteractive", "dpkg", "--force-confdef", "--force-confold",
+                       "--configure", "-a"], root=True, check=False)     # what is still missing, apt brings next
+        try:
+            self.proc.run([*APT_GET, "--fix-broken", "install"], root=True)
+        except KinobuError as e:
+            raise KinobuError(E_APT, "An earlier installation was cut halfway and could not be finished",
+                              "the log says which package fails") from e
 
     def installed(self, package: str) -> bool:
         """True when a package is installed."""
