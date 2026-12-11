@@ -73,6 +73,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 - Every download goes through `system.net` (curl with timeouts and retries) and anything run or
   installed as root or as code is verified: a pinned SHA-256, a GitHub digest, or a vendor key
   checked by fingerprint (specs/facts.md lists them).
+- What goes to a system folder is root's, never the user's (`files.put`, `install_tree`): root runs part of it.
 - Type hints, a one-line docstring on every function and class; frozen dataclasses for data.
   The installer must run on Python 3.12 and later.
 - On screen: `ui.step`, `ok`, `info`, `warn`; command output goes to the log. Words for someone

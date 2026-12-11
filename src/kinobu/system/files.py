@@ -166,12 +166,13 @@ class Files:
         return True
 
     def install_tree(self, source: Path, path: str | Path) -> None:
-        """Copy a folder into place whole: next to it first, then swapped in (readable by everyone)."""
+        """Copy a folder into place whole: next to it first, then swapped in (readable by everyone). In a
+        system folder the copy is root's: the source is often the user's own, and root runs some of it."""
         if not self.system_writes:
             return
         real = self.p(path)
         new = real.with_name(real.name + ".new")
-        if self.writable(path):
+        if self.writable(Path(path).parent):
             shutil.rmtree(new, ignore_errors=True)
             shutil.copytree(source, new, symlinks=True)
             for folder, _dirs, files in os.walk(new):
@@ -191,7 +192,7 @@ class Files:
         else:
             self._sys(path, ["rm", "-rf", str(new)])
             self._sys(path, ["mkdir", "-p", str(real.parent)])
-            self._sys(path, ["cp", "-a", str(source), str(new)])
+            self._sys(path, ["cp", "-dR", "--preserve=mode,timestamps", str(source), str(new)])
             self._sys(path, ["chmod", "-R", "u=rwX,go=rX", str(new)])
             self._sys(path, ["rm", "-rf", str(real)])
             self._sys(path, ["mv", str(new), str(real)])
@@ -202,7 +203,7 @@ class Files:
             return False
         real = self.p(path)
         new = real.with_name(real.name + ".new")
-        if self.writable(path):
+        if self.writable(Path(path).parent):
             real.parent.mkdir(parents=True, exist_ok=True)
             if new.is_symlink() or new.exists():
                 new.unlink()

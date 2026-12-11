@@ -28,15 +28,17 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
       and stubs removed; README.md and a short AGENTS.md; `docs/facts.md` and `docs/themes.md`
       moved to `specs/`, the roadmap's open ideas to `specs/ideas.md`; CHANGELOG.md, ROADMAP.md,
       GUIDE.md and docs/ removed; skills, welcome texts and specs updated for the new commands.
-- [ ] T12 Test VM (testing.md §5): create, snapshots, runs 1–6; fixes from them.
+- [x] T12 Test VM (testing.md §5): create, snapshots, runs 1–6; fixes from them.
       - [x] VM created unattended, snapshots `clean` and `installed`.
       - [x] Run 1: install, restart, `kinobu plan` (it now tells the every-run steps apart).
       - [x] Run 2: 0.3.3 → `kinobu update`: the theme, the picks, the dock, the user's own shortcut,
             `.bashrc` and Claude Code's settings kept, the leftovers gone; after a restart `kinobu plan`
             finds nothing. It also found the crash of open GTK 3 apps (facts.md), fixed.
       - [x] Run 3: a second user: `kinobu user` opens at their first login, 2 minutes, no password.
-      - [ ] Run 4: desktop in English.
-      - [ ] Run 5: a cut download, a killed run.
+      - [x] Run 4: desktop in English: 36 minutes, voices and texts in English, no failed services after a
+            restart; a second run takes 12 s.
+      - [x] Run 5: the network cut for 100 s while Willow's voices come down, and apt and dpkg killed while
+            they unpack: both runs end in Done and leave `dpkg --audit` empty (`Apt.repair`).
       - [x] Run 6: the login screen's fail-safe.
 - [x] T13 The owner's bugs and wishes from daily use of 0.3.3: [../daily-use/spec.md](../daily-use/spec.md),
       to be done after T12 and before the release.

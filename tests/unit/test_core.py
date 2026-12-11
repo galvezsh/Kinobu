@@ -2,7 +2,10 @@
 
 import contextlib
 import io
+import os
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from kinobu import catalogue, cli, menus
 from kinobu.engine.runner import Lock, Runner
@@ -201,6 +204,23 @@ class TestFiles(unittest.TestCase):
         self.assertTrue(self.f.link("versions/1", "/usr/local/share/kinobu/current"))
         self.assertFalse(self.f.link("versions/1", "/usr/local/share/kinobu/current"))
         self.assertEqual(self.f.read_link("/usr/local/share/kinobu/current"), "versions/1")
+
+    def test_system_tree_is_roots(self):
+        """In a folder of root's the copy never keeps the user as its owner, even over one that did."""
+        src = self.m.root / "src"
+        src.mkdir()
+        parent = self.m.real("/usr/local/share/kinobu/versions")
+        (parent / "1").mkdir(parents=True)          # writable by the user, in a folder that is not
+        os.symlink("versions/1", parent.parent / "current")
+        with mock.patch("kinobu.system.files.os.access", lambda path, mode: Path(path) not in (parent, parent.parent)), \
+                mock.patch.object(self.f, "_sys") as sudo:
+            self.f.install_tree(src, "/usr/local/share/kinobu/versions/1")
+            self.f.link("versions/2", "/usr/local/share/kinobu/current")
+        commands = [call.args[1] for call in sudo.call_args_list]
+        copy = next(c for c in commands if c[0] == "cp")
+        self.assertNotIn("-a", copy)
+        self.assertIn("--preserve=mode,timestamps", copy)
+        self.assertTrue(any(c[0] == "ln" for c in commands))
 
 
 class TestMenus(unittest.TestCase):
