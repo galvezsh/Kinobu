@@ -1,12 +1,13 @@
 # Kinobu texts for the apps written in Python. Every text lives in i18n/<language>.json, one
 # section per app ("welcome", "voice"...); a missing language or text falls back to English.
-# Installed next to the apps in Kinobu's system folder; in the repository it reads files/i18n.
+# The files are read in place from the running version's files/i18n.
 import json
 import os
 import re
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-FOLDERS = (os.path.join(HERE, "i18n"), os.path.join(HERE, "..", "i18n"))
+from kinobu.paths import files_dir
+
+FOLDERS = (str(files_dir() / "i18n"),)
 
 
 def language():

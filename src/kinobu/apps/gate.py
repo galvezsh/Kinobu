@@ -6,6 +6,7 @@ import argparse
 import sys
 
 import gi
+
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
@@ -25,14 +26,14 @@ window.kinobu-approve { border: 2px solid var(--accent-bg-color); border-radius:
 """
 
 
-def parse():
-    p = argparse.ArgumentParser()
+def parse(argv=None):
+    p = argparse.ArgumentParser(prog="gate")
     for name in ("agent", "project", "tool", "detail", "question", "allow", "deny", "terminal",
                  "countdown", "title"):
         p.add_argument("--" + name, default="")
     p.add_argument("--timeout", type=int, default=45)
     p.add_argument("--terminal-app", default="")   # the agent's terminal (app id), for "In terminal"
-    return p.parse_args()
+    return p.parse_args(argv)
 
 
 # Terminals that are GApplications: activated over D-Bus (as Echo's notices do)
@@ -156,8 +157,8 @@ def build(app, args):
     return win
 
 
-def main():
-    args = parse()
+def main(argv=None):
+    args = parse(argv)
     app = Adw.Application(application_id="os.kinobu.Approve",
                           flags=Gio.ApplicationFlags.NON_UNIQUE)
     state = {}
@@ -166,7 +167,8 @@ def main():
     answer = getattr(state.get("win"), "answer", "")
     if answer:
         print(answer)
+    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -1,7 +1,6 @@
 # The screen as a picture, through the desktop's screenshot portal (GNOME 50 lets no other app
 # take one silently). GNOME asks the user once whether the app may take screenshots and remembers
-# the answer. Written by Kinobu: rewritten on every run and --update.
-# Usage: python3 kinobu_screenshot.py OUTPUT.png   (prints the file, or an error and exits 1)
+# the answer. Usage: run.py screenshot OUTPUT.png   (prints the file, or an error and exits 1)
 import os
 import shutil
 import sys
@@ -9,7 +8,9 @@ import sys
 from gi.repository import Gio, GLib
 
 
-def main(dest):
+def main(argv):
+    """Take the screenshot into argv[0]."""
+    dest = argv[0]
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
     token = f"kinobu{os.getpid()}"
     sender = bus.get_unique_name()[1:].replace(".", "_")
@@ -45,4 +46,4 @@ def main(dest):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(sys.argv[1:]))

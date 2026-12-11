@@ -2,7 +2,7 @@
 # Screenshots of a real GNOME desktop that is not yours: a headless GNOME Shell with a fake home,
 # to look at themes and apps without touching the real settings.
 #
-# Usage: bash tests/desktop-shots.sh SCENE OUT_DIR
+# Usage: bash tests/desktop/shots.sh SCENE OUT_DIR
 #   SCENE is a bash file sourced inside the session. It can use:
 #     start COMMAND...   start an app (closed by its own PID, never by name)
 #     stop               close every app started so far
@@ -54,9 +54,9 @@ if [[ ${1:-} == --inside ]]; then
     exit 0
 fi
 
-scene=$(realpath "${1:?Usage: desktop-shots.sh SCENE OUT_DIR}")
-out=$(realpath -m "${2:?Usage: desktop-shots.sh SCENE OUT_DIR}")
-KINOBU=$(realpath "$(dirname "$0")/..")
+scene=$(realpath "${1:?Usage: shots.sh SCENE OUT_DIR}")
+out=$(realpath -m "${2:?Usage: shots.sh SCENE OUT_DIR}")
+KINOBU=$(realpath "$(dirname "$0")/../..")
 mkdir -p "$out"
 fake=$(mktemp -d) run=$(mktemp -d)   # the runtime folder apart, or Files lists it in the home
 ext="$fake/.local/share/gnome-shell/extensions/shots@kinobu.test"

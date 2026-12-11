@@ -1,11 +1,11 @@
 # Willow, the voice assistant of Kinobu. It listens (PipeWire + Handy), answers with a small headless
 # agent (Haiku at low effort by default, or more power from its settings: read-only commands, the
-# web, kinobu-do's safe actions, a look at the screen, Kinobu's skill read on demand) and speaks the answer sentence by sentence (voice-tts.py:
-# Kokoro, Piper or Qwen3-TTS). Quick checks that need more care run in the background on a stronger
+# web, kinobu-do's safe actions, a look at the screen, Kinobu's skill read on demand) and speaks the answer
+# sentence by sentence (tts_worker.py: Kokoro or Piper). Quick checks that need more care run in the background on a stronger
 # model; real work goes to the full agent in a terminal. Esc closes it and the talk is forgotten.
 # The microphone follows the system's mute (Super+Alt+K); with the sound muted it answers in text.
 # Settings (engine, voice, listening mode, power, an optional manner) live in ~/.config/kinobu/voice.json.
-# Not wired into kinobu.sh yet: run it with  python3 voice.py   (or --demo for a scripted show)
+# kinobu-launch voice opens it (Super+Shift+Space); --demo plays a scripted show.
 import argparse
 import colorsys
 import json
@@ -26,20 +26,21 @@ from array import array
 from datetime import datetime
 
 import gi
+
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Gsk", "4.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk  # noqa: E402
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # kinobu_i18n lives next to it
-from kinobu_i18n import language, texts  # noqa: E402
+
+from kinobu.apps.i18n import language, texts  # noqa: E402
+from kinobu.paths import Paths  # noqa: E402
 
 APP_ID = "os.kinobu.Voice"
 CONFIG = os.path.join(GLib.get_user_config_dir(), "kinobu", "voice.json")
 SAMPLES = os.path.join(GLib.get_user_data_dir(), "kinobu", "voice", "samples")
 
 # Voice engines, lightest first: id -> (name, tier key, [(voice id, label key)])
-# Voices: (id, label key, f/m, language). Each language shows its own, English for the rest; Qwen3-TTS
-# speaks any language ("*") from a reference voice of that language when there is one.
+# Voices: (id, label key, f/m, language). Each language shows its own, English for the rest.
 ENGINES = {
     "piper": ("Piper", "tier_piper", [("davefx", "v_davefx", "m", "es"), ("joe", "v_joe", "m", "en"),
                                       ("kristin", "v_kristin", "f", "en")]),
@@ -47,15 +48,8 @@ ENGINES = {
                                          ("em_alex", "v_alex", "m", "es"), ("af_heart", "v_heart", "f", "en"),
                                          ("af_bella", "v_bella", "f", "en"), ("am_michael", "v_michael", "m", "en"),
                                          ("am_fenrir", "v_fenrir", "m", "en")]),
-    "qwen": ("Qwen3-TTS", "tier_qwen", [("kinobu", "v_kinobu", "f", "*"), ("santa", "v_qsanta", "m", "*")]),
 }
 VOICE_LANGS = {"es", "en"}               # languages with their own voices so far
-# Qwen3-TTS clones these Kokoro voices, one reference per language (made by --prepare)
-QWEN_REFS = {"es": {"kinobu": "ef_dora", "santa": "em_santa"},
-             "en": {"kinobu": "af_heart", "santa": "am_michael"}}
-# Personal voices for Qwen3-TTS: <id>.wav (5-15 s of clear speech) + <id>.json {"name", "gender"}.
-# They stay on this computer; Kinobu ships none.
-PERSONAL = os.path.join(GLib.get_user_data_dir(), "kinobu", "voice", "voices")
 # Read-only commands the assistant may run on its own to answer about this computer. Anything
 # else is refused automatically and becomes a hand-over to the full agent.
 READ_ONLY = ["lspci", "lsusb", "lscpu", "lsblk", "lsmod", "modinfo", "free", "df", "du -sh", "uptime",
@@ -71,7 +65,7 @@ READ_ONLY = ["lspci", "lsusb", "lscpu", "lsblk", "lsmod", "modinfo", "free", "df
              "ls", "grep", "head", "tail -n", "wc", "sort", "uniq"]
 # The only actions beyond reading: open an installed app, a web page in the default browser, a folder
 OPENERS = ["gtk-launch", "nautilus --new-window", "xdg-open"]   # rules match whole words, not URL prefixes
-SKILL_DIR = "@SYSTEM_DIR@/skills/kinobu"        # read only when Willow is unsure, never loaded up front
+SKILL_DIR = str(Paths.installed().skills / "kinobu")        # read only when Willow is unsure, never loaded up front
 SCREEN_DIR = os.path.join(GLib.get_user_cache_dir(), "kinobu", "willow")   # kinobu-do screenshot
 # Folders outside $HOME it may read (Claude Code asks for anything outside the working folder)
 READ_DIRS = ["/usr/share/applications", "/var/lib/snapd/desktop/applications", "/var/log", "/etc",
@@ -92,13 +86,11 @@ URL = re.compile(r"(?:https?://|www\.)[^\s<>\"']+[^\s<>\"'.,;:!?)\]]", re.I)
 BACKGROUND = re.compile(r"\[\[\s*background:\s*(.+?)\]\]", re.S | re.I)
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODELS = os.path.join(GLib.get_user_data_dir(), "kinobu", "voice", "models")
-LLAMA = os.path.join(GLib.get_user_data_dir(), "kinobu", "voice", "llama")     # only with Qwen3-TTS
 UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
 # The speech worker runs in its own Python (uv caches it): Kokoro and Piper with their models loaded
 TTS_ENV = [UV, "run", "-q", "--no-project", "--python", "3.12", "--with", "kokoro-onnx==0.6.1",
            "--with", "piper-tts==1.8.0", "--with", "soundfile", "python",
-           os.path.join(HERE, "voice-tts.py"), MODELS,
-           LLAMA]
+           os.path.join(HERE, "tts_worker.py"), MODELS]
 SENTENCE = re.compile(r"(.+?[.!?…:;])(\s+|$)", re.S)
 CLOSE = re.compile(r"\[\[\s*close\s*\]\]", re.I)
 DELEGATE = re.compile(r"\[\[\s*delegate:\s*(.+?)\]\]", re.S | re.I)
@@ -136,32 +128,15 @@ def t(key):
     return TEXTS.get(key, key)
 
 
-def personal_voices():
-    found = {}
-    for name in sorted(os.listdir(PERSONAL)) if os.path.isdir(PERSONAL) else []:
-        stem, ext = os.path.splitext(name)
-        if ext == ".wav":
-            try:
-                with open(os.path.join(PERSONAL, stem + ".json"), encoding="utf-8") as f:
-                    meta = json.load(f)
-            except (OSError, ValueError):
-                meta = {}
-            found["my-" + stem] = meta | {"name": meta.get("name", stem.capitalize())}
-    return found
-
-
 def voices_for(engine):
-    """(voice id, label) pairs of an engine in the desktop language; Qwen3-TTS adds the personal ones."""
+    """(voice id, label) pairs of an engine in the desktop language."""
     lang = LANG if LANG in VOICE_LANGS else "en"
-    voices = [(v, t(label)) for v, label, _g, vl in ENGINES[engine][2] if vl in (lang, "*")]
-    if engine == "qwen":
-        voices += [(v, f"{m['name']} · {t('personal')}") for v, m in personal_voices().items()]
-    return voices
+    return [(v, t(label)) for v, label, _g, vl in ENGINES[engine][2] if vl in (lang, "*")]
 
 
 def female(voice):
     genders = {v: g for _name, _tier, voices in ENGINES.values() for v, _l, g, _vl in voices}
-    return genders.get(voice) == "f" or personal_voices().get(voice, {}).get("gender") == "female"
+    return genders.get(voice) == "f"
 
 
 def load_config():
@@ -359,12 +334,12 @@ ABOUT_KINOBU = (
     "apps. The AI agent (Claude Code) opens in a terminal with "
     "Super+Shift+Enter, knows the system through Kinobu's skill and notifies when it finishes or "
     "need permission. Handy types what you dictate (Super+Space) and you, Willow, are the voice to "
-    "talk to the computer (Super+Shift+Space). 'bash kinobu.sh --update' keeps Ubuntu, the apps "
+    "talk to the computer (Super+Shift+Space). 'kinobu update' keeps Ubuntu, the apps "
     "and Kinobu up to date without touching the user's look. Many people here come from Windows "
     "or macOS and have never used Linux: guide them calmly, in plain, natural words, one step at "
     "a time, explaining any term; prefer a shortcut or a click to the terminal, and when a "
     "terminal is needed give the exact command and say what it does. ")
-SHORTCUTS_TSV = "@SYSTEM_DIR@/data/shortcuts.tsv"
+SHORTCUTS_TSV = str(Paths.installed().data / "shortcuts.tsv")
 
 
 def shortcuts_text():
@@ -680,7 +655,7 @@ class Background:
 
 
 class Speaker:
-    """Turns sentences into speech in order (the voice-tts.py worker, kept running) and plays
+    """Turns sentences into speech in order (the tts_worker.py worker, kept running) and plays
     them one after another. A new turn (stop) drops whatever the last one left queued."""
 
     def __init__(self, folder, on_play, on_idle):
@@ -1339,17 +1314,8 @@ class VoiceWindow(Adw.ApplicationWindow):
 
 
 def prepare():
-    """Run by kinobu.sh after the downloads: lets uv install the voice worker's packages and makes
-    the Qwen3-TTS reference voices (qwen-ref-<voice>-<lang>.wav) from Kokoro, in every language."""
+    """Run by Kinobu's voice block after the downloads: lets uv install the voice worker's packages."""
     jobs = [{"warm": "kokoro"}]
-    if os.path.isdir(LLAMA):
-        for lang, refs in QWEN_REFS.items():
-            text = texts("voice", lang).get("ref_text", "")
-            for voice, kokoro_voice in refs.items():
-                out = os.path.join(MODELS, f"qwen-ref-{voice}-{lang}.wav")
-                if not os.path.isfile(out):
-                    jobs.append({"engine": "kokoro", "voice": kokoro_voice, "lang": lang,
-                                 "text": text, "out": out})
     try:
         done = subprocess.run(TTS_ENV, input="".join(json.dumps(j) + "\n" for j in jobs),
                               capture_output=True, text=True, timeout=3600)
@@ -1360,16 +1326,15 @@ def prepare():
     errors = [a["error"] for a in answers if "error" in a]
     for error in errors:
         print(f"voice worker: {error}", file=sys.stderr)
-    made = sum("out" in a for a in answers)
-    print(f"voice worker ready; {made} Qwen3-TTS reference voices made")
+    print("voice worker ready")
     return 1 if errors or done.returncode or len(answers) < len(jobs) else 0
 
 
-def main():
-    p = argparse.ArgumentParser()
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="willow")
     p.add_argument("--demo", action="store_true", help="play the states with sample texts")
-    p.add_argument("--prepare", action="store_true", help="set up the voice worker (kinobu.sh)")
-    args = p.parse_args()
+    p.add_argument("--prepare", action="store_true", help="set up the voice worker (Kinobu's voice block)")
+    args = p.parse_args(argv)
     if args.prepare:
         return prepare()
     app = Adw.Application(application_id=APP_ID)
@@ -1396,4 +1361,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

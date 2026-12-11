@@ -1,16 +1,16 @@
 """Opens the approval window for a moment and prints what has the keyboard focus.
 No button may have it: the window takes the keyboard from the user, so a key already on its
-way (Space, Enter) must not answer. Usage: approve-focus.py PATH/approve.py"""
-import importlib.util
+way (Space, Enter) must not answer. Usage: tests/desktop/gate-focus.py (from the repository)"""
 import sys
 
-spec = importlib.util.spec_from_file_location("approve", sys.argv[1]); m = importlib.util.module_from_spec(spec)
-sys.argv = ["approve.py", "--agent", "Claude Code", "--project", "kinobu-prueba", "--tool", "Bash", "--detail", "echo prueba",
-            "--allow", "Allow", "--deny", "Deny", "--terminal", "In terminal", "--countdown", "%s", "--title", "t", "--question", "q", "--timeout", "30"]
-spec.loader.exec_module(m)
-from gi.repository import Adw, Gio, GLib
+sys.path.insert(0, "src")
+from kinobu.apps import gate as m  # noqa: E402
 
-args = m.parse()
+ARGS = ["--agent", "Claude Code", "--project", "kinobu-prueba", "--tool", "Bash", "--detail", "echo prueba",
+            "--allow", "Allow", "--deny", "Deny", "--terminal", "In terminal", "--countdown", "%s", "--title", "t", "--question", "q", "--timeout", "30"]
+from gi.repository import Adw, Gio, GLib  # noqa: E402
+
+args = m.parse(ARGS)
 app = Adw.Application(application_id="os.kinobu.FocusTest", flags=Gio.ApplicationFlags.NON_UNIQUE)
 def go(a):
     win = m.build(a, args)

@@ -1,15 +1,15 @@
 #!/bin/bash
 # Applies themes with kinobu-theme in a fake home and prints what GNOME and the files got.
-# Run it through tests/run.sh: it is started with `env -i` and its own D-Bus, so the bus and
+# Run by tests/unit/test_desktop.py: it is started with `env -i` and its own D-Bus, so the bus and
 # every service it starts (dconf-service among them) use the fake home, never the real one.
 set -u
 # Guard: never against a real home. On 2026-11-18 a direct run applied a theme to the author's desktop.
 if [[ ${KINOBU_TEST_HOME:-} != "$HOME" || $HOME != /tmp/* || -z ${XDG_CONFIG_HOME:-} ]]; then
-    echo "Run it through tests/run.sh: it needs a fake home of its own" >&2
+    echo "Run it through tests/run: it needs a fake home of its own" >&2
     exit 1
 fi
-cd "$(dirname "$0")/.." || exit 1
-k() { python3 -I files/apps/kinobu_theme.py "$@"; }
+cd "$(dirname "$0")/../.." || exit 1
+k() { python3 -I -X utf8 src/kinobu/run.py theme "$@"; }
 get() { gsettings get "$@"; }
 profile() { echo "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/$(get org.gnome.Ptyxis default-profile-uuid | tr -d "'")/"; }
 k set kinobu --mode light >/dev/null
@@ -23,11 +23,11 @@ echo "palette-storm=$(k current) css=$(grep -c 'prefers-color-scheme' "$XDG_CONF
 k set tokyo-night --mode light >/dev/null
 echo "mode-light=$(k current) scheme=$(get org.gnome.desktop.interface color-scheme)"
 k set tokyo-night --palette nothing 2>&1 | head -1
-# kinobu-do style, as Willow uses it
-mkdir -p "$HOME/bin" && printf '#!/bin/sh\nexec python3 -I %s/files/apps/kinobu_theme.py "$@"\n' "$PWD" >"$HOME/bin/kinobu-theme"
-chmod +x "$HOME/bin/kinobu-theme"
-sed "s|@BIN_DIR@|$HOME/bin|g; s|@PROGRAMS_DIR@|$PWD/files/apps|g" files/apps/kinobu-do >"$HOME/bin/kinobu-do"
-echo "do-style=$(bash "$HOME/bin/kinobu-do" style dark) now=$(k current)"
+# kinobu-do style, as Willow uses it (its kinobu-theme found under a prefix of the test's own)
+export KINOBU_PREFIX="$HOME/prefix"
+mkdir -p "$KINOBU_PREFIX/bin" && printf '#!/bin/sh\nexec python3 -I -X utf8 %s/src/kinobu/run.py theme "$@"\n' "$PWD" >"$KINOBU_PREFIX/bin/kinobu-theme"
+chmod +x "$KINOBU_PREFIX/bin/kinobu-theme"
+echo "do-style=$(python3 -I -X utf8 src/kinobu/run.py "do" style dark) now=$(k current)"
 # A look file from before palettes (a variant): the update keeps the mode
 printf 'theme = "nord"\nvariant = "light"\n' >"$XDG_CONFIG_HOME/kinobu/look.toml"
 k refresh >/dev/null

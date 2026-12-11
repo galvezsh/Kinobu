@@ -18,7 +18,7 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
 - [x] T7 Blocks `desktop` (per-extension optional steps), `look`, `branding` (login screen
       tool + units + fail-safe, boot splash tool, session sounds).
 - [x] T8 Blocks `shortcuts` and `context`; `tools/notify.py`; finish + summary.
-- [ ] T9 Apps into the package: move `files/apps/*.py` and `files/agents/kinobu-notice.py` to
+- [x] T9 Apps into the package: move `files/apps/*.py` and `files/agents/kinobu-notice.py` to
       `src/kinobu/apps/`, replace every `@MARK@` with `kinobu.paths`; `tools/launch.py` and
       `tools/do.py` from the Bash helpers; Willow without Qwen/llama.cpp.
 - [ ] T10 `selfupdate.py` + `tools/release.py` (archive, SHA256SUMS; signature when the key

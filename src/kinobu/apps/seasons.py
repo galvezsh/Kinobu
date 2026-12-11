@@ -2,8 +2,7 @@
 # A gallery of the themes (factory and the user's own): a preview of each one drawn from its
 # colours, its palettes and Apply; then icons, cursors, fonts and wallpapers, each with a switch
 # to follow the theme or choose your own; and the login and logout sounds. The work is done by
-# kinobu_theme.py (the kinobu-theme command).
-import math
+# theme.py (the kinobu-theme command).
 import os
 import subprocess
 import sys
@@ -17,11 +16,9 @@ gi.require_version("Gsk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import kinobu_theme as engine  # noqa: E402
-import kinobu_wallhaven as wallhaven  # noqa: E402
-from kinobu_i18n import texts  # noqa: E402
+from kinobu.apps import theme as engine  # noqa: E402
+from kinobu.apps import wallhaven  # noqa: E402
+from kinobu.apps.i18n import texts  # noqa: E402
 
 APP_ID = "os.kinobu.Themes"
 T = texts("seasons")
@@ -1526,13 +1523,18 @@ CSS = """
 """
 
 
-# seasons.py --page icons|cursors|fonts|wallpapers|sounds opens on that section
-PAGE = sys.argv[sys.argv.index("--page") + 1] if "--page" in sys.argv[:-1] else "themes"
-# seasons.py --edit THEME opens the colours of the user's own theme (or Duplicate for another one)
-EDIT = sys.argv[sys.argv.index("--edit") + 1] if "--edit" in sys.argv[:-1] else ""
 
 
-def main():
+def option(argv, name, default):
+    """The value after --name in argv."""
+    return argv[argv.index(name) + 1] if name in argv[:-1] else default
+
+
+def main(argv=None):
+    """Open Seasons: --page icons|cursors|fonts|wallpapers|sounds opens on that section; --edit THEME opens
+    the colours of the user's own theme (or Duplicate for another one)."""
+    argv = sys.argv[1:] if argv is None else argv
+    PAGE, EDIT = option(argv, "--page", "themes"), option(argv, "--edit", "")  # noqa: N806
     app = Adw.Application(application_id=APP_ID)
 
     def activate(app):
@@ -1556,8 +1558,8 @@ def main():
                 dialog.present(win)
 
     app.connect("activate", activate)
-    return app.run(sys.argv[:1])
+    return app.run([])
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

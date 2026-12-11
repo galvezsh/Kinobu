@@ -1,12 +1,17 @@
-# Kinobu keyboard shortcuts window (Super+K). Written by Kinobu: rewritten on every run.
+# Trail, Kinobu's keyboard shortcuts window (Super+K).
 # Reads the cheat sheet (group, keys, action) and shows it like GNOME Settings; Esc closes it.
-import gettext, os, sys
+import gettext
+import sys
+
 import gi
+
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk, Gdk
+from gi.repository import Adw, Gtk  # noqa: E402
 
-TSV = "@SYSTEM_DIR@/data/shortcuts.tsv"
+from kinobu.paths import Paths  # noqa: E402
+
+TSV = str(Paths.installed().data / "shortcuts.tsv")
 title = gettext.translation("gtk40", fallback=True).gettext("Keyboard Shortcuts")
 
 
@@ -48,6 +53,12 @@ def activate(app):
         build(app)
 
 
-app = Adw.Application(application_id="os.kinobu.Keys")
-app.connect("activate", activate)
-sys.exit(app.run([]))
+def main(argv=None):
+    """Open (or, run again, close) the window."""
+    app = Adw.Application(application_id="os.kinobu.Keys")
+    app.connect("activate", activate)
+    return app.run([])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

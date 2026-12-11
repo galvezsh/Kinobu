@@ -1,5 +1,6 @@
 """The skeleton: command line, engine, files, menus."""
 
+import contextlib
 import io
 import unittest
 
@@ -37,8 +38,9 @@ class TestCli(unittest.TestCase):
 
     def test_version_and_help_exit_zero(self):
         """version and help print and succeed."""
-        self.assertEqual(cli.main(["version"]), 0)
-        self.assertEqual(cli.main(["help"]), 0)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["version"]), 0)
+            self.assertEqual(cli.main(["help"]), 0)
 
     def test_again_command_per_mode(self):
         """The error screen names the command of the mode that failed (F8)."""

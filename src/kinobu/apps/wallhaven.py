@@ -5,10 +5,10 @@
 # (general, anime, people), only pictures marked safe for work (purity=100: the others need an
 # account), wide ones (ratios=landscape). The pictures are downloaded by the user, on their own
 # computer; Kinobu ships none. Nothing personal is sent (a plain User-Agent).
-import shutil
 import json
 import os
 import re
+import shutil
 import urllib.error
 import urllib.parse
 import urllib.request

@@ -3,23 +3,24 @@
 # autostart entry this window deletes when it closes); afterwards it is in the app grid.
 # Arrows or the buttons change page; Esc closes it. Texts: i18n/<language>.json ("welcome").
 import os
-import re
 import shutil
 import subprocess
 import sys
 
 import gi
+
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GLib, Gtk
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+
+from kinobu.paths import Paths  # noqa: E402
 
 HOME = os.path.expanduser("~")
 AUTOSTART = os.path.join(HOME, ".config/autostart/kinobu-welcome.desktop")
-LAUNCH = "@LAUNCHER@"
+LAUNCH = str(Paths.installed().command("kinobu-launch"))
 SEARCH_PATH = os.environ.get("PATH", "") + os.pathsep + os.path.join(HOME, ".local/bin")
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # kinobu_i18n lives next to it
-from kinobu_i18n import language, texts  # noqa: E402
+from kinobu.apps.i18n import language, texts  # noqa: E402
 
 lang = language()
 TEXT = texts("welcome", lang)                    # i18n/<language>.json, section "welcome"
@@ -259,11 +260,11 @@ def activate(app):
         build(app)
 
 
-def main():
+def main(argv=None):
     app = Adw.Application(application_id="os.kinobu.Welcome")
     app.connect("activate", activate)
     return app.run([])
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

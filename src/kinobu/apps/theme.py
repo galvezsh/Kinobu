@@ -1,12 +1,11 @@
-# Kinobu themes: the engine behind Seasons and the kinobu-theme command. Written by Kinobu:
-# rewritten on every run and --update.
+# Kinobu themes: the engine behind Seasons and the kinobu-theme command.
 #
 # A theme is a folder with a theme.toml (its choices and its palettes, each one dark or light) and,
 # optionally, backgrounds/.
-# Factory themes live in Kinobu's system folder, the user's own in ~/.config/kinobu/themes (the
+# Factory themes live in the running version's files/themes, the user's own in ~/.config/kinobu/themes (the
 # same id overrides a factory theme). Applying one fills Kinobu's templates with its colours
 # (the GTK CSS, a Ptyxis palette) and sets GNOME's settings; nothing runs in the background.
-# Design: docs/themes.md in Kinobu's repository.
+# Design: specs/themes.md in Kinobu's repository.
 #
 # Usage: kinobu-theme list | current | set <id> [--palette P | --mode dark|light]
 #        | validate [--strict] [<id>...] | refresh | pick ... | sound login|logout
@@ -20,9 +19,9 @@ import subprocess
 import sys
 import tomllib
 
-SYSTEM_DIR = "@SYSTEM_DIR@"
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = SYSTEM_DIR.startswith("@")             # run from the repository (files/apps)
+from kinobu.paths import files_dir
+
+FILES = str(files_dir())                      # the running version's files (themes, templates, sounds)
 APP_ID = "kinobu"
 
 # Always under HOME, like the rest of Kinobu: the setup's tests give HOME a folder of their own
@@ -33,19 +32,11 @@ DATA = os.path.join(HOME, ".local", "share")
 STATE = os.path.join(HOME, ".local", "state")
 
 USER_THEMES = os.path.join(CONFIG, "kinobu", "themes")
-if REPO:
-    SYSTEM_THEMES = os.path.join(HERE, "..", "themes")
-    TEMPLATES = os.path.join(HERE, "..", "themes", "templates")
-    DETAILS = {4: os.path.join(HERE, "..", "desktop", "gtk4.css"),
-               3: os.path.join(HERE, "..", "desktop", "gtk3.css")}
-else:
-    SYSTEM_THEMES = os.path.join(SYSTEM_DIR, "themes")
-    TEMPLATES = os.path.join(SYSTEM_DIR, "data", "theme-templates")
-    DETAILS = {4: os.path.join(TEMPLATES, "gtk4-details.css"),
-               3: os.path.join(TEMPLATES, "gtk3-details.css")}
+SYSTEM_THEMES = os.path.join(FILES, "themes")
+TEMPLATES = os.path.join(FILES, "themes", "templates")
+DETAILS = {4: os.path.join(FILES, "desktop", "gtk4.css"), 3: os.path.join(FILES, "desktop", "gtk3.css")}
 LOOK_FILE = os.path.join(CONFIG, "kinobu", "look.toml")
-KINOBU_SOUNDS = (os.path.join(HERE, "..", "branding", "sounds") if REPO
-                 else os.path.join(SYSTEM_DIR, "data", "sounds"))
+KINOBU_SOUNDS = os.path.join(FILES, "branding", "sounds")
 # Four wallpapers, one per workspace; more workspaces repeat them in order (the extension's list is
 # filled to EXTENSION_SLOTS, so new or dynamic workspaces always have one). Themes' wallpapers from
 # Wallhaven are downloaded here, by the user, when the theme is applied.
@@ -586,6 +577,7 @@ class PausedExtension:
         if not self.bus or not self.paused:
             return False
         import time
+
         from gi.repository import Gio, GLib
         Gio.Settings.sync()           # it must read the settings just written
         try:
@@ -931,9 +923,9 @@ def fetch_wallpapers(theme, mode):
     missing = [w for w in theme_wallhaven(theme, mode) if not wallhaven_file(w)]
     if not missing or os.environ.get("KINOBU_NO_DOWNLOAD") == "1":
         return []
-    sys.path.insert(0, HERE)   # next to this file, also under python3 -I
-    import kinobu_wallhaven as wallhaven
     from concurrent.futures import ThreadPoolExecutor
+
+    from kinobu.apps import wallhaven
 
     def one(wallhaven_id):
         try:
