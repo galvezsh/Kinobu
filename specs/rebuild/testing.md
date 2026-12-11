@@ -61,25 +61,31 @@ types into a real terminal (for the VM).
   Shell, screenshots; scenes in `tests/desktop/scenes/`).
 
 ## 5. The test VM (tests/vm) — AC22
-Host: the owner's computer, system libvirt (`qemu:///system`, the user is in the libvirt group).
-VM `kinobu-test`: UEFI (OVMF, Secure Boot off), 4 vCPU, 8 GB RAM, 60 GB qcow2 under
-`~/VMs/Kinobu-test/`, NAT network `default`, virtio GPU, the official Ubuntu 26.04 Desktop
-amd64 ISO (checked against Ubuntu's SHA256SUMS), installed unattended (autoinstall; how it is
-fed to the desktop installer is recorded in facts.md once verified).
-Test user in the VM: a generic name and password kept in `tests/vm/private.env` (git-ignored)
-or generated; ssh key access from the host; GDM autologin so a GNOME session exists.
-Helpers `tests/vm/vm.sh`: `create`, `start`, `off`, `snap NAME`, `revert NAME`, `ssh [cmd]`,
-`push` (rsync the working tree to `~/kinobu` in the VM), `session CMD` (runs CMD as the test
-user inside the GNOME session: `XDG_RUNTIME_DIR=/run/user/<uid>`,
-`DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/<uid>/bus`, `WAYLAND_DISPLAY=wayland-0`,
-`XDG_CURRENT_DESKTOP=ubuntu:GNOME`, `XDG_SESSION_TYPE=wayland`) under a pty that types the
-answers (Enter, the sudo password) with `tests/pty-run.py`.
+Host: a computer with system libvirt (`qemu:///system`) and a user in the `libvirt` group (no
+sudo needed). Everything of the VM (disks, Ubuntu's image, the ssh key, the generated password
+in `private.env`) lives in `$KINOBU_VM_DIR` (default `~/VMs/Kinobu-test`), never in the
+repository.
+VM `kinobu-test`: UEFI (OVMF, Secure Boot off), 4 vCPU, 8 GB RAM, 60 GB qcow2, NAT network
+`default`, virtio GPU, the official Ubuntu 26.04.1 Desktop amd64 image checked against Ubuntu's
+`SHA256SUMS` (itself checked with `gpgv` against `ubuntu-archive-keyring.gpg`).
+Unattended install (`tests/vm/user-data.yaml`): the image's kernel booted directly by
+virt-install (`--location ISO,kernel=casper/vmlinuz,initrd=casper/initrd`) with `autoinstall
+ds=nocloud`, and the autoinstall config on a `CIDATA` disc; user `tester`, ssh by key, GDM
+autologin and GNOME's first-login tour skipped so a session exists. (Whether Ubuntu Desktop's
+installer takes it this way is recorded in facts.md once seen.)
+Snapshots are qcow2 overlays, not libvirt snapshots (internal snapshots refuse UEFI VMs):
+`clean.qcow2` ← `<name>.qcow2` ← `run.qcow2` (the disk the VM uses).
+Helpers `tests/vm/vm.sh`: `create [LOCALE KEYBOARD]`, `start`, `off`, `ip`, `state`, `snap NAME`,
+`revert NAME`, `ssh [CMD]`, `push` (the working tree to `~/kinobu`, without `.git` or
+`CONTEXT.md`), `push-dev` (0.3.3 to `~/kinobu-033`), `session CMD` (CMD in the user's GNOME
+session environment over `ssh -tt`, answered by `tests/vm/answer.py`: Enter at questions and
+menus, the password at sudo's prompt; the output kept in `last-run.log`), `shot FILE.png`.
 Snapshots: `clean` (fresh desktop, autologin, ssh), `v033` (clean + Kinobu 0.3.3 from `dev`).
 Runs (each from its snapshot; the log copied back to the host for review):
 1. clean → `kinobu install` (default software) → reboot → `kinobu plan` shows no changes but the
    always-steps; the login screen, the boot splash, the session sounds, Willow's window open.
-2. v033 → this version's `kinobu update` (developer mode) → the 0.3.3 leftovers are gone, the
-   look is kept, `kinobu plan` clean.
+2. v033 → this version's `kinobu update` (run from the pushed tree) → the 0.3.3 leftovers are
+   gone, the look is kept, `kinobu plan` clean.
 3. clean + install → a second user created → their login runs `kinobu user` → their part set.
 4. clean with the desktop in English → install.
 5. Fault injection: cut the network during a download (`virsh domif-setlink … down`), then run

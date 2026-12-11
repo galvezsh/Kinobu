@@ -13,7 +13,7 @@ step "compile"
 python3 -m compileall -q src tests tools >/dev/null || fails=$((fails + 1))
 step "shellcheck"
 if command -v uvx >/dev/null; then
-    uvx -q --from shellcheck-py shellcheck -x -S style kinobu tests/run tests/desktop/*.sh tests/desktop/scenes/*.sh \
+    uvx -q --from shellcheck-py shellcheck -x -S style kinobu tests/run tests/desktop/*.sh tests/desktop/scenes/*.sh tests/vm/*.sh \
         || fails=$((fails + 1))
 else echo "  shellcheck not available, skipped"; fi
 bash -n files/shell/bashrc.sh || fails=$((fails + 1))

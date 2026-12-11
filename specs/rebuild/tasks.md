@@ -30,4 +30,15 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
       GUIDE.md and docs/ removed; skills, welcome texts and specs updated for the new commands.
 - [ ] T12 Test VM (testing.md §5): create, snapshots, runs 1–6; fixes from them.
 - [ ] T13 After the rebuild: ask the owner for the bugs found in daily use of 0.3.3 (CONTEXT.md).
-- [ ] T14 Release checklist for the owner: release key, version 0.4.0, GitHub release, merge.
+- [ ] T14 Release checklist for the owner (the agent prepares, the owner does each step):
+      1. The release key (optional, recommended): a signing-only GPG key for releases; its
+         public part exported to `files/release-key.asc` and committed. From the version that
+         ships it on, every later release must carry `SHA256SUMS.asc` or updates stop.
+      2. Decide the GitHub handle shown in README.md (the remote's owner and the credited
+         profile differ; CONTEXT.md).
+      3. `bash tests/run` green; the VM runs of testing.md §5 reviewed.
+      4. Merge `rebuild` into `dev` (and `dev` into `main` when published), signed.
+      5. Tag `v0.4.0` (signed), then `python3 tools/release.py [--sign]` and the
+         `gh release create v0.4.0 …` line it prints, with release notes written on GitHub.
+      6. On the owner's computer (0.3.3): download the release, `./kinobu plan`, then
+         `./kinobu update`; from then on `kinobu update` alone.
