@@ -221,7 +221,7 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
 
     if mode == UPDATE and not installed:
         raise KinobuError(E_NOT_INSTALLED, f"This computer was not set up with {NAME} yet: run kinobu install")
-    if mode == UPDATE and "--continued" not in extra:
+    if command == "update" and "--continued" not in extra:
         from kinobu import selfupdate
         selfupdate.maybe_switch(ui, system, paths)        # execs the newer version when there is one
 

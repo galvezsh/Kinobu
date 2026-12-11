@@ -21,8 +21,9 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
 - [x] T9 Apps into the package: move `files/apps/*.py` and `files/agents/kinobu-notice.py` to
       `src/kinobu/apps/`, replace every `@MARK@` with `kinobu.paths`; `tools/launch.py` and
       `tools/do.py` from the Bash helpers; Willow without Qwen/llama.cpp.
-- [ ] T10 `selfupdate.py` + `tools/release.py` (archive, SHA256SUMS; signature when the key
-      exists) + `kinobu rollback` (optional).
+- [x] T10 `selfupdate.py` + `tools/release.py` (archive, SHA256SUMS; signature when the key
+      exists). `kinobu rollback` left for later (optional; the previous version stays in
+      `versions/`, so it can be added without a migration).
 - [ ] T11 Integration tests (testing.md §3); remove `kinobu.sh`, `lib/`, `tests/run.sh`, the
       Bash helpers; docs: README.md, AGENTS.md (short), move `docs/facts.md` and
       `docs/themes.md` to `specs/`, delete CHANGELOG.md, ROADMAP.md, GUIDE.md, docs/;
