@@ -51,10 +51,11 @@ same checks (tasks.md).
 - `SYSTEM_DIR/versions/<X.Y.Z>/` = a whole release (launcher, `src/`, `files/`, LICENSE),
   read-only for users. `SYSTEM_DIR/current` → the active version (relative link). At most two
   versions are kept: current and the previous one (rollback).
-- Generated system data: `SYSTEM_DIR/data/` (shortcuts.tsv, fastfetch logo, taglines, sounds,
-  plymouth frames, login background), `SYSTEM_DIR/skills/<name>/`, `SYSTEM_DIR/i18n/` (no longer
-  needed: apps read `current/files/i18n`), `SYSTEM_DIR/themes/` (no longer copied: apps read
-  `current/files/themes`), `SYSTEM_DIR/login/` (built GDM theme), `SYSTEM_DIR/version`.
+- Generated system data: `SYSTEM_DIR/data/shortcuts.tsv`, `SYSTEM_DIR/skills/<name>/` (rendered),
+  `SYSTEM_DIR/login/` (built GDM theme), `SYSTEM_DIR/version`. Static files are read in place from
+  `current/files/` (themes, i18n, fastfetch logo, taglines, sounds, plymouth frames, login
+  background): 0.3.3's copies (`programs/`, `themes/`, `i18n/`, `src/`, those in `data/`) are
+  removed by the finish block.
 - `$PREFIX/bin/`: `kinobu`, `kinobu-launch`, `kinobu-notify`, `kinobu-theme`, `kinobu-do`,
   `kinobu-login-screen`, `kinobu-boot-splash`: each a 2-line sh wrapper
   `exec python3 -I -X utf8 $SYSTEM_DIR/current/src/kinobu/run.py <tool> "$@"` (run.py puts the

@@ -3,13 +3,14 @@
 import fcntl
 import os
 import time
+import traceback
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
 from kinobu import NAME, VERSION
 from kinobu.engine.step import Block, Ctx, Heading, Note, Step
-from kinobu.errors import E_LOCK, KinobuError, VerifyError
+from kinobu.errors import E_FILE, E_LOCK, KinobuError, VerifyError
 
 
 class Lock:
@@ -52,6 +53,7 @@ class Runner:
         self.blocks = list(blocks)
         self.planned = 0
         self.changed = 0
+        self.applied: list[tuple[str, bool]] = []    # (step id, always) of every change applied
         self.current_block = ""
 
     def start_log(self) -> Path:
@@ -103,6 +105,7 @@ class Runner:
             ui.log(f"  … {change.text}")
             step.apply(ctx)
             self.changed += 1
+            self.applied.append((step.id, step.always))
             if not step.always:
                 after = step.check(ctx)
                 if after is not None:
@@ -113,6 +116,12 @@ class Runner:
                 raise
             hint = step.hint or e.hint
             ui.warn(f"{step.title}: {e.message}" + (f" ({hint})" if hint else ""))
+        except Exception as e:  # noqa: BLE001 - an unforeseen failure: a warning or a clean E-FILE, never a traceback
+            ui.log(traceback.format_exc())
+            error = KinobuError(E_FILE, f"{step.id}: {type(e).__name__}: {e}", "the log has the details")
+            if not step.optional:
+                raise error from e
+            ui.warn(f"{step.title}: {error.message}" + (f" ({step.hint})" if step.hint else ""))
 
 
 def elapsed_since(start: float) -> int:

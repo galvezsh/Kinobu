@@ -27,9 +27,9 @@ class Files:
 
     # --- paths ---
     def p(self, path: str | Path) -> Path:
-        """The real location of an absolute path (under the root in tests)."""
+        """The real location of an absolute path (under the root in tests; the run's temp folder is real)."""
         path = Path(path)
-        if self.root == Path("/"):
+        if self.root == Path("/") or (self.tmp is not None and path.is_relative_to(self.tmp)):
             return path
         return self.root / path.relative_to("/")
 
@@ -255,6 +255,16 @@ class Files:
     def block(self, path: str | Path, begin: str, end: str, content: str) -> bool:
         """Add or replace a marked block at the end of a user file; a backup is kept on change."""
         old = self.read_text(path)
+        text = self.with_block(path, begin, end, content)
+        if text == old:
+            return False
+        if old:
+            self.put_user(f"{path}.{APP_ID}.bak", old)
+        return self.put_user(path, text)
+
+    def with_block(self, path: str | Path, begin: str, end: str, content: str) -> str:
+        """The text a user file would have with the marked block (nothing is written)."""
+        old = self.read_text(path)
         kept, skip = [], False
         for line in old.splitlines():
             if line == begin:
@@ -266,12 +276,7 @@ class Files:
         text = "\n".join(kept)
         if text and not text.endswith("\n"):
             text += "\n"
-        text += f"{begin}\n{content}\n{end}\n"
-        if text == old:
-            return False
-        if old:
-            self.put_user(f"{path}.{APP_ID}.bak", old)
-        return self.put_user(path, text)
+        return text + f"{begin}\n{content}\n{end}\n"
 
     def edit_json(self, path: str | Path, change: Callable[[dict], dict]) -> bool | None:
         """Apply change() to a user JSON file (created when missing); a backup is kept on change.

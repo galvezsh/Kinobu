@@ -9,15 +9,15 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
       `dconf`, `hw`; `tests/unit/fake.py`; `tests/run`; pyproject.toml (ruff settings only).
       `kinobu help|version|check` work against the real computer (read-only).
 - [x] T2 `ui/checklist.py` + `catalogue.py` + the software menus; `plan` end to end on the fake.
-- [ ] T3 Block `kinobu`: versions dir, `current`, wrappers, `run.py` dispatcher, login entry,
+- [x] T3 Block `kinobu`: versions dir, `current`, wrappers, `run.py` dispatcher, login entry,
       0.3.3 leftovers cleanup; downgrade guard; lock.
-- [ ] T4 Blocks `apt` and `apps` (keys with fingerprints, Handy digest, GraalVM checksum,
+- [x] T4 Blocks `apt` and `apps` (keys with fingerprints, Handy digest, GraalVM checksum,
       Chrome decision, reboot-required) + update form.
-- [ ] T5 Blocks `ai` and `voice` (no Qwen; leftovers; voice.json fallback).
-- [ ] T6 Blocks `drivers`, `services`, `shell` (+ update form).
-- [ ] T7 Blocks `desktop` (per-extension optional steps), `look`, `branding` (login screen
+- [x] T5 Blocks `ai` and `voice` (no Qwen; leftovers; voice.json fallback).
+- [x] T6 Blocks `drivers`, `services`, `shell` (+ update form).
+- [x] T7 Blocks `desktop` (per-extension optional steps), `look`, `branding` (login screen
       tool + units + fail-safe, boot splash tool, session sounds).
-- [ ] T8 Blocks `shortcuts` and `context`; `tools/notify.py`; finish + summary.
+- [x] T8 Blocks `shortcuts` and `context`; `tools/notify.py`; finish + summary.
 - [ ] T9 Apps into the package: move `files/apps/*.py` and `files/agents/kinobu-notice.py` to
       `src/kinobu/apps/`, replace every `@MARK@` with `kinobu.paths`; `tools/launch.py` and
       `tools/do.py` from the Bash helpers; Willow without Qwen/llama.cpp.

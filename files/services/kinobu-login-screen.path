@@ -1,0 +1,11 @@
+# Rebuilds Kinobu's login screen when an Ubuntu update replaces its theme (Yaru), so the next login
+# screen already has it. Written by Kinobu: rewritten on every run and update.
+[Unit]
+Description=Kinobu's login screen follows Ubuntu's theme updates
+
+[Path]
+PathChanged=/usr/share/gnome-shell/theme/Yaru/gnome-shell-theme.gresource
+Unit=kinobu-login-screen.service
+
+[Install]
+WantedBy=multi-user.target

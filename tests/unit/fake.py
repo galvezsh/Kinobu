@@ -33,6 +33,7 @@ class FakeProc(Proc):
         self.commands: set[str] = set()
         self.spawned: list[list[str]] = []
         self.sudo = False
+        self.handler = None      # optional: argv → (code, out) or None (tests/unit/world.py)
 
     def on(self, *prefix: str, code: int = 0, out: str = "", effect=None) -> None:
         """Answer commands starting with prefix (the longest matching prefix wins)."""
@@ -49,7 +50,10 @@ class FakeProc(Proc):
             if tuple(argv[: len(prefix)]) == prefix and (best is None or len(prefix) > len(best[0])):
                 best = rule
         code, out = 0, ""
-        if best is not None:
+        answer = self.handler(argv) if self.handler else None
+        if answer is not None:
+            code, out = answer
+        elif best is not None:
             _, code, out, effect = best
             if effect is not None:
                 effect(argv)
@@ -117,6 +121,7 @@ class FakeApt(Apt):
         super().__init__(proc, files, net, sleep=lambda s: None)
         self.pkgs: dict[str, str] = {}
         self.missing_from_repos: set[str] = set()
+        self.deb_names: dict[str, str] = {}      # a downloaded .deb's file stem → its package
 
     def lock_holder(self):
         """Nobody holds apt."""
@@ -128,6 +133,7 @@ class FakeApt(Apt):
         if args[0] == "install":
             for pkg in args[1:]:
                 name = Path(pkg).stem.split("_")[0] if pkg.endswith(".deb") else pkg
+                name = self.deb_names.get(name, name)
                 self.pkgs[name] = "1.0"
         elif args[0] in ("remove", "purge"):
             for pkg in args[1:]:
