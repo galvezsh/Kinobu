@@ -86,6 +86,7 @@ class TestThemesOnADesktop(unittest.TestCase):
         self.assertIn("back-to-theme icons=", self.out)
         self.assertNotIn("back-to-theme icons='Adwaita", self.out)
         self.has("home-link=/usr/share/icons/Yaru-olive-dark")
+        self.has("previous-link-kept=yes")     # removing it at once closed Geary (GTK 3)
         self.has("old-link-gone=yes own-link-kept=yes")
         self.has("one-wallpaper=4")
         self.has("everywhere=4")
@@ -97,6 +98,7 @@ class TestThemesOnADesktop(unittest.TestCase):
         """Papirus' folders take the theme's colour, one at a time, never over another pack."""
         self.has("folders-violet='Papirus-Dark-kinobu-violet'")
         self.has("folder-link=/usr/share/icons/Papirus/48x48/places/folder-violet.svg")
+        self.has("violet-kept=yes")
         self.has("folders-nord='Papirus-Dark-kinobu-nordic' violet-gone=yes")
         self.has("none-left=0")
 

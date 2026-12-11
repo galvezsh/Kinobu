@@ -640,10 +640,12 @@ def current_wallpapers():
 LINKS_FILE = os.path.join(STATE, "kinobu", "icon-links")
 
 
-def link_into_home(names):
+def link_into_home(names, before=()):
     """Links the packs in use into ~/.local/share/icons: GNOME sees the system ones anyway, but
     sandboxed (Flatpak) and older apps only look in the home folder. Links Kinobu made before and
-    no longer needed are removed; anything else there is the user's and is left alone."""
+    no longer needed are removed; anything else there is the user's and is left alone. The packs in
+    use until now (before) keep theirs until the next change: an open GTK 3 app still reads them
+    for a moment, and it closes itself when an icon it had found is gone (Geary did)."""
     home_icons = os.path.join(DATA, "icons")
     try:
         with open(LINKS_FILE, encoding="utf-8") as f:
@@ -667,7 +669,10 @@ def link_into_home(names):
     for name in old:
         link = os.path.join(home_icons, name)
         if name not in made and os.path.islink(link):
-            os.unlink(link)
+            if name in before:
+                made.append(name)
+            else:
+                os.unlink(link)
     write_if_changed(LINKS_FILE, "".join(f"{n}\n" for n in made))
 
 
@@ -1018,10 +1023,11 @@ def ours(path):
         return False
 
 
-def coloured_folders(icons, colour):
+def coloured_folders(icons, colour, before=""):
     """The icon theme to use for a Papirus pack with its folders in a colour: Kinobu's hidden one
     over it (made or updated here), or the pack itself (another pack, Papirus' own colour, or no
-    coloured folders). Kinobu's others, no longer in use, are removed."""
+    coloured folders). Kinobu's others are removed, except the one in use until now (before),
+    which open apps still read for a moment (see link_into_home)."""
     import shutil
     home_icons = os.path.join(DATA, "icons")
     name, links, sections = icons, {}, {}
@@ -1031,7 +1037,7 @@ def coloured_folders(icons, colour):
         if links:
             name = f"{icons}-kinobu-{colour}"
     try:
-        others = [d for d in os.listdir(home_icons) if d != name and "-kinobu-" in d]
+        others = [d for d in os.listdir(home_icons) if d not in (name, before) and "-kinobu-" in d]
     except OSError:
         others = []
     for other in others:
@@ -1050,11 +1056,18 @@ def coloured_folders(icons, colour):
         return icons   # a folder of the user's with that name: never touched
     if ours(folder) and read(os.path.join(folder, "index.theme")) == index:
         return name
-    shutil.rmtree(folder, ignore_errors=True)
+    # Made apart and swapped in whole: the one it replaces may be in use
+    new, old = folder + ".new", folder + ".old"
+    for leftover in (new, old):
+        shutil.rmtree(leftover, ignore_errors=True)
     for path, target in links.items():
-        os.makedirs(os.path.join(folder, os.path.dirname(path)), exist_ok=True)
-        os.symlink(target, os.path.join(folder, path))
-    write_if_changed(os.path.join(folder, "index.theme"), index)
+        os.makedirs(os.path.join(new, os.path.dirname(path)), exist_ok=True)
+        os.symlink(target, os.path.join(new, path))
+    write_if_changed(os.path.join(new, "index.theme"), index)
+    if os.path.isdir(folder):
+        os.rename(folder, old)
+    os.rename(new, folder)
+    shutil.rmtree(old, ignore_errors=True)
     return name
 
 
@@ -1289,6 +1302,7 @@ def apply(theme_id, palette=None, mode=None, quiet=False):
     yaru = GNOME_ACCENTS.get(accent, ("", ""))[1]
     interface = settings("org.gnome.desktop.interface")
     if interface:
+        before = [interface.get_string("icon-theme"), interface.get_string("cursor-theme")]
         interface.set_string("color-scheme", "prefer-dark" if dark else "prefer-light")
         if "accent-color" in interface.props.settings_schema.list_keys():
             interface.set_enum("accent-color", list(GNOME_ACCENTS).index(accent))
@@ -1302,14 +1316,14 @@ def apply(theme_id, palette=None, mode=None, quiet=False):
             notes.append(f"icons {use['icons']} are not installed: Yaru is used instead")
             icons = icon_theme("Yaru", scheme, yaru)
         if icons:
-            interface.set_string("icon-theme", coloured_folders(icons, folder_colour(theme, chosen)))
+            interface.set_string("icon-theme", coloured_folders(icons, folder_colour(theme, chosen), before[0]))
         cursor = use["cursor"]
         if not find_dir(cursor, "icons"):
             notes.append(f"cursor {cursor} is not installed: Yaru is used instead")
             cursor = "Yaru"
         if find_dir(cursor, "icons"):
             interface.set_string("cursor-theme", cursor)
-        link_into_home([icons, cursor])
+        link_into_home([icons, cursor], before)
         default_cursor(cursor)
         # Fonts: the pick, or the theme's, or GNOME's own (a theme without fonts resets them)
         families = font_families() if use["interface_font"] or use["monospace_font"] else set()

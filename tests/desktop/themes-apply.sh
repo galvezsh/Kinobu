@@ -64,6 +64,9 @@ mkdir -p "$HOME/.local/share/icons" && ln -s /usr/share/icons/Yaru "$HOME/.local
 k set kinobu --mode dark >/dev/null
 echo "home-link=$(readlink "$HOME/.local/share/icons/Yaru-olive-dark")"
 k set nord >/dev/null
+# Open GTK 3 apps still read the pack they had: its link goes with the next change, not this one
+echo "previous-link-kept=$([[ -e $HOME/.local/share/icons/Yaru-olive-dark ]] && echo yes || echo no)"
+k set nord >/dev/null
 echo "old-link-gone=$([[ -e $HOME/.local/share/icons/Yaru-olive-dark ]] && echo no || echo yes) own-link-kept=$([[ -L $HOME/.local/share/icons/MyOwn ]] && echo yes || echo no)"
 echo "default-cursor=$(grep '^Inherits' "$HOME/.icons/default/index.theme")"
 # Wallpapers: four; changing one makes the four yours; one on every workspace
@@ -80,7 +83,10 @@ if [[ -d /usr/share/icons/Papirus ]]; then
     echo "folders-violet=$(get org.gnome.desktop.interface icon-theme) links=$(find "$XDG_DATA_HOME/icons/Papirus-Dark-kinobu-violet" -type l | wc -l)"
     readlink "$XDG_DATA_HOME/icons/Papirus-Dark-kinobu-violet/48x48/places/folder.svg" | sed 's/^/folder-link=/'
     k set nord >/dev/null
+    echo "violet-kept=$([[ -e $XDG_DATA_HOME/icons/Papirus-Dark-kinobu-violet ]] && echo yes || echo no)"
+    k set nord >/dev/null
     echo "folders-nord=$(get org.gnome.desktop.interface icon-theme) violet-gone=$([[ -e $XDG_DATA_HOME/icons/Papirus-Dark-kinobu-violet ]] && echo no || echo yes)"
+    k set macos >/dev/null
     k set macos >/dev/null
     echo "folders-blue=$(get org.gnome.desktop.interface icon-theme) none-left=$(find "$XDG_DATA_HOME/icons" -maxdepth 1 -name '*-kinobu-*' | wc -l)"
 fi
