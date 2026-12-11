@@ -1,6 +1,6 @@
 # A scene for tests/desktop/shots.sh: the user's own themes in Seasons (the card's menu, Duplicate
 # and the colour editor), with a copy of Kinobu's theme made and changed from the command line.
-# shellcheck shell=bash disable=SC2154  # start, stop, shot and $KINOBU come from desktop-shots.sh
+# shellcheck shell=bash disable=SC2154  # start, stop, shot and $KINOBU come from shots.sh
 cd "$KINOBU" || exit 1
 k() { python3 -I -X utf8 src/kinobu/run.py theme "$@" >/dev/null; }
 k set kinobu

@@ -5,7 +5,7 @@ description: >
   large app: a spec agreed before the code, git checkpoints, a CONTEXT.md to pick up the work, a
   README and an AGENTS.md, and clean code that can grow. Load it before writing or changing code.
 ---
-<!-- Managed by Kinobu: rewritten on every run and --update. Do not edit it, changes are lost: add your own skills next to this one. -->
+<!-- Managed by Kinobu: rewritten on every run and update. Do not edit it, changes are lost: add your own skills next to this one. -->
 
 # Developing a program
 

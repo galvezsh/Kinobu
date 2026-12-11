@@ -6,7 +6,7 @@ description: >
   something, or asks whether a choice with real stakes is a good one ("is this a good idea?",
   "should I do X or Y?"). Not for facts with one answer or for writing tasks.
 ---
-<!-- Managed by Kinobu: rewritten on every run and --update. Do not edit it, changes are lost: add your own skills next to this one. -->
+<!-- Managed by Kinobu: rewritten on every run and update. Do not edit it, changes are lost: add your own skills next to this one. -->
 
 # The council
 

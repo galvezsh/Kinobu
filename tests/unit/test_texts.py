@@ -1,0 +1,58 @@
+"""What agents and people read: the skills, the note, the subagent and the translations."""
+
+import json
+import re
+import unittest
+
+from kinobu.paths import ROOT
+
+FILES = ROOT / "files"
+SKILLS = FILES / "skills"
+
+
+def words(path) -> int:
+    """How many words a file has."""
+    return len(path.read_text().split())
+
+
+class TestSkills(unittest.TestCase):
+    """Every word of the note is paid in every conversation; the skills only when used."""
+
+    def test_short(self):
+        """The note and the skills' main files stay short."""
+        self.assertLessEqual(words(FILES / "agents/note.md"), 220)
+        self.assertLessEqual(words(SKILLS / "kinobu/SKILL.md"), 600)
+        self.assertLessEqual(words(SKILLS / "kinobu-dev/SKILL.md"), 1000)
+        self.assertLessEqual(words(SKILLS / "kinobu-council/SKILL.md"), 900)
+
+    def test_what_is(self):
+        """They describe what is: no versions that go stale, no plans, no removed commands."""
+        stale = re.compile(r"kinobu [0-9]|@APP_VERSION@|graalvm-jdk-[0-9]|planned|for now|later version|"
+                           r"kinobu\.sh|--manual|--update|--install|qwen|programs/", re.I)
+        texts = [*SKILLS.rglob("*.md"), FILES / "agents/note.md", *(FILES / "subagents").iterdir()]
+        found = [f"{p.relative_to(FILES)}: {m.group()}" for p in texts for m in stale.finditer(p.read_text())]
+        self.assertEqual(found, [])
+
+    def test_no_removed_agent_or_old_name(self):
+        """No agent taken out of Kinobu, and nothing still says Orkestr."""
+        old = re.compile(r"opencode|hermes|cursor-agent|orkestr", re.I)
+        found = [str(p) for p in [*FILES.rglob("*"), *(ROOT / "src").rglob("*.py")]
+                 if p.is_file() and p.suffix in (".md", ".py", ".json", ".txt", ".desktop") and old.search(p.read_text())]
+        self.assertEqual(found, [])
+
+
+class TestTranslations(unittest.TestCase):
+    """Every app speaks every language."""
+
+    def test_every_text_everywhere(self):
+        """Each language has every text of en.json."""
+        english = json.loads((FILES / "i18n/en.json").read_text())
+        for file in (FILES / "i18n").glob("*.json"):
+            data = json.loads(file.read_text())
+            missing = [f"{section}.{key}" for section in english for key in english[section]
+                       if key not in data.get(section, {})]
+            self.assertEqual(missing, [], file.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

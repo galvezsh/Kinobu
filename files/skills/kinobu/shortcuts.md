@@ -1,4 +1,4 @@
-<!-- Managed by Kinobu: rewritten on every run and --update. Do not edit it, changes are lost: add your own skills next to this one. -->
+<!-- Managed by Kinobu: rewritten on every run and update. Do not edit it, changes are lost: add your own skills next to this one. -->
 # Keyboard shortcuts
 
 Set by @APP_NAME@. Super+K shows them on screen.

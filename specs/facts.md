@@ -32,3 +32,20 @@ Carried over from Orkestr (October–November 2026); re-check when they may have
 - **Screenshots on GNOME 50** (2026-11-18): the Shell's screenshot D-Bus API refuses every caller outside its allow-list, `gnome-screenshot` included (it then falls back to X11 and hangs). The screenshot portal (`org.freedesktop.portal.Screenshot`, `interactive: false`) works: GNOME asks once "Allow apps to take screenshots?" and stores the answer (permission store table `screenshot`); `XDG_CURRENT_DESKTOP` must name GNOME or the portal has no backend. Brightness has no public D-Bus setter (only `org.gnome.Shell.Brightness` dimming): `brightnessctl` on laptops.
 - **Claude Code 2.1.326 flags used by Willow**: `--effort`, `--tools`, `--allowedTools` (`Read(//absolute/path/**)` rules), `--system-prompt`, `--setting-sources ""`, `--no-session-persistence`, `--input-format/--output-format stream-json`; no `--max-turns`.
 - **Omarchy 4** (read on 2026-11-16): packaged in `/usr/share/omarchy`, `/etc/skel` seeds new users, per-user migrations with a notice at login, themes as `colors.toml` plus templates, the active theme in each user's state folder.
+
+## Checked during the Python rebuild (2026-12-11)
+
+- **Pinned checksums** (code is the source of truth; when a version changes, pin the new value from the vendor):
+  | What | Where the value comes from |
+  |---|---|
+  | GraalVM JDK 25.0.5 (`blocks/apps.py`) | Oracle publishes a `.sha256` next to 25.0.2–25.0.4 but **none for 25.0.5**: pinned from our own download (`2ae8b03d…d1e1`). Prefer a version with a published `.sha256` when updating |
+  | Willow's Kokoro model and voices (`blocks/voice.py`) | The `digest` of each asset in the GitHub release API |
+  | Willow's Piper voices | The Git LFS `oid sha256:` of each file on Hugging Face (the API's `lfs.oid`) |
+  | Handy (`.deb`) | Not pinned: the release asset's `digest` (`sha256:…`) read from GitHub's API at install time; an asset without a digest is not installed |
+  | Nerd Font, icon and cursor packs | Kept from 0.3.3 (`blocks/shell.py`, `blocks/look.py`) |
+- **GitHub's asset digest**: the releases API gives each asset a `digest` field, `sha256:<hex>`, added by GitHub in 2025; older assets give `null`. `selfupdate.py` and Handy use it.
+- **Vendor APT keys** are checked by primary-key fingerprint before they are written (`catalogue.py`, `REPOS`). Docker's (`9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88`) and Microsoft's (`BC52 8686 B50D 79E3 39D3 721C EB3E 94AD BE12 29CF`) match the fingerprints the vendors publish; Helium's, Spotify's and Cursor's were read from the vendors' key files that day, without a second source yet.
+- **Google Chrome and LM Studio** publish no checksum for their `.deb` (the "latest" URL changes in place): installed only when `dpkg-deb -f FILE Package` gives the expected name (`google-chrome-stable`, `lm-studio`); Chrome's own repository, signed, takes over its updates.
+- **Integrated Intel Arc is not a dedicated card**: Intel's recent integrated graphics show in `lspci` as `[Intel Arc Graphics …]` (Lunar Lake: `130V / 140V`); 0.3.3's rule (`Arc`) counted them as dedicated. Dedicated Arc cards are named `[Arc A…]` or `[Arc B…]`: the rule is `NVIDIA|Radeon (RX|Pro)|\[Arc [AB][0-9]` (`check.py`).
+- **A managed block must stay where it is**: 0.3.3 removed Kinobu's block from `~/.bashrc` and appended it at the end, so lines a user (or another tool) added after it moved before it, and every run counted a change. `Files.with_block` replaces it in place.
+- **To verify in the test VM**: that `kinobu-login-screen.path` (`PathChanged=` on Yaru's `gnome-shell-theme.gresource`) fires when dpkg replaces the file (dpkg writes a new file and renames it over the old one), and that `kinobu-login-screen.service` (`Before=display-manager.service`) runs and falls back to Ubuntu's screen on a failed build.

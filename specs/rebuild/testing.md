@@ -5,12 +5,15 @@ Part of [spec.md](spec.md). `tests/run` must pass before every commit (AC21).
 1. `ruff check src tests tools` (rules E9, F, B, the project's pyproject.toml selection).
 2. `python3 -m compileall -q src tools tests`.
 3. Unit tests: `python3 -m unittest discover -s tests/unit -t .` with the system Python.
-4. Integration tests (§3), skipped with a note when `dconf` or a session bus is missing.
-5. Data checks carried over from the Bash suite (`git show dev:tests/run.sh`, "Syntax and lint"):
-   translations are valid JSON and every key of en.json is in every language; the skills name
-   no versions or plans; word limits (note.md ≤ 220, kinobu SKILL.md ≤ 600, kinobu-dev SKILL.md
-   ≤ 1000, kinobu-council SKILL.md ≤ 900); nothing says Orkestr; no removed agent named;
-   `shellcheck -S style` on the shell files left (`kinobu`, `files/shell/bashrc.sh`).
+4. Whole runs (§3) and themes on a private desktop (§4), skipped with a note when
+   `dbus-run-session`, `dconf` or `gsettings` is missing.
+5. Data checks carried over from the Bash suite (`tests/unit/test_texts.py`): every key of
+   en.json in every language; the skills name no versions, plans or removed commands; word
+   limits (note.md ≤ 220, kinobu SKILL.md ≤ 600, kinobu-dev SKILL.md ≤ 1000, kinobu-council
+   SKILL.md ≤ 900); nothing says Orkestr; no removed agent named; `shellcheck -x -S style` on
+   the shell files (`kinobu`, `tests/run`, `tests/desktop/*.sh`, the scenes).
+6. With `KINOBU_TEST_WINDOWS=1` and a display: Gate opens for a moment and no button may start
+   with the keyboard focus (`tests/desktop/gate-focus.py`).
 
 ## 2. Unit tests (tests/unit, FakeSystem)
 `tests/unit/fake.py`: `FakeSystem` with the same interface as `kinobu.system.System`:
@@ -33,21 +36,29 @@ What to cover, at least:
 - the apps' pure logic (theme engine: validate, contrast, palettes, look file; Willow: marks,
   config fallback from qwen to kokoro; notify: event parsing) without GTK.
 
-## 3. Integration tests (tests/integration)
-A whole `install` and `update` with the real Python code, real dconf/gsettings on their own
-database, and stubs for the system: as the Bash suite did (AGENTS.md §7 rules still hold):
-fake `HOME=$(mktemp -d)`, its own prefix (`KINOBU_PREFIX`), `DCONF_PROFILE` with
-`user-db:kinobutest` **and** `XDG_CONFIG_HOME` set to the real `~/.config` (dconf's rule),
-everything started under `env -i … dbus-run-session` with the fake HOME set **before** the bus.
-Stubs (`tests/stubs`, first in PATH): sudo (records, runs nothing… except `install`/`mkdir`/
-`ln` inside the prefix), curl, gdbus, git, systemctl, gnome-extensions, xdg-settings, pkill,
-pgrep, setsid, fc-list, claude, uv, gpg, update-alternatives. The real settings database is
-dumped before and compared after; the test fails if it changed. Never `dconf reset -f /`.
-Menus: `tests/pty-run.py KEY... -- COMMAND` (kept from 0.3.3).
+## 3. Whole runs (tests/unit/test_blocks.py, built)
+Whole `install`, a second `install`, `plan`, `update` and `user` runs of every block, with the
+real engine and blocks on `tests/unit/world.py`: a FakeSystem that simulates a fresh Ubuntu 26.04
+(os-release, groups, systemctl, snap, gnome-shell, gnome-extensions, the installers, apt, the
+vendors' keys, release JSON and archives as fixtures). Checked: the second run repeats only
+`always` steps; `plan` writes nothing and runs no root command; user runs touch only the home;
+no `@MARK@` is left in a written file; the safety cases (a wrong key, an unverified Handy, a bad
+GraalVM checksum). This replaced the Bash suite's stubs (`tests/stubs`, removed): nothing real
+runs, so no settings database is involved.
+Menus: keys are fed to the checklist in `test_core.py`; `tests/pty-run.py KEY... -- COMMAND`
+types into a real terminal (for the VM).
 
-## 4. The apps on a real desktop (kept from 0.3.3, paths updated)
-`tests/themes-apply.sh`, `tests/desktop-shots.sh SCENE OUT_DIR` (headless GNOME Shell),
-`KINOBU_TEST_WINDOWS=1` for Gate's focus check. Run by hand when the apps change.
+## 4. The apps on a real desktop
+- `tests/unit/test_desktop.py` runs `tests/desktop/themes-apply.sh` once in a private GNOME
+  session: `env -i` with a fake `HOME` and every `XDG_*` folder **before** `dbus-run-session`,
+  `KINOBU_TEST_HOME` (the script refuses to run without it), `KINOBU_NO_DOWNLOAD=1`; it applies
+  themes, palettes, picks, Papirus' folders and sounds and checks what GNOME and the files got.
+  The real `dconf dump /` is compared before and after; the test fails if it changed.
+- `tests/unit/test_apps.py`: the theme engine (validate, terminal contrast, stylesheets, own
+  themes in a temp home), Wallhaven's query, Willow's links, `kinobu-do` refusals,
+  `kinobu-launch user-setup`, the translations.
+- By hand when the look changes: `bash tests/desktop/shots.sh SCENE OUT_DIR` (headless GNOME
+  Shell, screenshots; scenes in `tests/desktop/scenes/`).
 
 ## 5. The test VM (tests/vm) — AC22
 Host: the owner's computer, system libvirt (`qemu:///system`, the user is in the libvirt group).

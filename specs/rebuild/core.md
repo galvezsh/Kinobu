@@ -11,7 +11,7 @@ src/kinobu/
   errors.py                 KinobuError(code, message, hint); codes E-…; tests assert codes
   paths.py                  Paths: every place Kinobu reads or writes (system and user)
   catalogue.py              the software menus (data): SOFTWARE, MENUS, REPOS, BROWSERS
-  selfupdate.py             GitHub releases: find, download, verify, unpack, switch, rollback
+  selfupdate.py             GitHub releases: find, download, verify, unpack, hand the run over
   ui/term.py                colours, wordmark banner, status lines, step/ok/info/warn, live line
   ui/checklist.py           the full-screen checklist (raw terminal), menus of the software
   engine/step.py            Change, Step, Block, Ctx
@@ -37,14 +37,15 @@ src/kinobu/
     login_screen.py (kinobu-login-screen)  boot_splash.py (kinobu-boot-splash)
 files/                      static files installed as they are or rendered (@NAME@ marks are
                             allowed in text files only: .desktop, .service, .md, .list...)
-tests/unit/                 unittest + tests/unit/fake.py (FakeSystem); tests/integration/
+tests/run                   every check (testing.md §1)
+tests/unit/                 unittest + fake.py (FakeSystem) + world.py (a simulated Ubuntu)
+tests/desktop/              private GNOME sessions: themes applied, screenshots, Gate's focus
 tests/vm/                   the test VM's helpers (testing.md)
 tools/                      branding generators (unchanged), release.py (builds a release)
-specs/                      designs and decisions; facts.md (verified facts)
+specs/                      designs and decisions; themes.md, facts.md, ideas.md
 ```
-`files/apps/*.py` and the Bash helpers move into `src/kinobu/apps` and `src/kinobu/tools`.
-`lib/`, `kinobu.sh` and `tests/run.sh` (Bash) are removed once the Python version passes the
-same checks (tasks.md).
+0.3.3's `files/apps/*.py` and Bash helpers are now `src/kinobu/apps` and `src/kinobu/tools`;
+`kinobu.sh`, `lib/` and the Bash tests are gone (the dev branch keeps them).
 
 ## 2. Installed layout (computer)
 - `$PREFIX` = `/usr/local` (or `KINOBU_PREFIX`, tests). `SYSTEM_DIR = $PREFIX/share/kinobu`.
@@ -173,14 +174,16 @@ B/← back, Q/Esc quit), alternate screen, restored on any exit. Without a termi
   `files/release-key.asc` exists in the running version, `SHA256SUMS.asc` must verify with
   `gpgv` against it, else stop (E-SIGNATURE). The key file is added by the owner (it holds the
   owner's key UID; never added by an agent).
-- Install: unpack into `versions/X.Y.Z.new` (as root, through `files`), check it contains
-  `src/kinobu/__init__.py` with that version, rename to `versions/X.Y.Z`, switch `current`
-  (new link + rename over), rewrite the wrappers, drop versions other than current and previous.
-  Then `os.execv` the new launcher with `update --continued`.
-- `kinobu rollback`: switch `current` to the previous version and re-run its `update`
-  (**Open**, after the rebuild: listed in tasks.md as optional).
-- A git checkout (`.git` next to `src/`): developer mode, installs itself as
-  `versions/<its version>` (replacing the same version) and goes on.
+- Install (built): download to the run's temp folder with the SHA-256, unpack with tarfile's
+  `data` filter, check the single top folder holds `src/kinobu/__init__.py` with that version,
+  ask sudo, `install_tree` it into `versions/X.Y.Z`, then `os.execv` `sh versions/X.Y.Z/kinobu
+  update --continued`. The new version's own `kinobu` block switches `current`, rewrites the
+  wrappers and prunes old versions, so a run cancelled before that leaves the old one active.
+- Only an installed copy updates itself (`installed_prefix() == paths.prefix`): a git checkout
+  or an unpacked release run by hand is the version the person chose and is applied as it is.
+  `plan` never downloads.
+- `kinobu rollback` (not built, tasks.md): the previous version stays in `versions/`; switching
+  `current` back and running its `update --continued` would be enough.
 
 ## 9. Errors
 `KinobuError(code, message, hint="")`. Codes: E-ROOT, E-SESSION, E-OS, E-ARCH, E-SPACE,

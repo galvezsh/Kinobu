@@ -195,10 +195,12 @@ def use(if_needed: bool) -> int:
 
 
 def remove() -> int:
-    """Back to Ubuntu's login screen."""
+    """Back to Ubuntu's login screen (the start-up check is turned off too; kinobu update turns it on again)."""
     if os.geteuid():
         say("Run it with sudo")
         return 1
+    subprocess.run(["systemctl", "disable", "--now", "kinobu-login-screen.path", "kinobu-login-screen.service"],
+                   capture_output=True, check=False)
     if registered():
         alternatives("--remove", NAME, str(target()))
     shutil.rmtree(target().parent, ignore_errors=True)

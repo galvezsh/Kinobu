@@ -1,4 +1,4 @@
-<!-- Managed by Kinobu: rewritten on every run and --update. Do not edit inside this block: write your own instructions outside it. -->
+<!-- Managed by Kinobu: rewritten on every run and update. Do not edit inside this block: write your own instructions outside it. -->
 ## This computer
 Ubuntu (GNOME on Wayland) set up with @APP_NAME@. Never assume the hardware, versions or
 installed apps: check them live.

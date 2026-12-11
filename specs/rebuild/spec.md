@@ -79,9 +79,14 @@ Running
   `/var/run/reboot-required` after the upgrade) and next steps, as 0.3.3 did.
 Safety
 - AC11: Every download that runs or installs as root or as code is verified: a pinned SHA-256
-  in the code, or a checksum published by the vendor next to the file (GraalVM's `.sha256`,
-  GitHub's asset digest), or the vendor's signed APT repository. APT keys are checked against
-  pinned fingerprints before they are written. A mismatch skips that software with a warning.
+  in the code (GraalVM, the Nerd Font, the look packs, Willow's models), GitHub's asset digest
+  read at install time (Handy: no digest, not installed), or the vendor's signed APT repository.
+  APT keys are checked against pinned fingerprints before they are written. A mismatch skips
+  that software with a warning. Exceptions, accepted by the owner: Google Chrome's and LM
+  Studio's `.deb` files have no published checksum (they change in place); they are installed
+  only when `dpkg-deb` reads the expected package name, and Chrome's then comes from Google's
+  signed repository on later updates. The vendors' installers (Claude Code, Ollama) are run as
+  the user from the vendor's HTTPS site, as the vendors document (Ollama's uses sudo itself).
 - AC12: No secret, e-mail or personal data in requests, logs or the repository.
 - AC13: Kinobu never touches disks, partitions or the boot loader, never adds the user to the
   docker or libvirt groups, and never changes the agents' permission settings (the one exception:
@@ -134,7 +139,8 @@ Quality
   or falls back to Ubuntu's; a path unit rebuilds it when Ubuntu's theme changes while running.
 - D6: Documentation: README.md (people), AGENTS.md (agents: layout, rules, tests; short),
   CONTEXT.md (state; local, git-ignored), specs/ (designs, decisions, facts). CHANGELOG.md,
-  ROADMAP.md, GUIDE.md and docs/ are removed; release notes are written on GitHub at release.
+  ROADMAP.md, GUIDE.md and docs/ are removed (open ideas kept in specs/ideas.md); release
+  notes are written on GitHub at release.
 - D7: Everything else behaves as 0.3.3 did (blocks.md says where it changes). The decisions of
   0.3.3 still hold (AGENTS.md §6 of dev, now in blocks.md "Carried-over decisions").
 - D8: Private data: nothing about the owner's computer or work in the repository; specs are

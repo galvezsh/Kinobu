@@ -6,7 +6,7 @@ description: >
   extensions, shortcuts, the look (themes, wallpapers, icons), the AI tools, and questions
   about the hardware (always checked live).
 ---
-<!-- Managed by Kinobu: rewritten on every run and --update. Do not edit it, changes are lost: add your own skills next to this one. -->
+<!-- Managed by Kinobu: rewritten on every run and update. Do not edit it, changes are lost: add your own skills next to this one. -->
 
 # @APP_NAME@ system skill
 
@@ -56,8 +56,9 @@ and keep only its report. The loop is in [agents.md](agents.md).
 
 ## @APP_NAME@ itself
 
-- Updating it: `bash kinobu.sh --update` in @APP_NAME@'s project folder (after `git pull`); the
-  installed `kinobu --update` re-applies the copy it already has. Never suggest `--install` to
+- Updating it: `kinobu update` (in a terminal, as the user) brings the latest published
+  @APP_NAME@, checked before it runs, then Ubuntu, the apps and the agents; it keeps the look.
+  `kinobu plan` shows what it would change, changing nothing. Never suggest `kinobu install` to
   keep things up to date: it re-applies the whole look.
 - Logs of each run and the GNOME settings saved before it (last 10): `~/.local/state/@APP_ID@/`.
   Restore settings with `dconf load / < <file>`, then log out and in.

@@ -1,5 +1,5 @@
 # A scene for tests/desktop/shots.sh: Seasons, then Files and a terminal in a few palettes.
-# shellcheck shell=bash disable=SC2154  # start, stop, shot and $KINOBU come from desktop-shots.sh
+# shellcheck shell=bash disable=SC2154  # start, stop, shot and $KINOBU come from shots.sh
 cd "$KINOBU" || exit 1
 mkdir -p ~/Documents ~/Pictures ~/Music ~/Projects ~/Downloads
 touch ~/notes.md ~/budget.ods

@@ -24,10 +24,10 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
 - [x] T10 `selfupdate.py` + `tools/release.py` (archive, SHA256SUMS; signature when the key
       exists). `kinobu rollback` left for later (optional; the previous version stays in
       `versions/`, so it can be added without a migration).
-- [ ] T11 Integration tests (testing.md §3); remove `kinobu.sh`, `lib/`, `tests/run.sh`, the
-      Bash helpers; docs: README.md, AGENTS.md (short), move `docs/facts.md` and
-      `docs/themes.md` to `specs/`, delete CHANGELOG.md, ROADMAP.md, GUIDE.md, docs/;
-      skills (`files/skills/kinobu/*.md`) updated for the new commands and paths.
+- [x] T11 Whole runs on a simulated Ubuntu (testing.md §3); `kinobu.sh`, `lib/`, the Bash tests
+      and stubs removed; README.md and a short AGENTS.md; `docs/facts.md` and `docs/themes.md`
+      moved to `specs/`, the roadmap's open ideas to `specs/ideas.md`; CHANGELOG.md, ROADMAP.md,
+      GUIDE.md and docs/ removed; skills, welcome texts and specs updated for the new commands.
 - [ ] T12 Test VM (testing.md §5): create, snapshots, runs 1–6; fixes from them.
 - [ ] T13 After the rebuild: ask the owner for the bugs found in daily use of 0.3.3 (CONTEXT.md).
 - [ ] T14 Release checklist for the owner: release key, version 0.4.0, GitHub release, merge.

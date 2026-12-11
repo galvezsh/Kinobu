@@ -1,14 +1,14 @@
 # Themes — design
 
-Status: **in progress**. Agreed with the author on 2026-11-17. Built in the repository: the engine (`files/apps/kinobu_theme.py`), the eight factory themes (`files/themes/`), the CSS templates and Seasons with its gallery (`files/apps/seasons.py`). Installed by the setup (`lib/look.sh`) with their icon, cursor and font packs. Not yet: wallpapers, the editor, and Fluent, WhiteSur, Tela and Colloid (they wait for `kinobu-assets`, see the roadmap). The open decisions are at the end.
+Status: **built** (agreed with the author on 2026-11-17). The engine (`src/kinobu/apps/theme.py`, the `kinobu-theme` command), the eight factory themes (`files/themes/`), the CSS templates, Seasons (`src/kinobu/apps/seasons.py`) and Wallhaven (`src/kinobu/apps/wallhaven.py`); installed by the `look` block with its icon, cursor and font packs. Not yet: Fluent, WhiteSur, Tela and Colloid (packs that only ship sources, see `ideas.md`). Where this text names 0.3.3's files (`files/apps/…`, `lib/…sh`), the Python modules above took their place.
 
 A theme changes the whole look of the computer in one step: light or dark mode, the accent colour, the colours of the apps, the icons, the wallpapers and the terminal. Switching from Tokyo Night to Everforest should feel like a different computer, not a different accent.
 
 ## 1. Principles
 
 - **A theme is data, not code.** A folder with a `theme.toml` (colours and choices) and its wallpapers. Nobody writes CSS to make a theme.
-- **One engine, several faces.** `kinobu-theme` is the only thing that applies a theme. The app, `kinobu --install`/`--update`, `kinobu --user` and the agents (through the skill) all call it.
-- **Templates belong to Kinobu.** The engine fills templates with the theme's colours. When a template improves, every theme improves on the next `--update`.
+- **One engine, several faces.** `kinobu-theme` is the only thing that applies a theme. The app, `kinobu install`/`update`, `kinobu user` and the agents (through the skill) all call it.
+- **Templates belong to Kinobu.** The engine fills templates with the theme's colours. When a template improves, every theme improves on the next `kinobu update`.
 - **Only what GNOME supports.** Settings GNOME already has (mode, accent, icons, cursor, wallpapers), our own GTK CSS and the terminal. **No GNOME Shell theme**: the panel, menus and notifications keep Yaru and only follow the accent. GNOME 50 stays for the whole life of Ubuntu 26.04, but a broken Shell is the worst failure for someone new to Linux and the gain is small.
 - **Two layers.** Factory themes in the system, the user's own in their home folder, as the rest of Kinobu.
 - **Safe to switch.** Everything is generated first and swapped in at once; if a step fails, the previous theme stays.
@@ -132,7 +132,7 @@ kinobu-theme current
 kinobu-theme set <id> [--palette P | --mode dark|light]   (--variant is an old name of --mode)
 kinobu-theme new <id> --from <id>      copies a theme into ~/.config/kinobu/themes to edit it
 kinobu-theme validate [--strict] [<id>…]
-kinobu-theme refresh                   re-generates the active theme (used by --update)
+kinobu-theme refresh                   re-generates the active theme (used by kinobu update)
 ```
 
 `set` does this: validate → generate the CSS and the Ptyxis palette in memory → write `kinobu.css` for GTK 4 and GTK 3 and the import block of each `gtk.css` → apply the gsettings (mode, accent, Yaru, icons, cursor, window buttons, wallpapers) → set the palette of every Ptyxis profile (making the first one if Ptyxis has none) → save the user's look in `~/.config/kinobu/look.toml` → list what was kept and why (a pack that is not installed, no wallpapers).
@@ -140,8 +140,8 @@ kinobu-theme refresh                   re-generates the active theme (used by --
 ### In the setup (done)
 
 - The `desktop` block installs the factory themes and the icon packs they use (system layer). It runs `kinobu-theme set kinobu` only when the user has no theme yet: re-running the setup never changes a chosen theme.
-- `--update` runs `kinobu-theme refresh`: template fixes reach every user, their theme is kept.
-- `kinobu --user` gives other users the default theme.
+- `kinobu update` runs `kinobu-theme refresh`: template fixes reach every user, their theme is kept.
+- `kinobu user` gives other users the default theme.
 - `ACCENT`, `COLOR_SCHEME`, `TERMINAL_PALETTE` and `WALLPAPER_DIR` leave `lib/desktop.sh` and `lib/user.sh`: the theme is the only source.
 - The skill (`files/skills/kinobu/look.md`) tells agents to use `kinobu-theme` and never to edit the generated files.
 
@@ -226,7 +226,7 @@ Verified on 2026-11-17 (GTK 4.22.4, libadwaita 1.9.1 of Ubuntu, a probe app with
 - **Open apps do not reload it**, neither when the file changes nor when `gtk-theme-name` changes: an app gets the new colours when it opens.
 - Ptyxis 50.1 ships the palettes of every factory theme; some hold both modes (Everforest, dracula, nord, Gruvbox, campbell), others one each (the five Tokyo Night, the four Catppuccin and the three Rosé Pine). The engine always writes its own `kinobu-<theme>` palette with the chosen palette and its pair.
 
-Found while building it (2026-11-17, in an isolated GNOME Shell, see `tests/desktop-shots.sh`):
+Found while building it (2026-11-17, in an isolated GNOME Shell, see `tests/desktop/shots.sh`):
 
 - **Ptyxis is always dark by default** (`interface-style` is `'dark'`): the engine sets it to `'system'` so the terminal follows the palette's mode and the dark-style switch.
 - Ptyxis reads the user's own palettes from `~/.local/share/org.gnome.Ptyxis/palettes/`; the palette setting holds the file's name without `.palette` (`Everforest`, `dracula`, `kinobu-tokyo-night`).

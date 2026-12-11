@@ -1,4 +1,4 @@
-<!-- Managed by Kinobu: rewritten on every run and --update. Do not edit it, changes are lost: add your own skills next to this one. -->
+<!-- Managed by Kinobu: rewritten on every run and update. Do not edit it, changes are lost: add your own skills next to this one. -->
 # The look: themes, wallpapers, login and boot screens
 
 ## Themes (Seasons)
@@ -27,7 +27,7 @@ kinobu-theme delete my-nord                  # to the Trash (not the theme in us
 
 - The user's picks live in `~/.config/kinobu/look.toml`: updates never change it, and picks stay
   when the theme changes (Seasons' "Follow the theme" switches).
-- Factory themes: `@SYSTEM_DIR@/themes/`. The user's own: `~/.config/kinobu/themes/<id>/theme.toml`.
+- Factory themes: `@SYSTEM_DIR@/current/files/themes/` (read-only). The user's own: `~/.config/kinobu/themes/<id>/theme.toml`.
 - Icon and cursor packs: the system's in `/usr/share/icons` and `/usr/local/share/icons`; a user
   adds their own by unpacking them into `~/.local/share/icons`.
 - With Papirus icons the folders take the theme's colour: a hidden icon theme of links,
@@ -51,8 +51,10 @@ own output take the theme's accent from `~/.local/state/kinobu/terminal-dark` or
 ## Login and boot screens
 
 - Login screen (GDM): @APP_NAME@'s background, built by `@BIN_DIR@/kinobu-login-screen`, without
-  Ubuntu's logo and in GNOME's green accent (`/usr/share/gdm/dconf/95-kinobu-login`). `sudo kinobu-login-screen --remove`
-  brings Ubuntu's back.
+  Ubuntu's logo and in GNOME's green accent (`/usr/share/gdm/dconf/95-kinobu-login`). Checked at
+  every start and after Ubuntu updates its theme (`kinobu-login-screen.service` and `.path`): if
+  it cannot be built, Ubuntu's comes back by itself. `sudo kinobu-login-screen --remove` brings
+  Ubuntu's back (until the next `kinobu update`).
 - Boot screen (Plymouth): the maker's logo with @APP_NAME@'s rings turning under it, installed by
   `@BIN_DIR@/kinobu-boot-splash` in `/usr/share/plymouth/themes/kinobu`.
   `sudo kinobu-boot-splash --remove` brings Ubuntu's back.
