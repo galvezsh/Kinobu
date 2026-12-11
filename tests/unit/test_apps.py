@@ -127,6 +127,179 @@ class TestWillow(unittest.TestCase):
         self.assertEqual(set(willow.ENGINES), {"kokoro", "piper"})
 
 
+class FakeSpeaker:
+    """Willow's voice without sound: what it was asked to say, until the test ends it."""
+
+    def __init__(self):
+        """Silent."""
+        self.said, self.pending, self.failed = [], 0, False
+
+    def say(self, text, _engine, _voice):
+        """One more sentence being spoken."""
+        self.said.append(text)
+        self.pending += 1
+
+    def busy(self):
+        """True while something is left to say."""
+        return self.pending > 0
+
+    def stop(self):
+        """Everything dropped."""
+        self.pending = 0
+
+
+def talk(**state):
+    """Willow's turn handling without a window, the microphone or an agent. `open_mic` records
+    whether the microphone was on in each state."""
+    from kinobu.apps import willow
+
+    class Talk:
+        """The methods under test, from the real window."""
+        for name in ("after_answer", "on_background", "read_background", "queue_sentence", "on_spoken", "finish_turn",
+                     "on_utterance", "on_heard", "ask", "visible", "speaking", "interrupt", "try_voice", "on_done",
+                     "speak_ready", "stop_audio"):
+            locals()[name] = getattr(willow.VoiceWindow, name)
+
+        def __init__(self):
+            """A window that listens."""
+            self.real, self.busy, self.mic_muted, self.sound_muted, self.hushed = True, False, False, False, False
+            self.continuous, self.turn_done, self.answer, self.spoken, self.answer_label = True, True, "", 0, None
+            self.to_read, self.env, self.player, self.closed, self.shown, self.states = [], [], None, False, [], []
+            self.config = {"engine": "kokoro", "voice": "ef_dora"}
+            self.agent_voice = "ef_dora"
+            self.speaker, self.listener = FakeSpeaker(), mock.Mock(talking=False, enabled=True)
+            self.mic, self.hush, self.hint, self.agent = mock.Mock(), mock.Mock(), mock.Mock(), mock.Mock()
+            self.sphere = mock.Mock(state="listening")
+            self.__dict__.update(state)
+
+        def set_state(self, name):
+            """As the window does: the microphone is on only while it listens."""
+            self.sphere.state = name
+            self.states.append(name)
+            self.listener.enabled = name == "listening" and not self.mic_muted
+
+        def bubble(self, _who, text, _mine):
+            """What the talk shows."""
+            self.shown.append(text)
+            return mock.Mock()
+
+        def get_visible(self):
+            """False once closed."""
+            return not self.closed
+
+        def end_speech(self):
+            """The voice said everything."""
+            self.speaker.pending = 0
+            self.on_spoken()
+
+    with_notice = mock.patch.object(willow.subprocess, "Popen")
+    with_notice.start()
+    return Talk(), with_notice.stop
+
+
+class TestWillowTurns(unittest.TestCase):
+    """A background answer never overlaps the microphone, the person or another answer."""
+
+    def talk(self, **state):
+        """A talk, its notices patched away."""
+        window, stop = talk(**state)
+        self.addCleanup(stop)
+        return window
+
+    def test_while_listening(self):
+        """Listening: read at once with the microphone off, then Willow listens again."""
+        w = self.talk()
+        w.on_background("Uno. Dos.")
+        self.assertEqual(w.speaker.said, ["Uno.", "Dos."])
+        self.assertEqual((w.sphere.state, w.listener.enabled, w.busy), ("speaking", False, True))
+        w.end_speech()
+        self.assertEqual((w.sphere.state, w.listener.enabled, w.busy), ("listening", True, False))
+
+    def test_while_the_person_talks(self):
+        """Talking: it waits; the question is answered first, then the background answer is read."""
+        w = self.talk()
+        w.listener.talking = True
+        w.on_background("Listo.")
+        self.assertFalse(w.read_background())
+        self.assertEqual((w.speaker.said, w.listener.enabled), ([], True))
+        with mock.patch("kinobu.apps.willow.threading"):
+            w.on_utterance("/nonexistent.wav")
+        w.read_background()
+        self.assertEqual(w.speaker.said, [])
+        w.on_heard("¿Qué hora es?")
+        w.answer = "Las dos."
+        w.on_done(False)
+        self.assertEqual(w.speaker.said, ["Las dos."])
+        w.end_speech()
+        self.assertEqual(w.speaker.said, ["Las dos.", "Listo."])
+        self.assertFalse(w.listener.enabled)
+        w.end_speech()
+        self.assertEqual(w.sphere.state, "listening")
+
+    def test_noise_that_was_nothing(self):
+        """What was heard had no words: the waiting answer is read next."""
+        w = self.talk(busy=True, to_read=["Listo."])
+        w.on_heard("")
+        self.assertEqual((w.speaker.said, w.sphere.state), (["Listo."], "speaking"))
+
+    def test_while_speaking_or_thinking(self):
+        """Busy: nothing is cut, and several answers are read one by one."""
+        w = self.talk(busy=True)
+        w.speaker.say("Hola.", "", "")
+        w.on_background("Uno.")
+        w.on_background("Dos.")
+        self.assertEqual(w.speaker.said, ["Hola."])
+        for said in (["Hola.", "Uno."], ["Hola.", "Uno.", "Dos."]):
+            w.end_speech()
+            self.assertEqual((w.speaker.said, w.listener.enabled), (said, False))
+        w.end_speech()
+        self.assertTrue(w.listener.enabled)
+
+    def test_cut_by_the_person(self):
+        """Stop while it reads: silence, and it listens."""
+        w = self.talk()
+        w.on_background("Uno. Dos.")
+        self.assertTrue(w.interrupt())
+        self.assertEqual((w.speaker.busy(), w.sphere.state, w.hushed), (False, "listening", False))
+
+    def test_no_sound_or_closed(self):
+        """Sound off: only shown. Window closed: only the notice."""
+        w = self.talk(sound_muted=True)
+        w.on_background("Listo.")
+        self.assertEqual((w.shown, w.speaker.said, w.sphere.state), (["Listo."], [], "listening"))
+        w = self.talk(closed=True)
+        w.on_background("Listo.")
+        self.assertEqual((w.shown, w.to_read), ([], []))
+
+    def test_late_end_of_speech(self):
+        """The end of a sentence noticed late does not open the microphone over the next one."""
+        w = self.talk(busy=True)
+        w.speaker.say("Final.", "", "")
+        w.on_spoken()
+        self.assertEqual((w.busy, w.states), (True, []))
+
+    def test_voice_sample(self):
+        """The settings' sample of a voice is not heard by the microphone either."""
+        w = self.talk()
+        w.try_voice()
+        self.assertFalse(w.listener.enabled)
+        w.end_speech()
+        self.assertTrue(w.listener.enabled)
+
+    def test_listener_knows_who_talks(self):
+        """The real listener: True from the first words until the window has them; False after a noise."""
+        from kinobu.apps import willow
+        voice, silence = b"\x00\x20" * 480, b"\x00\x00" * 480
+        for frames, expected, saved in (([voice] * 20 + [silence] * 40, True, 1), ([voice] * 3 + [silence] * 40, False, 0)):
+            with tempfile.TemporaryDirectory() as folder, mock.patch.object(willow.subprocess, "Popen") as popen, \
+                    mock.patch.object(willow.GLib, "idle_add") as idle:
+                popen.return_value.stdout = io.BytesIO(silence * 10 + b"".join(frames))
+                ear = willow.Listener(None, folder)
+                ear.enabled = True
+                ear.run()
+                self.assertEqual((ear.talking, idle.call_count), (expected, saved))
+
+
 class TestDo(unittest.TestCase):
     """kinobu-do refuses what it should, before running anything."""
 

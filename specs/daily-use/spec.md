@@ -6,7 +6,7 @@ as the rebuild ends). One signed commit per item, so each can be undone alone. N
 the author's computer: what needs a real touchpad or charger is marked **by hand**.
 
 ## Fixes
-- [ ] **F1 Willow talks while it listens.** When a background answer arrives (a web search handed to a
+- [x] **F1 Willow talks while it listens.** When a background answer arrives (a web search handed to a
       subagent) with the window listening, Willow reads it aloud with the microphone open, hears itself,
       sends its own voice as a question and the talk breaks. Cause (read in the code):
       `VoiceWindow.on_background` queues the sentences without marking the window busy, so the
@@ -15,6 +15,10 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
       - A background answer that arrives while the person is talking or Willow is thinking waits for
         its turn; nothing is lost or cut. After it is read, Willow listens again.
       - Tests for each order of events (listening, talking, transcribing, thinking, speaking, closed).
+      - Done: everything Willow says is a turn (`read_background`, `try_voice`), so the microphone is off;
+        background answers wait in `to_read`; `Listener.talking` says when a person is speaking. Two
+        more ways to the same fault found and fixed: the voice sample in the settings, and the end of a
+        sentence noticed after the next one was queued. Tests: `TestWillowTurns`.
 - [ ] **F2 A tiny mouse cursor in some apps.** With Catppuccin Mocha Dark the cursor is several times
       smaller in Spotify and VLC, and right in Files or Disks. The pack has sizes 12 to 72, so it is
       probably not the pack. To check, not proven: both run through XWayland and

@@ -506,6 +506,7 @@ class Listener(threading.Thread):
         super().__init__(daemon=True)
         self.on_utterance, self.folder = on_utterance, folder
         self.enabled, self.running, self.proc, self.level = False, True, None, 0.0
+        self.talking = False        # somebody is speaking, or what they said is on its way to the window
 
     def run(self):
         try:
@@ -523,6 +524,8 @@ class Listener(threading.Thread):
             rms = math.sqrt(sum(x * x for x in frame) / max(len(frame), 1))
             self.level = min(rms / 3000, 1.0) if self.enabled else 0.0
             if not self.enabled:
+                if speech is not None:
+                    self.talking = False                      # cut halfway: it goes nowhere
                 speech, voiced, quiet, before = None, 0, 0, []
                 continue
             start = max(floor * 3.0, 350)
@@ -532,13 +535,15 @@ class Listener(threading.Thread):
                 before = (before + [chunk])[-10:]               # keep 0.3 s before the voice
                 voiced = voiced + 1 if rms > start else 0
                 if voiced >= 3:
-                    speech, quiet = list(before), 0
+                    speech, quiet, self.talking = list(before), 0, True
             else:
                 speech.append(chunk)
                 quiet = quiet + 1 if rms < start * 0.7 else 0
                 if quiet >= 30 or len(speech) >= 1000:        # 0.9 s of silence, or 30 s
                     if len(speech) - quiet >= 12:             # at least ~0.35 s of voice
                         self.save(b"".join(speech))
+                    else:
+                        self.talking = False
                     speech, voiced, quiet, before = None, 0, 0, []
 
     def save(self, pcm):
@@ -826,6 +831,8 @@ class VoiceWindow(Adw.ApplicationWindow):
             self.listener.enabled = state == "listening" and not self.mic_muted
 
     def after_answer(self):
+        if self.real and self.read_background():
+            return
         if self.real and self.mic_muted:
             self.set_state("muted")
         else:
@@ -936,6 +943,7 @@ class VoiceWindow(Adw.ApplicationWindow):
         self.real, self.tmp = True, tempfile.mkdtemp(prefix="kinobu-voice-")
         self.env, self.env_start, self.answer, self.spoken = [], 0.0, "", 0
         self.answer_label, self.turn_done, self.last_activity = None, True, time.monotonic()
+        self.to_read = []                       # background answers waiting for their turn to be read
         self.listener = Listener(self.on_utterance, self.tmp)
         self.agent = Agent(self.config, self.on_delta, self.on_done, self.on_tool)
         self.agent_voice = self.config["voice"]
@@ -965,6 +973,7 @@ class VoiceWindow(Adw.ApplicationWindow):
             self.syncing = False
             if not self.busy:
                 self.after_answer()
+        self.read_background()
         idle = time.monotonic() - self.last_activity
         if self.sphere.state == "listening" and idle > float(self.config["idle_close"]):
             self.close()
@@ -977,6 +986,7 @@ class VoiceWindow(Adw.ApplicationWindow):
             self.last_activity = time.monotonic()
 
     def on_utterance(self, path):
+        self.listener.talking = False
         if self.busy:
             return
         self.busy, self.last_activity = True, time.monotonic()
@@ -1083,7 +1093,7 @@ class VoiceWindow(Adw.ApplicationWindow):
 
     def on_background(self, answer):
         """A background check finished: a notice (the window may be closed by now), and if the
-        window is still open, the answer in the talk, spoken."""
+        window is still open, the answer in the talk, read aloud when its turn comes."""
         self.background_busy = False
         title = t("background_done") if answer else t("background_failed")
         try:
@@ -1091,16 +1101,40 @@ class VoiceWindow(Adw.ApplicationWindow):
         except OSError:
             pass
         if answer and self.get_visible():
-            self.bubble(t("app"), answer, False).set_markup(linked(answer))
-            if not self.sound_muted:
-                for sentence in re.split(r"(?<=[.!?])\s+", answer):
-                    self.queue_sentence(sentence)
+            self.to_read.append(answer)
+            self.read_background()
+
+    def read_background(self):
+        """Read the next background answer as a turn of its own, with the microphone off. It waits
+        while the person speaks or another turn goes on (poll_system and after_answer ask again).
+        True when a turn was started."""
+        if not self.to_read or self.busy or self.listener.talking or self.speaker.busy():
+            return False
+        answer = self.to_read.pop(0)
+        self.busy, self.turn_done, self.hushed = True, True, False
+        self.answer_label, self.answer = None, ""
+        self.set_state("speaking")
+        self.bubble(t("app"), answer, False).set_markup(linked(answer))
+        for sentence in re.split(r"(?<=[.!?])\s+", answer):
+            self.queue_sentence(sentence)
+        if not self.speaker.busy():                         # no sound: it is only shown
+            self.finish_turn()
+        return True
+
+    def try_voice(self):
+        """The settings' sample of the chosen voice: a turn too, so the microphone does not hear it."""
+        if self.busy and not self.turn_done:                # an answer is being written: not now
+            return
+        self.speaker.stop()
+        self.busy, self.turn_done, self.answer_label, self.answer = True, True, None, ""
+        self.set_state("speaking")
+        self.speaker.say(t("sample"), self.config["engine"], self.config["voice"])
 
     def on_play(self, env):
         self.env, self.env_start = env, time.monotonic()
 
     def on_spoken(self):
-        if self.busy and self.turn_done:
+        if self.busy and self.turn_done and not self.speaker.busy():   # more may have been queued since
             self.finish_turn()
 
     def finish_turn(self):
@@ -1287,8 +1321,7 @@ class VoiceWindow(Adw.ApplicationWindow):
 
         def play(*_):
             if self.real:                    # said live, in the desktop language, with this voice
-                self.speaker.stop()
-                self.speaker.say(t("sample"), self.config["engine"], self.config["voice"])
+                self.try_voice()
                 return
             path = sample(self.config["engine"], self.config["voice"])
             if path:
