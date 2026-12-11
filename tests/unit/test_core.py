@@ -165,6 +165,11 @@ class TestFiles(unittest.TestCase):
         self.assertTrue(self.f.block(path, "# >>>", "# <<<", "two"))
         self.assertEqual(self.m.real(path).read_text(), "mine\n# >>>\ntwo\n# <<<\n")
         self.assertTrue(self.m.real(path + ".kinobu.bak").exists())
+        # Lines the user wrote after the block stay after it (0.3.3 moved the block to the end)
+        self.m.write(path, "mine\n# >>>\nold\n# <<<\n\nexport LATER=1\n")
+        self.assertFalse(self.f.block(path, "# >>>", "# <<<", "old"))
+        self.assertTrue(self.f.block(path, "# >>>", "# <<<", "new"))
+        self.assertEqual(self.m.real(path).read_text(), "mine\n# >>>\nnew\n# <<<\n\nexport LATER=1\n")
 
     def test_edit_json(self):
         """JSON edits write on change only; a file with comments is left alone."""

@@ -263,20 +263,24 @@ class Files:
         return self.put_user(path, text)
 
     def with_block(self, path: str | Path, begin: str, end: str, content: str) -> str:
-        """The text a user file would have with the marked block (nothing is written)."""
+        """The text a user file would have with the marked block (nothing is written): replaced where it
+        is, so lines the user added after it stay after it; added at the end when it is not there."""
         old = self.read_text(path)
-        kept, skip = [], False
+        block = [begin, *content.split("\n"), end]
+        kept, skip, placed = [], False, False
         for line in old.splitlines():
             if line == begin:
                 skip = True
+                if not placed:
+                    kept += block
+                    placed = True
             if not skip:
                 kept.append(line)
             if line == end:
                 skip = False
-        text = "\n".join(kept)
-        if text and not text.endswith("\n"):
-            text += "\n"
-        return text + f"{begin}\n{content}\n{end}\n"
+        if not placed:
+            kept += block
+        return "\n".join(kept) + "\n"
 
     def edit_json(self, path: str | Path, change: Callable[[dict], dict]) -> bool | None:
         """Apply change() to a user JSON file (created when missing); a backup is kept on change.
