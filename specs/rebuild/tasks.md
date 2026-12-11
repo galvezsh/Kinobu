@@ -29,6 +29,13 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
       moved to `specs/`, the roadmap's open ideas to `specs/ideas.md`; CHANGELOG.md, ROADMAP.md,
       GUIDE.md and docs/ removed; skills, welcome texts and specs updated for the new commands.
 - [ ] T12 Test VM (testing.md §5): create, snapshots, runs 1–6; fixes from them.
+      - [x] VM created unattended, snapshots `clean` and `installed`.
+      - [x] Run 1: install, restart, `kinobu plan` (it now tells the every-run steps apart).
+      - [ ] Run 2: 0.3.3 → `kinobu update`.
+      - [ ] Run 3: a second user.
+      - [ ] Run 4: desktop in English.
+      - [ ] Run 5: a cut download, a killed run.
+      - [x] Run 6: the login screen's fail-safe.
 - [ ] T13 After the rebuild: ask the owner for the bugs found in daily use of 0.3.3 (CONTEXT.md).
 - [ ] T14 Release checklist for the owner (the agent prepares, the owner does each step):
       1. The release key (optional, recommended): a signing-only GPG key for releases; its

@@ -93,6 +93,15 @@ class TestEngine(unittest.TestCase):
         self.assertEqual(runner.planned, 1)
         self.assertIn("+ set x", self.m.sys.output())
 
+    def test_plan_tells_every_run_steps_apart(self):
+        """A step that runs every time is a note in plan, not a change (an up-to-date computer plans 0)."""
+        self.m.ctx.plan = True
+        runner = Runner(self.m.ctx, [block_of(Step("u", "Updated", lambda c: Change("Ubuntu is up to date"),
+                                                   lambda c: None, always=True))])
+        runner.run()
+        self.assertEqual(runner.planned, 0)
+        self.assertIn("On every run: Ubuntu is up to date", self.m.sys.output())
+
     def test_verify(self):
         """A change that does not hold is E-VERIFY (a warning for an optional step)."""
         broken = self.step(apply=lambda ctx: None)

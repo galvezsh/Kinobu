@@ -67,7 +67,8 @@ wait_ssh() {
 overlay() {
     # A new run.qcow2 on top of $1.qcow2
     rm -f "$DIR/run.qcow2"
-    qemu-img create -q -f qcow2 -b "$DIR/$1.qcow2" -F qcow2 "$DIR/run.qcow2"
+    # -u: the base is libvirt's (root's) and cannot be opened here; its format and size are known
+    qemu-img create -q -f qcow2 -u -b "$DIR/$1.qcow2" -F qcow2 "$DIR/run.qcow2" 60G
 }
 
 remote() {
@@ -84,6 +85,8 @@ create() {
     [[ -f $ISO ]] || die "no image at $ISO"
     (cd "$DIR" && grep " \*$(basename "$ISO")\$" SHA256SUMS | sha256sum -c --quiet -) || die "the image does not match SHA256SUMS"
     credentials
+    # Files a VM used belong to libvirt until removed: make them anew
+    rm -f "$DIR/seed.iso" "$DIR/vmlinuz" "$DIR/initrd" "$DIR/run.qcow2"
     seed=$(mktemp -d)
     python3 -I - "$HERE/user-data.yaml" "$seed/user-data" "$locale" "$keyboard" "$KINOBU_VM_USER" \
         "$(openssl passwd -6 "$KINOBU_VM_PASSWORD")" "$(cat "$DIR/id_ed25519.pub")" <<'EOF'
@@ -99,13 +102,18 @@ EOF
     xorriso -as mkisofs -quiet -o "$DIR/seed.iso" -V CIDATA -J -r "$seed/user-data" "$seed/meta-data"
     rm -rf "$seed"
     rm -f "$DIR/run.qcow2"
-    virt-install --connect qemu:///system --name "$NAME" --osinfo detect=on,require=off \
+    # The image's own kernel, started directly so it gets "autoinstall" (install phase only);
+    # the discs on SATA: the live system's start-up finds no medium on IDE
+    xorriso -osirrox on -indev "$ISO" -extract /casper/vmlinuz "$DIR/vmlinuz" -extract /casper/initrd "$DIR/initrd" \
+        >/dev/null 2>&1
+    chmod 644 "$DIR/vmlinuz" "$DIR/initrd"
+    virt-install --connect qemu:///system --name "$NAME" --osinfo ubuntu24.04 --machine q35 \
         --memory 8192 --vcpus 4 --cpu host-passthrough \
         --boot uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=no \
         --disk "path=$DIR/run.qcow2,size=60,format=qcow2,bus=virtio" \
-        --disk "path=$DIR/seed.iso,device=cdrom" \
-        --location "$ISO,kernel=casper/vmlinuz,initrd=casper/initrd" \
-        --extra-args "autoinstall ds=nocloud quiet splash ---" \
+        --disk "path=$ISO,device=cdrom,bus=sata,readonly=on" \
+        --disk "path=$DIR/seed.iso,device=cdrom,bus=sata,readonly=on" \
+        --install "kernel=$DIR/vmlinuz,initrd=$DIR/initrd,kernel_args=autoinstall ds=nocloud --- quiet splash,kernel_args_overwrite=yes" \
         --network network=default,model=virtio --graphics spice --video virtio \
         --noautoconsole --noreboot
     echo "Installing (about 15-30 minutes)..."

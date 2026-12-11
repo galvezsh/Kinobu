@@ -99,8 +99,11 @@ class Runner:
                 ui.ok(step.title)
                 return
             if ctx.plan:
-                ui.plan(change.text)
-                self.planned += 1
+                if step.always:                       # runs every time, whatever the computer's state
+                    ui.info(f"On every run: {change.text}")
+                else:
+                    ui.plan(change.text)
+                    self.planned += 1
                 return
             ui.log(f"  … {change.text}")
             step.apply(ctx)
