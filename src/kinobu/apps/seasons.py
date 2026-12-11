@@ -1355,6 +1355,11 @@ class Window(Adw.ApplicationWindow):
         self.state = self.read_state(first=True)
         themes_widget, themes_page = page_box(t("intro"))
         self.theme_grid, self.user_grid = flow(), flow()
+        self.panels = Adw.SwitchRow(title=t("panels"), subtitle=t("panels_desc"))
+        self.panels.connect("notify::active", self.on_panels)
+        panels = Adw.PreferencesGroup()
+        panels.add(self.panels)
+        themes_page.append(panels)
         self.user_hint = section(t("section_user"), t("user_themes_hint"))
         for part in (section(t("section_system")), self.theme_grid, self.user_hint, self.user_grid):
             themes_page.append(part)
@@ -1449,10 +1454,18 @@ class Window(Adw.ApplicationWindow):
         if not busy:
             first = self.state.get("first", False)
             self.state = self.read_state(first=first)
+        self.panels.set_active(self.state["look"]["panels"] != "off")
+        self.panels.set_sensitive(not busy and bool(self.state["theme"]))
         for card in self.theme_cards:
             card.refresh(self.state, busy)
         for page in self.pages:
             page.refresh(self.state, busy)
+
+    def on_panels(self, row, _pspec):
+        """The theme's colours in GNOME's own panels, or GNOME's grey."""
+        on = row.get_active()
+        if on != (self.state["look"]["panels"] != "off"):
+            self.run(lambda: engine.pick(panels="" if on else "off"), t("panels_on" if on else "panels_off"))
 
     def run(self, work, message, waiting=None, done=None):
         """Runs an engine call away from the window, then shows the result. While it works the

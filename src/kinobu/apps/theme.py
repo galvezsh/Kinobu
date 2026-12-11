@@ -36,6 +36,7 @@ SYSTEM_THEMES = os.path.join(FILES, "themes")
 TEMPLATES = os.path.join(FILES, "themes", "templates")
 DETAILS = {4: os.path.join(FILES, "desktop", "gtk4.css"), 3: os.path.join(FILES, "desktop", "gtk3.css")}
 LOOK_FILE = os.path.join(CONFIG, "kinobu", "look.toml")
+SHELL_CSS = os.path.join(DATA, "kinobu", "shell-{mode}.css")   # read by Kinobu's GNOME extension
 KINOBU_SOUNDS = os.path.join(FILES, "branding", "sounds")
 # Four wallpapers, one per workspace; more workspaces repeat them in order (the extension's list is
 # filled to EXTENSION_SLOTS, so new or dynamic workspaces always have one). Themes' wallpapers from
@@ -360,6 +361,38 @@ def gtk4_css(theme, pid):
 def gtk3_css(theme, pid):
     palette = fill(read(os.path.join(TEMPLATES, "gtk3-palette.css")), colours_for(theme, pid))
     return palette + "\n" + read(DETAILS[3])
+
+
+def shell_css(theme, pid, mode):
+    """GNOME's panels in the colours of a palette, over GNOME's style for a mode ("" when its style
+    sheet is not one shellcss knows)."""
+    from kinobu.apps import shellcss
+    colours = colours_for(theme, pid)
+    css = shellcss.recolour(shellcss.installed(mode == "dark"), colours)
+    if not css:
+        return ""
+    r, g, b = (round(v * 255) for v in rgb(colours["background"]))
+    colours["panel"] = f"rgba({r}, {g}, {b}, 0.78)"
+    colours["accent_text"] = readable(colours["accent"], colours["background"], colours["foreground"])
+    r, g, b = (round(v * 255) for v in rgb(colours["accent"]))
+    colours["accent_soft"] = f"rgba({r}, {g}, {b}, 0.35)"
+    name = f"{theme.get('name', theme['id'])} {palette_name(theme, pid)}"
+    return (f"/* Written by Kinobu from the theme '{name}': rewritten whenever a theme is applied. */\n"
+            f"{css}\n{fill(read(os.path.join(TEMPLATES, 'shell-details.css')), colours)}")
+
+
+def write_shell_css(theme, pid, wanted):
+    """One file per mode (the palette and its pair, as in GTK), or none when the user turned it off.
+    The extension follows the files, so an open session changes at once."""
+    pair = pair_of(theme, pid)
+    for mode in MODES:
+        path = SHELL_CSS.format(mode=mode)
+        one = pair if pair and mode_of(theme, pair) == mode else pid
+        css = shell_css(theme, one, mode) if wanted else ""
+        if css:
+            write_if_changed(path, css)
+        elif os.path.exists(path):
+            os.unlink(path)
 
 
 # --- Applying ---------------------------------------------------------------------------------
@@ -1093,7 +1126,7 @@ LOOK_HEADER = """# Your look: written by Seasons and kinobu-theme, read on every
 
 def read_look():
     look = {key: "" for key in LOOK_KEYS}
-    look["wallpapers"], look["mode"] = [], ""
+    look["wallpapers"], look["mode"], look["panels"] = [], "", ""
     look.update({key: "" for key in SOUND_KEYS.values()})
     try:
         with open(LOOK_FILE, "rb") as f:
@@ -1107,7 +1140,7 @@ def read_look():
     look["mode"] = data["variant"] if data.get("variant") in MODES and not look["palette"] else ""
     if isinstance(data.get("wallpapers"), list):
         look["wallpapers"] = [w if isinstance(w, str) else "" for w in data["wallpapers"]]
-    for key in SOUND_KEYS.values():
+    for key in (*SOUND_KEYS.values(), "panels"):
         if isinstance(data.get(key), str):
             look[key] = data[key]
     return look
@@ -1125,6 +1158,7 @@ def write_look(look):
     lines.append(f"wallpapers = [{walls}]   # four, one per workspace (repeated on more); the first is also the lock screen")
     for key in SOUND_KEYS.values():
         lines.append(f'{key} = {q(look.get(key, ""))}   # "" Kinobu\'s sound, "off", or a sound file of your own')
+    lines.append(f'panels = {q(look.get("panels", ""))}   # "" the theme\'s colours in GNOME\'s panels, or "off"')
     write_if_changed(LOOK_FILE, "\n".join(lines) + "\n")
 
 
@@ -1194,7 +1228,7 @@ def pick(**changes):
             look["wallpapers"] = [value] * WALL_SLOTS if value else []
         elif key == "wallpapers":
             look["wallpapers"] = list(value)[:WALL_SLOTS]
-        elif key in LOOK_KEYS:
+        elif key in LOOK_KEYS or key == "panels":
             look[key] = value
     write_look(look)
     if not look["theme"]:
@@ -1306,6 +1340,8 @@ def apply(theme_id, palette=None, mode=None, quiet=False):
     write_if_changed(os.path.join(CONFIG, "gtk-3.0", f"{APP_ID}.css"), css3)
     for version in ("4.0", "3.0"):
         import_block(os.path.join(CONFIG, f"gtk-{version}", "gtk.css"))
+
+    write_shell_css(theme, chosen, look["panels"] != "off")
 
     accent = gnome_accent(theme, chosen)
     yaru = GNOME_ACCENTS.get(accent, ("", ""))[1]
@@ -1438,9 +1474,10 @@ def main(argv):
     p = sub.add_parser("pick", help="your own icons, cursor, fonts or wallpaper over the theme's "
                        "('theme' goes back to the theme's), and the login and logout sounds")
     p.add_argument("what", choices=("icons", "cursor", "interface-font", "monospace-font", "wallpaper",
-                                     "wallpapers", "login-sound", "logout-sound"))
+                                     "wallpapers", "login-sound", "logout-sound", "panels"))
     p.add_argument("value", help="a name, a font like 'Inter 11', for a wallpaper: N PATH (1-4), "
-                   "for wallpapers: PATH on all four, for a sound: kinobu, off or an audio FILE")
+                   "for wallpapers: PATH on all four, for a sound: kinobu, off or an audio FILE, for "
+                   "GNOME's panels: theme (its colours) or off")
     p.add_argument("path", nargs="?")
     p = sub.add_parser("sound", help="the file to play when the session starts or ends (none when off)")
     p.add_argument("which", choices=tuple(SOUND_KEYS))
@@ -1513,6 +1550,8 @@ def main(argv):
             print("✔ In the Trash")
         elif args.command == "pick":
             value = "" if args.value == "theme" else args.value
+            if args.what == "panels" and value not in ("", "off"):
+                raise ThemeError("GNOME's panels are theme or off")
             if args.what in ("login-sound", "logout-sound"):
                 notes = pick_sound(args.what.split("-")[0], args.value)
             elif args.what == "wallpaper":

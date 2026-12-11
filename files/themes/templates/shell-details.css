@@ -1,0 +1,21 @@
+/* Kinobu's touches on GNOME's panels, over the recoloured rules. The engine fills the @MARKS@. */
+/* The bar: the theme's background over the blurred wallpaper (Blur my Shell sets its own class) */
+#panel, #panel.transparent-panel {
+  background-color: @panel@ !important;
+}
+#panel:overview, #panel.transparent-panel:overview {
+  background-color: transparent !important;
+}
+/* The workspaces and an open menu's button, in the accent */
+#panel .panel-button#panelActivities .workspace-dot {
+  background-color: @accent_text@;
+}
+#panel .panel-button:active, #panel .panel-button:checked,
+#panel .panel-button.clock-display:active .clock, #panel .panel-button.clock-display:checked .clock {
+  box-shadow: inset 0 0 0 100px @accent_soft@;
+}
+/* Titles of the calendar's column and of a message's app */
+.datemenu-today-button .date-label, .world-clocks-header, .weather-header, .events-title,
+.message .message-header .message-source-title {
+  color: @accent_text@;
+}

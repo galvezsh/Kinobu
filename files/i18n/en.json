@@ -293,6 +293,10 @@
     "sound_logout_now_on": "A sound when you leave, from now on",
     "sound_logout_now_off": "No sound when you leave",
     "sound_now_kinobu": "Now Kinobu's sound",
-    "sound_now_own": "Now your own sound"
+    "sound_now_own": "Now your own sound",
+    "panels": "The theme in GNOME's panels too",
+    "panels_desc": "The top bar, the calendar with the notifications and the quick settings take the theme's colours. Off, they keep GNOME's grey.",
+    "panels_on": "GNOME's panels now follow the theme",
+    "panels_off": "GNOME's panels are grey again"
   }
 }

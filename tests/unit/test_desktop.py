@@ -93,6 +93,15 @@ class TestThemesOnADesktop(unittest.TestCase):
         self.has("there are 4 wallpapers")
         self.has("default-cursor=Inherits=Adwaita")
 
+    @unittest.skipUnless(Path("/usr/share/gnome-shell/theme/Yaru/gnome-shell-theme.gresource").is_file(),
+                         "not Ubuntu's GNOME Shell")
+    def test_panels(self):
+        """GNOME's panels take the theme's colours in both modes, unless the user turned it off."""
+        self.has("panels=2 marks-left=0")
+        self.has("panels-off=0")
+        self.has("panels-still-off=0")
+        self.has("panels-back=2")
+
     def test_x11_cursor(self):
         """X11 apps find a cursor pack outside /usr/share/icons: without its link they drew a tiny one."""
         if "no-library" in self.out:

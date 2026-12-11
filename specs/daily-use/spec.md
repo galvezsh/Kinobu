@@ -39,11 +39,11 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
       - The speed of two-finger scrolling: the author finds it more than twice as fast as Windows.
         GNOME has no setting for it (its touchpad keys checked on GNOME 50): find a safe way first.
       - Back to GNOME's behaviour with one button. **By hand**: how the gestures feel.
-- [ ] **I2 The theme's colours in GNOME's own panels**: the top bar, the notification centre with the
-      calendar, and the quick settings, today plain grey. This changes the decision "No GNOME Shell
-      theme" of [themes.md](../themes.md) §1, whose reason stands: a broken Shell is the worst failure.
-      So: colours only, over the Shell's own style, off by itself if the Shell's version is not a
-      tested one, and a switch in Seasons.
+- [x] **I2 The theme's colours in GNOME's own panels**: the top bar, the notification centre with the
+      calendar, and the quick settings, which were plain grey. Design and why it is safe: "GNOME's panels"
+      in [themes.md](../themes.md) §2. On by default, with a switch in Seasons (Themes).
+      - Checked in a private session: dark and light themes, the quick settings' dark-style button, and
+        off (`tests/desktop/scenes/panels.sh`); the text's contrast in every palette (`TestShellCss`).
 - [ ] **I3 Notices Windows gives and Ubuntu does not**: a slow charger first (**by hand**: depends on
       what each computer's firmware reports). Propose others; only useful ones, never repeated, each
       with its switch.

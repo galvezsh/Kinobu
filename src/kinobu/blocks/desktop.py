@@ -3,6 +3,7 @@
 
 from kinobu.blocks.common import render
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
+from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
 
 EGO_EXTENSIONS = (                  # downloaded from extensions.gnome.org
@@ -21,6 +22,7 @@ SYSTEM_EXTENSIONS = (               # shipped with Ubuntu / gnome-shell-extensio
     "places-menu@gnome-shell-extensions.gcampax.github.com", "drive-menu@gnome-shell-extensions.gcampax.github.com",
     "user-theme@gnome-shell-extensions.gcampax.github.com",
 )
+OWN_EXTENSION = "shell@kinobu.os"   # Kinobu's own (files/extension): the panels' colours
 IDLE_DELAY = 300                    # seconds before the screen turns off (AC and battery)
 SLEEP_ON_AC = 1800                  # seconds before suspending on AC power
 SLEEP_ON_BATTERY = 900              # seconds before suspending on battery
@@ -107,9 +109,28 @@ def extension_step(uuid: str) -> Step:
                 Change(f"{uuid} installed"), apply, optional=True, hint="try again later")
 
 
+def own_extension_step(ctx: Ctx) -> Step:
+    """Kinobu's extension for every user of the computer, the same files as this version's."""
+    source = files_dir() / "extension" / OWN_EXTENSION
+    target = ctx.paths.prefix / "share/gnome-shell/extensions" / OWN_EXTENSION
+
+    def check(c: Ctx) -> Change | None:
+        """A file missing, different or no longer ours → a change."""
+        wanted = {f.name: f.read_bytes() for f in source.iterdir()}
+        now = {name: c.sys.files.read_bytes(target / name) for name in c.sys.files.listdir(target)}
+        return None if now == wanted else Change("Kinobu's GNOME extension installed")
+
+    def apply(c: Ctx) -> None:
+        """Copy the folder whole; GNOME reads it at the next login."""
+        c.sys.files.install_tree(source, target)
+        c.ui.report.need_reboot("new GNOME extensions (logging out is enough)")
+
+    return Step("desktop.own-extension", "Kinobu's GNOME extension (the panels' colours)", check, apply, root=True)
+
+
 def merged_extensions(c: Ctx) -> tuple[list[str], list[str]]:
     """Kinobu's extensions enabled next to the user's own; theirs stay as they are."""
-    ours = [*SYSTEM_EXTENSIONS, *EGO_EXTENSIONS]
+    ours = [*SYSTEM_EXTENSIONS, *EGO_EXTENSIONS, OWN_EXTENSION]
     enabled = from_gvariant(c.sys.dconf.read("/org/gnome/shell/enabled-extensions"))
     enabled += [e for e in ours if e not in enabled]
     disabled = [e for e in from_gvariant(c.sys.dconf.read("/org/gnome/shell/disabled-extensions")) if e not in ours]
@@ -131,7 +152,7 @@ def extensions_step() -> Step:
         now = [c.sys.dconf.read(k) for k in keys]
         want = wanted(c)
         same = all(n == w or (w == "[]" and n in ("", "@as []")) for n, w in zip(now, want, strict=True))
-        return None if same else Change(f"{len(SYSTEM_EXTENSIONS) + len(EGO_EXTENSIONS)} extensions enabled")
+        return None if same else Change(f"{len(SYSTEM_EXTENSIONS) + len(EGO_EXTENSIONS) + 1} extensions enabled")
 
     def apply(c: Ctx) -> None:
         """Write the three values."""
@@ -285,6 +306,7 @@ def steps(ctx: Ctx):
     yield Heading("GNOME extensions")
     for uuid in EGO_EXTENSIONS:
         yield extension_step(uuid)
+    yield own_extension_step(ctx)
     yield extensions_step()
     yield Heading("Clock, weather, workspaces, power and files")
     yield settings_step()

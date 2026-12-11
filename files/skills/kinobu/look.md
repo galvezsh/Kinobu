@@ -25,6 +25,8 @@ kinobu-theme buttons my-nord left            # its window buttons on the left (o
 kinobu-theme delete my-nord                  # to the Trash (not the theme in use)
 ```
 
+- GNOME's top bar, calendar, notifications and quick settings take the theme's colours through the
+  extension `shell@kinobu.os`; `kinobu-theme pick panels off` (or `theme`) is Seasons' switch.
 - The user's picks live in `~/.config/kinobu/look.toml`: updates never change it, and picks stay
   when the theme changes (Seasons' "Follow the theme" switches).
 - Factory themes: `@SYSTEM_DIR@/current/files/themes/` (read-only). The user's own: `~/.config/kinobu/themes/<id>/theme.toml`.

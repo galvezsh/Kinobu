@@ -17,6 +17,10 @@ if command -v uvx >/dev/null; then
         || fails=$((fails + 1))
 else echo "  shellcheck not available, skipped"; fi
 bash -n files/shell/bashrc.sh || fails=$((fails + 1))
+if command -v node >/dev/null; then
+    step "the GNOME extension's syntax"
+    for js in files/extension/*/*.js; do node --input-type=module --check <"$js" || fails=$((fails + 1)); done
+fi
 step "unit tests"
 # PyGObject warns that GLib moved a name the apps' imports touch: not Kinobu's code, so not shown
 quiet="ignore:GLib.unix_signal_add_full is deprecated"

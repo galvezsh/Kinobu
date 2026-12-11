@@ -90,6 +90,15 @@ echo "x11-cursor=$(x11_cursor TestCursors) x11-default=$(x11_cursor default)"
 k pick cursor Adwaita >/dev/null
 k set nord >/dev/null
 echo "x11-link-gone=$([[ -e $HOME/.icons/TestCursors ]] && echo no || echo yes) own-cursors-kept=$([[ -d $HOME/.icons/MyCursors/cursors ]] && echo yes || echo no)"
+# GNOME's panels: one style sheet per mode while the user wants them, none when not
+shell_css() { find "$XDG_DATA_HOME/kinobu" -maxdepth 1 -name 'shell-*.css' -size +1k | wc -l; }
+echo "panels=$(shell_css) marks-left=$(cat "$XDG_DATA_HOME"/kinobu/shell-*.css 2>/dev/null | grep -c '@[a-z_]*@')"
+k pick panels off >/dev/null
+echo "panels-off=$(shell_css)"
+k set nord >/dev/null
+echo "panels-still-off=$(shell_css)"
+k pick panels theme >/dev/null
+echo "panels-back=$(shell_css)"
 # Wallpapers: four; changing one makes the four yours; one on every workspace
 mkdir -p "$HOME/Pictures" && cp /usr/share/backgrounds/warty-final-ubuntu.png "$HOME/Pictures/a.png" 2>/dev/null \
     || printf 'x' >"$HOME/Pictures/a.png"

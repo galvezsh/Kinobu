@@ -180,7 +180,11 @@
     "sound_logout_now_on": "Ab jetzt ein Klang beim Verlassen",
     "sound_logout_now_off": "Kein Klang mehr beim Verlassen",
     "sound_now_kinobu": "Jetzt der Klang von Kinobu",
-    "sound_now_own": "Jetzt dein eigener Klang"
+    "sound_now_own": "Jetzt dein eigener Klang",
+    "panels": "Das Thema auch in GNOMEs Leisten",
+    "panels_desc": "Die obere Leiste, der Kalender mit den Benachrichtigungen und die Schnelleinstellungen übernehmen die Farben des Themas. Ausgeschaltet behalten sie GNOMEs Grau.",
+    "panels_on": "GNOMEs Leisten folgen jetzt dem Thema",
+    "panels_off": "GNOMEs Leisten sind wieder grau"
   },
   "welcome": {
     "welcome": "Willkommen",

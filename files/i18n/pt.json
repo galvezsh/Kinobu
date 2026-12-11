@@ -180,7 +180,11 @@
     "sound_logout_now_on": "A partir de agora, um som ao sair",
     "sound_logout_now_off": "Já não toca nada ao sair",
     "sound_now_kinobu": "Agora toca o do Kinobu",
-    "sound_now_own": "Agora toca o teu"
+    "sound_now_own": "Agora toca o teu",
+    "panels": "O tema também nos painéis do GNOME",
+    "panels_desc": "A barra superior, o calendário com as notificações e as definições rápidas usam as cores do tema. Desativado, mantêm o cinzento do GNOME.",
+    "panels_on": "Os painéis do GNOME já seguem o tema",
+    "panels_off": "Os painéis do GNOME voltam a ser cinzentos"
   },
   "welcome": {
     "welcome": "Bem-vindo",

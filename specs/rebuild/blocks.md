@@ -112,6 +112,9 @@ account picture. Unchanged.
 Extensions (EGO download for the GNOME Shell major + Ubuntu's own; merged with the user's
 enabled/disabled lists), dconf.ini (clock, weather city from the time zone, workspaces, power,
 files), dock favourites (installed ones only), Geary in the background.
+Kinobu's own extension (`files/extension/shell@kinobu.os`, since the daily-use list) goes to
+`$PREFIX/share/gnome-shell/extensions/`, for every user; GNOME sees it at the next login.
+
 **Change (F4)**: each EGO extension is its own optional step: a failed download or install is a
 warning ("<uuid> could not be installed: try again later"), the run goes on.
 

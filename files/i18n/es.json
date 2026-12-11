@@ -293,6 +293,10 @@
     "sound_logout_now_on": "Ahora suena un sonido al salir",
     "sound_logout_now_off": "Ya no suena nada al salir",
     "sound_now_kinobu": "Ahora suena el de Kinobu",
-    "sound_now_own": "Ahora suena el tuyo"
+    "sound_now_own": "Ahora suena el tuyo",
+    "panels": "El tema también en los paneles de GNOME",
+    "panels_desc": "La barra superior, el calendario con las notificaciones y los ajustes rápidos toman los colores del tema. Desactivado, conservan el gris de GNOME.",
+    "panels_on": "Los paneles de GNOME ya siguen el tema",
+    "panels_off": "Los paneles de GNOME vuelven a ser grises"
   }
 }

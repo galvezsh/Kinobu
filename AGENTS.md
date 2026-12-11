@@ -52,6 +52,7 @@ Version 0.4.0 is the Python rebuild of the Bash 0.3.3 (branch `dev`, the behavio
 | `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash` |
 | `src/kinobu/run.py` | What the `$PREFIX/bin` wrappers run: `run.py <tool or app> ARGS` |
 | `src/kinobu/selfupdate.py` | `kinobu update`: the latest GitHub release, checked, unpacked, handed the run |
+| `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels), installed for every user |
 | `files/` | Static files, read in place from the active version or rendered (`@NAME@` marks only in text files) |
 | `tools/` | Generators of the branding (logo, wordmark, splash frames, login background, sounds) and `release.py` |
 | `tests/` | `run` (all checks), `unit/` (fake system, whole runs), `desktop/` (real GNOME sessions) |

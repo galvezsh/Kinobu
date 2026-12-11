@@ -109,6 +109,59 @@ class TestThemes(unittest.TestCase):
             self.assertNotIn("seed", asked[1])
 
 
+SHEET = """
+/* GNOME's, cut down */
+.popup-menu-content, .osd-window { background-color: #36363a; border-radius: 20px; padding: 6px; }
+.message { color: white; background-color: #54545a; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+.button.default { color: white; background-color: -st-accent-color; }
+.popup-menu-item { background-color: transparent; }
+.message .warning { color: #c7162b; }
+#panel .panel-button, .login-dialog .button { color: rgba(255, 255, 255, 0.5); }
+"""
+
+
+class TestShellCss(unittest.TestCase):
+    """GNOME's panels in the theme's colours: only colours, only its panels."""
+
+    COLOURS = {"background": "#101820", "foreground": "#E0E8F0", "accent": "#A7C080", "accent_fg": "#000000"}
+
+    def test_recoloured(self):
+        """Greys become steps between the theme's background and text; the rest stays."""
+        from kinobu.apps import shellcss
+        done = dict(shellcss.rules(shellcss.recolour(SHEET, self.COLOURS)))
+        self.assertEqual(done[".popup-menu-content"], [("background-color", "#101820")])     # and no size
+        message = dict(done[".message"])
+        self.assertEqual(message["color"], "#e0e8f0")
+        self.assertGreater(int(message["background-color"][1:3], 16), 0x10)                  # a lighter surface
+        self.assertIn("rgba(0, 0, 0, 0.2)", message["box-shadow"])                           # a shadow is a shadow
+        self.assertEqual(dict(done[".button.default"]), {"color": "#000000", "background-color": "#A7C080"})
+        self.assertEqual(done[".popup-menu-item"], [("background-color", "transparent")])
+        self.assertEqual(done[".message .warning"], [("color", "#c7162b")])
+        self.assertEqual(done["#panel .panel-button"], [("color", "rgba(224, 232, 240, 0.5)")])   # not the login's
+
+    def test_unknown_sheet(self):
+        """A style sheet it does not know gives nothing: GNOME's look stays whole."""
+        from kinobu.apps import shellcss
+        self.assertEqual(shellcss.recolour(".other { color: white; }", self.COLOURS), "")
+        self.assertEqual(shellcss.recolour("", self.COLOURS), "")
+
+    def test_text_reads(self):
+        """Every factory palette keeps its text readable on GNOME's lightest surfaces."""
+        from kinobu.apps import shellcss
+        for dark in (True, False):
+            sheet = shellcss.installed(dark)
+            if not sheet:
+                self.skipTest("not Ubuntu's GNOME Shell")
+            for tid in theme.theme_ids():
+                loaded = theme.load(tid)
+                for pid in loaded["palettes"]:
+                    colours = theme.colours_for(loaded, pid)
+                    for selector, pairs in shellcss.rules(shellcss.recolour(sheet, colours)):
+                        value = dict(pairs).get("background-color", "")
+                        if selector.split(", ")[0] in (".popup-menu-content", ".message", ".quick-toggle") and value[:1] == "#":
+                            self.assertGreaterEqual(theme.contrast(colours["foreground"], value), 4.0, f"{tid}/{pid} {selector}")
+
+
 class TestWillow(unittest.TestCase):
     """Willow's links: shown in the window, never read aloud."""
 

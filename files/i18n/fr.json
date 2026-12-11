@@ -180,7 +180,11 @@
     "sound_logout_now_on": "Désormais un son en partant",
     "sound_logout_now_off": "Plus de son en partant",
     "sound_now_kinobu": "Désormais le son de Kinobu",
-    "sound_now_own": "Désormais votre propre son"
+    "sound_now_own": "Désormais votre propre son",
+    "panels": "Le thème aussi dans les panneaux de GNOME",
+    "panels_desc": "La barre supérieure, le calendrier avec les notifications et les réglages rapides prennent les couleurs du thème. Désactivé, ils gardent le gris de GNOME.",
+    "panels_on": "Les panneaux de GNOME suivent maintenant le thème",
+    "panels_off": "Les panneaux de GNOME sont de nouveau gris"
   },
   "welcome": {
     "welcome": "Bienvenue",

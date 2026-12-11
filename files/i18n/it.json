@@ -180,7 +180,11 @@
     "sound_logout_now_on": "D'ora in poi un suono all'uscita",
     "sound_logout_now_off": "Nessun suono all'uscita",
     "sound_now_kinobu": "Ora suona quello di Kinobu",
-    "sound_now_own": "Ora suona il tuo"
+    "sound_now_own": "Ora suona il tuo",
+    "panels": "Il tema anche nei pannelli di GNOME",
+    "panels_desc": "La barra superiore, il calendario con le notifiche e le impostazioni rapide prendono i colori del tema. Se disattivato, mantengono il grigio di GNOME.",
+    "panels_on": "I pannelli di GNOME ora seguono il tema",
+    "panels_off": "I pannelli di GNOME sono di nuovo grigi"
   },
   "welcome": {
     "welcome": "Benvenuto",

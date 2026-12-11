@@ -7,7 +7,9 @@
 #     start COMMAND...   start an app (closed by its own PID, never by name)
 #     stop               close every app started so far
 #     shot NAME          save OUT_DIR/NAME.png
+#     js CODE            run JavaScript inside this GNOME Shell (to open a panel, for example)
 #     $KINOBU            the repository; the session's HOME is a fresh temporary folder
+#   Kinobu's own extension is there, off: gnome-extensions enable shell@kinobu.os
 #
 # Why it is safe: the fake home is set BEFORE dbus-run-session, so the bus and every service it
 # starts (dconf-service among them) use it. With a private bus alone, dconf-service inherits the
@@ -39,9 +41,13 @@ if [[ ${1:-} == --inside ]]; then
         sleep 1
     }
     # shellcheck disable=SC2329  # used by the scene
-    shot() {
+    js() {
         gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
-            --method org.gnome.Shell.Eval "Main.overview.hide()" >/dev/null
+            --method org.gnome.Shell.Eval "$1"
+    }
+    # shellcheck disable=SC2329  # used by the scene
+    shot() {
+        js "Main.overview.hide()" >/dev/null
         sleep 1
         gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot \
             --method org.gnome.Shell.Screenshot.Screenshot false false "$out/$1.png" >/dev/null
@@ -61,6 +67,7 @@ mkdir -p "$out"
 fake=$(mktemp -d) run=$(mktemp -d)   # the runtime folder apart, or Files lists it in the home
 ext="$fake/.local/share/gnome-shell/extensions/shots@kinobu.test"
 mkdir -p "$ext"
+cp -r "$KINOBU/files/extension/shell@kinobu.os" "${ext%/*}/"
 # Ptyxis starts each shell in a scope of the user's service manager: only that is shared
 ln -s "$XDG_RUNTIME_DIR/systemd" "$run/systemd"
 cat >"$ext/metadata.json" <<'EOF'

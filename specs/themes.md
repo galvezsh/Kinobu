@@ -9,7 +9,7 @@ A theme changes the whole look of the computer in one step: light or dark mode, 
 - **A theme is data, not code.** A folder with a `theme.toml` (colours and choices) and its wallpapers. Nobody writes CSS to make a theme.
 - **One engine, several faces.** `kinobu-theme` is the only thing that applies a theme. The app, `kinobu install`/`update`, `kinobu user` and the agents (through the skill) all call it.
 - **Templates belong to Kinobu.** The engine fills templates with the theme's colours. When a template improves, every theme improves on the next `kinobu update`.
-- **Only what GNOME supports.** Settings GNOME already has (mode, accent, icons, cursor, wallpapers), our own GTK CSS and the terminal. **No GNOME Shell theme**: the panel, menus and notifications keep Yaru and only follow the accent. GNOME 50 stays for the whole life of Ubuntu 26.04, but a broken Shell is the worst failure for someone new to Linux and the gain is small.
+- **Only what GNOME supports.** Settings GNOME already has (mode, accent, icons, cursor, wallpapers), our own GTK CSS and the terminal. **No GNOME Shell theme**: a broken Shell is the worst failure for someone new to Linux. Since 0.4.0 the top bar, the calendar with the notifications and the quick settings do take the theme's colours (the author's wish of 2026-12-11), but only colours, over GNOME's own style: see "GNOME's panels" in §2.
 - **Two layers.** Factory themes in the system, the user's own in their home folder, as the rest of Kinobu.
 - **Safe to switch.** Everything is generated first and swapped in at once; if a step fails, the previous theme stays.
 
@@ -40,6 +40,12 @@ Every palette has a **pair**: the palette of the other mode it goes with (Storm 
 - The palette has a pair: everything moves to it on its own. The apps through the CSS (`@media (prefers-color-scheme)`: one file holds the palette and its pair), the terminal through a Ptyxis palette with a `[Dark]` and a `[Light]` section, the wallpaper through GNOME's own `picture-uri-dark`.
 - The theme has no palette of the other mode: its one palette is used in both.
 - `kinobu-do style dark|light` (Willow) and `kinobu-theme set <id> --mode dark|light` go to the pair too, or to the first palette of that mode.
+
+### GNOME's panels
+
+- **How.** `apps/shellcss.py` reads the style sheet GNOME has installed (Yaru's, dark and light), keeps the colour declarations of the rules of these panels (and the dialogs, which share their buttons) and writes each grey as the same step between the theme's background and its text; the accent is the theme's. Real colours (a red warning) and shadows stay. `templates/shell-details.css` adds Kinobu's touches: the bar's tint, the accent on titles, workspaces and the open menu.
+- **Where.** `~/.local/share/kinobu/shell-dark.css` and `shell-light.css` (the palette and its pair, as in GTK). Kinobu's extension (`files/extension/shell@kinobu.os`, for every user) loads the one of the mode in use over GNOME's and follows its changes, so an open session changes at once.
+- **Why it is safe.** No size, shape or image is touched and no file of GNOME's changes. A style sheet `shellcss` does not recognise gives no colours at all, never half a theme. GNOME turns the extension off by itself on a version `metadata.json` does not name (50 today): the panels are then GNOME's grey. With high contrast on, nothing is loaded. The lock and login screens, the dock, the overview and the screenshot tool are left alone.
 
 ## 3. Layout
 
@@ -193,7 +199,7 @@ A bar at the bottom with six sections (five decided on 2026-11-17; Sounds added 
 | **Sounds** | The login and logout sounds: on or off, Kinobu's or a file of the user's (copied into `~/.local/share/kinobu/sounds/<login\|logout>/`), Listen; a notice when GNOME's alert sounds are off (they silence both). Kept in `look.toml` (`login_sound`, `logout_sound`: empty for Kinobu's, `off`, or the copy's path), not tied to the theme, so no Follow switch |
 | **Wallpapers** | One per workspace, the first also the lock screen; *Change…* opens a picture. **Find wallpapers on Wallhaven…** opens a window: a search box on top, random pictures as it opens, the theme's suggestion (`wallhaven` and `wallhaven_colour` in `theme.toml`), the popular ones; *Use* downloads one to `~/Pictures/Wallhaven` and sets it on a workspace or on all of them |
 
-**The theme proposes, the user decides.** Icons, Cursors, Fonts and Wallpapers open with a **Follow the theme** switch. On, the theme chooses and the choices below rest. Off, what the theme gives now becomes the user's own pick, to change as they like; it is kept in `~/.config/kinobu/look.toml` (an empty value means "the theme's") and stays when the theme changes. Turning it on again goes back to the theme's. Kinobu's updates never change that file. No GNOME Shell theme (decided: it can break, even with security updates). `kinobu-theme pick icons|cursor|interface-font|monospace-font|wallpaper N …` does the same from the command line, and `seasons.py --page NAME` opens a section.
+**The theme proposes, the user decides.** Icons, Cursors, Fonts and Wallpapers open with a **Follow the theme** switch. On, the theme chooses and the choices below rest. Off, what the theme gives now becomes the user's own pick, to change as they like; it is kept in `~/.config/kinobu/look.toml` (an empty value means "the theme's") and stays when the theme changes. Turning it on again goes back to the theme's. Kinobu's updates never change that file. The **The theme in GNOME's panels too** switch, over the theme cards, turns the panels' colours off (`panels = "off"`). `kinobu-theme pick icons|cursor|interface-font|monospace-font|wallpaper N …` does the same from the command line, and `seasons.py --page NAME` opens a section.
 
 **Your own themes** (built in 0.3, kept simple on purpose):
 

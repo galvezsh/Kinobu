@@ -70,7 +70,7 @@ They speak English, Spanish, German, French, Italian and Portuguese, following t
 | **Sprout** | The welcome tour | Super+F1 |
 | **Trail** | Every keyboard shortcut on screen | Super+K |
 | **Willow** | The voice assistant | Super+Shift+Space |
-| **Seasons** | Themes, icons, cursors, fonts, wallpapers and sounds | The app grid |
+| **Seasons** | Themes (GNOME's panels included), icons, cursors, fonts, wallpapers and sounds | The app grid |
 | **Gate** | Approves or denies what an agent asks permission for | Opens by itself |
 | **Echo** | Tells you when an agent finishes or needs you | Works by itself |
 
