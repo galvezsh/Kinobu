@@ -94,6 +94,14 @@ class TestEverything(RemoveTest):
         self.assertTrue(any("install --no-install-recommends cloud-init" in s for s in self.report.next_steps))
         self.assertEqual([i for i in self.sys.ledger.items()], [])
 
+    def test_the_terminal_colours(self):
+        """Kinobu's palette leaves the terminal's profiles, also when Kinobu made them; the person's stays."""
+        profiles = "/org/gnome/Ptyxis/Profiles"
+        self.sys.dconf.db.update({f"{profiles}/a1/palette": "'kinobu-kinobu'", f"{profiles}/b2/palette": "'gnome'"})
+        run(self.w, REMOVE, self.menu | EVERYTHING)
+        self.assertEqual({k: v for k, v in self.sys.dconf.db.items() if k.startswith(profiles)},
+                         {f"{profiles}/b2/palette": "'gnome'"})
+
     def test_cut_at_every_block(self):
         """Cut at each block in turn and run again: the same end (AC13)."""
         for index in range(len(remove.BLOCKS)):

@@ -10,6 +10,7 @@ from kinobu.blocks import desktop
 from kinobu.blocks.services import UINPUT_RULE
 from kinobu.engine.step import REMOVE, Block, Change, Ctx, Step
 from kinobu.paths import ROOT
+from kinobu.system.dconf import ini_values
 from kinobu.system.ledger import SYSTEM, USER, Item
 from kinobu.ui.term import tilde
 from kinobu.undo import ordered, stays, undo
@@ -100,10 +101,11 @@ def desktop_steps(ctx: Ctx):
 
 
 def palettes(ctx: Ctx) -> list[str]:
-    """The terminal's profiles that use one of Kinobu's palettes."""
-    uuids = desktop.from_gvariant(ctx.sys.dconf.read(f"{PTYXIS}/profile-uuids"))
-    keys = [f"{PTYXIS}/Profiles/{uuid}/palette" for uuid in uuids]
-    return [key for key in keys if ctx.sys.dconf.read(key).startswith(f"'{APP_ID}-")]
+    """The terminal's profiles that use one of Kinobu's palettes: the ones written, not the ones in its list, which
+    is Kinobu's when the terminal had never been opened, and is out by now."""
+    written = ini_values(ctx.sys.dconf.dump(f"{PTYXIS}/Profiles/"))
+    return [f"{PTYXIS}/Profiles{key}" for key, value in written.items()
+            if key.endswith("/palette") and value.startswith(f"'{APP_ID}-")]
 
 
 def remove_scroll(ctx: Ctx) -> None:

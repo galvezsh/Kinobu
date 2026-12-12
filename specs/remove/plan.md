@@ -99,7 +99,7 @@ The `.kinobu.bak` next to a file of `block` or `json` goes with it. `prune_made(
 4. The value is not `now` → stays: `you changed it`.
 5. `was`, or reset when it is `null`.
 
-`remove.palettes`: for each uuid of `/org/gnome/Ptyxis/profile-uuids`, `/org/gnome/Ptyxis/Profiles/<uuid>/palette` that begins with `'kinobu-` is reset.
+`remove.palettes`: each `/org/gnome/Ptyxis/Profiles/<uuid>/palette` in `dconf dump` (not from `profile-uuids`: when Kinobu made the first profile, the step before has reset that list) that begins with `'kinobu-` is reset.
 
 ## APT
 ```python
