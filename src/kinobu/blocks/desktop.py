@@ -181,25 +181,30 @@ def settings_step() -> Step:
             cache["text"] = settings_text(c)
         return cache["text"]
 
+    def differs(c: Ctx) -> dict[str, str]:
+        """The keys with another value (as text), without the ones the user changed after Kinobu set them."""
+        return {k: v for k, v in ini_values(text(c)).items()
+                if c.sys.dconf.read(k).replace(" ", "") != v.replace(" ", "") and not c.sys.dconf.theirs(k)}
+
     def check(c: Ctx) -> Change | None:
-        """Any key different (as text) → load them."""
-        differs = [k for k, v in ini_values(text(c)).items() if c.sys.dconf.read(k).replace(" ", "") != v.replace(" ", "")]
-        if not differs:
+        """Any key different → write them."""
+        if not differs(c):
             return None
         return Change(f"24 h clock, weather, {WORKSPACES} fixed workspaces, dock at the bottom; screen off after "
                       f"{IDLE_DELAY // 60} min without asking for the password, suspend after {SLEEP_ON_AC // 60} min on AC")
 
     def apply(c: Ctx) -> None:
-        """Load the file; say when no city was found."""
+        """Write them; say when no city was found."""
         if "locations=" not in text(c):
             c.ui.info("No city found for your time zone: choose one in the Weather app")
-        c.sys.dconf.load("/", text(c))
+        for key, value in differs(c).items():
+            c.sys.dconf.write(key, value)
 
     return Step("desktop.settings", "Clock, weather, workspaces and power already set", check, apply, always=True)
 
 
 def favorites_step() -> Step:
-    """The dock's favourites: the installed ones."""
+    """The dock's favourites: the installed ones, the first time. Once the user moves them the dock is theirs."""
 
     def wanted(c: Ctx) -> str:
         """The installed favourites."""
@@ -207,7 +212,7 @@ def favorites_step() -> Step:
 
     return Step("desktop.dock", "Dock favourites already pinned",
                 lambda c: None if c.sys.dconf.read(DOCK_KEY) == wanted(c)
-                or wanted(c) == "[]" else Change(f"{len(from_gvariant(wanted(c)))} apps pinned"),
+                or wanted(c) == "[]" or c.sys.dconf.theirs(DOCK_KEY) else Change(f"{len(from_gvariant(wanted(c)))} apps pinned"),
                 lambda c: c.sys.dconf.write(DOCK_KEY, wanted(c)))
 
 

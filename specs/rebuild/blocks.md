@@ -106,7 +106,8 @@ account picture. Unchanged.
 ## desktop — `configure_desktop` (desktop.sh), without the look
 Extensions (EGO download for the GNOME Shell major + Ubuntu's own; merged with the user's
 enabled/disabled lists), dconf.ini (clock, weather city from the time zone, workspaces, power,
-files), dock favourites (installed ones only), Geary in the background.
+files), dock favourites (installed ones only), Geary in the background. A setting or a dock the user
+changed after Kinobu set it stays theirs in another install (`Dconf.theirs`, from the list of what was done).
 **Change (F4)**: each EGO extension is its own optional step: a failed download or install is a
 warning ("<uuid> could not be installed: try again later"), the run goes on.
 

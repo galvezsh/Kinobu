@@ -136,6 +136,19 @@ class TestEverything(RemoveTest):
 class TestByDefault(RemoveTest):
     """With the answers that come by default: the programs stay."""
 
+    def test_what_the_user_changed_stays(self):
+        """Another install leaves the dock and the settings moved after the first one as they are."""
+        run(self.w, INSTALL)
+        dconf = self.w.ctx.sys.dconf
+        mine = {"/org/gnome/shell/favorite-apps": "['my-app.desktop', 'org.gnome.Nautilus.desktop']",
+                "/org/gnome/desktop/interface/clock-format": "'12h'"}
+        for key, value in mine.items():
+            self.assertNotIn(dconf.read(key), ("", value))
+            dconf.db[key] = value                                   # GNOME does it: not in Kinobu's list
+        run(self.w, INSTALL)
+        self.assertEqual({key: dconf.read(key) for key in mine}, mine)
+        self.assertEqual(dconf.read("/org/gnome/mutter/dynamic-workspaces"), "false")
+
     def test_programs_stay(self):
         """The programs stay whole, with their sources, and what makes them work (AC9)."""
         run(self.w, REMOVE, BY_DEFAULT)

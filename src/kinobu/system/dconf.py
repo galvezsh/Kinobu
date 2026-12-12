@@ -51,6 +51,11 @@ class Dconf:
         """A key's value as dconf prints it, "" when unset."""
         return self.proc.out(["dconf", "read", key]).strip()
 
+    def theirs(self, key: str) -> bool:
+        """True when Kinobu set this key in an earlier run and the user changed it afterwards."""
+        item, value = self.ledger.find("setting", key), self.read(key)
+        return bool(item and value and item.data.get("now") and item.data["now"] != value)
+
     def write(self, key: str, value: str) -> bool:
         """Set a key when its value differs; True when it changed."""
         before = self.read(key)
