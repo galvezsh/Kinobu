@@ -16,25 +16,9 @@ Not to be forgotten when it is prepared, with T14 of [rebuild/tasks.md](rebuild/
 
 ## For 0.5 (the author, 2026-12-12)
 
-Each of these gets its own spec before any code; the notes here are where to start.
+These have their spec, in this order: [cleanup/](cleanup/spec.md) (what only served the step from 0.3.3), [installed/](installed/spec.md) (the list of what Kinobu installed, `kinobu list`), [remove/](remove/spec.md) (`kinobu remove`) and [rollback/](rollback/spec.md) (`kinobu rollback`). Also with their spec: [screen-lock/](screen-lock/spec.md) (the screen turning off does not lock) and [face/](face/spec.md) (face unlock). After them, with its own spec before any code:
 
-- [ ] **The list of what Kinobu installed** (`kinobu remove` needs it, so it goes first). Today nothing tells a package Kinobu installed from one that was already there.
-  - What is kept: for each thing a step adds, its kind (APT package, snap, vendor source and key, AI tool, extension, icon or cursor pack, file or folder), its name, the Kinobu version and the date. Only what was **not** there before: the check that runs before each `apply` already knows it.
-  - Where: one file for the computer, root's, in `$PREFIX/share/kinobu/data/`, and one for each user in `~/.local/state/kinobu/`. Written right after each step, so a run cut in half leaves a true list.
-  - Computers that come from 0.4.0: the list starts from the logs in `~/.local/state/kinobu/*.log`, which have every install command. What cannot be told for certain is marked so, and `kinobu remove` asks about it instead of removing it.
-  - To decide: whether `kinobu plan` or a new command shows the list, and what happens when the user removes something by hand (it leaves the list at the next run).
-  - Work: a small module in `system/`, called from the places that install (`blocks/common.py`, `apps.py`, `ai.py`, `look.py`, `desktop.py`, `voice.py`), core.md §2, and tests on whole runs (fresh, again, with an app that was there before).
-- [ ] **`kinobu rollback`**: back to the version before, when an update goes wrong. The previous version already stays in `versions/` (core.md §8): point `current` at it and run its `update --continued`. To decide: what a newer version added and the older one does not know (it stays, or the newer one takes it out first). It does not bring back older Ubuntu packages, and says so.
-- [ ] **`kinobu remove`**: for whoever is not convinced, back to a clean GNOME with one command instead of the README's table "Undoing things". It shows first what it will take out and what stays, and asks. To decide: the programs chosen in the menus (kept unless the user ticks them), the user's own themes and wallpapers, and whether one user or the whole computer. It needs to know:
-  - The GNOME settings from before the first install: kept for good since 0.4.0 (the oldest `dconf-*.ini` in `~/.local/state/kinobu`; `backup_settings`).
-  - What Kinobu itself installed, apart from what was there before: the list above.
 - [ ] **Willow with more responsibility over the computer.** Today its talk runs on Haiku at low effort (`POWERS` in `willow.py`; Sonnet at medium with "strong") and the only thing that changes the computer is `kinobu-do`, a short list of small actions. The author finds that it does little. Two paths that fit together: more actions in `kinobu-do` and a stronger model when the request needs it, and "Willow drives the full agent by voice", below. To decide in the spec: what it may do alone, what waits for a yes, and what it never does.
-- [ ] **DaVinci Resolve in the software menu** (Media creation). There is no easy way on Linux: not in APT, snap or the store; the maker gives a `.run` installer made for Rocky Linux. The idea: choose it in the menu, and Kinobu does all it can. What others report for Ubuntu 24.04 and 25.10 (read on 2026-12-12, not tried; nothing found for 26.04):
-  - The installer asks for packages by names Ubuntu has changed (`libapr1t64`, `libaprutil1t64`, `libasound2t64`, `libglib2.0-0t64`); people skip its check with `SKIP_PACKAGE_CHECK=1` after installing them, and move its own old GLib out of `/opt/resolve/libs` so that it starts.
-  - `makeresolvedeb` turns the `.run` into a `.deb`, which APT can remove cleanly: System76 documents that way.
-  - It wants a graphics card of its own with its maker's driver (OpenCL 1.2 or CUDA) and plenty of memory: check the computer first and say so before downloading gigabytes.
-  - To find out before the spec, from Blackmagic itself: whether the download can be automated or asks for the user's details in a form (then the user downloads it and Kinobu takes it from there), what its licence allows, how to check the file, today's requirements, whether it works on Wayland, and which video formats the free version opens on Linux.
-  - Tried on a real computer with such a card: the test VM has none.
 
 ## Look
 
@@ -73,3 +57,4 @@ The author considered Willow done on 2026-11-19; on 2026-11-26 they asked for th
 - **Version names.** From 1.0 on, each major version is named after a fruit (`Kinobu v1.0 (Yuzu)`).
 - Willow: more languages, a private mode with a local model, and interrupting it by voice while it speaks (it would hear itself without echo cancellation; the stop button, Esc and the shortcut do it today).
 - A desktop notice when Ubuntu's automatic updates start in the background.
+- [ ] Iris turns on the infrared light of the laptops that need it (`linux-enable-ir-emitter`, see facts.md), if someone finds one that does.

@@ -1,0 +1,79 @@
+# Face unlock — how
+Part of [spec.md](spec.md). All of "The package" and "Who asks" was tried in the test VM on 2026-12-12 with a pretend camera (facts.md, "Face unlock"), except that there the pieces were put in place by hand.
+
+## Pieces
+| Piece | What |
+|---|---|
+| `src/kinobu/system/camera.py` (new) | `infrared() -> str`: the stable path of the infrared camera, `""` without one |
+| `src/kinobu/face.py` (new) | The pinned downloads, and building the package |
+| `src/kinobu/blocks/face.py` (new) | The block `face`, `Face unlock`; in `ORDER` after `drivers`, and in `UPDATE` after `voice` |
+| `src/kinobu/tools/face.py` (new) | `kinobu-face`: what needs root, run with `pkexec` |
+| `src/kinobu/apps/iris.py` (new) | The window |
+| `files/face/` (new) | `face-gate`, `pam-config`, `control`, `postinst`, `prerm`, `postrm`, `os.kinobu.face.policy` |
+| `files/apps/iris.{desktop,svg}`, `files/i18n/*.json` | The launcher (`os.kinobu.Iris`), its icon, its texts under `iris` |
+| `catalogue.py`, `menus.py` | `W("extra", "face", "Face unlock", "open the locked screen by looking at it", True)` under a new section `This computer`; `offered` is false for `face` without a camera or with the package `howdy` |
+
+## The camera (`infrared`)
+For each `/sys/class/video4linux/video*`: open `/dev/<name>`, `VIDIOC_QUERYCAP` (its `device_caps` must have `V4L2_CAP_VIDEO_CAPTURE`, bit 0) and `VIDIOC_ENUM_FMT` until it fails. It is infrared when it has formats and **all** are greyscale: `GREY`, `Y8I `, `Y10 `, `Y10B`, `Y12 `, `Y16 `. The result is
+its link in `/dev/v4l/by-path` (the first by name; `video2` may be another tomorrow). Standard library only (`fcntl`, `struct`). No frame is read: the camera's light does not go on. `FakeSystem` gives `""` unless the test says otherwise.
+
+## The package (`face.py`)
+```python
+HOWDY = Download("https://github.com/boltgolt/howdy/releases/download/v3.0.2/howdy_3.0.2_amd64.deb", "6c48fea3e231bb2a397169fe817a13295ac515e56e51a6df341cfdd4f1822d47")
+DLIB = Download("https://files.pythonhosted.org/packages/ef/ce/e1c3a58dd0ac8f04b58e1eb6b2e6c568bef41dfbc70ec0aec52403a0d3e6/dlib-19.24.9.tar.gz", "211a233d1883f6340719b8f5c6a51fad7446702a1d2c7024e4a5053e599f7fb5")
+MODELS = "https://raw.githubusercontent.com/davisking/dlib-models/fd81b6308a6a73d4ce08859eb2f4b628a21e27a2/"
+    # dlib_face_recognition_resnet_model_v1.dat.bz2  abb1f61041e434465855ce81c2bd546e830d28bcbed8d27ffbe5bb408b11553a
+    # shape_predictor_5_face_landmarks.dat.bz2       6e787bbebf5c9efdb793f6cd1f023230c4413306605f24f299f12869f95aa472
+PACKAGE = "kinobu-face"
+def version(system) -> str        # "3.0.2+kinobu<REVISION>~py3.14": REVISION goes up with any change in files/face or the pins
+def build(ctx, folder) -> Path    # the .deb; everything in `folder`, as the user, without root
+```
+1. `packages_step`: `python3-opencv python3-numpy libinireader0 libevdev2 cmake g++ python3-dev python3-pip python3-setuptools python3-wheel` (no recommended ones).
+2. The four downloads through `system.net` (30 MB), each with its SHA-256.
+3. `dpkg-deb -R howdy.deb pkg`. Out: `DEBIAN/{preinst,postinst,prerm}`, `usr/share/pam-configs/howdy`, `etc/howdy/dlib-data/install.sh` (also from `DEBIAN/conffiles`).
+4. `python3 -m pip install --no-deps --no-index --no-build-isolation --no-cache-dir --break-system-packages --target site ./dlib-19.24.9` (two and a half minutes with 4 cores). `site/dlib` and `site/_dlib_pybind11*.so` go to `pkg/lib/security/howdy/`: `compare.py` and `cli.py` find them there, and Ubuntu's Python stays clean.
+5. The two models, uncompressed, in `pkg/etc/howdy/dlib-data/`. `pkg/usr/lib/kinobu-face/gate`, `pkg/usr/share/pam-configs/kinobu-face`, the policy in `pkg/usr/share/polkit-1/actions/`. `pkg/etc/howdy/models/`, mode 711.
+6. `config.ini`: `timeout = 3`, `suppress_unknown = true`; the rest as it comes (`workaround = off`: with `native` the password box may hang).
+7. `DEBIAN/control`: `Package: kinobu-face`, the version, `Provides`, `Conflicts` and `Replaces: howdy`, `Depends: libc6, libevdev2, libgcc-s1, libinireader0, libpam0g, libpam-modules, libpam-runtime, libstdc++6, python3 (>= 3.14), python3 (<< 3.15), python3-numpy, python3-opencv` (the limits from the Python that built it). `md5sums` again.
+8. `postinst`: `pam-auth-update --package --enable kinobu-face`. `prerm`, on `remove`: `pam-auth-update --package --remove kinobu-face`. `postrm`, on `purge`: `rm -rf /etc/howdy`.
+9. `chmod -R go-w`, `dpkg-deb --root-owner-group -b`, and `apt-get install -y -o Dpkg::Options::=--force-confold ./kinobu-face.deb`.
+
+The block's steps: `face.packages`; `face.package` (`check`: the installed version is `version()`; in `UPDATE`, nothing when it is not installed); `face.camera` (`device_path` of `/etc/howdy/config.ini` is missing or its file is → `howdy set device_path <infrared()>`); the app's launcher and icon.
+All `optional`: without them the password is as always. The list (../installed/) has `kinobu-face` and the packages of step 1 with the program `face`, `only_kinobu`: nobody renews it without Kinobu, so `kinobu remove` has it ticked.
+
+## Who asks (`pam-config`, `face-gate`)
+```
+Name: Face unlock on the lock screen (Kinobu)
+Default: no
+Priority: 512
+Auth-Type: Primary
+Auth:
+	[success=ignore default=2]	pam_succeed_if.so quiet service = gdm-password
+	[success=ignore default=1]	pam_exec.so quiet /usr/lib/kinobu-face/gate
+	[success=end default=ignore]	/lib/security/howdy/pam_howdy.so
+```
+`gate` (sh) says yes only when `PAM_USER` has a session of class `user` and type `wayland` or `x11` (`loginctl show-user -p Sessions`, `show-session -p Class -p Type`): that is the lock screen, not the login. Any other answer, or a missing file, goes on to the password.
+
+## `kinobu-face` (root, with `pkexec`)
+- The action `os.kinobu.face`: `allow_active` = `auth_self_keep`, the rest `no`; `exec.path` = the command. It only acts on the user of `PKEXEC_UID`, refuses to run without it, and sets `umask 077`.
+- `add`: `howdy -U <user> add -y <date>`, then `check`. `check`: `/usr/bin/python3 /lib/security/howdy/compare.py <user>`. `clear`: `howdy -U <user> clear -y`.
+- It prints one word: `ok`, `dark` (13, or `add` saying so), `noface` (11, or `add` without a face), `nocamera` (14), `busy` (the camera does not open), `none` (10), `error` with the rest in the journal.
+
+## Iris
+- One `Adw.ApplicationWindow`, 460 wide. Is there a face: `/etc/howdy/models/<user>.dat` exists (the folder lets one ask for a name, not list nor read).
+- **No face**: the camera's picture in a circle, `Look at the camera`, the button `Add my face`, and below `Quicker than your password, not safer: someone very like you could open it. Your password always works.`
+- **With a face**: `Your face opens the lock screen`, the buttons `Try it`, `Add another look` (`With glasses, for example`), `Delete my face` (asks first).
+- The picture: OpenCV on `device_path`, in a thread, 15 a second, as `Gdk.MemoryTexture`; it stops before `kinobu-face` runs (one program at a time can use the camera) and when the window is hidden.
+- The answers: `dark` → `The picture is too dark. Come closer, or the infrared light of this camera does not work in Linux`; `noface` → `I did not see a face: look straight at the camera`; `busy` → `Another app is using the camera: close it and try again`; `nocamera` → `I cannot find the infrared camera`.
+- Sprout shows it on a computer with the package, as it does the other apps.
+
+## Risks
+| Risk | Answer |
+|---|---|
+| PAM broken = nobody gets in | Every line ends in the password (`default=ignore`, `default=1/2`); only `pam-auth-update` writes `common-auth`, never Kinobu. T3 tries each piece missing |
+| A photo opens it | Infrared cameras do not see screens, and see prints badly. Howdy itself warns of it: Iris says so (AC10), and D1 and D2 limit what it opens |
+| Ubuntu's next version brings another Python | The package's limits make APT take it out, the password stays, and the next `kinobu update` builds it again (the person's choice is in the list: ../installed/) |
+| The laptop's infrared light stays off | Only a real computer tells: T5, by the author |
+
+## Versions and docs
+facts.md, "Face unlock" (2026-12-12). Read again before coding: [Howdy](https://github.com/boltgolt/howdy) (a 3.0.3 would bring the fix of `timeout_notice`), `man pam-auth-update`, `man pkexec`.

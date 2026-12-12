@@ -153,6 +153,8 @@ case ${1:-} in
     snap)
         [[ -n ${2:-} && $2 != run ]] || die "snap NAME"
         [[ $(state) != running ]] || die "turn it off first"
+        # The disk in use is an overlay of the last snapshot: the same name again would replace its own base
+        [[ ! -e $DIR/$2.qcow2 ]] || die "there is a snapshot $2 already: give it another name"
         mv "$DIR/run.qcow2" "$DIR/$2.qcow2"
         overlay "$2"
         ;;
