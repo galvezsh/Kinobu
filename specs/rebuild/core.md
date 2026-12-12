@@ -21,11 +21,10 @@ src/kinobu/
     files.py                write system/user files only on change, managed blocks, JSON edits
     net.py                  downloads (curl with the 0.3.3 options), resume, SHA-256, JSON GET
     apt.py                  locks, wait, install, candidates, upgrade, keys with fingerprints
-    snap.py, systemd.py     snaps; system/user units, masks, global enables
-    dconf.py                gsettings/dconf read/write/dump/load, GVariant string arrays
-    gnome.py                shell version, extensions (EGO), app grid helpers
-    hardware.py             os-release, x86-64-v3, KVM, discrete GPU, Secure Boot, disk, online
-    accounts.py             AccountsService (the account picture)
+    dconf.py                dconf read/write/reset/dump/load, GVariant string arrays
+    ledger.py               the list of what all of them did to the computer (../installed/)
+    __init__.py             System: the parts above, snaps, units, groups, the default browser, npm's folder
+  adopt.py, listing.py      the list rebuilt from the computer and kept true; `kinobu list`
   blocks/                   what to do, one module per block; each returns a Block
     kinobu.py  apt.py  apps.py  ai.py  voice.py  drivers.py  services.py  shell.py
     desktop.py  look.py  branding.py  shortcuts.py  context.py
@@ -52,6 +51,8 @@ specs/                      designs and decisions; themes.md, facts.md, ideas.md
 - `SYSTEM_DIR/versions/<X.Y.Z>/` = a whole release (launcher, `src/`, `files/`, LICENSE),
   read-only for users. `SYSTEM_DIR/current` → the active version (relative link). At most two
   versions are kept: current and the previous one (rollback).
+- What Kinobu installed: `SYSTEM_DIR/data/installed.json` (the computer's) and `~/.local/state/kinobu/installed.json`
+  (each user's): ../installed/plan.md.
 - Generated system data: `SYSTEM_DIR/data/shortcuts.tsv`, `SYSTEM_DIR/skills/<name>/` (rendered),
   `SYSTEM_DIR/login/` (built GDM theme), `SYSTEM_DIR/version`. Static files are read in place from
   `current/files/` (themes, i18n, fastfetch logo, taglines, sounds, plymouth frames, login
@@ -128,9 +129,10 @@ in user modes with one note.
 Exit codes: 0 ok, 1 error, 2 usage, 3 check failed, 4 cancelled, 130 interrupted.
 
 ## 6. The System facade (system/)
-One object `System` with sub-objects (`proc`, `files`, `net`, `apt`, `snap`, `systemd`, `dconf`,
-`gnome`, `hw`, `accounts`), created once per run. Tests replace it with `FakeSystem` (records
+One object `System` with sub-objects (`proc`, `files`, `net`, `apt`, `dconf`, `ledger`), created once per run. Tests replace it with `FakeSystem` (records
 calls, keeps files in a temp root, answers from fixtures). Rules:
+- What changes the computer is written down by the method that does it (`files.put`, `apt.install`, `dconf.write`,
+  `unit`…), before a package, snap or tool starts installing and after the rest; the runner saves the list after each step.
 - Commands are argv lists, never `shell=True`; output to the log; `env` passed explicitly.
 - `proc.run(argv, root=False, live=True, check=True, input=None, env=None) -> Result` — `root`
   prefixes `sudo -n`; `live` shows the spinner with the last log line (when stdout is a tty).

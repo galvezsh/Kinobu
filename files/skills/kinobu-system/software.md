@@ -8,7 +8,7 @@
 3. The vendor's official `.deb`: `sudo apt install ./file.deb` (it resolves dependencies)
 
 What is installed: `dpkg -l | grep <name>`, `snap list`, `command -v <tool>`. Most apps were
-chosen in menus at setup: never assume one is there.
+chosen in menus at setup: never assume one is there. `kinobu list` tells the ones @APP_NAME@ installed.
 
 Third-party repositories (`/etc/apt/sources.list.d/`, keys in `/usr/share/keyrings/` and
 `/etc/apt/keyrings/`) exist only for the apps chosen at setup. Google Chrome's `.deb` adds its own.

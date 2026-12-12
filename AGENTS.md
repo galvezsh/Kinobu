@@ -42,9 +42,10 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | Path | Purpose |
 |---|---|
 | `kinobu` | The launcher (sh): runs `src/kinobu/__main__.py` with `python3 -I -X utf8` |
-| `src/kinobu/cli.py` | Commands (`install`, `update`, `user`, `plan`, `check`, `version`, `help`), the modes, the run |
+| `src/kinobu/cli.py` | Commands (`install`, `update`, `user`, `plan`, `list`, `check`, `version`, `help`), the modes, the run |
 | `src/kinobu/engine/` | `Block`, `Step`, `Ctx`, `Change`; the `Runner` (check → apply → check again) |
-| `src/kinobu/system/` | The **only** code that runs commands or writes files: `proc`, `files`, `net`, `apt`, `dconf`… |
+| `src/kinobu/system/` | The **only** code that runs commands or writes files: `proc`, `files`, `net`, `apt`, `dconf`…; `ledger` is the list of what they did |
+| `src/kinobu/{adopt,listing}.py` | That list rebuilt from the computer when it is missing, and without what is gone; `kinobu list` |
 | `src/kinobu/blocks/` | One module per block (`kinobu`, `apt`, `apps`, `ai`, `voice`, `drivers`, `services`, `shell`, `desktop`, `own`, `look`, `branding`, `shortcuts`, `context`, `finish`) |
 | `src/kinobu/catalogue.py` | The software menus (data) and the vendors' sources with their key fingerprints |
 | `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo) and the theme engine |
@@ -70,6 +71,9 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   Steps must be repeatable: check before acting, write only on change, keep what is the user's.
 - Blocks never import `subprocess` or write files: they go through `ctx.sys`. `except Exception`
   only in the runner and at the top of each app or tool.
+- **Everything that changes the computer goes through `ctx.sys`, which writes it down** (`installed.json`,
+  specs/installed/): never a bare `apt-get`, `snap`, `systemctl`, `usermod` or `dconf` from a block. A new kind of
+  change needs its kind in the list and its lines in `adopt.py`; a setting a block writes goes in its `keys()`.
 - Every download goes through `system.net` (curl with timeouts and retries) and anything run or
   installed as root or as code is verified: a pinned SHA-256, a GitHub digest, or a vendor key
   checked by fingerprint (specs/facts.md lists them).
@@ -90,8 +94,8 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 
 - **Offer an app**: a line in `CATALOGUE` (`catalogue.py`); a new vendor source also needs `REPOS`
   (with its key fingerprint) and its file in `files/apt/`.
-- **A package Kinobu itself needs**: in the block that uses it, with `packages_step`; `APT_PACKAGES` of `blocks/apps.py` is
-  installed only the first time, not by an update.
+- **A package Kinobu itself needs**: in `PROGRAMS` (`catalogue.py`), installed only the first time, not by an update; one
+  an update must bring goes also in `ELSEWHERE` and in the block that uses it, with `packages_step`.
 - **A shortcut**: `SHORTCUTS` in `blocks/shortcuts.py`; a `launch:<x>` also needs a case in
   `tools/launch.py`; a clash with a GNOME default goes in `RELEASES`.
 - **A text or a language**: `files/i18n/<language>.json` (`en.json` has every key).

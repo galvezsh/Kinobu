@@ -31,6 +31,6 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
   - Does: from `clean`: install, `kinobu list`, `kinobu list all`. From `v040`: update, `kinobu list`.
   - Check: on `clean`, the packages of the list are the ones facts.md names for a fresh install, and none of those that were in Ubuntu; on `v040` the programs are under "may be older than Kinobu"; a package removed with `apt` by hand
     leaves the list after `kinobu update`. Keep the first one as the snapshot `v050`.
-- [ ] T7: The documents
+- [x] T7: The documents
   - Files: `README.md` (the table of commands), `AGENTS.md` (§3 layout; §4: "everything that changes the computer goes through `ctx.sys`, which writes it down; a new kind of change needs its kind in the list, its `undo` and its line in `adopt`"; §5: a package goes in
     `PROGRAMS`), `specs/rebuild/core.md` §1, §2, §6, `files/skills/kinobu-system/SKILL.md` and `software.md` ("What Kinobu installed: `kinobu list all`; what is not there was the user's or Ubuntu's"), `CONTEXT.md`
