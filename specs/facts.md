@@ -87,6 +87,7 @@ For [cleanup/](cleanup/spec.md), [installed/](installed/spec.md), [remove/](remo
   `sssd`, `networkd-dispatcher`, `cloud-init` and `cloud-init-base` take nothing else with them.
 - **Removing everything Kinobu installs with APT**: `apt-get -s remove` needs no root and takes about two seconds. Asked for one by one, only `nodejs` takes others (npm's own `node-*`, all automatic). A real removal of Geary, the development base, the extensions' packages, the themes' ones and what Kinobu's apps use, `autoremove` (301 packages) and a restart:
   the desktop starts and `systemctl --failed` is empty.
+- **A power cut while APT removes** (tried, 2026-12-12): the package being removed is left half out, and `dpkg --configure -a` with `apt-get --fix-broken install` puts it back; the automatic packages still there are no longer marked so (`apt-mark showauto`), and look asked for by the person. `Apt.settle` mends both.
 - **What must never be asked of APT**: removing `python3-gi` would take `gdm3` and `gnome-shell`, and `gnome-shell-ubuntu-extensions` would take `ubuntu-session` (simulated). On Ubuntu they are there before Kinobu.
 - **`remove` or `purge`**: with `remove`, Google Chrome's package leaves `/etc/apt/sources.list.d/google-chrome.sources` and its key (its `postrm` says it on purpose); with `purge` it takes them. VS Code's takes its source in both. `libvirt-daemon-system` 12.0 deletes no virtual machine in either.
 - **`snap remove NAME`** keeps a snapshot of the snap's data (`snap saved`); `--purge` does not.

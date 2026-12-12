@@ -522,6 +522,27 @@ class TestAptRemove(unittest.TestCase):
         self.assertIn("mine", self.apt.pkgs)
         self.assertEqual(len(self.m.sys.ui.report.warnings), 1)
 
+    def test_a_removal_that_was_cut(self):
+        """The automatic packages are automatic again and what was half out is put right before choosing (the test
+        VM, 2026-12-12: APT had forgotten them, and `nodejs` stayed for one of its own)."""
+        self.apt.needs = {"geary": {"libgeary"}}
+        get, note = self.apt.get, self.m.paths.removing
+        def cut(*_args):
+            """The power goes out, and APT takes everything left for the person's."""
+            self.apt.automatic.discard("libgeary")
+            raise KinobuError("E-TEST", "cut")
+        self.apt.get = cut
+        with self.assertRaises(KinobuError):
+            self.apt.remove(["geary"])
+        self.assertEqual(self.m.real(note).read_text(), "libgeary\n")
+        self.apt.get = get
+        self.m.sys.proc.on("apt-mark", "auto", effect=lambda argv: self.apt.automatic.update(argv[2:]))
+        self.m.sys.proc.on("dpkg", "--audit", out="geary is half installed")
+        self.assertEqual(self.apt.remove(["geary"]), {})
+        self.assertNotIn("libgeary", self.apt.pkgs)
+        self.assertFalse(self.m.real(note).exists())
+        self.assertTrue(self.m.sys.proc.ran("env", "DEBIAN_FRONTEND=noninteractive", "dpkg"))
+
     def test_simulation_is_read(self):
         """The names are read from apt-get's own lines."""
         self.m.sys.proc.on("apt-get", "-s", out="Reading…\nRemv geary [1]\nPurg yelp [2] [x ]\nInst b (1)\n")

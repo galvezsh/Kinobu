@@ -124,11 +124,12 @@ class Apt:
         """Take packages out, but never one whose removal takes something nobody asked for: what stayed, as
         split() says. Ubuntu's own that go are written down, with the ones that went with them; Kinobu's leave
         the list."""
+        self.settle()
         go, stayed = self.split(names)
         if not go:
             return stayed
         before = self.all_installed()
-        self.get("purge" if purge else "remove", *go)
+        self.take_out("purge" if purge else "remove", *go)
         items = {item.name: item for item in self.ledger.items("apt")}
         lost = before - self.all_installed()
         for name in sorted(lost):
@@ -140,11 +141,37 @@ class Apt:
 
     def autoremove(self) -> None:
         """Take out what nothing needs any more, and APT's downloads; never when the desktop would go."""
+        self.settle()
         if danger := self.simulate("autoremove", "--purge") & set(PROTECTED):
             self.proc.ui.warn(f"The packages nothing needs were left alone: {sorted(danger)[0]} would have gone too")
         else:
-            self.get("autoremove", "--purge")
+            self.take_out("autoremove", "--purge")
         self.get("clean")
+
+    def take_out(self, *args: str) -> None:
+        """An apt-get that removes. APT forgets which packages were automatic before it takes them out: after a power
+        cut the ones still there would look like the person's. They are written down first, for settle()."""
+        if self.ledger.paths is not None and (going := self.simulate(*args) - self.manual()):
+            self.files.put(self.ledger.paths.removing, "".join(f"{name}\n" for name in sorted(going)))
+        self.get(*args)
+        self.forget_removal()
+
+    def forget_removal(self) -> None:
+        """The removal ended: its note goes."""
+        if self.ledger.paths is not None and self.files.is_file(self.ledger.paths.removing):
+            self.files.remove(self.ledger.paths.removing)
+
+    def settle(self) -> None:
+        """Before choosing what goes: a removal that was cut leaves packages half out, which are neither installed
+        nor gone, and automatic ones that look like the person's."""
+        self.wait_idle()
+        self.repair()
+        if self.ledger.paths is None or not self.files.is_file(self.ledger.paths.removing):
+            return
+        names = [n for n in self.files.read_text(self.ledger.paths.removing).split() if self.installed(n)]
+        if names:
+            self.proc.run(["apt-mark", "auto", *names], root=True, live=False)
+        self.forget_removal()
 
     def interrupted(self) -> bool:
         """True when dpkg was cut halfway: its journal has entries, or packages are half done."""

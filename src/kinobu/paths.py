@@ -139,6 +139,11 @@ class Paths:
         """The version the person went back from, and "unfinished" in a second line until the way back ends."""
         return self.data / "skipped"
 
+    @property
+    def removing(self) -> Path:
+        """The automatic packages a removal is taking out, until it ends (Apt.settle)."""
+        return self.data / "removing"
+
     def own(self, path: str | Path) -> bool:
         """True for anything inside a folder that is only Kinobu's (it goes whole) and for its backups."""
         path = Path(path)
