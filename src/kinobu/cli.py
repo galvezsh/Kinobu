@@ -17,7 +17,7 @@ from kinobu.ui import term
 from kinobu.ui.term import Ui
 
 EXIT_OK, EXIT_ERROR, EXIT_USAGE, EXIT_CHECK, EXIT_CANCELLED, EXIT_INTERRUPTED = 0, 1, 2, 3, 4, 130
-COMMANDS = ("install", "update", "user", "check", "plan", "list", "remove", "version", "help")
+COMMANDS = ("install", "update", "user", "check", "plan", "list", "rollback", "remove", "version", "help")
 # What each command accepts after it
 EXTRAS = {"update": ("--continued", "--restore"), "plan": ("install", "update", "user", "remove", "remove user"), "list": ("all",),
           "remove": ("user",)}
@@ -41,6 +41,7 @@ def usage(ui: Ui) -> str:
                (no password needed; it also runs by itself at your first login)
     plan       Show what install or update would change now; nothing is changed
     list       Show what {NAME} has put on this computer ("kinobu list all": every file and setting)
+    rollback   Go back to the {NAME} from before the last update
     remove     Take {NAME} off this computer and put Ubuntu back as it was
                ("kinobu remove user": only for your user; "kinobu plan remove" shows it first)
     check      Only check this computer; nothing is changed
@@ -217,7 +218,7 @@ def main(argv: list[str]) -> int:
 
 
 def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: Paths) -> int:
-    """check, list, remove, plan, install, update and user."""
+    """check, list, remove, rollback, plan, install, update and user."""
     from kinobu import blocks as registry
     from kinobu.menus import choose_software, preselected, software_summary
 
@@ -229,6 +230,8 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
         return show(Ctx(paths=paths, sys=system, ui=ui, plan=True), everything="all" in extra)
     if "remove" in (command, *extra):
         return remove(ui, system, paths, REMOVE_USER if "user" in extra else REMOVE, command == "plan")
+    if command == "rollback":
+        return go_back(ui, system, paths)
     if "--restore" in extra:
         return restore(ui, system, paths)
     user_has = system.files.is_file(paths.user_version)
@@ -334,6 +337,34 @@ def remove(ui: Ui, system: System, paths: Paths, mode: str, planning: bool) -> i
     return apply(ui, ctx, blocks)
 
 
+def go_back(ui: Ui, system: System, paths: Paths) -> int:
+    """`kinobu rollback`: say what comes back, and hand the run over to the version from before. One that was cut
+    is finished without asking again."""
+    from kinobu import rollback
+
+    ui.banner(VERSION, paths_mod.files_dir() / "branding" / "wordmark.txt",
+              paths_mod.files_dir() / "branding" / "taglines.txt")
+    if rollback.pending(system, paths):
+        ui.note(f"Going back to {NAME} {VERSION} was left halfway: it is finished now.")
+        return restore(ui, system, paths)
+    now, to = rollback.active(system, paths), rollback.target(system, paths)
+    rollback.check_target(to)
+    if not verdict(ui, requirements(ui, system, paths, False, light=True)):
+        return EXIT_CHECK
+    rollback.show(ui, now, to)
+    if not has_tty():
+        raise KinobuError(E_TTY, "This needs a terminal to ask for your confirmation.")
+    if not wait_enter(ui, "Press Enter to go back, or Q to stay."):
+        return cancelled(ui)
+    lock = Lock(paths.lock)
+    lock.acquire()
+    try:
+        rollback.switch(system, paths, now, to)           # execs the older version; the lock's file closes with it
+    finally:
+        lock.release()
+    return EXIT_OK
+
+
 def restore(ui: Ui, system: System, paths: Paths) -> int:
     """The older version's part of `kinobu rollback`: it sets the computer up its way, without Ubuntu, the apps
     and the agents. The person has just said yes."""
@@ -378,8 +409,10 @@ def apply(ui: Ui, ctx: Ctx, blocks) -> int:
     try:
         previous = system.files.read_text(paths.system_version).strip()
         if previous and version_tuple(VERSION) < version_tuple(previous):
+            from kinobu import rollback
+            cut = rollback.skipped(system, paths) == previous
             raise KinobuError(E_DOWNGRADE, f"This copy of {NAME} is {VERSION}, but this computer has {previous}.",
-                              "kinobu update brings the latest one")
+                              ("kinobu rollback finishes going back, " if cut else "") + "kinobu update brings the latest one")
         ui.step("Getting ready")
         if system.system_writes:
             system.proc.sudo_start()

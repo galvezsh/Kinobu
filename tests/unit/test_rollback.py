@@ -2,10 +2,12 @@
 (specs/rollback/)."""
 
 import unittest
+from unittest import mock
 
-from kinobu import VERSION
+from kinobu import VERSION, cli, rollback
 from kinobu.blocks import kinobu as kinobu_block
 from kinobu.engine.step import INSTALL, RESTORE, USER_UPDATE
+from kinobu.errors import KinobuError
 from tests.unit.fake import HOME
 from tests.unit.test_remove import run, state_of
 from tests.unit.world import World
@@ -93,6 +95,124 @@ class TestGoingBack(RollbackTest):
         self.files.put(self.paths.skipped, f"{VERSION}\n")
         run(self.w, INSTALL)
         self.assertFalse(self.files.exists(self.paths.skipped))
+
+
+class Handed(Exception):
+    """The older version took over (exec never returns)."""
+
+
+class TestSwitching(unittest.TestCase):
+    """The newer version's part: which version, the screen, and the hand-over."""
+
+    def setUp(self):
+        """9.0.0 over this version, which came over an old one."""
+        self.w = World()
+        self.addCleanup(self.w.close)
+        self.sys, self.files, self.paths = self.w.ctx.sys, self.w.ctx.sys.files, self.w.ctx.paths
+        self.w.m.write(str(self.paths.system_version), f"{NEW}\n")
+        for name in ("0.4.0", VERSION, NEW, "junk", f"{NEW}.old"):
+            self.w.m.write(f"{self.paths.versions}/{name}/kinobu", "")
+        self.files.link(f"versions/{NEW}", self.paths.current)
+        self.runs_from(NEW)
+        self.execv = mock.Mock(side_effect=Handed)
+        for patch in (mock.patch.object(cli, "requirements", lambda *a, **k: []), mock.patch.object(cli, "Lock"),
+                      mock.patch.object(cli, "has_tty", lambda: True), mock.patch.object(rollback.os, "execv", self.execv)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def runs_from(self, version: str) -> None:
+        """This code is now the installed version of that number."""
+        for patch in (mock.patch.object(rollback, "VERSION", version),
+                      mock.patch.object(rollback, "installed_prefix", lambda: self.paths.prefix)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def command(self, enter: bool = True) -> int:
+        """`kinobu rollback`."""
+        real = rollback.switch
+        with mock.patch.object(cli, "wait_enter", lambda ui, text: enter), \
+                mock.patch.object(rollback, "switch", lambda *a: real(*a, execv=self.execv)):
+            return cli.run_command("rollback", [], self.sys.ui, self.sys, self.paths)
+
+    def test_target(self):
+        """The newest one before the active one; this one when it is older than the active one."""
+        self.assertEqual(rollback.target(self.sys, self.paths), VERSION)
+        self.files.remove(self.paths.versions / VERSION)
+        self.assertEqual(rollback.target(self.sys, self.paths), "0.4.0")
+        self.files.remove(self.paths.versions / "0.4.0")
+        self.assertEqual(rollback.target(self.sys, self.paths), "")
+        self.runs_from(VERSION)
+        self.assertEqual(rollback.target(self.sys, self.paths), VERSION)
+
+    def test_a_failed_update(self):
+        """The link is new and the version's file still old: there is a way back (AC11)."""
+        self.files.put(self.paths.system_version, f"{VERSION}\n")
+        self.assertEqual((rollback.active(self.sys, self.paths), rollback.target(self.sys, self.paths)), (NEW, VERSION))
+        self.assertEqual(rollback.way_back(self.sys, self.paths), VERSION)
+        self.files.remove(self.paths.versions / VERSION)
+        self.assertEqual(rollback.way_back(self.sys, self.paths), "")
+
+    def test_nowhere_to_go(self):
+        """None, or one that cannot come back: it says so and changes nothing (AC6)."""
+        self.files.remove(self.paths.versions / VERSION)
+        for text in ("0.4.0 does not know how to come back", "There is no earlier Kinobu"):
+            with self.assertRaises(KinobuError) as error:
+                self.command()
+            self.assertIn(text, error.exception.message)
+            self.files.remove(self.paths.versions / "0.4.0")
+        self.assertFalse(self.files.exists(self.paths.skipped))
+
+    def test_q(self):
+        """Nothing is written (AC1)."""
+        before = state_of(self.w)
+        self.assertEqual(self.command(enter=False), cli.EXIT_CANCELLED)
+        self.assertEqual(state_of(self.w), before)
+        self.assertIn(f"Going back from Kinobu {NEW} to {VERSION}", self.sys.output())
+
+    def test_the_hand_over(self):
+        """The older version's own launcher carries on."""
+        with self.assertRaises(Handed):
+            self.command()
+        self.execv.assert_called_once_with("/bin/sh", ["sh", f"{self.paths.versions}/{VERSION}/kinobu", "update",
+                                                       "--restore"])
+        self.assertEqual(rollback.active(self.sys, self.paths), VERSION)
+
+    def test_cut_after_each_write(self):
+        """Cut after each write and run again by the version `current` names: the same end (AC9)."""
+        for done in range(1, 4):
+            with self.subTest(writes=done):
+                self.setUp()
+                count = iter(range(10))
+
+                def limited(real, count=count, done=done):
+                    """The power goes out after some writes."""
+                    def call(*args):
+                        if next(count) >= done:
+                            raise KeyboardInterrupt
+                        return real(*args)
+                    return call
+
+                with mock.patch.object(self.files, "put", limited(self.files.put)), \
+                        mock.patch.object(self.files, "link", limited(self.files.link)), \
+                        self.assertRaises((KeyboardInterrupt, Handed)):
+                    self.command()
+                self.runs_from(rollback.linked(self.sys, self.paths))
+                self.assertEqual(rollback.pending(self.sys, self.paths), done == 3)
+                if done == 3:
+                    with mock.patch.object(cli, "restore", return_value=7):
+                        self.assertEqual(self.command(), 7)
+                else:
+                    with self.assertRaises(Handed):
+                        self.command()
+                self.assertEqual(self.files.read_link(self.paths.current), f"versions/{VERSION}")
+                self.assertEqual(self.files.read_text(self.paths.system_version), f"{VERSION}\n")
+                self.assertEqual(self.files.read_text(self.paths.skipped), f"{NEW}\nunfinished\n")
+
+    def test_restore_is_not_for_people(self):
+        """`update --restore` only runs from the active installed version."""
+        self.runs_from(VERSION)
+        with self.assertRaises(KinobuError):
+            cli.run_command("update", ["--restore"], self.sys.ui, self.sys, self.paths)
 
 
 if __name__ == "__main__":

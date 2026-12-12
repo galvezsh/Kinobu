@@ -3,6 +3,7 @@
 from kinobu import NAME, VERSION
 from kinobu.blocks.remove import put_back
 from kinobu.engine.step import INSTALL, RESTORE, Block, Change, Ctx, Heading, Note, Step
+from kinobu.rollback import UNFINISHED, skipped
 from kinobu.selfupdate import as_tuple
 from kinobu.system.ledger import SYSTEM, USER, Item
 from kinobu.undo import PUT_BACK, ordered
@@ -18,24 +19,23 @@ def newer(ctx: Ctx) -> list[Item]:
 
 def going_back(ctx: Ctx):
     """After `kinobu rollback`: what only the newer version had added goes, and its programs are named."""
-    skipped = ctx.sys.files.read_text(ctx.paths.skipped).partition("\n")[0]
     yield Step("finish.newer", "Nothing of a newer version",
                lambda c: Change(f"What only a newer {NAME} had added goes: {len(newer(c))} thing(s)") if newer(c) else None,
                lambda c: put_back(c, newer(c)))
     programs = [i.name for i in ctx.sys.ledger.items("apt", "snap", "tool") if as_tuple(i.version) > as_tuple(VERSION)]
     if ctx.mode == RESTORE and programs:
-        yield Note(f"{NAME} {skipped} also installed {', '.join(programs)}: they stay")
+        yield Note(f"{NAME} {skipped(ctx.sys, ctx.paths)} also installed {', '.join(programs)}: they stay")
 
 
 def skipped_steps(ctx: Ctx):
     """The version the person went back from: forgotten once they have it again, remembered when the way back ends."""
     def again(c: Ctx) -> bool:
         """This is that version."""
-        return c.sys.files.read_text(c.paths.skipped).partition("\n")[0] == VERSION
+        return skipped(c.sys, c.paths) == VERSION
 
     def unfinished(c: Ctx) -> bool:
         """The way back has not ended yet."""
-        return c.mode == RESTORE and "unfinished" in c.sys.files.read_text(c.paths.skipped).splitlines()[1:]
+        return c.mode == RESTORE and UNFINISHED in c.sys.files.read_text(c.paths.skipped).splitlines()[1:]
 
     if again(ctx):
         yield Step("finish.skipped", f"{NAME} {VERSION} is welcome again",
@@ -44,7 +44,7 @@ def skipped_steps(ctx: Ctx):
     if unfinished(ctx):
         yield Step("finish.restored", f"Back at {NAME} {VERSION}",
                    lambda c: Change(f"Back at {NAME} {VERSION}") if unfinished(c) else None,
-                   lambda c: c.sys.files.put(c.paths.skipped, c.sys.files.read_text(c.paths.skipped).split("\n")[0] + "\n"),
+                   lambda c: c.sys.files.put(c.paths.skipped, skipped(c.sys, c.paths) + "\n"),
                    root=True)
 
 

@@ -6,7 +6,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
   - Files: `engine/step.py`, `blocks/{__init__,finish,kinobu}.py`, `paths.py`, `cli.py` (`update --restore`), `tests/unit/test_rollback.py` (new)
   - Check, on the simulated Ubuntu after an install: the lists get, by hand, a file, a setting, a unit, a package and a thing of the kind `future` from version `9.0.0`, all of them on the computer; `RESTORE` → the first three are gone or as they were, the package is there and named, `future` is still in
     the list; nothing downloaded; no `apt-get` run but the checks. A user run does the same with the user's list. `others()` with `0.5.0` (active), `0.6.0` (skipped) and `0.7.0` installed over it → `0.6.0` goes.
-- [ ] T2: The newer version's side (AC1, AC2, AC6, AC9, AC10)
+- [x] T2: The newer version's side (AC1, AC2, AC6, AC9, AC10)
   - Files: `rollback.py`, `errors.py` (`E_NO_VERSION`), `cli.py`, `tests/unit/test_rollback.py`
   - Does: the help's line: `rollback   Go back to the Kinobu from before the last update`.
   - Check: `target` with one version, two, one older than 0.5.0, and from the older one; `switch` stopped after each of its writes and run again by the version that `current` names → the same end; Q → nothing written; `execv` called with the older launcher.

@@ -8,6 +8,7 @@ from kinobu import NAME, VERSION
 from kinobu.blocks.common import packages_step, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
 from kinobu.paths import ROOT, installed_prefix
+from kinobu.rollback import skipped
 
 BOOTSTRAP = ["curl", "ca-certificates", "gnupg"]
 # Kinobu's commands: name → what the wrapper runs ("kinobu" runs the version's own launcher)
@@ -83,7 +84,6 @@ def check_current(ctx: Ctx) -> Change | None:
 def others(ctx: Ctx) -> list[str]:
     """Installed versions beyond the KEEP_VERSIONS newest: this one is always kept, and the one the person went
     back from never is."""
-    skipped = ctx.sys.files.read_text(ctx.paths.skipped).partition("\n")[0]
     names = [n for n in ctx.sys.files.listdir(ctx.paths.versions) if not n.endswith((".new", ".old"))]
 
     def key(name: str) -> tuple[int, ...]:
@@ -97,7 +97,7 @@ def others(ctx: Ctx) -> list[str]:
     for name in sorted(names, key=key, reverse=True):
         if len(keep) >= KEEP_VERSIONS:
             break
-        if name != skipped:
+        if name != skipped(ctx.sys, ctx.paths):
             keep.add(name)
     return [n for n in names if n not in keep]
 

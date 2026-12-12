@@ -1,10 +1,17 @@
 """`kinobu rollback`: back to the Kinobu from before the last update (specs/rollback/). The newer version only
 hands over; the older one sets the computer up again its own way (`update --restore`)."""
 
-from kinobu import VERSION
+import os
+
+from kinobu import NAME, VERSION
+from kinobu.errors import E_NO_VERSION, KinobuError
 from kinobu.paths import Paths, installed_prefix
 from kinobu.selfupdate import as_tuple
 from kinobu.system import System
+from kinobu.ui.term import Ui
+
+ROLLBACK_FROM = "0.5.0"                  # the first version that can be gone back to
+UNFINISHED = "unfinished"                # the second line of data/skipped while the older version works
 
 
 def linked(system: System, paths: Paths) -> str:
@@ -21,3 +28,63 @@ def active(system: System, paths: Paths) -> str:
 def runs_active(system: System, paths: Paths) -> bool:
     """True when this code is the active installed version."""
     return installed_prefix() == paths.prefix and linked(system, paths) == VERSION
+
+
+def skipped(system: System, paths: Paths) -> str:
+    """The version the person went back from, "" when there is none."""
+    return system.files.read_text(paths.skipped).partition("\n")[0].strip()
+
+
+def pending(system: System, paths: Paths) -> bool:
+    """True when going back was cut after switch(): this version is the active one and has not finished."""
+    lines = system.files.read_text(paths.skipped).splitlines()
+    return (runs_active(system, paths) and active(system, paths) == VERSION and lines[:1] != [VERSION]
+            and UNFINISHED in lines[1:])
+
+
+def target(system: System, paths: Paths) -> str:
+    """The version to go back to, "" when there is none: the newest one before the active one. When this code is
+    an older installed version (the newer one does not start, or a way back was cut), that one."""
+    now = active(system, paths)
+    if installed_prefix() == paths.prefix and as_tuple(VERSION) < as_tuple(now):
+        return VERSION
+    older = [n for n in system.files.listdir(paths.versions) if () < as_tuple(n) < as_tuple(now)]
+    return max(older, key=as_tuple, default="")
+
+
+def way_back(system: System, paths: Paths) -> str:
+    """The version `kinobu rollback` would bring after this run failed, "" when it could not."""
+    to = target(system, paths) if active(system, paths) == VERSION else ""
+    return to if as_tuple(to) >= as_tuple(ROLLBACK_FROM) else ""
+
+
+def check_target(to: str) -> None:
+    """Stop when there is no version to go back to, or it would not know how."""
+    if not to:
+        raise KinobuError(E_NO_VERSION, f"There is no earlier {NAME} on this computer to go back to.",
+                          f"{NAME} keeps the version from before the last update")
+    if as_tuple(to) < as_tuple(ROLLBACK_FROM):
+        raise KinobuError(E_NO_VERSION, f"{NAME} {to} does not know how to come back.",
+                          f"kinobu remove takes {NAME} out")
+
+
+def show(ui: Ui, now: str, to: str) -> None:
+    """What comes back, what goes and what stays."""
+    ui.section(f"Going back from {NAME} {now} to {to}")
+    ui.fact("Comes back", f"{NAME}, its apps, its shortcuts and its part in your agents, as they were in {to}")
+    ui.fact("Goes", f"what only {now} had added")
+    ui.fact("Stays", "your look, your files, your programs, and Ubuntu and the apps in the version they have now")
+    ui.write()
+    ui.note(f"kinobu update will not bring {now} again unless you say so.")
+    ui.write()
+
+
+def switch(system: System, paths: Paths, now: str, to: str, execv=os.execv) -> None:
+    """Make the older version the active one and let it carry on. In this order, a cut at any point is finished
+    by running `kinobu rollback` again."""
+    system.proc.sudo_start()
+    system.files.put(paths.skipped, f"{now}\n{UNFINISHED}\n")
+    system.files.link(f"versions/{to}", paths.current)
+    system.files.put(paths.system_version, to + "\n")
+    system.files.cleanup()
+    execv("/bin/sh", ["sh", str(paths.versions / to / "kinobu"), "update", "--restore"])
