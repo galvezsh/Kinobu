@@ -80,6 +80,12 @@ Helpers `tests/vm/vm.sh`: `create [LOCALE KEYBOARD]`, `start`, `off`, `ip`, `sta
 `CONTEXT.md`), `push-dev` (0.3.3 to `~/kinobu-033`), `session CMD` (CMD in the user's GNOME
 session environment over `ssh -tt`, answered by `tests/vm/answer.py`: Enter at questions and
 menus, the password at sudo's prompt; the output kept in `last-run.log`), `shot FILE.png`.
+Hardware it does not have, as root in the VM: `tests/vm/touchpad.py 3:-40:0` swipes on a touchpad made with
+`/dev/uinput` (Ripple); `tests/vm/upower.py`, with `upower.service` masked, is a battery and a charger that say
+what they are told (Echo). A USB drive is a raw image plugged in with `virsh attach-device`. To read GNOME
+Shell's own state, a drop-in of `org.gnome.Shell@.service` in the VM starts it with `--unsafe-mode`
+(`org.gnome.Shell.Eval`): never on a real computer. The idle time is set to 0 first: a locked screen turns
+the extension off.
 Snapshots: `clean` (fresh desktop, autologin, ssh), `v033` (clean + Kinobu 0.3.3 from `dev`).
 Runs (each from its snapshot; the log copied back to the host for review):
 1. clean → `kinobu install` (default software) → reboot → `kinobu plan` shows no changes but the
