@@ -674,6 +674,7 @@ def current_wallpapers():
     return paths
 
 
+SEEN_BY_ALL = "/usr/share/icons/"
 LINKS_FILE = os.path.join(STATE, "kinobu", "icon-links")
 CURSOR_LINKS_FILE = os.path.join(STATE, "kinobu", "cursor-links")
 
@@ -682,7 +683,8 @@ def link_into_home(icons, cursor, before=()):
     """Links the packs in use into the home folder, for the apps that do not look where they are:
     ~/.local/share/icons for sandboxed (Flatpak) and older ones, and ~/.icons for the cursor of X11
     apps (Spotify, VLC…): their library only looks there and in /usr/share/icons, and draws a tiny
-    emergency cursor when it finds nothing."""
+    emergency cursor when it finds nothing. What is in /usr/share/icons is seen by all of them, and a link
+    to it would go before Kinobu's own icon for Ubuntu's Show Apps button (in /usr/local)."""
     link_packs([icons, cursor], os.path.join(DATA, "icons"), LINKS_FILE, before)
     seen = os.path.isdir(os.path.join("/usr/share/icons", cursor, "cursors"))
     link_packs([] if seen else [cursor], os.path.join(HOME, ".icons"), CURSOR_LINKS_FILE, before)
@@ -702,8 +704,8 @@ def link_packs(names, folder, record, before):
     for name in dict.fromkeys(n for n in names if n):
         found, link = find_dir(name, "icons"), os.path.join(folder, name)
         target = os.path.realpath(found) if found else ""
-        if not target or target.startswith(os.path.realpath(folder) + os.sep):
-            continue   # not installed, or a real folder in this one
+        if not target or target.startswith((os.path.realpath(folder) + os.sep, SEEN_BY_ALL)):
+            continue   # not installed, a real folder in this one, or seen by every app already
         if os.path.lexists(link) and name not in old:
             continue   # the user's own folder or link: never touched
         if os.path.islink(link) and os.readlink(link) != target:
@@ -715,7 +717,7 @@ def link_packs(names, folder, record, before):
     for name in old:
         link = os.path.join(folder, name)
         if name not in made and os.path.islink(link):
-            if name in before:
+            if name in before and not os.readlink(link).startswith(SEEN_BY_ALL):
                 made.append(name)
             else:
                 os.unlink(link)

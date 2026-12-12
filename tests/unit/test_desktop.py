@@ -83,7 +83,8 @@ class TestThemesOnADesktop(unittest.TestCase):
         self.has("look-file=1")
         self.assertIn("back-to-theme icons=", self.out)
         self.assertNotIn("back-to-theme icons='Adwaita", self.out)
-        self.has("home-link=/usr/share/icons/Yaru-olive-dark")
+        self.has("ubuntus-link=none")             # it hid Kinobu's Show Apps icon
+        self.has("home-link=.icons/TestPack")
         self.has("previous-link-kept=yes")     # removing it at once closed Geary (GTK 3)
         self.has("old-link-gone=yes own-link-kept=yes")
         self.has("one-wallpaper=4")

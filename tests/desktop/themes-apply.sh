@@ -49,15 +49,18 @@ echo "picks-kept icons=$(get org.gnome.desktop.interface icon-theme) cursor=$(ge
 grep -c '^icons = "Adwaita"' "$XDG_CONFIG_HOME/kinobu/look.toml" | sed 's/^/look-file=/'
 k pick icons theme >/dev/null
 echo "back-to-theme icons=$(get org.gnome.desktop.interface icon-theme)"
-# Links in the home folder: the packs in use, nothing of the user's touched
+# Links in the home folder: the packs in use that are not in /usr/share/icons, nothing of the user's touched
+mkdir -p "$HOME/.icons/TestPack" && printf '[Icon Theme]\nName=TestPack\nInherits=Yaru\nDirectories=\n' > "$HOME/.icons/TestPack/index.theme"
 mkdir -p "$HOME/.local/share/icons" && ln -s /usr/share/icons/Yaru "$HOME/.local/share/icons/MyOwn"
 k set kinobu --mode dark >/dev/null
-echo "home-link=$(readlink "$HOME/.local/share/icons/Yaru-olive-dark")"
-k set nord >/dev/null
+echo "ubuntus-link=$(readlink "$HOME/.local/share/icons/Yaru-olive-dark" || echo none)"
+k pick icons TestPack >/dev/null
+echo "home-link=$(readlink "$HOME/.local/share/icons/TestPack" | sed "s#^$HOME/##")"
+k pick icons theme >/dev/null
 # Open GTK 3 apps still read the pack they had: its link goes with the next change, not this one
-echo "previous-link-kept=$([[ -e $HOME/.local/share/icons/Yaru-olive-dark ]] && echo yes || echo no)"
+echo "previous-link-kept=$([[ -e $HOME/.local/share/icons/TestPack ]] && echo yes || echo no)"
 k set nord >/dev/null
-echo "old-link-gone=$([[ -e $HOME/.local/share/icons/Yaru-olive-dark ]] && echo no || echo yes) own-link-kept=$([[ -L $HOME/.local/share/icons/MyOwn ]] && echo yes || echo no)"
+echo "old-link-gone=$([[ -e $HOME/.local/share/icons/TestPack ]] && echo no || echo yes) own-link-kept=$([[ -L $HOME/.local/share/icons/MyOwn ]] && echo yes || echo no)"
 echo "default-cursor=$(grep '^Inherits' "$HOME/.icons/default/index.theme")"
 # The cursor of X11 apps (Spotify, VLC): their library must find a pack that is not in /usr/share/icons
 # (a cursor with a name of its own, or the library would quietly take another theme's)

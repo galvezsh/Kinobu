@@ -194,6 +194,24 @@ class TestLook(unittest.TestCase):
         self.assertEqual([data[k] for k in ("future", "many", "number", "on")], ['a "b"', ["x", "y"], 3, True])
 
 
+class TestPackLinks(unittest.TestCase):
+    """The icon and cursor packs linked into the home folder."""
+
+    def test_ubuntus_packs_are_not_linked(self):
+        """A link to Ubuntu's Yaru hid Kinobu's Show Apps icon: none is made, and an old one goes though it is in use."""
+        with tempfile.TemporaryDirectory() as root:
+            folder, record, local = Path(root) / "icons", Path(root) / "icon-links", Path(root) / "local/kora"
+            folder.mkdir()
+            local.mkdir(parents=True)
+            (folder / "Yaru").symlink_to("/usr/share/icons/Yaru")
+            record.write_text("Yaru\n")
+            places = {"Yaru": "/usr/share/icons/Yaru", "kora": str(local)}
+            with mock.patch.object(theme, "find_dir", lambda name, kind: places[name]):
+                theme.link_packs(["Yaru", "kora"], str(folder), str(record), ("Yaru",))
+            self.assertEqual([p.name for p in folder.iterdir()], ["kora"])
+            self.assertEqual(record.read_text(), "kora\n")
+
+
 class TestRipple(unittest.TestCase):
     """What Ripple saves and what the extension understands."""
 
