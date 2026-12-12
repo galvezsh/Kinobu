@@ -6,7 +6,8 @@ from kinobu.engine.step import INSTALL, Block, Change, Ctx, Heading, Step
 # What 0.3.3 installed and this version no longer uses (blocks.md "Kinobu itself" step 5)
 # 0.3.3's copies: the active version's files are read in place now (shortcuts.tsv stays in data/)
 OLD_SYSTEM = ("src", "programs", "themes", "i18n", "data/theme-templates", "data/plymouth", "data/sounds",
-              "data/login-background.jpg", "data/fastfetch-logo.txt", "data/taglines.txt")
+              "data/login-background.jpg", "data/fastfetch-logo.txt", "data/taglines.txt",
+              "skills/kinobu")                 # the skill is kinobu-system now
 OLD_APT_HOOK = "/etc/apt/apt.conf.d/99kinobu-login-screen"
 
 

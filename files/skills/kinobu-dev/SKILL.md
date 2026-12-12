@@ -5,7 +5,7 @@ description: >
   large app: a spec agreed before the code, which model and effort to plan and to build with, git
   checkpoints, a CONTEXT.md to pick up the work, a README and an AGENTS.md, and clean code that can
   grow. Load it before writing or changing code, and when the user wants to plan an app or a
-  feature or asks for a spec. Not for this computer's own settings (the @APP_ID@ skill).
+  feature or asks for a spec. Not for this computer's own settings (the @APP_ID@-system skill).
 ---
 <!-- Managed by Kinobu: rewritten on every run and update. Do not edit it, changes are lost: add your own skills next to this one. -->
 

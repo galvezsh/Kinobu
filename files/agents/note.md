@@ -2,7 +2,7 @@
 ## This computer
 Ubuntu (GNOME on Wayland) set up with @APP_NAME@. Never assume the hardware, versions or
 installed apps: check them live.
-- Before changing the system, its desktop or its software, load the `@APP_ID@` skill.
+- Before changing the system, its desktop or its software, load the `@APP_ID@-system` skill.
 - Before creating or changing a program (a script or a whole app, any language), load the
   `@APP_ID@-dev` skill.
 - When a project has a `CONTEXT.md`, read it before anything else.

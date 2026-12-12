@@ -53,6 +53,8 @@ cd kinobu-*/
 
 Run it **as your normal user** (not with `sudo`), **from a terminal in the GNOME desktop**, on Ubuntu 26.04 LTS (amd64) with about 25 GB free and an internet connection. It checks the computer, lets you choose your software, tells you what it is going to do and asks before changing anything. Afterwards the `kinobu` command is installed for every user.
 
+Already on 0.3.3? It has no way to bring this version by itself: this once, run `./kinobu plan` and then `./kinobu update` from the unpacked folder. Your look, your choices and your apps are kept.
+
 | Command | What it does |
 |---|---|
 | `kinobu install` | Sets this computer up |

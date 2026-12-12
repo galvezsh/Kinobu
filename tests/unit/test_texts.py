@@ -21,7 +21,7 @@ class TestSkills(unittest.TestCase):
     def test_short(self):
         """The note and the skills' main files stay short."""
         self.assertLessEqual(words(FILES / "agents/note.md"), 220)
-        self.assertLessEqual(words(SKILLS / "kinobu/SKILL.md"), 600)
+        self.assertLessEqual(words(SKILLS / "kinobu-system/SKILL.md"), 600)
         self.assertLessEqual(words(SKILLS / "kinobu-dev/SKILL.md"), 1000)
         self.assertLessEqual(words(SKILLS / "kinobu-council/SKILL.md"), 900)
 

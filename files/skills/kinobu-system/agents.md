@@ -8,7 +8,7 @@ the path in `~/.config/kinobu/agent`.
 |---|---|---|---|---|
 | Claude Code | `~/.local/bin/claude` | `~/.claude/` | `~/.claude/CLAUDE.md` | automatic, or `claude update` |
 
-- Skills: `~/.claude/skills/`. @APP_NAME@'s skills are links to `@SYSTEM_DIR@/skills/`: `@APP_ID@` (this
+- Skills: `~/.claude/skills/`. @APP_NAME@'s skills are links to `@SYSTEM_DIR@/skills/`: `@APP_ID@-system` (this
   computer), `@APP_ID@-dev` (programs) and `@APP_ID@-council` (debating a decision). Add the user's
   own as normal folders next to them.
 - The global instructions hold @APP_NAME@'s short note between `<!-- kinobu:begin -->` and
@@ -17,11 +17,11 @@ the path in `~/.config/kinobu/agent`.
 
 ## Kinobu Agent, the read-only investigator
 
-A subagent (`~/.claude/agents/kinobu-agent.md`) that runs the many commands a diagnosis needs in
+A subagent (`~/.claude/agents/kinobu-inspector.md`) that runs the many commands a diagnosis needs in
 its own context and returns a short report: Cause, Fix, Check, If it still fails, Needs sudo. It
 never changes anything. For one quick command, run it yourself. Otherwise:
 
-1. Delegate the question to `kinobu-agent`.
+1. Delegate the question to `kinobu-inspector`.
 2. Show the user the Fix and wait for their go-ahead, then apply it yourself.
 3. Run the Check yourself (one to three short commands).
 4. If it fails, send the subagent what you applied and what the check printed: it continues

@@ -159,12 +159,14 @@ cheat sheet data `SYSTEM_DIR/data/shortcuts.tsv`, the welcome tour `.desktop`. *
 stale `custom-keybindings/kinobu-N/` entries beyond the table are reset (`dconf reset -f`).
 
 ## context — `install_context` (context.sh)
-Skills rendered into `SYSTEM_DIR/skills/{kinobu,kinobu-dev,kinobu-council}` (the shortcut table
+Skills rendered into `SYSTEM_DIR/skills/{kinobu-system,kinobu-dev,kinobu-council}` (the shortcut table
 in shortcuts.md from SHORTCUTS), links in `~/.claude/skills`, the read-only subagent
-(`~/.claude/agents/kinobu-agent.md`, `adm` group once), the note in `~/.claude/CLAUDE.md`
+(`~/.claude/agents/kinobu-inspector.md`, `adm` group once), the note in `~/.claude/CLAUDE.md`
 (managed block, the user's language), Concise output style unless chosen, `verbose` false, the
 hooks in `~/.claude/settings.json` (only entries running kinobu-notify replaced).
 **Change**: kinobu-notify is `tools/notify.py`; Gate is `apps/gate.py`.
+**Change**: 0.3.3's skill `kinobu` is `kinobu-system` and its subagent `kinobu-agent` is `kinobu-inspector`:
+the old link, file and system folder are removed when they are Kinobu's, kept when they are the user's.
 
 ## Finish — `finish_run` (core.sh)
 App grid (install only, when desktop ran), welcome tour once after the first install,

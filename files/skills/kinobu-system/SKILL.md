@@ -1,5 +1,5 @@
 ---
-name: @APP_ID@
+name: @APP_ID@-system
 description: >
   REQUIRED before changing anything on this computer, an Ubuntu desktop (GNOME on Wayland)
   set up with @APP_NAME@: installing or removing software, drivers and services, GNOME settings,
@@ -52,7 +52,7 @@ The user may call them by name; open them with `@LAUNCHER@ <command>`.
 ## Investigating the system
 
 Anything that needs many commands or long output (logs, drivers, services, why something
-fails) fills your context: hand it to the read-only `kinobu-agent` subagent if your tool has it,
+fails) fills your context: hand it to the read-only `kinobu-inspector` subagent if your tool has it,
 and keep only its report. The loop is in [agents.md](agents.md).
 
 ## @APP_NAME@ itself

@@ -13,13 +13,15 @@ from kinobu.paths import files_dir
 from kinobu.tools.notify import WAIT
 
 SKILLS = {   # skill → its files (files/skills/<skill>/)
-    APP_ID: ("SKILL.md", "shortcuts.md", "software.md", "desktop.md", "look.md", "hardware.md", "agents.md"),
+    f"{APP_ID}-system": ("SKILL.md", "shortcuts.md", "software.md", "desktop.md", "look.md", "hardware.md", "agents.md"),
     f"{APP_ID}-dev": ("SKILL.md", "specs.md"),
     f"{APP_ID}-council": ("SKILL.md",),
 }
 AGENTS = {   # agent → (skills folder, global instructions, subagent file, settings with hooks)
-    "claude": (".claude/skills", ".claude/CLAUDE.md", ".claude/agents/kinobu-agent.md", ".claude/settings.json"),
+    "claude": (".claude/skills", ".claude/CLAUDE.md", ".claude/agents/kinobu-inspector.md", ".claude/settings.json"),
 }
+# The names 0.3.3 used: agent → (the system skill's link, the subagent's file)
+OLD_NAMES = {"claude": (".claude/skills/kinobu", ".claude/agents/kinobu-agent.md")}
 BEGIN, END = f"<!-- {APP_ID}:begin -->", f"<!-- {APP_ID}:end -->"
 LANGUAGES = {"en": "English", "es": "Spanish", "de": "German", "fr": "French", "it": "Italian", "pt": "Portuguese",
              "ca": "Catalan", "nl": "Dutch"}
@@ -92,6 +94,21 @@ def link_steps(ctx: Ctx, folder: str):
 
         yield Step(f"context.link.{folder}.{skill}", f"~/{folder}/{skill}", check,
                    lambda c, link=link, target=target: c.sys.files.link_user(target, link))
+
+
+def old_names(c: Ctx, tool: str) -> list[str]:
+    """What 0.3.3 left under its old names: only Kinobu's own link and file, never the user's."""
+    skill, subagent = (str(c.paths.home / p) for p in OLD_NAMES[tool])
+    found = [skill] if c.sys.files.read_link(skill) == str(c.paths.skills / APP_ID) else []
+    return found + ([subagent] if f"Managed by {NAME}" in c.sys.files.read_text(subagent) else [])
+
+
+def old_names_step(tool: str) -> Step:
+    """The skill and the subagent of 0.3.3, installed under new names: the old ones go."""
+    return Step(f"context.old-names.{tool}", "No skill or subagent under an old name",
+                lambda c: Change("Removed the old names: " + ", ".join(
+                    p.replace(str(c.paths.home), "~") for p in old_names(c, tool))) if old_names(c, tool) else None,
+                lambda c: [c.sys.files.remove_user(p) for p in old_names(c, tool)])
 
 
 def adm_step() -> Step:
@@ -213,7 +230,8 @@ def agent_steps(ctx: Ctx):
                    else Change(f"~/{shown} updated"),
                    lambda c, note=note, t=note_text: c.sys.files.block(note, BEGIN, END, t))
         yield user_file(f"context.subagent.{tool}", subagent, lambda c, t=tool, d=subagent: subagent_text(c, t, d),
-                        "Read-only system subagent (kinobu-agent)")
+                        "Read-only system subagent (kinobu-inspector)")
+        yield old_names_step(tool)
         yield settings_step(settings)
 
 

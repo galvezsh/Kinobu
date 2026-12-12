@@ -94,7 +94,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 - **A text or a language**: `files/i18n/<language>.json` (`en.json` has every key).
 - **A block**: its module in `blocks/`, then `ORDER` and the modes in `blocks/__init__.py`.
 - **An agent**: `CATALOGUE` and `AGENT_TOOLS`, `blocks/ai.py` (`INSTALLERS`), `blocks/context.py`
-  (`AGENTS`), its name in `tools/notify.py`, a row in `files/skills/kinobu/agents.md`.
+  (`AGENTS`), its name in `tools/notify.py`, a row in `files/skills/kinobu-system/agents.md`.
 - **The logo or wordmark**: `python3 tools/branding.py`, `python3 tools/logo.py`.
 - **A release**: `VERSION` in `src/kinobu/__init__.py`, tests green, the author commits and tags,
   then `python3 tools/release.py [--sign]` builds `dist/` and prints the `gh release create` line.
