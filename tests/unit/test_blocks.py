@@ -4,10 +4,11 @@ import json
 import unittest
 
 from kinobu import blocks
-from kinobu.blocks import apps, common, context, desktop, shortcuts, voice
+from kinobu.blocks import apps, common, context, desktop, own, shortcuts, voice
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import UPDATE, USER, USER_UPDATE
 from kinobu.paths import files_dir
+from kinobu.system.dconf import from_gvariant, to_gvariant
 from tests.unit.world import HANDY_DEB, World
 
 
@@ -64,6 +65,27 @@ class TestWholeRuns(unittest.TestCase):
         run(self.w)
         runner = run(self.w, UPDATE)
         self.assertEqual([i for i, always in runner.applied if not always], [])
+
+    def test_update_brings_what_is_new(self):
+        """A computer set up before Ripple, Echo and the extension gets them by updating; an extension the
+        user turned off stays off."""
+        run(self.w)
+        files, dconf = self.w.ctx.sys.files, self.w.ctx.sys.dconf
+        new = ("/usr/local/share/gnome-shell/extensions/shell@kinobu.os", "/usr/local/lib/kinobu",
+               "/usr/local/share/applications/os.kinobu.Ripple.desktop",
+               "/usr/local/share/applications/os.kinobu.Echo.desktop")
+        for path in new:
+            self.assertTrue(files.exists(path), path)
+            files.remove(path)
+        others = [e for e in from_gvariant(dconf.read(own.ENABLED)) if e != own.OWN_EXTENSION]
+        dconf.write(own.ENABLED, to_gvariant(others))
+        run(self.w, UPDATE)
+        self.assertEqual([path for path in new if not files.exists(path)], [])
+        self.assertEqual(from_gvariant(dconf.read(own.ENABLED)), [*others, own.OWN_EXTENSION])
+        dconf.write(own.ENABLED, to_gvariant(others))
+        dconf.write(own.DISABLED, to_gvariant([own.OWN_EXTENSION]))
+        run(self.w, UPDATE)
+        self.assertEqual(from_gvariant(dconf.read(own.ENABLED)), others)
 
     def test_user_run_touches_only_home(self):
         """kinobu user: no root command, no file outside the home folder."""

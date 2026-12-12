@@ -1,11 +1,8 @@
 """Block "desktop": GNOME extensions, clock, weather, workspaces, power, dock, Geary; the app grid
 (arranged by the finish block). The look is its own block (look.py)."""
 
-import hashlib
-
-from kinobu.blocks.common import render, system_file
+from kinobu.blocks.common import render
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
-from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
 
 EGO_EXTENSIONS = (                  # downloaded from extensions.gnome.org
@@ -24,8 +21,6 @@ SYSTEM_EXTENSIONS = (               # shipped with Ubuntu / gnome-shell-extensio
     "places-menu@gnome-shell-extensions.gcampax.github.com", "drive-menu@gnome-shell-extensions.gcampax.github.com",
     "user-theme@gnome-shell-extensions.gcampax.github.com",
 )
-OWN_EXTENSION = "shell@kinobu.os"   # Kinobu's own (files/extension): the panels' colours, Ripple's gestures, Echo's notices
-SCROLL_LIBRARY = "libkinobu-scroll.so"     # files/scroll; its name is also in apps/ripple.py
 IDLE_DELAY = 300                    # seconds before the screen turns off (AC and battery)
 SLEEP_ON_AC = 1800                  # seconds before suspending on AC power
 SLEEP_ON_BATTERY = 900              # seconds before suspending on battery
@@ -113,52 +108,9 @@ def extension_step(uuid: str) -> Step:
                 Change(f"{uuid} installed"), apply, optional=True, hint="try again later")
 
 
-def own_extension_step(ctx: Ctx) -> Step:
-    """Kinobu's extension for every user of the computer, the same files as this version's."""
-    source = files_dir() / "extension" / OWN_EXTENSION
-    target = ctx.paths.prefix / "share/gnome-shell/extensions" / OWN_EXTENSION
-
-    def check(c: Ctx) -> Change | None:
-        """A file missing, different or no longer ours → a change."""
-        wanted = {f.name: f.read_bytes() for f in source.iterdir()}
-        now = {name: c.sys.files.read_bytes(target / name) for name in c.sys.files.listdir(target)}
-        return None if now == wanted else Change("Kinobu's GNOME extension installed")
-
-    def apply(c: Ctx) -> None:
-        """Copy the folder whole; GNOME reads it at the next login."""
-        c.sys.files.install_tree(source, target)
-        c.ui.report.need_reboot("new GNOME extensions (logging out is enough)")
-
-    return Step("desktop.own-extension", "Kinobu's GNOME extension (the panels' colours, the gestures, the notices)",
-                check, apply, root=True)
-
-
-def scroll_step(ctx: Ctx) -> Step:
-    """The small library Ripple's scroll speed needs (files/scroll), built here: GNOME Shell only loads it for
-    the users who choose a speed."""
-    source = files_dir() / "scroll" / "kinobu-scroll.c"
-    folder = ctx.paths.prefix / "lib/kinobu"
-    stamp = hashlib.sha256(source.read_bytes()).hexdigest() + "\n"
-
-    def check(c: Ctx) -> Change | None:
-        """Not there, or built from another source → a change."""
-        built = c.sys.files.is_file(folder / SCROLL_LIBRARY) and c.sys.files.read_text(folder / "scroll.sha256") == stamp
-        return None if built else Change("Ripple can change the scroll speed")
-
-    def apply(c: Ctx) -> None:
-        """Build it and put it in place whole (GNOME Shell may have the old one open)."""
-        out = c.sys.files.temp_file(SCROLL_LIBRARY)
-        c.sys.proc.run(["gcc", "-O2", "-Wall", "-fPIC", "-shared", "-fvisibility=hidden", "-Wl,-z,relro,-z,now",
-                        "-o", str(out), str(source)], live=False)
-        c.sys.files.put(folder / SCROLL_LIBRARY, out.read_bytes())
-        c.sys.files.put(folder / "scroll.sha256", stamp)
-
-    return Step("desktop.scroll", "Ripple's scroll speed", check, apply, root=True, optional=True)
-
-
 def merged_extensions(c: Ctx) -> tuple[list[str], list[str]]:
     """Kinobu's extensions enabled next to the user's own; theirs stay as they are."""
-    ours = [*SYSTEM_EXTENSIONS, *EGO_EXTENSIONS, OWN_EXTENSION]
+    ours = [*SYSTEM_EXTENSIONS, *EGO_EXTENSIONS]
     enabled = from_gvariant(c.sys.dconf.read("/org/gnome/shell/enabled-extensions"))
     enabled += [e for e in ours if e not in enabled]
     disabled = [e for e in from_gvariant(c.sys.dconf.read("/org/gnome/shell/disabled-extensions")) if e not in ours]
@@ -334,15 +286,6 @@ def steps(ctx: Ctx):
     yield Heading("GNOME extensions")
     for uuid in EGO_EXTENSIONS:
         yield extension_step(uuid)
-    yield own_extension_step(ctx)
-    yield scroll_step(ctx)
-    launcher = ctx.paths.command("kinobu-launch")
-    for name in ("Ripple", "Echo"):
-        app = name.lower()
-        yield system_file(f"desktop.{app}", str(ctx.paths.applications / f"os.kinobu.{name}.desktop"),
-                          lambda c, app=app: render(f"apps/{app}.desktop", LAUNCHER=launcher), f"{name} is in the app grid")
-        yield system_file(f"desktop.{app}-icon", str(ctx.paths.icons / f"hicolor/scalable/apps/os.kinobu.{name}.svg"),
-                          lambda c, app=app: render(f"apps/{app}.svg"), f"{name}'s icon is installed")
     yield extensions_step()
     yield Heading("Clock, weather, workspaces, power and files")
     yield settings_step()

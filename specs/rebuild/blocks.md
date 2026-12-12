@@ -16,6 +16,7 @@ otherwise. The reference for every step is the Bash function named in brackets: 
 | services | ✔ | – | – | – | `configure_services` (services.sh) |
 | shell (was "user") | ✔ | ✔ (update form) | ✔ | ✔ (update form) | `configure_user` / `update_user_files` (user.sh) |
 | desktop | ✔ | – | ✔ | – | `configure_desktop` (desktop.sh) without the look |
+| own (Kinobu's apps) | ✔ | ✔ | ✔ | ✔ | new: Ripple, Echo, the GNOME extension, the scroll library |
 | look | ✔ | ✔ | ✔ | ✔ | `install_look` + `apply_look` (look.sh) |
 | branding | ✔ | ✔ | – | – | `install_login_screen`, `install_boot_splash`, `install_session_sounds` |
 | shortcuts | ✔ | ✔ | ✔ | ✔ | `configure_shortcuts` (shortcuts.sh) |
@@ -112,11 +113,14 @@ account picture. Unchanged.
 Extensions (EGO download for the GNOME Shell major + Ubuntu's own; merged with the user's
 enabled/disabled lists), dconf.ini (clock, weather city from the time zone, workspaces, power,
 files), dock favourites (installed ones only), Geary in the background.
-Kinobu's own extension (`files/extension/shell@kinobu.os`, since the daily-use list) goes to
-`$PREFIX/share/gnome-shell/extensions/`, for every user; GNOME sees it at the next login.
-
 **Change (F4)**: each EGO extension is its own optional step: a failed download or install is a
 warning ("<uuid> could not be installed: try again later"), the run goes on.
+
+## own — new with the daily-use list
+Ripple and Echo in the app grid; Kinobu's extension (`files/extension/shell@kinobu.os`) in
+`$PREFIX/share/gnome-shell/extensions/`, for every user (GNOME sees it at the next login), turned on
+unless the user turned it off; the scroll library built into `$PREFIX/lib/kinobu/`. Apart from
+desktop because updates run it: desktop's settings are the user's after the first install.
 
 ## look — `install_look`, `install_look_packs`, `apply_look` (look.sh)
 System part: Seasons' `.desktop` and icon, the `kinobu-theme` wrapper, the Show Apps icon

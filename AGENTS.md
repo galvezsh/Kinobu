@@ -46,7 +46,7 @@ Version 0.4.0 is the Python rebuild of the Bash 0.3.3 (branch `dev`, the behavio
 | `src/kinobu/cli.py` | Commands (`install`, `update`, `user`, `plan`, `check`, `version`, `help`), the modes, the run |
 | `src/kinobu/engine/` | `Block`, `Step`, `Ctx`, `Change`; the `Runner` (check → apply → check again) |
 | `src/kinobu/system/` | The **only** code that runs commands or writes files: `proc`, `files`, `net`, `apt`, `dconf`… |
-| `src/kinobu/blocks/` | One module per block (`kinobu`, `apt`, `apps`, `ai`, `voice`, `drivers`, `services`, `shell`, `desktop`, `look`, `branding`, `shortcuts`, `context`, `finish`) |
+| `src/kinobu/blocks/` | One module per block (`kinobu`, `apt`, `apps`, `ai`, `voice`, `drivers`, `services`, `shell`, `desktop`, `own`, `look`, `branding`, `shortcuts`, `context`, `finish`) |
 | `src/kinobu/catalogue.py` | The software menus (data) and the vendors' sources with their key fingerprints |
 | `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo) and the theme engine |
 | `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash` |

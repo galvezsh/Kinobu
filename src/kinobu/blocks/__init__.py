@@ -4,13 +4,13 @@ from importlib import import_module
 
 from kinobu.engine.step import INSTALL, UPDATE, USER, USER_UPDATE, Block
 
-ORDER = ("kinobu", "apt", "apps", "ai", "voice", "drivers", "services", "shell", "desktop", "look",
+ORDER = ("kinobu", "apt", "apps", "ai", "voice", "drivers", "services", "shell", "desktop", "own", "look",
          "branding", "shortcuts", "context", "finish")
 MODES = {
     INSTALL: ORDER,
-    UPDATE: ("kinobu", "apps", "ai", "voice", "shell", "look", "branding", "shortcuts", "context", "finish"),
-    USER: ("ai", "voice", "shell", "desktop", "look", "shortcuts", "context", "finish"),
-    USER_UPDATE: ("voice", "shell", "look", "shortcuts", "context", "finish"),
+    UPDATE: ("kinobu", "apps", "ai", "voice", "shell", "own", "look", "branding", "shortcuts", "context", "finish"),
+    USER: ("ai", "voice", "shell", "desktop", "own", "look", "shortcuts", "context", "finish"),
+    USER_UPDATE: ("voice", "shell", "own", "look", "shortcuts", "context", "finish"),
 }
 
 
