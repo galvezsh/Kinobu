@@ -10,7 +10,7 @@ Part of [spec.md](spec.md). Names, order and texts here are decided.
 | `src/kinobu/blocks/finish.py` | `finish.newer`, `finish.skipped` |
 | `src/kinobu/blocks/kinobu.py` | `others()` leaves out the skipped version |
 | `src/kinobu/selfupdate.py` | The question of AC7 |
-| `src/kinobu/paths.py` | `skipped`: `data/skipped`, one line with a version |
+| `src/kinobu/paths.py` | `skipped`: `data/skipped`, the version, and a second line, `unfinished`, until the way back ends |
 
 ## Interfaces
 ```python
@@ -20,21 +20,22 @@ def target(system: System, paths: Paths) -> str           # "" when there is non
 def show(ui: Ui, active: str, to: str) -> None
 def switch(system: System, paths: Paths, active: str, to: str, execv=os.execv) -> None
 ```
-- `target`: `active` = the text of `paths.system_version`. If this code runs from an installed version older than `active` → its own `VERSION` (AC9, AC10). Otherwise the newest folder of `paths.versions` with a version older than `active`. `""` when there is none.
-- `pending(system, paths) -> bool`: the running version is the active one, and `paths.user_version` says the one in `data/skipped`: going back was cut after `switch`. Then `kinobu rollback` asks nothing: note `Going back to Kinobu <VERSION> was left halfway: it is
+- `target`: `active` = the newer of the text of `paths.system_version` and the version `current` points at (an update that failed halfway leaves the first one old, a way back that was cut leaves it new). If this code runs from an installed version older than `active` → its own `VERSION` (AC9, AC10). Otherwise the newest folder of `paths.versions` with a version older than `active`. `""` when there is none.
+- `pending(system, paths) -> bool`: the running version is the active one, and `data/skipped` still says `unfinished`: going back was cut after `switch`. Then `kinobu rollback` asks nothing: note `Going back to Kinobu <VERSION> was left halfway: it is
   finished now`, and it goes on as `update --restore` (AC9).
 - `run_command("rollback")`: banner → `requirements(light=True)` (an administrator in a GNOME session) → `target`: `""` → `KinobuError(E_NO_VERSION, "There is no earlier Kinobu on this computer to go back to.", "Kinobu keeps the version from before the last update")`; older than `ROLLBACK_FROM` →
   `E_NO_VERSION` with `"Kinobu <to> does not know how to come back."` and the hint `"kinobu remove takes Kinobu out"` → `show` → `wait_enter(ui, "Press Enter to go back, or Q to stay.")` (no terminal → `E_TTY`) → the lock → `switch`.
 - `show`: section `Going back from Kinobu <active> to <to>`; facts: `Comes back · Kinobu, its apps, its shortcuts and its part in your agents, as they were in <to>`; `Goes · what only <active> had added`; `Stays · your look, your files, your programs, and Ubuntu and the
   apps in the version they have now`; note: `kinobu update will not bring <active> again unless you say so.`
-- `switch`, in this order, so that a cut at any point can be finished by running it again: `sudo_start()`; `put(skipped, active)`; `link("versions/<to>", current)`; `put(system_version, to)`; `execv("/bin/sh", ["sh", <versions/to/kinobu>, "update", "--restore"])`. The lock's file is
+- `switch`, in this order, so that a cut at any point can be finished by running it again: `sudo_start()`; `put(skipped, active + "\nunfinished\n")`; `link("versions/<to>", current)`; `put(system_version, to)`; `execv("/bin/sh", ["sh", <versions/to/kinobu>, "update", "--restore"])`. The lock's file is
   closed by `exec` and the next program takes it.
-- `update --restore`: refused with `E_USAGE` unless it runs from the active installed version. `requirements(light=True)`, no `selfupdate`, no questions (the person has just said yes), then `apply()`. `again_command` → `kinobu update --restore`.
+- `update --restore`: refused with `E_USAGE` unless it runs from the active installed version. `requirements(light=True)`, no `selfupdate`, no questions (the person has just said yes), then `apply()`. `again_command` → `kinobu rollback`, which finishes it.
 
 ## Steps
 - `finish.newer` (in every mode, before the versions): the things of the lists this run may write whose `version` is newer than `VERSION`, of every kind but `apt`, `snap`, `tool`, `driver` and `gone`. `check`: there are some → `Change("What only a newer Kinobu had added goes: <n> things")`; `apply`: as in
   `blocks/remove.py`: `stays` or `undo`, then `drop`. A kind that this version does not know stays in the list and is not counted.
 - In `RESTORE`, a `Note`: `Kinobu <skipped> also installed <names>: they stay`, with the `apt`, `snap` and `tool` newer than `VERSION`.
+- `finish.restored` (root, `RESTORE`): the last step takes `unfinished` out of `data/skipped`.
 - `finish.skipped` (root): `data/skipped` names `VERSION` → it goes: the person has installed it again (AC7).
 - `others()`: `keep = {VERSION}` plus the newest of the rest that is not the one in `data/skipped`. So going back deletes the version left, and the next update keeps the one that worked (AC12).
 

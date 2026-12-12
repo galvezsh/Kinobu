@@ -81,7 +81,9 @@ def check_current(ctx: Ctx) -> Change | None:
 
 
 def others(ctx: Ctx) -> list[str]:
-    """Installed versions beyond the KEEP_VERSIONS newest (this one always kept)."""
+    """Installed versions beyond the KEEP_VERSIONS newest: this one is always kept, and the one the person went
+    back from never is."""
+    skipped = ctx.sys.files.read_text(ctx.paths.skipped).partition("\n")[0]
     names = [n for n in ctx.sys.files.listdir(ctx.paths.versions) if not n.endswith((".new", ".old"))]
 
     def key(name: str) -> tuple[int, ...]:
@@ -95,7 +97,8 @@ def others(ctx: Ctx) -> list[str]:
     for name in sorted(names, key=key, reverse=True):
         if len(keep) >= KEEP_VERSIONS:
             break
-        keep.add(name)
+        if name != skipped:
+            keep.add(name)
     return [n for n in names if n not in keep]
 
 

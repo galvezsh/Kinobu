@@ -2,7 +2,7 @@
 
 In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.md](spec.md) and [plan.md](plan.md). [../remove/](../remove/tasks.md) must be done (`undo.py`, `requirements(light=)`, `cli.EXTRAS`).
 
-- [ ] T1: The mode and the older version's side (AC3, AC4, AC5, AC8, AC12)
+- [x] T1: The mode and the older version's side (AC3, AC4, AC5, AC8, AC12)
   - Files: `engine/step.py`, `blocks/{__init__,finish,kinobu}.py`, `paths.py`, `cli.py` (`update --restore`), `tests/unit/test_rollback.py` (new)
   - Check, on the simulated Ubuntu after an install: the lists get, by hand, a file, a setting, a unit, a package and a thing of the kind `future` from version `9.0.0`, all of them on the computer; `RESTORE` → the first three are gone or as they were, the package is there and named, `future` is still in
     the list; nothing downloaded; no `apt-get` run but the checks. A user run does the same with the user's list. `others()` with `0.5.0` (active), `0.6.0` (skipped) and `0.7.0` installed over it → `0.6.0` goes.

@@ -244,8 +244,12 @@ def own_picture(ctx: Ctx, key: str) -> bool:
 
 
 def undo_extension(ctx: Ctx, item: Item) -> None:
-    """An extension's folder (a name that is not one, in a damaged list, is left alone)."""
+    """An extension's folder (a name that is not one, in a damaged list, is left alone), and GNOME does
+    not look for it any more."""
     if "/" not in item.name and item.name not in ("", ".", ".."):
+        enabled = from_gvariant(ctx.sys.dconf.read(desktop.EXTENSION_KEYS[0]))
+        if item.name in enabled:
+            ctx.sys.dconf.write(desktop.EXTENSION_KEYS[0], to_gvariant([u for u in enabled if u != item.name]))
         ctx.sys.files.remove_user(desktop.extension_folder(ctx, item.name))
 
 

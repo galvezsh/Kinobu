@@ -10,6 +10,7 @@ from kinobu.ui.term import Ui
 
 INSTALL, UPDATE, USER, USER_UPDATE = "install", "update", "user", "user-update"
 REMOVE, REMOVE_USER = "remove", "remove-user"
+RESTORE = "restore"                      # `kinobu rollback`: an update without Ubuntu, the apps and the agents
 
 
 @dataclass(frozen=True)
@@ -41,7 +42,7 @@ class Ctx:
     @property
     def updating(self) -> bool:
         """True when this run brings an existing setup up to date."""
-        return self.mode in (UPDATE, USER_UPDATE)
+        return self.mode in (UPDATE, USER_UPDATE, RESTORE)
 
     def planned(self, block: str) -> bool:
         """True when a block runs in this run."""

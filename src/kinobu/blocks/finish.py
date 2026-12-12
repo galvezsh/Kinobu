@@ -1,7 +1,51 @@
 """The end of a run: the app grid, the welcome tour, the versions, next steps."""
 
 from kinobu import NAME, VERSION
-from kinobu.engine.step import INSTALL, Block, Change, Ctx, Heading, Step
+from kinobu.blocks.remove import put_back
+from kinobu.engine.step import INSTALL, RESTORE, Block, Change, Ctx, Heading, Note, Step
+from kinobu.selfupdate import as_tuple
+from kinobu.system.ledger import SYSTEM, USER, Item
+from kinobu.undo import PUT_BACK, ordered
+
+
+def newer(ctx: Ctx) -> list[Item]:
+    """What a newer Kinobu did and this version does not know of, in the lists this run writes (after going back
+    from it). Programs stay, and a kind of thing this version cannot undo stays in the list."""
+    parts = (SYSTEM, USER) if ctx.sys.system_writes else (USER,)
+    return ordered(item for part in parts for item in ctx.sys.ledger.lists[part].values()
+                   if item.kind in PUT_BACK and item.kind != "tool" and as_tuple(item.version) > as_tuple(VERSION))
+
+
+def going_back(ctx: Ctx):
+    """After `kinobu rollback`: what only the newer version had added goes, and its programs are named."""
+    skipped = ctx.sys.files.read_text(ctx.paths.skipped).partition("\n")[0]
+    yield Step("finish.newer", "Nothing of a newer version",
+               lambda c: Change(f"What only a newer {NAME} had added goes: {len(newer(c))} thing(s)") if newer(c) else None,
+               lambda c: put_back(c, newer(c)))
+    programs = [i.name for i in ctx.sys.ledger.items("apt", "snap", "tool") if as_tuple(i.version) > as_tuple(VERSION)]
+    if ctx.mode == RESTORE and programs:
+        yield Note(f"{NAME} {skipped} also installed {', '.join(programs)}: they stay")
+
+
+def skipped_steps(ctx: Ctx):
+    """The version the person went back from: forgotten once they have it again, remembered when the way back ends."""
+    def again(c: Ctx) -> bool:
+        """This is that version."""
+        return c.sys.files.read_text(c.paths.skipped).partition("\n")[0] == VERSION
+
+    def unfinished(c: Ctx) -> bool:
+        """The way back has not ended yet."""
+        return c.mode == RESTORE and "unfinished" in c.sys.files.read_text(c.paths.skipped).splitlines()[1:]
+
+    if again(ctx):
+        yield Step("finish.skipped", f"{NAME} {VERSION} is welcome again",
+                   lambda c: Change(f"{NAME} {VERSION} is welcome again") if again(c) else None,
+                   lambda c: c.sys.files.remove(c.paths.skipped), root=True)
+    if unfinished(ctx):
+        yield Step("finish.restored", f"Back at {NAME} {VERSION}",
+                   lambda c: Change(f"Back at {NAME} {VERSION}") if unfinished(c) else None,
+                   lambda c: c.sys.files.put(c.paths.skipped, c.sys.files.read_text(c.paths.skipped).split("\n")[0] + "\n"),
+                   root=True)
 
 
 def versions(ctx: Ctx):
@@ -32,7 +76,9 @@ def steps(ctx: Ctx):
         from kinobu.blocks import shortcuts
         yield from shortcuts.welcome_once(ctx)
     yield Heading("Versions")
+    yield from going_back(ctx)
     yield from versions(ctx)
+    yield from skipped_steps(ctx)
     if ctx.mode == INSTALL:
         ctx.ui.report.next_step("Connect your Google or Microsoft account in Settings > Online Accounts "
                                 "(mail, contacts, calendar)")

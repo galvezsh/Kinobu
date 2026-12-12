@@ -9,7 +9,7 @@ from kinobu import LAST_0_4, NAME, REPOSITORY, UPDATES_FROM, VERSION
 from kinobu import paths as paths_mod
 from kinobu.check import probe, requirements, show_hardware, verdict
 from kinobu.engine.runner import Lock, Runner
-from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, UPDATE, USER, USER_UPDATE, Ctx
+from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, RESTORE, UPDATE, USER, USER_UPDATE, Ctx
 from kinobu.errors import E_DOWNGRADE, E_NOT_INSTALLED, E_TOO_OLD, E_TTY, E_USAGE, KinobuError
 from kinobu.paths import Paths
 from kinobu.system import System
@@ -19,7 +19,7 @@ from kinobu.ui.term import Ui
 EXIT_OK, EXIT_ERROR, EXIT_USAGE, EXIT_CHECK, EXIT_CANCELLED, EXIT_INTERRUPTED = 0, 1, 2, 3, 4, 130
 COMMANDS = ("install", "update", "user", "check", "plan", "list", "remove", "version", "help")
 # What each command accepts after it
-EXTRAS = {"update": ("--continued",), "plan": ("install", "update", "user", "remove", "remove user"), "list": ("all",),
+EXTRAS = {"update": ("--continued", "--restore"), "plan": ("install", "update", "user", "remove", "remove user"), "list": ("all",),
           "remove": ("user",)}
 ALIASES = {"-v": "version", "--version": "version", "-h": "help", "--help": "help"}
 KEEP_BACKUPS = 10
@@ -178,7 +178,7 @@ def copy_settings(system: System, paths: Paths, name: str):
 def again_command(mode: str) -> str:
     """The command to run again after a failure, for the mode that failed (F8)."""
     return {INSTALL: "kinobu install", UPDATE: "kinobu update", USER: "kinobu user",
-            USER_UPDATE: "kinobu user", REMOVE: "kinobu remove", REMOVE_USER: "kinobu remove user"}.get(mode, "kinobu install")
+            USER_UPDATE: "kinobu user", REMOVE: "kinobu remove", REMOVE_USER: "kinobu remove user", RESTORE: "kinobu rollback"}.get(mode, "kinobu install")
 
 
 def stopped(ui: Ui, error: KinobuError, code: int) -> int:
@@ -229,6 +229,8 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
         return show(Ctx(paths=paths, sys=system, ui=ui, plan=True), everything="all" in extra)
     if "remove" in (command, *extra):
         return remove(ui, system, paths, REMOVE_USER if "user" in extra else REMOVE, command == "plan")
+    if "--restore" in extra:
+        return restore(ui, system, paths)
     user_has = system.files.is_file(paths.user_version)
     if command == "plan":
         target = extra[0] if extra and extra[0] in ("install", "update", "user") else (
@@ -330,6 +332,21 @@ def remove(ui: Ui, system: System, paths: Paths, mode: str, planning: bool) -> i
     if not wait_enter(ui, "Press Enter to take it out, or Q to leave everything as it is."):
         return cancelled(ui)
     return apply(ui, ctx, blocks)
+
+
+def restore(ui: Ui, system: System, paths: Paths) -> int:
+    """The older version's part of `kinobu rollback`: it sets the computer up its way, without Ubuntu, the apps
+    and the agents. The person has just said yes."""
+    from kinobu import blocks as registry
+    from kinobu import rollback
+
+    if not rollback.runs_active(system, paths):
+        raise KinobuError(E_USAGE, "Unknown option: --restore", "see kinobu help")
+    if not verdict(ui, requirements(ui, system, paths, False, light=True)):
+        return EXIT_CHECK
+    blocks = registry.for_mode(RESTORE)
+    return apply(ui, Ctx(paths=paths, sys=system, ui=ui, mode=RESTORE, hw=probe(system),
+                         blocks=tuple(b.name for b in blocks)), blocks)
 
 
 def plan(ui: Ui, ctx: Ctx, blocks) -> int:

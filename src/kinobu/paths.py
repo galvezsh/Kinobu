@@ -134,6 +134,11 @@ class Paths:
         """What Kinobu installed for the whole computer (system/ledger.py)."""
         return self.data / "installed.json"
 
+    @property
+    def skipped(self) -> Path:
+        """The version the person went back from, and "unfinished" in a second line until the way back ends."""
+        return self.data / "skipped"
+
     def own(self, path: str | Path) -> bool:
         """True for anything inside a folder that is only Kinobu's (it goes whole) and for its backups."""
         path = Path(path)
