@@ -1,7 +1,7 @@
 # Kinobu rebuild — the blocks
 Part of [spec.md](spec.md). Each block keeps the behaviour of 0.3.3 unless a **Change** says
 otherwise. The reference for every step is the Bash function named in brackets: read it with
-`git show dev:lib/<file>.sh` (dev = the last Bash version, 0.3.3). Texts on screen: reuse
+`git show 49cf62a:lib/<file>.sh` (the last Bash version, 0.3.3). Texts on screen: reuse
 0.3.3's wording (plain English for people new to Linux).
 
 ## Order and modes

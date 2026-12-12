@@ -12,8 +12,8 @@ to date from its GitHub releases. Python 3 standard library only for the install
 GTK 4 + libadwaita (`gi`) only in the apps. It must stay **generic**: no dependency on specific
 hardware, on files of the author's computer or on personal data.
 
-Version 0.4.0 is the Python rebuild of the Bash 0.3.3 (branch `dev`, the behavioural reference:
-`git show dev:lib/<file>.sh`). Its design is [specs/rebuild/](specs/rebuild/): `spec.md`
+Version 0.4.0 is the Python rebuild of the Bash 0.3.3 (commit `49cf62a`, the behavioural reference:
+`git show 49cf62a:lib/<file>.sh`). Its design is [specs/rebuild/](specs/rebuild/): `spec.md`
 (requirements and decisions), `core.md` (architecture), `blocks.md` (what each block does),
 `testing.md`, `tasks.md` (the ordered work).
 

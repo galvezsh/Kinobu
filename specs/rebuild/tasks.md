@@ -1,7 +1,7 @@
 # Kinobu rebuild — tasks
 In order. Tick a task only when `tests/run` passes with it. Each task ends with a signed commit
-on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference for behaviour:
-`git show dev:<path>` (the Bash 0.3.3 code). Read core.md §10 rules before writing code.
+on the branch `rebuild` (merged into `dev` on 2026-12-12) and CONTEXT.md rewritten. Reference for behaviour:
+`git show 49cf62a:<path>` (the Bash 0.3.3 code). Read core.md §10 rules before writing code.
 
 - [x] T0 Specs (this folder) committed.
 - [x] T1 Skeleton: `kinobu` launcher, `src/kinobu/{__init__,__main__,cli,errors,paths}.py`,
@@ -49,7 +49,7 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
          public part exported to `files/release-key.asc` and committed. From the version that
          ships it on, every later release must carry `SHA256SUMS.asc` or updates stop.
       2. `bash tests/run` green; the VM runs of testing.md §5 reviewed.
-      3. Merge `rebuild` into `dev` (and `dev` into `main` when published), signed.
+      3. [x] `rebuild` merged into `dev`, signed (2026-12-12). `dev` into `main` when published.
       4. Tag `v0.4.0` (signed), then `python3 tools/release.py [--sign]` and the
          `gh release create v0.4.0 …` line it prints, with release notes written on GitHub.
       5. The owner's computer goes from 0.3.3 to 0.4.0 before the release, from the checkout (`./kinobu plan`,
