@@ -1,18 +1,23 @@
 // Notices other systems give and GNOME does not, the ones left on in Echo: a charger that is not enough,
-// a fast USB drive in a slow port, a drive unplugged without ejecting it. Everything comes from what
-// GNOME and UPower already announce: nothing here polls, except the minutes after plugging a charger in.
+// a disk that is failing, a fast USB drive in a slow port, a drive unplugged without ejecting it. Everything comes
+// from what GNOME, UPower and UDisks already announce: nothing here polls, except the minutes after plugging a charger in.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
-import {drains, fasterPort, usbDevice} from './rules.js';
+import {diskFailing, drains, fasterPort, usbDevice} from './rules.js';
 import {Watch} from './watch.js';
 
 const SETTLE = 60;          // seconds a charger and the computer take to agree on the power
 const EVERY = 20, TIMES = 7;
 const UPOWER = 'org.freedesktop.UPower';
+const UDISKS = 'org.freedesktop.UDisks2';
+
+// What was already told. GNOME turns the extension off with the screen locked and on again after it, and makes
+// Notices anew: these live until the session ends
+const toldDisks = new Set();
 
 // The texts of Kinobu's apps, in the desktop's language over English
 function texts(folder) {
@@ -41,7 +46,9 @@ export class Notices {
         this._texts = texts(`${extension.path}/../../../kinobu/current/files/i18n`);
         this._off = new Set();
         this._watch = new Watch([GLib.get_user_config_dir(), 'kinobu', 'echo.json'], file => this._read(file));
+        this._cancel = new Gio.Cancellable();
         this._watchCharger();
+        this._watchDisks();
         this._watchDrives();
     }
 
@@ -50,7 +57,9 @@ export class Notices {
         this._stopReading();
         this._upower?.disconnect(this._upowerId);
         this._cancel.cancel();
+        Gio.DBus.system.signal_unsubscribe(this._disksId);
         this._volumes.disconnectObject(this);
+        this._unread.forEach((_notice, disk) => toldDisks.delete(disk));    // nobody read it: told again after the lock
         this._source?.destroy();
     }
 
@@ -89,7 +98,6 @@ export class Notices {
 
     // --- the charger ---
     _watchCharger() {
-        this._cancel = new Gio.Cancellable();
         const proxy = (path, name, done) => Gio.DBusProxy.new_for_bus(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, null,
             UPOWER, path, name, this._cancel, (_source, result) => {
                 try {
@@ -141,6 +149,50 @@ export class Notices {
         if (drains(this._readings))
             this._tell('charger', 'charger_drains', 'battery-caution-charging-symbolic');
         return GLib.SOURCE_REMOVE;
+    }
+
+    // --- the computer's disks ---
+    // UDisks asks NVMe disks for their health every 10 minutes. GNOME only tells of the SATA ones
+    _watchDisks() {
+        this._unread = new Map();           // a failing disk → its notice, until it is clicked or closed
+        this._disksId = Gio.DBus.system.signal_subscribe(UDISKS, 'org.freedesktop.DBus.Properties', 'PropertiesChanged',
+            null, `${UDISKS}.NVMe.Controller`, Gio.DBusSignalFlags.NONE, (_bus, _sender, _path, _interface, _signal, values) => {
+                const [, changed, unset] = values.deepUnpack();
+                if ('SmartCriticalWarning' in changed || unset.includes('SmartCriticalWarning'))
+                    this._lookAtDisks();
+            });
+        this._lookAtDisks();
+    }
+
+    _lookAtDisks() {
+        Gio.DBus.system.call(UDISKS, '/org/freedesktop/UDisks2', 'org.freedesktop.DBus.ObjectManager', 'GetManagedObjects',
+            null, null, Gio.DBusCallFlags.NONE, -1, this._cancel, (bus, result) => {
+                try {
+                    const [objects] = bus.call_finish(result).deepUnpack();
+                    for (const [disk, interfaces] of Object.entries(objects))
+                        this._health(disk, interfaces);
+                } catch (e) {
+                    if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        console.error(`Kinobu: UDisks: ${e.message}`);
+                }
+            });
+    }
+
+    _health(disk, interfaces) {
+        const warnings = interfaces[`${UDISKS}.NVMe.Controller`]?.SmartCriticalWarning?.deepUnpack() ?? [];
+        if (!diskFailing(warnings)) {
+            toldDisks.delete(disk);
+            return;
+        }
+        if (toldDisks.has(disk))
+            return;
+        const name = interfaces[`${UDISKS}.Drive`]?.Model?.deepUnpack() || 'NVMe';
+        const notice = this._tell('disk', 'disk', 'drive-harddisk-symbolic', {name}, {critical: true});
+        if (!notice)
+            return;
+        toldDisks.add(disk);
+        this._unread.set(disk, notice);
+        notice.connect('destroy', () => this._unread.delete(disk));
     }
 
     // --- USB drives ---

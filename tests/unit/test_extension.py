@@ -41,6 +41,13 @@ class TestRules(unittest.TestCase):
         for readings in ([], [up] * 7, [down] * 6 + [up], [{"state": 2, "watts": 0}] * 7, [{"state": 4, "watts": 0}] * 7):
             self.assertFalse(self.call("drains", readings), readings)
 
+    def test_disk_failing(self):
+        """Worn, read-only or out of spare space; not a disk that is only hot."""
+        for warnings in (["degraded"], ["temperature", "spare"], ["readonly"], ["volatile_mem"], ["pmr_readonly"]):
+            self.assertTrue(self.call("diskFailing", warnings), warnings)
+        for warnings in ([], ["temperature"], ["something_new"]):
+            self.assertFalse(self.call("diskFailing", warnings), warnings)
+
     def test_cover_lost(self):
         """Blur my Shell's change is put back only when it is on and nothing calls it."""
         self.assertTrue(self.call("coverLost", True, "new", "cube", "old"))      # power saving, then a lock

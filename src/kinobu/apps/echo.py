@@ -18,7 +18,7 @@ from kinobu.paths import files_dir  # noqa: E402
 
 APP_ID = "os.kinobu.Echo"
 CONFIG = os.path.join(shellext.FOLDER, "echo.json")
-NOTICES = ("charger", "usb", "unplugged")       # the names notices.js knows
+NOTICES = ("charger", "disk", "usb", "unplugged")       # the names notices.js knows
 SOUNDS = ("finished", "failed", "answer", "permission")      # files/branding/sounds/agent-*.oga
 T = texts("echo")
 

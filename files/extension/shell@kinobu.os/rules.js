@@ -9,6 +9,12 @@ export function drains(readings) {
     return readings.length > 0 && readings.every(r => r.state === DISCHARGING && r.watts > 0);
 }
 
+// What an NVMe disk says of itself (UDisks' SmartCriticalWarning) means that it is failing: the spare space is running
+// out, it is worn, it went read-only or its memory's backup failed. A hot disk ("temperature") is not a failing one.
+export function diskFailing(warnings) {
+    return warnings.some(w => ['spare', 'degraded', 'readonly', 'volatile_mem', 'pmr_readonly'].includes(w));
+}
+
 // The folder of the USB device a disk is in, from the disk's own up; null when it is not a USB one. The first one
 // and no further: above it there may be a hub, which says that it can go faster when the disk cannot.
 export function usbDevice(folder, exists) {

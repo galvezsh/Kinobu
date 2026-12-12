@@ -20,7 +20,8 @@ Only what is left to build: N1, N2, N3 and AC11 of [spec.md](spec.md). The agent
   timer and signal is undone in `destroy()`. A notice is given through `_tell(which, title, icon, values, options)`, where
   `options` is `{critical: boolean, clicked: () => void}`, both optional.
 - **Sound (AC11)**: `sound: new MessageTray.Sound(null, 'dialog-warning')` in the notification. GNOME plays it with the banner and
-  keeps it quiet with Do Not Disturb or with the app's sounds off.
+  keeps it quiet with Do Not Disturb or with the alert sounds off. A critical notice is shown even with Do Not Disturb:
+  then `_tell` gives it no sound.
 - **N1**: `volume-added` of the same `Gio.VolumeMonitor`. After 10 s, if the volume is still there without a mount: UDisks'
   `Block.IdType` must be `ntfs`, its `Drive.Removable` or `Drive.ConnectionBus == 'usb'`, GNOME's `automount` on and
   `volume.should_automount()`. Then `Filesystem.Mount({})` once, for the real answer: it opens → nothing to tell; it
@@ -31,7 +32,8 @@ Only what is left to build: N1, N2, N3 and AC11 of [spec.md](spec.md). The agent
     how (`chkdsk`, from the drive's properties). Drive unplugged meanwhile → said, nothing else.
 - **N2**: `GetManagedObjects` of UDisks once, and a subscription to `PropertiesChanged` whose first argument is
   `org.freedesktop.UDisks2.NVMe.Controller`. Any of `spare`, `degraded`, `readonly`, `volatile_mem`, `pmr_readonly` is a failing disk;
-  `temperature` alone is not. Told with the disk's `Drive.Model`, as critical (it stays until it is read).
+  `temperature` alone is not. Told with the disk's `Drive.Model`, as critical (it stays until it is read). Locking the screen
+  takes it away with the extension: if nobody clicked or closed it, it is told again after the lock.
 - **N3**: `GUdev.Client` on `usb`, imported inside a `try`: without the package only this notice is missing. On `add` of a
   `usb_device`, wait 5 s (a USB 3 device may show up at USB 2 speed first) and look again: still there, `bDeviceClass` not
   `09` (hub) nor `11` (Billboard), `removable` not `fixed`, and `fasterPort(speed, bos)` with its own `bos_descriptors`. Told once

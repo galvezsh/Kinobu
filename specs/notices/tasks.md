@@ -9,7 +9,7 @@ How to imitate the hardware in the test VM: the author's `drafts/notices/README.
   - Files: `notices.js`
   - Does: `_tell` gives every notification `new MessageTray.Sound(null, 'dialog-warning')`, and takes `options` (plan.md).
   - Check: in the test VM, `tests/vm/upower.py` with the battery going down → the notice, and GNOME Shell's stream in `pw-cli ls Node`.
-- [ ] T2: A failing NVMe disk (N2: AC5, AC6, AC9)
+- [x] T2: A failing NVMe disk (N2: AC5, AC6, AC9)
   - Files: `rules.js`, `notices.js`, `echo.py`, `files/i18n/*.json`, `test_extension.py`, `test_apps.py`
   - Does: `diskFailing(warnings: string[]) → boolean`; `_watchDisks()`; the switch `disk`; texts `disk`, `disk_body` with `{name}`.
   - Like: `_watchCharger`.

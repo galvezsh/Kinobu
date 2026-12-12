@@ -263,7 +263,10 @@ class TestEcho(unittest.TestCase):
                 self.assertTrue((files_dir() / "branding" / "sounds" / f"agent-{sound}.oga").is_file(), sound)
                 self.assertIn(f"sound_{sound}", texts, language.name)
                 self.assertIn(f"sound_{sound}_desc", texts, language.name)
-            for title in ("charger_drains", "usb_slow", "unplugged"):
+            for notice in echo.NOTICES:
+                self.assertIn(f"switch_{notice}", texts, language.name)
+                self.assertIn(f"switch_{notice}_desc", texts, language.name)
+            for title in ("charger_drains", "disk", "usb_slow", "unplugged"):
                 self.assertIn(title, texts, language.name)
                 self.assertIn(f"{title}_body", texts, language.name)
 
