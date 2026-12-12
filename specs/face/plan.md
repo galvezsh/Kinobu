@@ -11,7 +11,7 @@ Part of [spec.md](spec.md). All of "The package" and "Who asks" was tried in the
 | `src/kinobu/apps/iris.py` (new) | The window |
 | `files/face/` (new) | `face-gate`, `pam-config`, `control`, `postinst`, `prerm`, `postrm`, `os.kinobu.face.policy` |
 | `files/apps/iris.{desktop,svg}`, `files/i18n/*.json` | The launcher (`os.kinobu.Iris`), its icon, its texts under `iris` |
-| `catalogue.py`, `menus.py` | `W("extra", "face", "Face unlock", "open the locked screen by looking at it", True)` under a new section `This computer`; `offered` is false for `face` without a camera or with the package `howdy` |
+| `catalogue.py`, `menus.py` | `W("extra", "face", "Face unlock", "open the locked screen by looking at it")` under a new section `This computer`. `preselected` adds it when `infrared()` gives a camera; without one, `items` shows `needs an infrared camera, like Windows Hello's: none found`. `offered` is false for it with the package `howdy` |
 
 ## The camera (`infrared`)
 For each `/sys/class/video4linux/video*`: open `/dev/<name>`, `VIDIOC_QUERYCAP` (its `device_caps` must have `V4L2_CAP_VIDEO_CAPTURE`, bit 0) and `VIDIOC_ENUM_FMT` until it fails. It is infrared when it has formats and **all** are greyscale: `GREY`, `Y8I `, `Y10 `, `Y10B`, `Y12 `, `Y16 `. The result is
@@ -38,7 +38,7 @@ def build(ctx, folder) -> Path    # the .deb; everything in `folder`, as the use
 8. `postinst`: `pam-auth-update --package --enable kinobu-face`. `prerm`, on `remove`: `pam-auth-update --package --remove kinobu-face`. `postrm`, on `purge`: `rm -rf /etc/howdy`.
 9. `chmod -R go-w`, `dpkg-deb --root-owner-group -b`, and `apt-get install -y -o Dpkg::Options::=--force-confold ./kinobu-face.deb`.
 
-The block's steps: `face.packages`; `face.package` (`check`: the installed version is `version()`; in `UPDATE`, nothing when it is not installed); `face.camera` (`device_path` of `/etc/howdy/config.ini` is missing or its file is → `howdy set device_path <infrared()>`); the app's launcher and icon.
+The block's steps: `face.packages`; `face.package` (`check`: the installed version is `version()`; in `UPDATE`, nothing when it is not installed); `face.camera` (`device_path` of `/etc/howdy/config.ini` is `none` or its file is missing, and there is a camera → `howdy set device_path <infrared()>`); the app's launcher and icon.
 All `optional`: without them the password is as always. The list (../installed/) has `kinobu-face` and the packages of step 1 with the program `face`, `only_kinobu`: nobody renews it without Kinobu, so `kinobu remove` has it ticked.
 
 ## Who asks (`pam-config`, `face-gate`)
@@ -56,14 +56,15 @@ Auth:
 
 ## `kinobu-face` (root, with `pkexec`)
 - The action `os.kinobu.face`: `allow_active` = `auth_self_keep`, the rest `no`; `exec.path` = the command. It only acts on the user of `PKEXEC_UID`, refuses to run without it, and sets `umask 077`.
-- `add`: `howdy -U <user> add -y <date>`, then `check`. `check`: `/usr/bin/python3 /lib/security/howdy/compare.py <user>`. `clear`: `howdy -U <user> clear -y`.
+- `add`: first `device_path`, as the step `face.camera` (a camera bought later, or plugged into another port); then `howdy -U <user> add -y <date>`, then `check`. `check`: `/usr/bin/python3 /lib/security/howdy/compare.py <user>`. `clear`: `howdy -U <user> clear -y`.
 - It prints one word: `ok`, `dark` (13, or `add` saying so), `noface` (11, or `add` without a face), `nocamera` (14), `busy` (the camera does not open), `none` (10), `error` with the rest in the journal.
 
 ## Iris
 - One `Adw.ApplicationWindow`, 460 wide. Is there a face: `/etc/howdy/models/<user>.dat` exists (the folder lets one ask for a name, not list nor read).
+- **No camera** (`infrared()` is `""`): `This computer has no infrared camera`, `Plug one in, like the ones made for Windows Hello, and it will appear here`. It looks again every two seconds while the window is open.
 - **No face**: the camera's picture in a circle, `Look at the camera`, the button `Add my face`, and below `Quicker than your password, not safer: someone very like you could open it. Your password always works.`
 - **With a face**: `Your face opens the lock screen`, the buttons `Try it`, `Add another look` (`With glasses, for example`), `Delete my face` (asks first).
-- The picture: OpenCV on `device_path`, in a thread, 15 a second, as `Gdk.MemoryTexture`; it stops before `kinobu-face` runs (one program at a time can use the camera) and when the window is hidden.
+- The picture: OpenCV on `infrared()`, in a thread, 15 a second, as `Gdk.MemoryTexture`; it stops before `kinobu-face` runs (one program at a time can use the camera) and when the window is hidden.
 - The answers: `dark` → `The picture is too dark. Come closer, or the infrared light of this camera does not work in Linux`; `noface` → `I did not see a face: look straight at the camera`; `busy` → `Another app is using the camera: close it and try again`; `nocamera` → `I cannot find the infrared camera`.
 - Sprout shows it on a computer with the package, as it does the other apps.
 

@@ -2,17 +2,18 @@
 Status: approved (2026-12-12). How: [plan.md](plan.md), [tasks.md](tasks.md).
 
 ## Goal
-On a computer with an infrared camera like the ones of Windows Hello, looking at the screen opens the locked session. Kinobu offers it only where it can work, and the password always works too.
+On a computer with an infrared camera like the ones of Windows Hello, looking at the screen opens the locked session. Kinobu ticks it only where it can work, and the password always works too.
 
 ## User stories
 - As someone with such a laptop, I come back from a suspend or a Super+L, look at the screen and go on working.
 - As someone new to Linux, I add my face in a window, without a terminal.
-- As someone with an ordinary webcam, I am not offered something that a photo could fool.
+- As someone who will buy such a camera, I can leave it installed already.
+- As someone with an ordinary webcam, I am not left with something that a photo could fool.
 
 ## Acceptance criteria
 ### Offering it
-- AC1: The menu `Extra tools` has `Face unlock` only when the computer has an infrared camera. There it is ticked, and can be unticked.
-- AC2: Without such a camera nothing about it is shown, installed or built. Where the person already installed Howdy by themselves it is not offered, and theirs is not touched.
+- AC1: The menu `Extra tools` always has `Face unlock`. With an infrared camera it is ticked; without one it is not, and its line says that none was found. The person can change either.
+- AC2: Installed without a camera it does nothing and breaks nothing. When one is plugged in later, Iris finds it without installing anything again. An ordinary webcam is never used. Where the person already installed Howdy by themselves it is not offered, and theirs is not touched.
 ### Using it
 - AC3: With a face added, on the lock screen a key or the mouse is enough: the session opens in about two seconds.
 - AC4: With another face, nobody in front, the lid closed, the camera covered or Howdy broken or missing, the password opens the session as always. It can be typed at once, without waiting for the camera.
