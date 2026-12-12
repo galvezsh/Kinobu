@@ -419,6 +419,11 @@
     "why_nocamera": "Non trovo la fotocamera a infrarossi.",
     "why_busy": "Un'altra app sta usando la fotocamera: chiudila e riprova.",
     "why_none": "Non c'è ancora nessun volto aggiunto.",
-    "why_error": "Qualcosa è andato storto. Riprova; la password funziona come sempre."
+    "why_error": "Qualcosa è andato storto. Riprova; la password funziona come sempre.",
+    "lock_unknown": "Volto non riconosciuto: scrivi la tua password",
+    "lock_dark": "È troppo buio per vederti: avvicinati o scrivi la tua password",
+    "lock_error": "Lo sblocco con il volto non è riuscito, scrivi la tua password. Errore ",
+    "lock_hello": "Ciao, {}",
+    "lock_looking": "Cerco il tuo volto"
   }
 }

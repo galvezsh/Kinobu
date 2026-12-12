@@ -16,7 +16,11 @@ Not to be forgotten when it is prepared, with T14 of [rebuild/tasks.md](rebuild/
 
 ## For 0.5 (the author, 2026-12-12)
 
-Built: [cleanup/](cleanup/spec.md), [screen-lock/](screen-lock/spec.md), [installed/](installed/spec.md) (`kinobu list`), [remove/](remove/spec.md), [rollback/](rollback/spec.md) and [face/](face/spec.md) (face unlock; its trial on a real camera is the author's). What is left, with its own spec before any code:
+Built: [cleanup/](cleanup/spec.md), [screen-lock/](screen-lock/spec.md), [installed/](installed/spec.md) (`kinobu list`), [remove/](remove/spec.md), [rollback/](rollback/spec.md) and [face/](face/spec.md) (face unlock).
+
+## For 0.6, or 0.5.1 (the author, 2026-12-12)
+
+The big step of Willow: much more able, and with the possibility of running the AI on the computer itself (a local model, also under "Later"). With its own spec before any code.
 
 - [ ] **Willow with more responsibility over the computer.** Today its talk runs on Haiku at low effort (`POWERS` in `willow.py`; Sonnet at medium with "strong") and the only thing that changes the computer is `kinobu-do`, a short list of small actions. The author finds that it does little. Two paths that fit together: more actions in `kinobu-do` and a stronger model when the request needs it, and "Willow drives the full agent by voice", below. To decide in the spec: what it may do alone, what waits for a yes, and what it never does.
 
@@ -55,7 +59,7 @@ The author considered Willow done on 2026-11-19; on 2026-11-26 they asked for th
 - **More agents**, once Claude Code is complete and there is an account of each to test with (the author, 2026-12-12): Codex, then Antigravity CLI (installer, skill, note, subagent, hooks, the approval window and Willow in their headless modes). They were integrated in early 0.1 and taken out to finish one agent first; the facts found for them are in `specs/facts.md`.
 - **The boot menu (GRUB)**: left alone for now (decided on 2026-11-18). A theme and showing Windows would touch the boot, with Secure Boot on; only with a test in a virtual machine first.
 - **Version names.** From 1.0 on, each major version is named after a fruit (`Kinobu v1.0 (Yuzu)`).
-- Willow: more languages, a private mode with a local model, and interrupting it by voice while it speaks (it would hear itself without echo cancellation; the stop button, Esc and the shortcut do it today).
+- Willow: more languages, a private mode with a local model (now wanted for 0.6, above), and interrupting it by voice while it speaks (it would hear itself without echo cancellation; the stop button, Esc and the shortcut do it today).
 - A desktop notice when Ubuntu's automatic updates start in the background.
 - [ ] Iris turns on the infrared light of the laptops that need it (`linux-enable-ir-emitter`, see facts.md), if someone finds one that does.
 - [ ] **Passkeys with the face or the fingerprint**, as Windows Hello does on web pages (the author, 2026-12-12). Not possible yet: the Linux desktop has no standard way for browsers to ask for them. [Credentials for Linux](https://fosdem.org/2026/schedule/event/credentials-for-linux-bringing-passkeys-to-linux) (`credentialsd`, a portal) is working on it, unfinished in 2026. Look again when GNOME or Ubuntu ship it. Meanwhile: a phone (the QR code the browser shows), a security key or a password manager.

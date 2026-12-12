@@ -6,7 +6,7 @@ from dataclasses import replace
 from kinobu import catalogue
 from kinobu.blocks.common import packages_step, render, system_file
 from kinobu.engine.step import INSTALL, RESTORE, Block, Change, Ctx, Heading, Note, Step
-from kinobu.face import PACKAGE, build, python_series, version
+from kinobu.face import DARKNESS, PACKAGE, build, python_series, version
 
 CONFIG = "/etc/howdy/config.ini"
 AGAIN = "the password works as always; kinobu update tries again"
@@ -30,13 +30,19 @@ def install(ctx: Ctx) -> None:
     ctx.sys.apt.install([PACKAGE], deb=deb)
 
 
-def camera_set(ctx: Ctx) -> bool:
-    """True when Howdy's settings name a camera that is there."""
+def setting(ctx: Ctx, name: str) -> str:
+    """One of Howdy's settings, "" when it is not there."""
     for line in ctx.sys.files.read_text(CONFIG).splitlines():
         key, _, value = line.partition("=")
-        if key.strip() == "device_path":
-            return ctx.sys.files.exists(value.strip()) and value.strip() != "none"
-    return False
+        if key.strip() == name:
+            return value.strip()
+    return ""
+
+
+def camera_set(ctx: Ctx) -> bool:
+    """True when Howdy's settings name a camera that is there."""
+    camera = setting(ctx, "device_path")
+    return camera not in ("", "none") and ctx.sys.files.exists(camera)
 
 
 def camera_check(ctx: Ctx) -> Change | None:
@@ -62,6 +68,11 @@ def steps(ctx: Ctx):
     yield Step("face.camera", "Its camera is set", camera_check,
                lambda c: c.sys.proc.run(["howdy", "set", "device_path", c.sys.infrared()], root=True), optional=True,
                root=True, hint="Iris looks for it again", program="face")
+    # APT keeps the settings of an installed one: Howdy's own value in them is renewed here, another is the user's
+    yield Step("face.darkness", "It works in a dark room",
+               lambda c: Change("It works in a darker room") if setting(c, "dark_threshold") == "60" else None,
+               lambda c: c.sys.proc.run(["howdy", "set", "dark_threshold", DARKNESS], root=True), optional=True, root=True,
+               program="face")
     launcher = ctx.paths.command("kinobu-launch")
     yield system_file("face.iris", str(ctx.paths.applications / "os.kinobu.Iris.desktop"),
                       lambda c: render("apps/iris.desktop", LAUNCHER=launcher), "Iris is in the app grid")

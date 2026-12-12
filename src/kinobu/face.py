@@ -4,9 +4,11 @@ root until APT installs the finished package."""
 
 import bz2
 import hashlib
+import json
 import os
 import re
 import shutil
+import struct
 import sys
 import tarfile
 from pathlib import Path
@@ -15,9 +17,10 @@ from kinobu import REPOSITORY
 from kinobu.blocks.common import render
 from kinobu.engine.step import Ctx
 from kinobu.errors import E_FILE, KinobuError
+from kinobu.paths import files_dir
 
 PACKAGE = "kinobu-face"
-REVISION = 2                                 # raise it with any change in files/face, in build() or in the pins
+REVISION = 3                                 # raise it with any change in files/face, in build() or in the pins
 HOWDY_VERSION, DLIB = "3.0.2", "dlib-19.24.9"
 HOWDY_URL = ("https://github.com/boltgolt/howdy/releases/download/v3.0.2/howdy_3.0.2_amd64.deb",
              "6c48fea3e231bb2a397169fe817a13295ac515e56e51a6df341cfdd4f1822d47")
@@ -32,7 +35,14 @@ MODEL_FILES = {
 LEFT_OUT = ("DEBIAN/preinst", "DEBIAN/postinst", "DEBIAN/prerm", "usr/share/pam-configs/howdy",
             "usr/share/lintian", "etc/howdy/dlib-data/install.sh", "etc/howdy/dlib-data/Readme.md")
 # "workaround" stays off: with "native" the password box of the lock screen may hang
-SETTINGS = {"timeout": "3", "suppress_unknown": "true"}
+# "dark_threshold" is how much of the picture may be black for Howdy to look for a face in it: its own 60 leaves out a
+# face lit only by the infrared light. How alike the face must be ("certainty") is never touched
+DARKNESS = "80"
+SETTINGS = {"timeout": "3", "suppress_unknown": "true", "dark_threshold": DARKNESS}
+# What Howdy says on the lock screen, and its text among Iris's (files/i18n)
+MESSAGES = {"Failure, timeout reached": "lock_unknown", "Face detection image too dark": "lock_dark",
+            "Unknown error: ": "lock_error", "Identified face as {}": "lock_hello",
+            "Attempting facial authentication": "lock_looking"}
 CONFIG, HOWDY = "etc/howdy/config.ini", "usr/lib/security/howdy"
 
 
@@ -103,12 +113,28 @@ def add_kinobus(ctx: Ctx, pkg: Path) -> None:
             raise KinobuError(E_FILE, f"Howdy's settings have no {key}")
     write(pkg / CONFIG, config)
     (pkg / "etc/howdy/models").mkdir(exist_ok=True)
+    for path in sorted((files_dir() / "i18n").glob("*.json")):
+        texts = json.loads(path.read_text(encoding="utf-8"))["iris"]
+        write(pkg / f"usr/share/locale/{path.stem}/LC_MESSAGES/howdy.mo",
+              catalogue_file({said: texts[key] for said, key in MESSAGES.items()}))
     size = sum(p.stat().st_size for p in pkg.rglob("*") if p.is_file()) // 1024
     write(pkg / "DEBIAN/control", render("face/control", VERSION=version(), REPOSITORY=REPOSITORY, SIZE=size,
                                          PYTHON=python_series(), NEXT_PYTHON=f"{major}.{int(minor) + 1}"))
     write(pkg / "DEBIAN/conffiles", f"/{CONFIG}\n")
     for script in ("postinst", "prerm", "postrm"):
         write(pkg / "DEBIAN" / script, render(f"face/{script}"))
+
+
+def catalogue_file(texts: dict[str, str]) -> bytes:
+    """Translations in the form gettext reads (a .mo file)."""
+    pairs = sorted((k.encode(), v.encode()) for k, v in {"": "Content-Type: text/plain; charset=UTF-8\n", **texts}.items())
+    count, start = len(pairs), 28
+    offset, tables, data = start + count * 16, [], b""
+    for side in (0, 1):
+        for pair in pairs:
+            tables += [len(pair[side]), offset + len(data)]
+            data += pair[side] + b"\0"
+    return struct.pack(f"<7I{len(tables)}I", 0x950412DE, 0, count, start, start + count * 8, 0, offset, *tables) + data
 
 
 def write(path: Path, data: str | bytes) -> None:

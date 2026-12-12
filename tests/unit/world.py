@@ -20,7 +20,7 @@ HANDY_DEB = "https://github.com/cjpais/Handy/releases/download/v0.10.3/Handy_0.1
 HOWDY = {   # a little of what Howdy's .deb holds
     "DEBIAN/control": "Package: howdy\n", "DEBIAN/conffiles": "/etc/howdy/config.ini\n", "DEBIAN/md5sums": "",
     "DEBIAN/preinst": "", "DEBIAN/postinst": "pip install", "DEBIAN/prerm": "",
-    "etc/howdy/config.ini": "suppress_unknown = false\ntimeout = 4\nworkaround = off\ndevice_path = none\n",
+    "etc/howdy/config.ini": "suppress_unknown = false\ntimeout = 4\nworkaround = off\ndark_threshold = 60\ndevice_path = none\n",
     "etc/howdy/dlib-data/install.sh": "wget", "etc/howdy/dlib-data/Readme.md": "", "usr/bin/howdy": "#!/bin/sh\n",
     "usr/share/pam-configs/howdy": "Default: yes\n", "lib/security/howdy/compare.py": "", "lib/security/howdy/pam_howdy.so": "",
 }
@@ -204,8 +204,11 @@ class World:
             (site / "dlib/__init__.py").write_text("")
             (site / "_dlib_pybind11.cpython-314-x86_64-linux-gnu.so").write_bytes(b"built")
             return (0, "")
-        if cmd == "howdy" and rest[:2] == ["set", "device_path"]:
-            self.m.write("/etc/howdy/config.ini", f"device_path = {rest[2]}\n")
+        if cmd == "howdy" and rest[0] == "set":
+            config = self.m.real("/etc/howdy/config.ini")
+            lines = config.read_text().splitlines() if config.exists() else []
+            kept = [line for line in lines if not line.startswith(f"{rest[1]} ")]
+            self.m.write("/etc/howdy/config.ini", "\n".join([*kept, f"{rest[1]} = {rest[2]}"]) + "\n")
             return (0, "")
         if cmd == "gcc":
             Path(rest[rest.index("-o") + 1]).write_bytes(b"built")

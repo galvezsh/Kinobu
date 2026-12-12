@@ -419,6 +419,11 @@
     "why_nocamera": "No encuentro la cámara de infrarrojos.",
     "why_busy": "Otra app está usando la cámara: ciérrala y prueba otra vez.",
     "why_none": "Aún no hay ninguna cara añadida.",
-    "why_error": "Algo ha ido mal. Prueba otra vez; tu contraseña funciona como siempre."
+    "why_error": "Algo ha ido mal. Prueba otra vez; tu contraseña funciona como siempre.",
+    "lock_unknown": "No te he reconocido: escribe tu contraseña",
+    "lock_dark": "Está muy oscuro para verte: acércate o escribe tu contraseña",
+    "lock_error": "El desbloqueo con la cara ha fallado, escribe tu contraseña. Error ",
+    "lock_hello": "Hola, {}",
+    "lock_looking": "Buscando tu cara"
   }
 }

@@ -1,5 +1,6 @@
 """Face unlock: its package, its block and its command (specs/face/)."""
 
+import gettext
 import io
 import json
 import os
@@ -59,7 +60,7 @@ class TestPackage(FaceTest):
         for name in ("compare.py", "pam_howdy.so", "dlib/__init__.py", "_dlib_pybind11.cpython-314-x86_64-linux-gnu.so"):
             self.assertIn(f"usr/lib/security/howdy/{name}", built)
         self.assertEqual(built["etc/howdy/config.ini"].decode(),
-                         "suppress_unknown = true\ntimeout = 3\nworkaround = off\ndevice_path = none\n")
+                         "suppress_unknown = true\ntimeout = 3\nworkaround = off\ndark_threshold = 80\ndevice_path = none\n")
         self.assertEqual(built["etc/howdy/dlib-data/shape_predictor_5_face_landmarks.dat"], b"model")
         self.assertIn(b"Default: no", built["usr/share/pam-configs/kinobu-face"])
         self.assertIn(b">/usr/local/bin/kinobu-face<", built["usr/share/polkit-1/actions/os.kinobu.face.policy"])
@@ -117,6 +118,25 @@ class TestPackage(FaceTest):
         self.assertTrue(block.camera_set(self.w.ctx))
         self.w.m.real(self.sys.camera).unlink()
         self.assertFalse(block.camera_set(self.w.ctx))
+
+    def test_a_darker_room(self):
+        """APT keeps the settings of one installed before: Howdy's own value is renewed, the user's is not."""
+        run(self.w, INSTALL)
+        for before, after in (("60", "80"), ("45", "45")):
+            self.w.m.write(block.CONFIG, f"dark_threshold = {before}\ncertainty = 3.5\ndevice_path = none\n")
+            run(self.w, UPDATE)
+            self.assertEqual((block.setting(self.w.ctx, "dark_threshold"), block.setting(self.w.ctx, "certainty")),
+                             (after, "3.5"))
+
+    def test_the_lock_screen_in_every_language(self):
+        """The package brings Howdy's messages in the languages of Kinobu, as gettext reads them."""
+        run(self.w, INSTALL)
+        for path in sorted((files_dir() / "i18n").glob("*.json")):
+            texts = json.loads(path.read_text(encoding="utf-8"))["iris"]
+            said = gettext.GNUTranslations(io.BytesIO(self.w.built[f"usr/share/locale/{path.stem}/LC_MESSAGES/howdy.mo"]))
+            for message, key in face.MESSAGES.items():
+                self.assertEqual(said.gettext(message), texts[key])
+            self.assertEqual(texts["lock_hello"].count("{}"), 1)
 
     def test_remove(self):
         """`kinobu remove` takes it out with the rest, ticked by default."""

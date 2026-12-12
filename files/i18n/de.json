@@ -419,6 +419,11 @@
     "why_nocamera": "Ich finde die Infrarotkamera nicht.",
     "why_busy": "Eine andere App benutzt die Kamera: Schließe sie und versuche es noch einmal.",
     "why_none": "Es ist noch kein Gesicht hinzugefügt.",
-    "why_error": "Etwas ist schiefgegangen. Versuche es noch einmal; dein Passwort funktioniert wie immer."
+    "why_error": "Etwas ist schiefgegangen. Versuche es noch einmal; dein Passwort funktioniert wie immer.",
+    "lock_unknown": "Gesicht nicht erkannt: Gib dein Passwort ein",
+    "lock_dark": "Zu dunkel, um dich zu sehen: Komm näher oder gib dein Passwort ein",
+    "lock_error": "Das Entsperren mit dem Gesicht ist fehlgeschlagen, gib dein Passwort ein. Fehler ",
+    "lock_hello": "Hallo, {}",
+    "lock_looking": "Dein Gesicht wird gesucht"
   }
 }

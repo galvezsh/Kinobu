@@ -419,6 +419,11 @@
     "why_nocamera": "I cannot find the infrared camera.",
     "why_busy": "Another app is using the camera: close it and try again.",
     "why_none": "There is no face added yet.",
-    "why_error": "Something went wrong. Try again; your password works as always."
+    "why_error": "Something went wrong. Try again; your password works as always.",
+    "lock_unknown": "Your face was not recognised: type your password",
+    "lock_dark": "Too dark to see your face: come closer or type your password",
+    "lock_error": "Face unlock failed, type your password. Error ",
+    "lock_hello": "Hello, {}",
+    "lock_looking": "Looking for your face"
   }
 }

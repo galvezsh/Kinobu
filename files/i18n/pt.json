@@ -419,6 +419,11 @@
     "why_nocamera": "Não encontro a câmara de infravermelhos.",
     "why_busy": "Outra aplicação está a usar a câmara: feche-a e tente de novo.",
     "why_none": "Ainda não há nenhum rosto adicionado.",
-    "why_error": "Algo correu mal. Tente de novo; a palavra-passe funciona como sempre."
+    "why_error": "Algo correu mal. Tente de novo; a palavra-passe funciona como sempre.",
+    "lock_unknown": "Rosto não reconhecido: escreva a sua palavra-passe",
+    "lock_dark": "Está demasiado escuro para o ver: aproxime-se ou escreva a sua palavra-passe",
+    "lock_error": "O desbloqueio com o rosto falhou, escreva a sua palavra-passe. Erro ",
+    "lock_hello": "Olá, {}",
+    "lock_looking": "À procura do seu rosto"
   }
 }

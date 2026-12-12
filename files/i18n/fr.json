@@ -419,6 +419,11 @@
     "why_nocamera": "Je ne trouve pas la caméra infrarouge.",
     "why_busy": "Une autre application utilise la caméra : fermez-la et réessayez.",
     "why_none": "Aucun visage n'est encore ajouté.",
-    "why_error": "Quelque chose s'est mal passé. Réessayez ; votre mot de passe fonctionne comme toujours."
+    "why_error": "Quelque chose s'est mal passé. Réessayez ; votre mot de passe fonctionne comme toujours.",
+    "lock_unknown": "Visage non reconnu : saisissez votre mot de passe",
+    "lock_dark": "Trop sombre pour vous voir : approchez-vous ou saisissez votre mot de passe",
+    "lock_error": "Le déverrouillage par le visage a échoué, saisissez votre mot de passe. Erreur ",
+    "lock_hello": "Bonjour, {}",
+    "lock_looking": "Recherche de votre visage"
   }
 }
