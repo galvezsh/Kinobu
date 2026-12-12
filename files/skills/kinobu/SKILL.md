@@ -3,8 +3,8 @@ name: @APP_ID@
 description: >
   REQUIRED before changing anything on this computer, an Ubuntu desktop (GNOME on Wayland)
   set up with @APP_NAME@: installing or removing software, drivers and services, GNOME settings,
-  extensions, shortcuts, the look (themes, wallpapers, icons), the AI tools, and questions
-  about the hardware (always checked live).
+  extensions, shortcuts, touchpad gestures, the look (themes, wallpapers, icons), @APP_NAME@'s
+  apps, the AI tools, and questions about the hardware (always checked live).
 ---
 <!-- Managed by Kinobu: rewritten on every run and update. Do not edit it, changes are lost: add your own skills next to this one. -->
 

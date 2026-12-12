@@ -8,8 +8,9 @@ the path in `~/.config/kinobu/agent`.
 |---|---|---|---|---|
 | Claude Code | `~/.local/bin/claude` | `~/.claude/` | `~/.claude/CLAUDE.md` | automatic, or `claude update` |
 
-- Skills: `~/.claude/skills/`. @APP_NAME@'s skills (`kinobu`, `kinobu-dev`) are links to
-  `@SYSTEM_DIR@/skills/`; add the user's own as normal folders next to them.
+- Skills: `~/.claude/skills/`. @APP_NAME@'s skills are links to `@SYSTEM_DIR@/skills/`: `@APP_ID@` (this
+  computer), `@APP_ID@-dev` (programs) and `@APP_ID@-council` (debating a decision). Add the user's
+  own as normal folders next to them.
 - The global instructions hold @APP_NAME@'s short note between `<!-- kinobu:begin -->` and
   `<!-- kinobu:end -->`, rewritten on every update; everything outside it is the user's.
 - @APP_NAME@ never changes the agents' own permission settings.
