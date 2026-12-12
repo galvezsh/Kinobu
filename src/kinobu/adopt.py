@@ -266,7 +266,7 @@ def user_settings(ctx: Ctx, add: Adder) -> None:
             added = [i for i in new if i not in old and kinobus(key, i)]
             taken = [i for i in old if i not in new and kinobus(key, i)] if key == own.DISABLED else []
             if added or taken:
-                add("setting", key, added=added, taken=taken)
+                add("setting", key, unset=not was, added=added, taken=taken)
         elif was != now:
             program = "geary" if key == desktop.GEARY_KEY else ""
             add("setting", key, program=program, was=was or None, now=now or None)

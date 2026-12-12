@@ -94,7 +94,7 @@ The `.kinobu.bak` next to a file of `block` or `json` goes with it. `prune_made(
 
 ### Settings, the first rule that fits
 1. Under `…/custom-keybindings/kinobu-<n>/` → the folder is reset. Under `/org/gnome/desktop/app-folders/folders/Settings/`, when Kinobu added that folder → the same (its name is a file of Kinobu's).
-2. Shared list → the value now, without `added`, plus the `taken` that are not there; empty and `was` not set → reset. `enabled-extensions` when `extensions` stays: only `shell@kinobu.os` goes.
+2. Shared list → the value now, without `added`, plus the `taken` that are not there; empty and `was` not set → reset. When `extensions` stays: only `shell@kinobu.os` goes, and `disable-user-extensions` stays as it is.
 3. `look`: the three `picture-uri`, when the file they name is outside `user_data` and `system_dir`, or is one of `own` that stays → stays, without a word. Any other → `was`.
 4. The value is not `now` → stays: `you changed it`.
 5. `was`, or reset when it is `null`.

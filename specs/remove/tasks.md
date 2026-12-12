@@ -6,7 +6,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
   - Files: `system/apt.py`, `blocks/apps.py` (`remove_unneeded`, `cleanup`), `tests/unit/{fake,test_core}.py`
   - Does: plan.md "APT". `FakeApt` gets `needs: dict[str, set[str]]` (package → what goes with it) and `manual: set[str]`.
   - Check: `yelp` with `ubuntu-desktop-minimal` depending on it stays, with the reason; `geary` with only automatic ones goes; two packages that only together take a third; an `autoremove` that would take `gdm3` is not run.
-- [ ] T2: One thing put back (AC5, AC6, AC7, AC14)
+- [x] T2: One thing put back (AC5, AC6, AC7, AC14)
   - Files: `undo.py`, `system/files.py`, `tests/unit/test_undo.py` (new)
   - Check: one test for each row of the table and each rule of the settings, with what the person changed afterwards; paths refused: `/`, `/usr`, `/etc/passwd/..`, `/home/other/x`, the home itself; a `~/.bashrc` with lines before and after the block is byte for byte the one from before.
 - [ ] T3: The theme engine takes its files out

@@ -353,6 +353,31 @@ class Files:
             kept += block
         return "\n".join(kept) + "\n"
 
+    def without_block(self, path: str | Path, begin: str, end: str, instead: str = "") -> str:
+        """The text a user file would have without the marked block (nothing is written), or with these lines
+        in its place; everything else as it is."""
+        out, skip = [], False
+        for line in self.read_text(path).splitlines(keepends=True):
+            if line.rstrip("\n") == begin:
+                skip = True
+                out += [instead + "\n"] if instead else []
+                instead = ""
+            if not skip:
+                out.append(line)
+            if line.rstrip("\n") == end:
+                skip = False
+        return "".join(out)
+
+    def prune_made(self, path: str | Path, made: str) -> None:
+        """Remove the folders above a path that were made for it, up to `made`, while they are empty."""
+        folder = Path(path).parent
+        while made and folder.is_relative_to(made) and self.is_dir(folder) and not self.listdir(folder):
+            if self.writable(folder.parent):
+                self.p(folder).rmdir()
+            else:
+                self._sys(folder, ["rmdir", str(self.p(folder))])
+            folder = folder.parent
+
     def edit_json(self, path: str | Path, change: Callable[[dict], dict], record: bool = True) -> bool | None:
         """Apply change() to a user JSON file (created when missing); a backup is kept on change. The keys it
         changed are written down, but with record=False (a file that belongs to a program).

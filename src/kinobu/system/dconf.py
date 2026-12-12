@@ -75,7 +75,7 @@ class Dconf:
         if key not in SHARED:
             self.ledger.record("setting", key, user=True, was=before or None, now=after or None)
             return
-        item = self.ledger.record("setting", key, user=True)
+        item = self.ledger.record("setting", key, user=True, unset=not before)
         if item is not None:
             merge(item.data, from_gvariant(before), from_gvariant(after))
             if not item.data["added"] and not item.data["taken"]:

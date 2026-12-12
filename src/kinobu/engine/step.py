@@ -9,6 +9,7 @@ from kinobu.system import System
 from kinobu.ui.term import Ui
 
 INSTALL, UPDATE, USER, USER_UPDATE = "install", "update", "user", "user-update"
+REMOVE, REMOVE_USER = "remove", "remove-user"
 
 
 @dataclass(frozen=True)
@@ -30,11 +31,12 @@ class Ctx:
     chosen: set[str] = field(default_factory=set)
     hw: Hardware = field(default_factory=Hardware)
     blocks: tuple[str, ...] = ()
+    kept: tuple[str, ...] = ()               # a removal: the person's own themes, pictures and sounds that stay
 
     @property
     def user_mode(self) -> bool:
         """True in `kinobu user` runs: only the user's own folder is touched."""
-        return self.mode in (USER, USER_UPDATE)
+        return self.mode in (USER, USER_UPDATE, REMOVE_USER)
 
     @property
     def updating(self) -> bool:

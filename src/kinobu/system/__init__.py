@@ -87,6 +87,10 @@ class System:
         self.proc.run(["usermod", "-aG", group, user], root=True, live=False)
         self.ledger.record("group", f"{user}:{group}", user=False)
 
+    def leave_group(self, user: str, group: str) -> None:
+        """Take a user out of a group."""
+        self.proc.run(["gpasswd", "-d", user, group], root=True, live=False, check=False)
+
     def choice(self, what: str) -> str:
         """The default browser ("browser") or the folder of npm's global tools the user's ~/.npmrc names
         ("npm-prefix"), "" without one."""

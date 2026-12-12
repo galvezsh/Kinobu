@@ -2,7 +2,8 @@
 and readable by everyone, and one for each user. The rest of system/ writes it down as it works."""
 
 import json
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -15,7 +16,7 @@ if TYPE_CHECKING:
 
 FORMAT = 1
 SYSTEM, USER = "system", "user"
-FIRST_TIME = ("was", "there", "made", "created")     # what was before Kinobu: only the first record says it
+FIRST_TIME = ("was", "there", "made", "created", "unset")     # what was before Kinobu: only the first record says it
 
 
 @dataclass
@@ -90,6 +91,7 @@ class Ledger:
         self.saved: dict[str, str | None] = {SYSTEM: None, USER: None}     # the text of each file
         self.broken: dict[str, str] = {}                                   # a file that could not be read
         self.forgotten: set[str] = set()
+        self.silent = False
 
     def open(self, paths: Paths, version: str, writing: bool) -> set[str]:
         """Read both lists; the parts ("system", "user") whose list is missing or cannot be read."""
@@ -124,8 +126,8 @@ class Ledger:
     def record(self, kind: str, name: str, *, user: bool, program: str = "", **data) -> Item | None:
         """Write a thing down. One that is there already keeps its version, its date, its program and
         what was before Kinobu; the rest of its data is the new one. The program is the running step's unless one
-        is given. None while the list is closed."""
-        if self.paths is None:
+        is given. None while the list is closed or quiet."""
+        if self.paths is None or self.silent:
             return None
         items = self.lists[USER if user else SYSTEM]
         item = items.get((kind, name))
@@ -136,6 +138,19 @@ class Ledger:
         else:
             item.data.update({k: v for k, v in data.items() if k not in FIRST_TIME or k not in item.data})
         return item
+
+    @contextmanager
+    def quiet(self) -> Iterator[None]:
+        """While something is put back as it was: nothing is written down."""
+        self.silent = True
+        try:
+            yield
+        finally:
+            self.silent = False
+
+    def part(self, item: Item) -> str:
+        """The list an item is in."""
+        return USER if (item.kind, item.name) in self.lists[USER] else SYSTEM
 
     def find(self, kind: str, name: str) -> Item | None:
         """An item of either list."""
