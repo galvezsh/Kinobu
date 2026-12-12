@@ -234,7 +234,9 @@
     "sc.all_shortcuts": "Todos os atalhos",
     "sc.talk_to_voice": "Falar com o Willow",
     "p5.assistant": " Com <b>Super+Shift+Espaço</b> falas com o <b>Willow</b>, o assistente de voz: responde em voz alta e passa os trabalhos maiores ao teu agente.",
-    "sc.help": "Este tour, a qualquer momento"
+    "sc.help": "Este tour, a qualquer momento",
+    "p7.face": "Abra o ecrã de bloqueio com o rosto",
+    "p7.face.sub": "O <b>Iris</b> adiciona-o com a sua câmara de infravermelhos. A palavra-passe também funciona sempre."
   },
   "voice": {
     "app": "Willow",
@@ -389,5 +391,34 @@
     "done": "Já se pode abrir",
     "failed": "Não foi possível repará-la aqui. Liga-a a um computador com Windows, abre as suas Propriedades > Ferramentas e escolhe Verificar.",
     "gone": "A unidade já não está ligada"
+  },
+  "iris": {
+    "subtitle": "Desbloqueio com o rosto",
+    "picture": "O que a câmara de infravermelhos vê",
+    "no_camera": "Este computador não tem câmara de infravermelhos",
+    "no_camera_desc": "Ligue uma, como as feitas para o Windows Hello, e ela aparecerá aqui.",
+    "look": "Olhe para a câmara",
+    "add": "Adicionar o meu rosto",
+    "safer": "Mais rápido do que a palavra-passe, não mais seguro: alguém muito parecido consigo poderia abri-lo. A palavra-passe funciona sempre.",
+    "has_face": "O seu rosto abre o ecrã de bloqueio",
+    "try": "Experimentar",
+    "try_desc": "Ver se a câmara reconhece o seu rosto",
+    "another": "Adicionar outro aspeto",
+    "another_desc": "Com óculos, por exemplo",
+    "delete": "Apagar o meu rosto",
+    "delete_desc": "O ecrã de bloqueio só aceitará a palavra-passe",
+    "delete_ask": "Apagar o seu rosto?",
+    "delete_text": "O ecrã de bloqueio só se abrirá com a palavra-passe. Pode voltar a adicionar o rosto quando quiser.",
+    "cancel": "Cancelar",
+    "done_add": "Pronto: o seu rosto abre o ecrã de bloqueio. Experimente com Super+L.",
+    "done_check": "É você: abriria.",
+    "done_clear": "O seu rosto foi apagado.",
+    "why_dark": "A imagem está demasiado escura. Aproxime-se; se continuar igual, a luz infravermelha desta câmara não funciona no Linux.",
+    "why_noface": "Não vi o seu rosto: olhe de frente para a câmara.",
+    "why_several": "Vejo mais do que uma pessoa: uma de cada vez.",
+    "why_nocamera": "Não encontro a câmara de infravermelhos.",
+    "why_busy": "Outra aplicação está a usar a câmara: feche-a e tente de novo.",
+    "why_none": "Ainda não há nenhum rosto adicionado.",
+    "why_error": "Algo correu mal. Tente de novo; a palavra-passe funciona como sempre."
   }
 }

@@ -20,6 +20,7 @@ TOOLS = {
     "kinobu-do": "do",
     "kinobu-login-screen": "login-screen",
     "kinobu-boot-splash": "boot-splash",
+    "kinobu-face": "face",
 }
 COPIED = ("kinobu", "src", "files", "LICENSE")    # what a version folder holds
 STAMP = ".kinobu-stamp"

@@ -16,6 +16,8 @@ TOOLS = {
     "seasons": "kinobu.apps.seasons",
     "echo": "kinobu.apps.echo",
     "repair": "kinobu.apps.repair",
+    "iris": "kinobu.apps.iris",
+    "face": "kinobu.tools.face",
     "ripple": "kinobu.apps.ripple",
     "willow": "kinobu.apps.willow",
     "tts-worker": "kinobu.apps.tts_worker",

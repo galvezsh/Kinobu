@@ -41,7 +41,7 @@ APP_FOLDERS = (   # (id, name, translate the name, apps)
         "org.gnome.Logs.desktop", "org.gnome.Sysprof.desktop")),
     ("Settings", "Kinobu-Settings.directory", "true", (
         "org.gnome.Settings.desktop", "os.kinobu.Themes.desktop", "os.kinobu.Ripple.desktop",
-        "os.kinobu.Echo.desktop", "org.gnome.Extensions.desktop")),
+        "os.kinobu.Echo.desktop", "os.kinobu.Iris.desktop", "org.gnome.Extensions.desktop")),
     ("Utilities", "X-GNOME-Shell-Utilities.directory", "true", (
         "org.gnome.Papers.desktop", "org.gnome.Loupe.desktop", "org.gnome.Showtime.desktop",
         "org.gnome.Characters.desktop", "org.gnome.font-viewer.desktop", "gnome-language-selector.desktop",

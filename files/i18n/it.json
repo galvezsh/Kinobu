@@ -234,7 +234,9 @@
     "sc.all_shortcuts": "Tutte le scorciatoie",
     "sc.talk_to_voice": "Parla con Willow",
     "p5.assistant": " Con <b>Super+Maiusc+Spazio</b> parli con <b>Willow</b>, l'assistente vocale: risponde ad alta voce e passa i lavori più grandi al tuo agente.",
-    "sc.help": "Questo tour, in qualsiasi momento"
+    "sc.help": "Questo tour, in qualsiasi momento",
+    "p7.face": "Apri la schermata di blocco con il volto",
+    "p7.face.sub": "<b>Iris</b> lo aggiunge con la tua fotocamera a infrarossi. Anche la password funziona sempre."
   },
   "voice": {
     "app": "Willow",
@@ -389,5 +391,34 @@
     "done": "Si apre di nuovo",
     "failed": "Non è stato possibile ripararla qui. Collegala a un computer con Windows, apri Proprietà > Strumenti e scegli Controlla.",
     "gone": "L'unità non è più collegata"
+  },
+  "iris": {
+    "subtitle": "Sblocco con il volto",
+    "picture": "Ciò che vede la fotocamera a infrarossi",
+    "no_camera": "Questo computer non ha una fotocamera a infrarossi",
+    "no_camera_desc": "Collegane una, come quelle fatte per Windows Hello, e apparirà qui.",
+    "look": "Guarda la fotocamera",
+    "add": "Aggiungi il mio volto",
+    "safer": "Più veloce della password, non più sicuro: qualcuno molto simile a te potrebbe aprirlo. La password funziona sempre.",
+    "has_face": "Il tuo volto apre la schermata di blocco",
+    "try": "Prova",
+    "try_desc": "Verifica se la fotocamera ti riconosce",
+    "another": "Aggiungi un altro aspetto",
+    "another_desc": "Con gli occhiali, per esempio",
+    "delete": "Elimina il mio volto",
+    "delete_desc": "La schermata di blocco accetterà solo la password",
+    "delete_ask": "Eliminare il tuo volto?",
+    "delete_text": "La schermata di blocco si aprirà solo con la password. Puoi aggiungere di nuovo il tuo volto quando vuoi.",
+    "cancel": "Annulla",
+    "done_add": "Fatto: il tuo volto apre la schermata di blocco. Provalo con Super+L.",
+    "done_check": "Sei tu: si aprirebbe.",
+    "done_clear": "Il tuo volto è stato eliminato.",
+    "why_dark": "L'immagine è troppo scura. Avvicinati; se non cambia, la luce a infrarossi di questa fotocamera non funziona in Linux.",
+    "why_noface": "Non ho visto il tuo volto: guarda dritto nella fotocamera.",
+    "why_several": "Vedo più di una persona: una alla volta.",
+    "why_nocamera": "Non trovo la fotocamera a infrarossi.",
+    "why_busy": "Un'altra app sta usando la fotocamera: chiudila e riprova.",
+    "why_none": "Non c'è ancora nessun volto aggiunto.",
+    "why_error": "Qualcosa è andato storto. Riprova; la password funziona come sempre."
   }
 }

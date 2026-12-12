@@ -47,7 +47,9 @@
     "sc.all_shortcuts": "Todos los atajos",
     "sc.talk_to_voice": "Hablar con Willow",
     "p5.assistant": " Con <b>Super+Shift+Espacio</b> hablas con <b>Willow</b>, el asistente de voz: te responde en voz alta y delega lo grande en tu agente.",
-    "sc.help": "Este tour, cuando quieras"
+    "sc.help": "Este tour, cuando quieras",
+    "p7.face": "Abre la pantalla de bloqueo con la cara",
+    "p7.face.sub": "<b>Iris</b> la añade con tu cámara de infrarrojos. Tu contraseña también funciona siempre."
   },
   "voice": {
     "app": "Willow",
@@ -389,5 +391,34 @@
     "done": "Ya se puede abrir",
     "failed": "No se ha podido reparar aquí. Conéctala a un ordenador con Windows, abre sus Propiedades > Herramientas y elige Comprobar.",
     "gone": "La unidad ya no está conectada"
+  },
+  "iris": {
+    "subtitle": "Desbloqueo con la cara",
+    "picture": "Lo que ve la cámara de infrarrojos",
+    "no_camera": "Este ordenador no tiene cámara de infrarrojos",
+    "no_camera_desc": "Conecta una, como las que se hacen para Windows Hello, y aparecerá aquí.",
+    "look": "Mira a la cámara",
+    "add": "Añadir mi cara",
+    "safer": "Es más rápido que tu contraseña, no más seguro: alguien muy parecido a ti podría abrirlo. Tu contraseña funciona siempre.",
+    "has_face": "Tu cara abre la pantalla de bloqueo",
+    "try": "Probar",
+    "try_desc": "Comprueba si la cámara te conoce",
+    "another": "Añadir otro aspecto",
+    "another_desc": "Con gafas, por ejemplo",
+    "delete": "Borrar mi cara",
+    "delete_desc": "La pantalla de bloqueo solo aceptará tu contraseña",
+    "delete_ask": "¿Borrar tu cara?",
+    "delete_text": "La pantalla de bloqueo solo se abrirá con tu contraseña. Puedes volver a añadir tu cara cuando quieras.",
+    "cancel": "Cancelar",
+    "done_add": "Listo: tu cara abre la pantalla de bloqueo. Pruébalo con Super+L.",
+    "done_check": "Eres tú: se abriría.",
+    "done_clear": "Tu cara está borrada.",
+    "why_dark": "La imagen es demasiado oscura. Acércate; si sigue igual, la luz infrarroja de esta cámara no funciona en Linux.",
+    "why_noface": "No he visto tu cara: mira de frente a la cámara.",
+    "why_several": "Veo a más de una persona: prueba a solas.",
+    "why_nocamera": "No encuentro la cámara de infrarrojos.",
+    "why_busy": "Otra app está usando la cámara: ciérrala y prueba otra vez.",
+    "why_none": "Aún no hay ninguna cara añadida.",
+    "why_error": "Algo ha ido mal. Prueba otra vez; tu contraseña funciona como siempre."
   }
 }

@@ -234,7 +234,9 @@
     "sc.all_shortcuts": "Tous les raccourcis",
     "sc.talk_to_voice": "Parler à Willow",
     "p5.assistant": " Avec <b>Super+Maj+Espace</b>, tu parles à <b>Willow</b>, l'assistant vocal : il répond à voix haute et confie les gros travaux à ton agent.",
-    "sc.help": "Cette visite, à tout moment"
+    "sc.help": "Cette visite, à tout moment",
+    "p7.face": "Ouvrez l'écran de verrouillage avec votre visage",
+    "p7.face.sub": "<b>Iris</b> l'ajoute avec votre caméra infrarouge. Votre mot de passe fonctionne toujours aussi."
   },
   "voice": {
     "app": "Willow",
@@ -389,5 +391,34 @@
     "done": "Il s'ouvre à nouveau",
     "failed": "Impossible de le réparer ici. Branche-le sur un ordinateur avec Windows, ouvre ses Propriétés > Outils et choisis Vérifier.",
     "gone": "Le disque n'est plus branché"
+  },
+  "iris": {
+    "subtitle": "Déverrouillage par le visage",
+    "picture": "Ce que voit la caméra infrarouge",
+    "no_camera": "Cet ordinateur n'a pas de caméra infrarouge",
+    "no_camera_desc": "Branchez-en une, comme celles conçues pour Windows Hello, et elle apparaîtra ici.",
+    "look": "Regardez la caméra",
+    "add": "Ajouter mon visage",
+    "safer": "Plus rapide que votre mot de passe, pas plus sûr : quelqu'un qui vous ressemble beaucoup pourrait l'ouvrir. Votre mot de passe fonctionne toujours.",
+    "has_face": "Votre visage ouvre l'écran de verrouillage",
+    "try": "Essayer",
+    "try_desc": "Voir si la caméra vous reconnaît",
+    "another": "Ajouter une autre apparence",
+    "another_desc": "Avec des lunettes, par exemple",
+    "delete": "Supprimer mon visage",
+    "delete_desc": "L'écran de verrouillage n'acceptera que votre mot de passe",
+    "delete_ask": "Supprimer votre visage ?",
+    "delete_text": "L'écran de verrouillage ne s'ouvrira qu'avec votre mot de passe. Vous pourrez rajouter votre visage quand vous voudrez.",
+    "cancel": "Annuler",
+    "done_add": "C'est fait : votre visage ouvre l'écran de verrouillage. Essayez avec Super+L.",
+    "done_check": "C'est bien vous : il s'ouvrirait.",
+    "done_clear": "Votre visage est supprimé.",
+    "why_dark": "L'image est trop sombre. Approchez-vous ; si rien ne change, la lumière infrarouge de cette caméra ne fonctionne pas sous Linux.",
+    "why_noface": "Je n'ai pas vu votre visage : regardez la caméra bien en face.",
+    "why_several": "Je vois plus d'une personne : une seule à la fois.",
+    "why_nocamera": "Je ne trouve pas la caméra infrarouge.",
+    "why_busy": "Une autre application utilise la caméra : fermez-la et réessayez.",
+    "why_none": "Aucun visage n'est encore ajouté.",
+    "why_error": "Quelque chose s'est mal passé. Réessayez ; votre mot de passe fonctionne comme toujours."
   }
 }

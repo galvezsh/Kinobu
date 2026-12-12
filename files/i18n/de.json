@@ -234,7 +234,9 @@
     "sc.all_shortcuts": "Alle Tastenkürzel",
     "sc.talk_to_voice": "Mit Willow sprechen",
     "p5.assistant": " Mit <b>Super+Umschalt+Leertaste</b> sprichst du mit <b>Willow</b>, dem Sprachassistenten: Er antwortet laut und gibt größere Aufgaben an deinen Agenten weiter.",
-    "sc.help": "Diese Tour, jederzeit"
+    "sc.help": "Diese Tour, jederzeit",
+    "p7.face": "Entsperre den Bildschirm mit deinem Gesicht",
+    "p7.face.sub": "<b>Iris</b> fügt es mit deiner Infrarotkamera hinzu. Dein Passwort funktioniert weiterhin immer."
   },
   "voice": {
     "app": "Willow",
@@ -389,5 +391,34 @@
     "done": "Es lässt sich wieder öffnen",
     "failed": "Es konnte hier nicht repariert werden. Schließe es an einen Computer mit Windows an, öffne Eigenschaften > Tools und wähle Prüfen.",
     "gone": "Das Laufwerk ist nicht mehr angeschlossen"
+  },
+  "iris": {
+    "subtitle": "Entsperren mit dem Gesicht",
+    "picture": "Was die Infrarotkamera sieht",
+    "no_camera": "Dieser Computer hat keine Infrarotkamera",
+    "no_camera_desc": "Schließe eine an, wie sie für Windows Hello gebaut werden, dann erscheint sie hier.",
+    "look": "Schau in die Kamera",
+    "add": "Mein Gesicht hinzufügen",
+    "safer": "Schneller als dein Passwort, nicht sicherer: Jemand, der dir sehr ähnlich sieht, könnte entsperren. Dein Passwort funktioniert immer.",
+    "has_face": "Dein Gesicht entsperrt den Bildschirm",
+    "try": "Ausprobieren",
+    "try_desc": "Prüfen, ob die Kamera dich erkennt",
+    "another": "Weiteres Aussehen hinzufügen",
+    "another_desc": "Zum Beispiel mit Brille",
+    "delete": "Mein Gesicht löschen",
+    "delete_desc": "Der Sperrbildschirm nimmt dann nur dein Passwort an",
+    "delete_ask": "Dein Gesicht löschen?",
+    "delete_text": "Der Sperrbildschirm öffnet sich dann nur mit deinem Passwort. Du kannst dein Gesicht jederzeit wieder hinzufügen.",
+    "cancel": "Abbrechen",
+    "done_add": "Fertig: Dein Gesicht entsperrt den Bildschirm. Probiere es mit Super+L.",
+    "done_check": "Du bist es: Es würde entsperren.",
+    "done_clear": "Dein Gesicht ist gelöscht.",
+    "why_dark": "Das Bild ist zu dunkel. Komm näher; wenn es so bleibt, funktioniert das Infrarotlicht dieser Kamera unter Linux nicht.",
+    "why_noface": "Ich habe dein Gesicht nicht gesehen: Schau direkt in die Kamera.",
+    "why_several": "Ich sehe mehr als eine Person: Versuche es allein.",
+    "why_nocamera": "Ich finde die Infrarotkamera nicht.",
+    "why_busy": "Eine andere App benutzt die Kamera: Schließe sie und versuche es noch einmal.",
+    "why_none": "Es ist noch kein Gesicht hinzugefügt.",
+    "why_error": "Etwas ist schiefgegangen. Versuche es noch einmal; dein Passwort funktioniert wie immer."
   }
 }

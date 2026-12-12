@@ -47,7 +47,9 @@
     "sc.all_shortcuts": "All shortcuts",
     "sc.talk_to_voice": "Talk to Willow",
     "p5.assistant": " With <b>Super+Shift+Space</b> you talk to <b>Willow</b>, the voice assistant: it answers aloud and hands bigger jobs to your agent.",
-    "sc.help": "This tour, any time"
+    "sc.help": "This tour, any time",
+    "p7.face": "Open the lock screen with your face",
+    "p7.face.sub": "<b>Iris</b> adds it with your infrared camera. Your password always works too."
   },
   "voice": {
     "app": "Willow",
@@ -389,5 +391,34 @@
     "done": "It opens again",
     "failed": "It could not be repaired here. Plug it into a Windows computer, open its Properties > Tools and choose Check.",
     "gone": "The drive is no longer plugged in"
+  },
+  "iris": {
+    "subtitle": "Face unlock",
+    "picture": "What the infrared camera sees",
+    "no_camera": "This computer has no infrared camera",
+    "no_camera_desc": "Plug one in, like the ones made for Windows Hello, and it will appear here.",
+    "look": "Look at the camera",
+    "add": "Add my face",
+    "safer": "Quicker than your password, not safer: someone very like you could open it. Your password always works.",
+    "has_face": "Your face opens the lock screen",
+    "try": "Try it",
+    "try_desc": "See if the camera knows you",
+    "another": "Add another look",
+    "another_desc": "With glasses, for example",
+    "delete": "Delete my face",
+    "delete_desc": "The lock screen will only take your password",
+    "delete_ask": "Delete your face?",
+    "delete_text": "The lock screen will only open with your password. You can add your face again whenever you want.",
+    "cancel": "Cancel",
+    "done_add": "Done: your face opens the lock screen. Try it with Super+L.",
+    "done_check": "It is you: it would open.",
+    "done_clear": "Your face is deleted.",
+    "why_dark": "The picture is too dark. Come closer, or the infrared light of this camera does not work in Linux.",
+    "why_noface": "I did not see your face: look straight at the camera.",
+    "why_several": "I see more than one person: try it on your own.",
+    "why_nocamera": "I cannot find the infrared camera.",
+    "why_busy": "Another app is using the camera: close it and try again.",
+    "why_none": "There is no face added yet.",
+    "why_error": "Something went wrong. Try again; your password works as always."
   }
 }

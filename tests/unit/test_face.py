@@ -1,10 +1,19 @@
 """Face unlock: its package, its block and its command (specs/face/)."""
 
+import io
+import json
+import os
+import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from kinobu import face
 from kinobu.blocks import face as block
 from kinobu.engine.step import INSTALL, REMOVE, UPDATE
+from kinobu.paths import files_dir
+from kinobu.tools import face as command
 from tests.unit.test_remove import run
 from tests.unit.world import World
 
@@ -115,6 +124,91 @@ class TestPackage(FaceTest):
         run(self.w, REMOVE, {"face"})
         self.assertFalse(self.apt.installed("kinobu-face") or self.apt.installed("cmake"))
         self.assertIn("git", self.apt.pkgs)
+
+
+class TestCommand(unittest.TestCase):
+    """`kinobu-face`: one word for each thing that can happen (AC7, AC8, AC9)."""
+
+    def setUp(self):
+        """A computer with a camera and Howdy's programs pretended."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.camera = Path(folder.name) / "video2"
+        self.camera.touch()
+        config = Path(folder.name) / "config.ini"
+        config.write_text(f"device_path = {self.camera}\n")
+        self.answers: list[tuple[int, str]] = []
+        self.asked: list[tuple[str, ...]] = []
+        for name, value in (("CONFIG", config), ("MODELS", Path(folder.name)), ("infrared", lambda: ""),
+                            ("howdy", self.howdy)):
+            patch = mock.patch.object(command, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.addCleanup(os.umask, os.umask(0o022))
+
+    def howdy(self, *argv: str) -> tuple[int, str]:
+        """The next answer."""
+        self.asked.append(argv)
+        return self.answers.pop(0)
+
+    def test_check(self):
+        """How compare.py ends."""
+        for code, word in ((0, "ok"), (10, "none"), (11, "noface"), (13, "dark"), (14, "busy"), (1, "error")):
+            self.answers = [(code, "")]
+            self.assertEqual(command.check("ana"), word)
+        self.camera.unlink()
+        self.answers = [(14, "")]
+        self.assertEqual(command.check("ana"), "nocamera")
+
+    def test_add(self):
+        """What `howdy add` says; a face that was added is tried."""
+        for said, word in (("All frames were too dark, please", "dark"), ("Camera saw only black frames", "dark"),
+                           ("No face detected, aborting", "noface"), ("Multiple faces detected", "several"),
+                           ("Traceback", "error")):
+            self.answers = [(1, said)]
+            self.assertEqual(command.add("ana"), word)
+        self.answers = [(0, ""), (0, "")]
+        self.assertEqual(command.add("ana"), "ok")
+        self.assertEqual(self.asked[-2][1:5], ("-U", "ana", "add", "-y"))
+        self.assertEqual(self.asked[-1][1:], (command.COMPARE, "ana"))
+
+    def test_the_camera_is_looked_for(self):
+        """One plugged into another port is set; without any, it says so and asks nothing."""
+        self.camera.unlink()
+        self.assertEqual((command.add("ana"), self.asked), ("nocamera", []))
+        self.answers = [(0, ""), (1, "No face")]
+        with mock.patch.object(command, "infrared", lambda: "/dev/v4l/by-path/other"):
+            command.add("ana")
+        self.assertEqual(self.asked[0][1:], ("set", "device_path", "/dev/v4l/by-path/other"))
+
+    def test_clear_only_their_own(self):
+        """The other person's face stays."""
+        for user in ("ana", "luis"):
+            (command.MODELS / f"{user}.dat").touch()
+        self.assertEqual((command.clear("ana"), command.clear("ana")), ("ok", "ok"))
+        self.assertEqual([p.name for p in command.MODELS.glob("*.dat")], ["luis.dat"])
+
+    def test_who_asks(self):
+        """Without pkexec, without root, as root itself or with other words it refuses."""
+        with mock.patch.object(sys, "stderr", io.StringIO()), mock.patch.object(sys, "stdout", io.StringIO()), \
+                mock.patch.dict(os.environ, {"PKEXEC_UID": str(os.getuid())}):
+            self.assertEqual(command.main(["check"]), 2)                # not root
+            with mock.patch.object(command.os, "geteuid", lambda: 0):
+                for argv in ([], ["add", "ana"], ["list"]):
+                    self.assertEqual(command.main(argv), 2)
+                for uid in ("0", "", "ana"):
+                    with mock.patch.dict(os.environ, {"PKEXEC_UID": uid}):
+                        self.assertEqual(command.main(["check"]), 2)
+                del os.environ["PKEXEC_UID"]
+                self.assertEqual(command.main(["check"]), 2)
+        self.assertEqual(self.asked, [])
+
+    def test_texts(self):
+        """Iris has a text for every word, in every language."""
+        for language in (files_dir() / "i18n").glob("*.json"):
+            texts = json.loads(language.read_text(encoding="utf-8"))["iris"]
+            for key in (*(f"why_{w}" for w in command.WORDS if w != "ok"), "done_add", "done_check", "done_clear"):
+                self.assertIn(key, texts, language.name)
 
 
 if __name__ == "__main__":

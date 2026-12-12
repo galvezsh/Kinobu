@@ -57,7 +57,7 @@ Auth:
 ## `kinobu-face` (root, with `pkexec`)
 - The action `os.kinobu.face`: `allow_active` = `auth_self_keep`, the rest `no`; `exec.path` = the command. It only acts on the user of `PKEXEC_UID`, refuses to run without it, and sets `umask 077`.
 - `add`: first `device_path`, as the step `face.camera` (a camera bought later, or plugged into another port); then `howdy -U <user> add -y <date>`, then `check`. `check`: `/usr/bin/python3 /lib/security/howdy/compare.py <user>`. `clear`: `howdy -U <user> clear -y`.
-- It prints one word: `ok`, `dark` (13, or `add` saying so), `noface` (11, or `add` without a face), `nocamera` (14), `busy` (the camera does not open), `none` (10), `error` with the rest in the journal.
+- It prints one word: `ok`, `dark` (13, or `add` saying so), `noface` (11, or `add` without a face), `several` (`add` with more than one person), `nocamera` (no camera in the settings nor found), `busy` (14 with the camera there: it gives no picture), `none` (10), `error`. What Howdy says goes to the journal.
 
 ## Iris
 - One `Adw.ApplicationWindow`, 460 wide. Is there a face: `/etc/howdy/models/<user>.dat` exists (the folder lets one ask for a name, not list nor read).
@@ -67,6 +67,7 @@ Auth:
 - The picture: OpenCV on `infrared()`, in a thread, 15 a second, as `Gdk.MemoryTexture`; it stops before `kinobu-face` runs (one program at a time can use the camera) and when the window is hidden.
 - The answers: `dark` → `The picture is too dark. Come closer, or the infrared light of this camera does not work in Linux`; `noface` → `I did not see a face: look straight at the camera`; `busy` → `Another app is using the camera: close it and try again`; `nocamera` → `I cannot find the infrared camera`.
 - Sprout shows it on a computer with the package, as it does the other apps.
+- The launcher has `TryExec` with the gate: without the package it is not in the app grid. The infrared light blinks, so the pictures much darker than the others are left out of the circle.
 
 ## Risks
 | Risk | Answer |

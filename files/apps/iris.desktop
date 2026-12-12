@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Iris
+Comment=Open the lock screen by looking at it
+Comment[es]=Abre la pantalla de bloqueo con mirarla
+TryExec=/usr/lib/kinobu-face/gate
+Exec=@LAUNCHER@ face
+Icon=os.kinobu.Iris
+Terminal=false
+Categories=GNOME;GTK;Settings;HardwareSettings;
+Keywords=Kinobu;Iris;Face;Unlock;Camera;Infrared;Howdy;Hello;
+Keywords[es]=Kinobu;Iris;Cara;Rostro;Facial;Desbloquear;Cámara;Infrarrojos;Howdy;Hello;
+StartupNotify=true
+StartupWMClass=os.kinobu.Iris

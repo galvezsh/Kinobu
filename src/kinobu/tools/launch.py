@@ -18,11 +18,11 @@ from kinobu import NAME
 from kinobu.paths import ROOT, Paths
 
 APPS = {"keys": "keys", "welcome": "welcome", "themes": "seasons", "gestures": "ripple", "notices": "echo",
-        "voice": "willow"}
+        "voice": "willow", "face": "iris"}
 MONITORS = ("mission-center", "resources", "gnome-system-monitor")
 SOUND_LIMIT = {"login": 10, "logout": 4}    # seconds: the session waits 5 s for the goodbye at most
 USAGE = ("Usage: kinobu-launch terminal|files|browser|monitor|agent|dictation|emoji|keys|welcome|voice|gestures"
-         "|notices|themes|repair|sound|user-setup")
+         "|notices|face|themes|repair|sound|user-setup")
 
 
 def notice(text: str) -> int:

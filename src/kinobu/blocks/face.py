@@ -4,7 +4,7 @@ optional: without it the password is as always."""
 from dataclasses import replace
 
 from kinobu import catalogue
-from kinobu.blocks.common import packages_step
+from kinobu.blocks.common import packages_step, render, system_file
 from kinobu.engine.step import INSTALL, RESTORE, Block, Change, Ctx, Heading, Note, Step
 from kinobu.face import PACKAGE, build, python_series, version
 
@@ -61,6 +61,11 @@ def steps(ctx: Ctx):
     yield Step("face.camera", "Its camera is set", camera_check,
                lambda c: c.sys.proc.run(["howdy", "set", "device_path", c.sys.infrared()], root=True), optional=True,
                root=True, hint="Iris looks for it again", program="face")
+    launcher = ctx.paths.command("kinobu-launch")
+    yield system_file("face.iris", str(ctx.paths.applications / "os.kinobu.Iris.desktop"),
+                      lambda c: render("apps/iris.desktop", LAUNCHER=launcher), "Iris is in the app grid")
+    yield system_file("face.iris-icon", str(ctx.paths.icons / "hicolor/scalable/apps/os.kinobu.Iris.svg"),
+                      lambda c: render("apps/iris.svg"), "Iris's icon is installed")
 
 
 BLOCK = Block("face", "Face unlock", "Opens the locked screen by looking at it, with an infrared camera", steps,
