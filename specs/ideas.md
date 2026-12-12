@@ -4,6 +4,16 @@ Open ideas and checks carried over from 0.3.3's roadmap (the roadmap file is gon
 lives in a spec's `tasks.md`, the state in `CONTEXT.md`). An idea becomes work only with a spec
 agreed with the author.
 
+## For 0.5 (the author, 2026-12-12)
+
+Three large changes. Each gets its own spec before any code; the notes here are where to start.
+
+- [ ] **`kinobu rollback`**: back to the version before, when an update goes wrong. The previous version already stays in `versions/` (core.md §8): point `current` at it and run its `update --continued`. To decide: what a newer version added and the older one does not know (it stays, or the newer one takes it out first). It does not bring back older Ubuntu packages, and says so.
+- [ ] **`kinobu remove`**: for whoever is not convinced, back to a clean GNOME with one command instead of the README's table "Undoing things". It shows first what it will take out and what stays, and asks. To decide: the programs chosen in the menus (kept unless the user ticks them), the user's own themes and wallpapers, and whether one user or the whole computer. It needs two things that are not kept today:
+  - The GNOME settings from before the first install: every run saves them, but only the last ten are kept (`KEEP_BACKUPS`), so the first one is lost in time.
+  - What Kinobu itself installed, apart from what was there before: nothing records it.
+- [ ] **Willow with more responsibility over the computer.** Today its talk runs on Haiku at low effort (`POWERS` in `willow.py`; Sonnet at medium with "strong") and the only thing that changes the computer is `kinobu-do`, a short list of small actions. The author finds that it does little. Two paths that fit together: more actions in `kinobu-do` and a stronger model when the request needs it, and "Willow drives the full agent by voice", below. To decide in the spec: what it may do alone, what waits for a yes, and what it never does.
+
 ## Look
 
 - [ ] Possible, not required: **Kinobu's own alert and notice sounds** (a task finished, waiting, a permission, errors, other GNOME alerts), drawn by `tools/login_sound.py` in the same family as the login sound, as a sound theme that inherits Ubuntu's (Yaru) so any sound not drawn keeps Ubuntu's; chosen in the same Seasons section.
@@ -27,6 +37,8 @@ The author considered Willow done on 2026-11-19; on 2026-11-26 they asked for th
 
 ## Later
 
+- **Backups of the user's files**: Kinobu saves the GNOME settings, not the documents. Déjà Dup is in Ubuntu's repositories: offer it in the software menu and in the welcome tour. Not decided.
+
 - **`kinobu-assets`: icon packs that only ship their source** (Fluent, WhiteSur, Tela and Colloid; out of the setup until then, decided on 2026-11-17). Their `install.sh` does not just copy a folder: it assembles each variant (WhiteSur's makes 84 copies, `sed` recolourings and links). Nobody publishes them ready-made in a form a setup can pin: not Ubuntu, Debian or Arch's official repositories, and gnome-look.org's download links expire. The plan, so that no third-party script ever runs on a user's computer:
   1. A public repository `galvezsh/kinobu-assets` (GPL-3.0, the packs' licence), with `packs.toml`: for each pack its upstream repository, the tag or commit, the SHA-256 of that source archive, the `install.sh` options and the variants to keep (for example Fluent `standard` with its `-dark` and `-light`, WhiteSur `-t default`, Tela `standard`, Colloid default).
   2. A GitHub Actions workflow (`.github/workflows/build.yml`, on manual dispatch and on a tag): on `ubuntu-latest`, for each pack it downloads `https://codeload.github.com/<repo>/tar.gz/<tag>`, checks its SHA-256 against `packs.toml` (stops on a mismatch), runs `bash install.sh -d "$OUT/<pack>" <options>` as a normal user with no network beyond that download, and packs the result reproducibly (`tar --sort=name --mtime=@0 --owner=0 --group=0 -cJf <pack>-<version>.tar.xz`).
@@ -34,7 +46,7 @@ The author considered Willow done on 2026-11-19; on 2026-11-26 they asked for th
   4. In Kinobu, one line per pack (`name|URL of the release archive|SHA-256|folders it contains`), next to the other icon and cursor packs: the setup downloads, checks and unpacks into `$PREFIX/share/icons`; `kinobu update` replaces a pack when its line changes.
   5. Updating a pack: change its tag and SHA-256 in `packs.toml`, run the workflow, copy the new SHA-256 into Kinobu.
   6. Then: the Windows theme back on Fluent and the macOS theme on WhiteSur. The same repository can serve the themes' wallpapers.
-- **More agents**, once Claude Code is complete: Codex, then Antigravity CLI (installer, skill, note, subagent, hooks, the approval window and Willow in their headless modes). They were integrated in early 0.1 and taken out to finish one agent first; the facts found for them are in `specs/facts.md`.
+- **More agents**, once Claude Code is complete and there is an account of each to test with (the author, 2026-12-12): Codex, then Antigravity CLI (installer, skill, note, subagent, hooks, the approval window and Willow in their headless modes). They were integrated in early 0.1 and taken out to finish one agent first; the facts found for them are in `specs/facts.md`.
 - **The boot menu (GRUB)**: left alone for now (decided on 2026-11-18). A theme and showing Windows would touch the boot, with Secure Boot on; only with a test in a virtual machine first.
 - **DaVinci Resolve** in the Media creation menu: it is not in APT, snap or the store and needs its own setup.
 - **Version names.** From 1.0 on, each major version is named after a fruit (`Kinobu v1.0 (Yuzu)`).
