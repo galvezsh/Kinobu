@@ -57,7 +57,8 @@ def steps(ctx: Ctx):
     yield Step("face.package", "Face unlock is up to date",
                lambda c: None if c.sys.apt.version(PACKAGE) == version() else
                Change("Face unlock built and installed (some minutes)"), install, optional=True, root=True, hint=AGAIN,
-               program="face", done="Face unlock installed: it does nothing until a face is added")
+               program="face", done="Face unlock installed: it does nothing until a face is added" if ctx.mode == INSTALL else
+               "Face unlock renewed, with the faces it had")
     yield Step("face.camera", "Its camera is set", camera_check,
                lambda c: c.sys.proc.run(["howdy", "set", "device_path", c.sys.infrared()], root=True), optional=True,
                root=True, hint="Iris looks for it again", program="face")

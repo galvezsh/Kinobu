@@ -24,7 +24,7 @@ MODELS = "/etc/howdy/models"
 RATE = 15                           # pictures a second
 DISMISSED = (126, 127)              # pkexec: the password was not given
 SIZE = 260
-CSS = ".iris-eye { border-radius: 9999px; background: #000; }"
+CSS = ".iris-eye { border-radius: 9999px; background: #000; } .iris-wait { color: #fff; }"
 T = texts("iris")
 
 
@@ -82,6 +82,9 @@ class Camera:
             brightest = max(light, brightest * 0.98)
             if light >= brightest / 2:
                 grey = picture.ndim == 2
+                height, width = picture.shape[:2]
+                side = min(height, width)           # the middle square: it is shown in a circle
+                picture = picture[(height - side) // 2:(height + side) // 2, (width - side) // 2:(width + side) // 2]
                 colours = cv2.cvtColor(cv2.flip(picture, 1), cv2.COLOR_GRAY2RGB if grey else cv2.COLOR_BGR2RGB)
                 height, width = colours.shape[:2]
                 GLib.idle_add(self.give, on, width, height, GLib.Bytes.new(colours.tobytes()))
@@ -131,8 +134,8 @@ class Window(Adw.ApplicationWindow):
                                    css_classes=["iris-eye"], overflow=Gtk.Overflow.HIDDEN, halign=Gtk.Align.CENTER,
                                    valign=Gtk.Align.CENTER, alternative_text=t("picture"))
         self.spinner = Adw.Spinner(width_request=48, height_request=48, halign=Gtk.Align.CENTER,
-                                   valign=Gtk.Align.CENTER, visible=False)
-        eye = Gtk.Overlay(child=self.picture, halign=Gtk.Align.CENTER)
+                                   valign=Gtk.Align.CENTER, visible=False, css_classes=["iris-wait"])
+        eye = Gtk.Overlay(child=Adw.Clamp(child=self.picture, maximum_size=SIZE), halign=Gtk.Align.CENTER)
         eye.add_overlay(self.spinner)
         self.title = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, css_classes=["title-2"])
         self.said = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER)
