@@ -1,7 +1,6 @@
 """The blocks, alone and in whole runs on a simulated Ubuntu (tests/unit/world.py)."""
 
 import json
-import os
 import unittest
 
 from kinobu import blocks
@@ -144,20 +143,16 @@ class TestApps(unittest.TestCase):
 
 
 class TestVoice(unittest.TestCase):
-    """Willow's leftovers of Qwen3-TTS."""
+    """Willow's settings and voices."""
 
-    def test_qwen_config_and_files(self):
-        """voice.json with qwen falls back to kokoro; Qwen's model files are removed."""
-        w = World(chosen=set())
-        self.addCleanup(w.close)
-        w.m.write("/home/tester/.config/kinobu/voice.json", '{"engine": "qwen", "voice": "x"}')
-        w.m.write("/home/tester/.local/share/kinobu/voice/llama/llama-server", "bin")
-        w.m.write("/home/tester/.local/share/kinobu/voice/models/qwen-ref-es.wav", "wav")
-        run(w)
-        data = json.loads(w.m.real("/home/tester/.config/kinobu/voice.json").read_text())
-        self.assertEqual(data, {"engine": "kokoro", "voice": "x"})
-        self.assertFalse(w.m.real("/home/tester/.local/share/kinobu/voice/llama").exists())
-        self.assertFalse(w.m.real("/home/tester/.local/share/kinobu/voice/models/qwen-ref-es.wav").exists())
+    def test_config_kept(self):
+        """The engine the user chose stays; a config without one gets Kokoro."""
+        for text, engine in (('{"engine": "piper", "voice": "x"}', "piper"), ("{}", "kokoro")):
+            w = World(chosen=set())
+            self.addCleanup(w.close)
+            w.m.write("/home/tester/.config/kinobu/voice.json", text)
+            run(w)
+            self.assertEqual(json.loads(w.m.real("/home/tester/.config/kinobu/voice.json").read_text())["engine"], engine)
 
     def test_language(self):
         """Voices exist for the languages offered; others fall back to English."""
@@ -222,32 +217,6 @@ class TestContext(unittest.TestCase):
         run(w)
         self.assertEqual(w.m.real("/home/tester/.claude/skills/kinobu-system/SKILL.md").read_text(), "mine")
         self.assertTrue(w.m.real("/home/tester/.claude/skills/kinobu-dev").is_symlink())
-
-    def test_old_names_removed(self):
-        """0.3.3's skill "kinobu" and subagent "kinobu-agent" go; the new names take their place."""
-        w = World(chosen=set())
-        self.addCleanup(w.close)
-        skills, agents = "/home/tester/.claude/skills", "/home/tester/.claude/agents"
-        w.m.write("/usr/local/share/kinobu/skills/kinobu/SKILL.md", "old")
-        w.m.write(f"{agents}/kinobu-agent.md", "<!-- Managed by Kinobu: rewritten -->")
-        w.m.real(skills).mkdir(parents=True, exist_ok=True)
-        w.m.real(f"{skills}/kinobu").symlink_to("/usr/local/share/kinobu/skills/kinobu")
-        run(w)
-        for gone in (f"{skills}/kinobu", f"{agents}/kinobu-agent.md", "/usr/local/share/kinobu/skills/kinobu"):
-            self.assertFalse(os.path.lexists(w.m.real(gone)), gone)
-        self.assertTrue(w.m.real(f"{skills}/kinobu-system").is_symlink())
-        self.assertTrue(w.m.real(f"{agents}/kinobu-inspector.md").is_file())
-
-    def test_own_old_names_kept(self):
-        """A skill folder or subagent of the user's own under the old names is theirs: kept."""
-        w = World(chosen=set())
-        self.addCleanup(w.close)
-        mine = ("/home/tester/.claude/skills/kinobu/SKILL.md", "/home/tester/.claude/agents/kinobu-agent.md")
-        for path in mine:
-            w.m.write(path, "mine")
-        run(w)
-        for path in mine:
-            self.assertEqual(w.m.real(path).read_text(), "mine")
 
 
 class TestTemplates(unittest.TestCase):

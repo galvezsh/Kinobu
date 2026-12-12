@@ -1,5 +1,5 @@
 """Block "shell": Oh My Bash, the Nerd Font, ~/.bashrc, fastfetch, the terminals' font, the account
-picture (0.3.3's block "user")."""
+picture."""
 
 import json
 import random

@@ -1,5 +1,5 @@
 """Block "voice": Willow, the voice assistant (its launcher and icon, Kokoro, the Piper voices of the
-desktop language, its Python packages through uv). Qwen3-TTS and llama.cpp are gone since 0.4."""
+desktop language, its Python packages through uv)."""
 
 import json
 import os
@@ -24,8 +24,6 @@ PIPER = {   # language → voices (path on Hugging Face, SHA-256 of the .onnx); 
            ("en/en_US/kristin/medium/en_US-kristin-medium",
             "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4")],
 }
-# What 0.3.3 left for Qwen3-TTS (removed: about 2 GB)
-QWEN_LEFTOVERS = ("llama", "models/qwen3-tts-1.7b-base-Q4_K_M.gguf", "models/mmproj-qwen3-tts-1.7b-base-Q8_0.gguf")
 
 
 def language() -> str:
@@ -64,17 +62,15 @@ def voice_config(c: Ctx) -> str:
 
 
 def config_change(data: dict) -> dict:
-    """Kokoro for a new config and for one that chose Qwen3-TTS (gone since 0.4)."""
-    if data.get("engine") in (None, "qwen"):
-        return {**data, "engine": "kokoro"}
-    return data
+    """Kokoro for a new config; the engine it names, when there is one."""
+    return {"engine": "kokoro", **data}
 
 
 def config_step() -> Step:
-    """voice.json exists and names an engine Willow still has."""
+    """voice.json exists and names an engine."""
 
     def check(c: Ctx) -> Change | None:
-        """Missing, or Qwen3-TTS → a change."""
+        """Missing, or without an engine → a change."""
         text = c.sys.files.read_text(voice_config(c))
         try:
             data = json.loads(text) if text.strip() else {}
@@ -84,20 +80,6 @@ def config_step() -> Step:
 
     return Step("voice.config", "Willow's settings are kept", check,
                 lambda c: c.sys.files.edit_json(voice_config(c), config_change))
-
-
-def qwen_leftovers(ctx: Ctx) -> list:
-    """What 0.3.3 left for Qwen3-TTS: llama.cpp, its models and its reference voices."""
-    found = [ctx.paths.user_data / "voice" / r for r in QWEN_LEFTOVERS]
-    return [p for p in found if ctx.sys.files.exists(p)] + ctx.sys.files.glob(models(ctx), "qwen-ref-*.wav")
-
-
-def leftovers_step() -> Step:
-    """Qwen3-TTS's files removed (about 2 GB)."""
-    return Step("voice.qwen-leftovers", "No Qwen3-TTS leftovers",
-                lambda c: Change("Removed Qwen3-TTS's files (that voice is gone; about 2 GB freed)")
-                if qwen_leftovers(c) else None,
-                lambda c: [c.sys.files.remove_user(p) for p in qwen_leftovers(c)])
 
 
 def steps(ctx: Ctx):
@@ -120,7 +102,6 @@ def steps(ctx: Ctx):
                                         env={"PATH": f"{c.paths.home}/.local/bin:{os.environ.get('PATH', '')}"}),
                always=True, optional=True, hint="kinobu update tries again")
     yield config_step()
-    yield leftovers_step()
     if not ctx.plan and ctx.sys.system_writes and not ctx.sys.apt.installed("handy"):
         ctx.ui.warn("Willow listens through Handy, which is not installed: run kinobu update")
 

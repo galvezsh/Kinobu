@@ -36,7 +36,6 @@ PACKS = (
      "35c817c2c26bc4d2c06801cfe6c924a068ad771d3846c5203b04d1c893dd5664",
      "WhiteSur-cursors-e190baf618ed95ee217d2fd45589bd309b37672b/dist:WhiteSur-cursors"),
 )
-ACCENT_LEFTOVER = ("CustomAccentExtension Start", "CustomAccentExtension End")
 
 
 def pack_step(name: str, url: str, sha256: str, folders: str) -> Step:
@@ -96,30 +95,6 @@ def system_steps(ctx: Ctx):
     yield Note("And the packs from Ubuntu: Papirus, Numix Circle, elementary, Bibata, Breeze")
 
 
-def accent_leftover(c: Ctx) -> list[str]:
-    """GTK CSS files that still import the removed Custom Accent Colors extension's file."""
-    found = []
-    for folder in ("gtk-4.0", "gtk-3.0"):
-        css = c.paths.home / ".config" / folder / "gtk.css"
-        if ACCENT_LEFTOVER[0] in c.sys.files.read_text(css) and not c.sys.files.exists(css.parent / "custom-accent.css"):
-            found.append(str(css))
-    return found
-
-
-def drop_accent_leftover(c: Ctx) -> None:
-    """Remove the extension's block from those files."""
-    for css in accent_leftover(c):
-        kept, skip = [], False
-        for line in c.sys.files.read_text(css).splitlines(keepends=True):
-            if ACCENT_LEFTOVER[0] in line:
-                skip = True
-            if not skip:
-                kept.append(line)
-            if ACCENT_LEFTOVER[1] in line:
-                skip = False
-        c.sys.files.put_user(css, "".join(kept))
-
-
 def has_theme(c: Ctx) -> bool:
     """True when the user's look.toml names a theme."""
     for line in c.sys.files.read_text(c.paths.config / "look.toml").splitlines():
@@ -141,9 +116,6 @@ def apply_look(c: Ctx) -> None:
 def user_steps(ctx: Ctx):
     """The user's look."""
     yield Heading("Your look")
-    yield Step("look.accent-leftover", "No leftovers of the old accent extension",
-               lambda c: Change("Removed the old accent extension's leftovers") if accent_leftover(c) else None,
-               drop_accent_leftover)
     if ctx.plan or ctx.sys.files.is_file(ctx.paths.command("kinobu-theme")):
         new = not has_theme(ctx)
         yield Step("look.apply", "Your theme and your picks are kept (Seasons changes them)",

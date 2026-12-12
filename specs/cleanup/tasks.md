@@ -18,7 +18,7 @@ In order; each one leaves `bash tests/run` green. Read [spec.md](spec.md) first.
   - Does: in `main`, `except KinobuError as e` around `run_command`: `ui.write(f"\n  ✖ {e.message}" + (f"\n    {e.hint}" if e.hint else "") + "\n")`, returns `EXIT_ERROR`. The same function
     prints the usage error of `parse` (exit code 2 stays). `apply()` keeps its own `ui.failure`, which shows the log.
   - Check: `run_command` raising `KinobuError(E_NOT_INSTALLED, …)` → code 1, the message once, no "Traceback".
-- [ ] T3: The leftovers of 0.3.3 go from the blocks (AC4, AC5)
+- [x] T3: The leftovers of 0.3.3 go from the blocks (AC4, AC5)
   - Files: `blocks/finish.py`, `blocks/context.py`, `blocks/voice.py`, `blocks/look.py`, `blocks/shell.py`, `blocks/common.py`, their tests
   - Does: deletes
     - `finish.py`: `OLD_SYSTEM`, `OLD_APT_HOOK`, `leftovers`, the heading "Leftovers of earlier…" and the step `finish.leftovers`; the docstring.

@@ -14,7 +14,7 @@ def render(name: str, **values: object) -> str:
     text = (files_dir() / name).read_text(encoding="utf-8")
     for key, value in values.items():
         text = text.replace(f"@{key}@", str(value))
-    return text.rstrip("\n") + "\n"          # one final newline, as 0.3.3 wrote them
+    return text.rstrip("\n") + "\n"          # one final newline
 
 
 def unfilled(text: str) -> list[str]:
@@ -72,23 +72,6 @@ def setting(id: str, key: str, value: str | Callable[[Ctx], str], title: str, do
         return None if ctx.sys.dconf.read(key) == get(ctx) else Change(done or title)
 
     return Step(id, title, check, lambda ctx: ctx.sys.dconf.write(key, get(ctx)), done=done)
-
-
-def removed(id: str, path: str, title: str, done: str, user: bool = False) -> Step:
-    """Something Kinobu once installed and no longer uses: removed when present."""
-
-    def check(ctx: Ctx) -> Change | None:
-        """Present → a change."""
-        return Change(done) if ctx.sys.files.exists(path) else None
-
-    def apply(ctx: Ctx) -> None:
-        """Remove it."""
-        if user:
-            ctx.sys.files.remove_user(path)
-        else:
-            ctx.sys.files.remove(path)
-
-    return Step(id, title, check, apply, done=done, root=not user)
 
 
 def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], done: str = "") -> Step:

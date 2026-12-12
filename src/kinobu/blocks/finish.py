@@ -1,20 +1,7 @@
-"""The end of a run: the app grid, the welcome tour, the versions, leftovers of 0.3.3, next steps."""
+"""The end of a run: the app grid, the welcome tour, the versions, next steps."""
 
 from kinobu import NAME, VERSION
 from kinobu.engine.step import INSTALL, Block, Change, Ctx, Heading, Step
-
-# What 0.3.3 installed and this version no longer uses (blocks.md "Kinobu itself" step 5)
-# 0.3.3's copies: the active version's files are read in place now (shortcuts.tsv stays in data/)
-OLD_SYSTEM = ("src", "programs", "themes", "i18n", "data/theme-templates", "data/plymouth", "data/sounds",
-              "data/login-background.jpg", "data/fastfetch-logo.txt", "data/taglines.txt",
-              "skills/kinobu")                 # the skill is kinobu-system now
-OLD_APT_HOOK = "/etc/apt/apt.conf.d/99kinobu-login-screen"
-
-
-def leftovers(ctx: Ctx) -> list[str]:
-    """What 0.3.3 left that is still there (the apt hook's job is a boot check now)."""
-    paths = [str(ctx.paths.system_dir / name) for name in OLD_SYSTEM] + [OLD_APT_HOOK]
-    return [p for p in paths if ctx.sys.files.exists(p)]
 
 
 def versions(ctx: Ctx):
@@ -36,11 +23,6 @@ def steps(ctx: Ctx):
     if ctx.mode == INSTALL and ctx.planned("desktop"):
         from kinobu.blocks import desktop
         yield from desktop.app_grid(ctx)
-    if ctx.sys.system_writes:
-        yield Heading(f"Leftovers of earlier {NAME} versions")
-        yield Step("finish.leftovers", "None left", lambda c: Change("Removed: " + ", ".join(
-                   p.replace(str(c.paths.system_dir) + "/", "") for p in leftovers(c))) if leftovers(c) else None,
-                   lambda c: [c.sys.files.remove(p) for p in leftovers(c)], root=True)
     if ctx.mode == INSTALL and first and ctx.planned("shortcuts"):
         from kinobu.blocks import shortcuts
         yield from shortcuts.welcome_once(ctx)
