@@ -1,5 +1,5 @@
 # The list of what Kinobu installed
-Status: approved (2026-12-12). How it is built: [plan.md](plan.md), [tasks.md](tasks.md). It comes after
+Status: **built** and tried in the test VM (2026-12-12). How it is built: [plan.md](plan.md), [tasks.md](tasks.md). It comes after
 [../cleanup/](../cleanup/spec.md); [../remove/](../remove/spec.md) and [../rollback/](../rollback/spec.md) are built on it.
 
 ## Goal

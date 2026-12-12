@@ -35,7 +35,7 @@ def show(ctx: Ctx, everything: bool) -> int:
     group(ctx, "Changed in the system", system_changes(ctx))
     taken = [i.name for i in ledger.items("gone")]
     group(ctx, "Taken out of Ubuntu",
-          [(" ".join(taken), f"sudo apt install {' '.join(taken)} brings them back")] if taken else [])
+          [("Programs", " ".join(taken)), ("To bring them back", f"sudo apt install {' '.join(taken)}")] if taken else [])
     group(ctx, "Drivers", [(i.name, "") for i in ledger.items("driver")])
     shared, mine = ([i for i in ledger.lists[part].values() if i.kind in FILES] for part in (SYSTEM, USER))
     settings = ledger.items("setting")

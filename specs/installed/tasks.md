@@ -27,7 +27,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
   - Files: `listing.py`, `cli.py` (`COMMANDS`, `usage`, `parse`: `all` is only for `list`, `run_command` before the banner), `tests/unit/test_ledger.py`
   - Does: the help's line: `list       Show what Kinobu has put on this computer ("kinobu list all": every file and setting)`.
   - Check: after an install in the simulated Ubuntu the sections and one line of each; without Kinobu; without the list; no command run as root and no file written.
-- [ ] T6: The whole thing in the test VM
+- [x] T6: The whole thing in the test VM
   - Does: from `clean`: install, `kinobu list`, `kinobu list all`. From `v040`: update, `kinobu list`.
   - Check: on `clean`, the packages of the list are the ones facts.md names for a fresh install, and none of those that were in Ubuntu; on `v040` the programs are under "may be older than Kinobu"; a package removed with `apt` by hand
     leaves the list after `kinobu update`. Keep the first one as the snapshot `v050`.

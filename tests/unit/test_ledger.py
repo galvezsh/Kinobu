@@ -409,7 +409,7 @@ class TestKinobuList(unittest.TestCase):
                      f"● VS Code {today.day} {today:%b %Y}", "● PyCharm snap", "● Java (GraalVM)", "GNOME extensions ● caffeine, clip",
                      "● openvpn turned off", "● ydotool turned on", "● Default browser Google Chrome",
                      "● npm global tools in ~/.local", "● Groups adm (reads the system logs)",
-                     "Taken out of Ubuntu ● cloud-init sudo apt install cloud-init brings them back",
+                     "Taken out of Ubuntu ● Programs cloud-init ● To bring them back sudo apt install cloud-init",
                      "settings of yours kinobu list all shows them"):
             self.assertIn(part, text)
         for absent in ("may be older", "kinobu-login-screen", "Your settings", "made from what is", "GIMP"):
