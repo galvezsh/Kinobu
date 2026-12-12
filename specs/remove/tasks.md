@@ -35,5 +35,5 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
     4. From `v040`: `./kinobu remove` from the pushed folder.
     5. The power cut while APT removes (`virsh destroy`), start, `kinobu remove` again → it finishes.
     6. `kinobu install` after 2 → no warnings.
-- [ ] T8: The documents
+- [x] T8: The documents
   - Files: `README.md` (the command; "Undoing things" becomes: to leave Kinobu, `kinobu remove`; the rows that undo one thing stay), `AGENTS.md` (§3, §4: "what Kinobu adds must be able to go: a new kind of change brings its `undo` and passes T4's test"), `specs/rebuild/core.md` §2, §5, `files/skills/kinobu-system/SKILL.md`, `specs/ideas.md`, `CONTEXT.md`

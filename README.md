@@ -79,6 +79,7 @@ They speak English, Spanish, German, French, Italian and Portuguese, following t
 | **Willow** | The voice assistant | Super+Shift+Space |
 | **Seasons** | Themes (GNOME's panels included), icons, cursors, fonts, wallpapers and sounds | The app grid |
 | **Ripple** | What the touchpad does when you swipe with three or four fingers, and how fast two fingers scroll | The app grid |
+| **Iris** | Opens the lock screen with your face, on a computer with an infrared camera like the ones of Windows Hello. Only the lock screen: turning the computer on and everything that asks for an administrator still want your password | The app grid, if you chose `Face unlock` |
 | **Gate** | Approves or denies what an agent asks permission for | Opens by itself |
 | **Echo** | Tells you when an agent finishes, fails or needs you, with sounds you can tell apart without looking (three notes, two or one), and warns you about a charger that is not enough, a disk that is failing, a USB device in a slow port, a drive unplugged without ejecting it, or a Windows drive that does not open, which it repairs if you say yes | Works by itself; its switches and sounds, in the app grid |
 
@@ -98,6 +99,7 @@ To undo only one thing:
 | Agent context and notifications | Remove the `kinobu` links, block and hook entries in `~/.claude/` |
 | Kinobu's login screen | `sudo kinobu-login-screen --remove` (until the next `kinobu update`) |
 | Kinobu's boot splash | `sudo kinobu-boot-splash --remove` (Ubuntu's comes back at the next start) |
+| Face unlock | Iris > Delete my face; or `sudo apt purge kinobu-face`, which also deletes the faces of the other users |
 | The login and logout sounds | Seasons > Sounds, or turn the alert sounds off in Settings > Sound |
 
 ## Learn more

@@ -13,6 +13,7 @@ otherwise. The reference for every step is the Bash function named in brackets: 
 | ai | ✔ | ✔ (update form) | ✔ (agents only) | – | `install_ai_tools` / `update_ai_tools` (ai.sh) |
 | voice (Willow) | ✔ | ✔ | ✔ | ✔ | `install_voice` (ai.sh) — **Change**: its own block |
 | drivers | ✔ | – | – | – | `install_drivers` (drivers.sh) |
+| face (Face unlock) | ✔ (if chosen) | ✔ (if installed) | – | – | new: Howdy repacked as `kinobu-face`, its camera and Iris ([../face/plan.md](../face/plan.md)) |
 | services | ✔ | – | – | – | `configure_services` (services.sh) |
 | shell (was "user") | ✔ | ✔ (update form) | ✔ | ✔ (update form) | `configure_user` / `update_user_files` (user.sh) |
 | desktop | ✔ | – | ✔ | – | `configure_desktop` (desktop.sh) without the look |

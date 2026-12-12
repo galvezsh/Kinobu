@@ -48,10 +48,11 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/{adopt,listing}.py` | That list rebuilt from the computer when it is missing, and without what is gone; `kinobu list` |
 | `src/kinobu/{removal,undo}.py`, `blocks/remove.py` | `kinobu remove`: the question and the screen; one thing of the list put back; the steps |
 | `src/kinobu/rollback.py` | `kinobu rollback`: the version to go back to and the hand-over to it (`update --restore`) |
-| `src/kinobu/blocks/` | One module per block (`kinobu`, `apt`, `apps`, `ai`, `voice`, `drivers`, `services`, `shell`, `desktop`, `own`, `look`, `branding`, `shortcuts`, `context`, `finish`) |
+| `src/kinobu/blocks/` | One module per block (`kinobu`, `apt`, `apps`, `ai`, `voice`, `drivers`, `face`, `services`, `shell`, `desktop`, `own`, `look`, `branding`, `shortcuts`, `context`, `finish`) |
+| `src/kinobu/face.py`, `blocks/face.py`, `files/face/` | Face unlock (Iris): Howdy repacked on the computer as `kinobu-face`, with its own PAM profile |
 | `src/kinobu/catalogue.py` | The software menus (data) and the vendors' sources with their key fingerprints |
-| `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo) and the theme engine |
-| `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash` |
+| `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo, Iris) and the theme engine |
+| `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash`, `kinobu-face` |
 | `src/kinobu/run.py` | What the `$PREFIX/bin` wrappers run: `run.py <tool or app> ARGS` |
 | `src/kinobu/selfupdate.py` | `kinobu update`: the latest GitHub release, checked, unpacked, handed the run |
 | `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels, Ripple's gestures, Echo's notices about the computer, the blur behind Desktop Cube kept in place), installed for every user |
@@ -62,7 +63,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `specs/` | `rebuild/`, `themes.md` (the look's design), `facts.md`, `ideas.md` |
 
 Installed: `$PREFIX/share/kinobu/versions/<X.Y.Z>/` (a whole release, two kept) with a `current`
-link, `skills/`, `data/shortcuts.tsv`, `login/`, `version`; seven 2-line wrappers in `$PREFIX/bin`.
+link, `skills/`, `data/shortcuts.tsv`, `login/`, `version`; eight 2-line wrappers in `$PREFIX/bin`.
 Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/` (core.md §2).
 
 ## 4. Conventions
@@ -86,6 +87,9 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   checked by fingerprint (specs/facts.md lists them).
 - What an update must take out or convert has a step of its own in its block, deleted once every computer has passed it;
   `UPDATES_FROM` (`__init__.py`) then names the oldest version that can still update. No general migrations mechanism.
+- **What opens a session or gives root never goes into `common-auth` without a gate of its own** (`files/face/`): Howdy's own profile would
+  approve an agent's `sudo` because the person is sitting there. Only `pam-auth-update` writes `common-auth`, never Kinobu.
+- The author's camera is never read in a test: Iris is tried with a pretend one (the test VM's `v4l2loopback`).
 - What goes to a system folder is root's, never the user's (`files.put`, `install_tree`): root runs part of it.
 - Type hints, a one-line docstring on every function and class; frozen dataclasses for data.
   The installer must run on Python 3.12 and later.
