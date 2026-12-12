@@ -1,5 +1,5 @@
 # Face unlock (Howdy)
-Status: approved (2026-12-12). How: [plan.md](plan.md), [tasks.md](tasks.md).
+Status: **built** and tried in the test VM with a pretend camera (2026-12-12); T5, on a real one, is the author's. How: [plan.md](plan.md), [tasks.md](tasks.md).
 
 ## Goal
 On a computer with an infrared camera like the ones of Windows Hello, looking at the screen opens the locked session. Kinobu ticks it only where it can work, and the password always works too.

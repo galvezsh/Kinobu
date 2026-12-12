@@ -1,5 +1,5 @@
 # `kinobu remove` — back to the Ubuntu from before
-Status: approved (2026-12-12). How it is built: [plan.md](plan.md), [tasks.md](tasks.md). It needs the list of
+Status: **built** and tried in the test VM (2026-12-12). How it is built: [plan.md](plan.md), [tasks.md](tasks.md). It needs the list of
 [../installed/](../installed/spec.md).
 
 ## Goal
@@ -42,6 +42,8 @@ program goes, except for Ollama's models, which go with it.
 
 ## Out of scope
 - Taking back Ubuntu's updates, and putting back `sssd`, `networkd-dispatcher` and `cloud-init` (tools for servers and companies that Kinobu takes out): the end gives the command that does it.
+- Some 35 packages that the programs brought with them (`gcc`, `make`, libraries), with everything ticked: APT keeps what one of Ubuntu's own packages recommends or suggests, and telling it not to would also take 454 of Ubuntu's (seen in the test VM, 2026-12-12).
+- A program that stays keeps what Kinobu set for it: Geary, for example, goes on watching for mail after closing it.
 - The account picture: it is the person's now.
 - A button for it in an app.
 

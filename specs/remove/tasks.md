@@ -27,7 +27,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
 - [x] T6: Who left is left alone (AC16)
   - Files: `tools/launch.py`, `blocks/finish.py`, `cli.py` (the note of `update`), `tests/unit/test_apps.py`
   - Check: with the mark, `user-setup` opens nothing and `sound login` plays nothing; `kinobu user` deletes it.
-- [ ] T7: The whole thing in the test VM
+- [x] T7: The whole thing in the test VM
   - Does, from `v050`: a second user with their own login; a wallpaper, a shortcut and a package of the person's own.
     1. `kinobu remove user` as the second user → their login is Ubuntu's, also after logging in again; the first one keeps Kinobu.
     2. `kinobu remove` as the first, default answers; restart → Ubuntu's login, start-up screen and desktop (screenshots); Chrome and Handy work; `grep -ril kinobu /etc /usr/local ~ --exclude-dir=.local/state` finds only what the spec says stays.

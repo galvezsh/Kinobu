@@ -16,7 +16,7 @@ Not to be forgotten when it is prepared, with T14 of [rebuild/tasks.md](rebuild/
 
 ## For 0.5 (the author, 2026-12-12)
 
-These have their spec, in this order: [cleanup/](cleanup/spec.md) (what only served the step from 0.3.3), [installed/](installed/spec.md) (the list of what Kinobu installed, `kinobu list`), [remove/](remove/spec.md) (`kinobu remove`) and [rollback/](rollback/spec.md) (`kinobu rollback`). Also with their spec: [screen-lock/](screen-lock/spec.md) (the screen turning off does not lock) and [face/](face/spec.md) (face unlock). After them, with its own spec before any code:
+Built: [cleanup/](cleanup/spec.md), [screen-lock/](screen-lock/spec.md), [installed/](installed/spec.md) (`kinobu list`), [remove/](remove/spec.md), [rollback/](rollback/spec.md) and [face/](face/spec.md) (face unlock; its trial on a real camera is the author's). What is left, with its own spec before any code:
 
 - [ ] **Willow with more responsibility over the computer.** Today its talk runs on Haiku at low effort (`POWERS` in `willow.py`; Sonnet at medium with "strong") and the only thing that changes the computer is `kinobu-do`, a short list of small actions. The author finds that it does little. Two paths that fit together: more actions in `kinobu-do` and a stronger model when the request needs it, and "Willow drives the full agent by voice", below. To decide in the spec: what it may do alone, what waits for a yes, and what it never does.
 
