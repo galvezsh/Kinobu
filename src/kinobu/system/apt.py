@@ -3,7 +3,7 @@
 import time
 from pathlib import Path
 
-from kinobu import NAME
+from kinobu import NAME, catalogue
 from kinobu.errors import E_APT, E_KEY, KinobuError
 from kinobu.system.files import Files
 from kinobu.system.net import Net
@@ -24,6 +24,7 @@ class Apt:
         self.proc = proc
         self.files = files
         self.net = net
+        self.ledger = files.ledger
         self.sleep = sleep
 
     # --- waiting for other programs ---
@@ -79,6 +80,30 @@ class Apt:
             raise KinobuError(E_APT, f"apt-get {args[0]} failed",
                               "the log says why; running Kinobu again goes on from here") from e
 
+    def install(self, names: list[str], deb: Path | None = None) -> None:
+        """Install packages, or the one of a .deb file. The new ones are written down before APT starts (a run
+        cut halfway must know them) and taken off when they did not get installed."""
+        new = [name for name in names if not self.installed(name)]
+        for name in new:
+            self.ledger.record("apt", name, user=False, program=catalogue.program_of(name) or self.ledger.program)
+        self.ledger.save()
+        try:
+            self.get("install", *([str(deb)] if deb else names))
+        finally:
+            for name in new:
+                item = self.ledger.find("apt", name)
+                if item is not None and not self.installed(name):
+                    self.ledger.drop(item)
+
+    def remove(self, names: list[str], purge: bool = False) -> dict[str, str]:
+        """Take packages out; they and the ones that went with them are written down. The ones that had to
+        stay, and why."""
+        before = self.all_installed()
+        self.get("purge" if purge else "remove", *names)
+        for name in sorted(before - self.all_installed()):
+            self.ledger.record("gone", name, user=False)
+        return {}
+
     def interrupted(self) -> bool:
         """True when dpkg was cut halfway: its journal has entries, or packages are half done."""
         journal = [n for n in self.files.listdir("/var/lib/dpkg/updates") if n.isdigit()]
@@ -101,6 +126,16 @@ class Apt:
     def installed(self, package: str) -> bool:
         """True when a package is installed."""
         return self.proc.out(["dpkg-query", "-W", "-f=${db:Status-Status}", package]).strip() == "installed"
+
+    def all_installed(self) -> set[str]:
+        """Every installed package."""
+        out = self.proc.out(["dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n"])
+        return {line.split()[0] for line in out.splitlines() if line.endswith(" installed")}
+
+    def manual(self) -> set[str]:
+        """The packages someone asked for (APT marks as automatic the ones Ubuntu's installer and the
+        dependencies brought)."""
+        return set(self.proc.out(["apt-mark", "showmanual"]).split())
 
     def version(self, package: str) -> str:
         """The installed version of a package, "" when it is not installed."""

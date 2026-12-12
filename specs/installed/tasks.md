@@ -11,7 +11,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
   - Files: `catalogue.py`, `blocks/apps.py`, `tests/unit/test_core.py`
   - Does: `Program`, `PROGRAMS`, `base_packages`, `program_of`, `program_name`, `program_desc`; `APT_PACKAGES = base_packages()`.
   - Check: the set of packages is the one of today (written in the test); no package is in two programs; every package any block installs has a program.
-- [ ] T3: `system/` writes it down (AC1 to AC6)
+- [x] T3: `system/` writes it down (AC1 to AC6)
   - Files: `system/{__init__,files,apt,dconf}.py`, `engine/{step,runner}.py`, `apps/theme.py` (`SETTINGS_KEYS`), every block that runs `apt.get("install"|"remove"|"purge")`, `snap install`, `systemctl`, `usermod`, `xdg-settings set`, `npm config set`
     (`common`, `apps`, `ai`, `services`, `branding`, `context`, `desktop`, `shell`, `look`, `drivers`), `tests/unit/{fake,world}.py`, `test_blocks.py`
   - Does: plan.md "Interfaces". The unit `kinobu-logout-sound.service` goes through `System.unit("enable", …, scope="global")`. `shell.install_font` and `omb_step` record their folder as `tree`; `extension_step` its uuid.

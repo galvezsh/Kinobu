@@ -18,9 +18,9 @@ def ydotool_retry(ctx: Ctx) -> Step:
     def apply_and_reload(c: Ctx) -> None:
         """Write, then let systemd read it."""
         apply(c)
-        c.sys.proc.run(["systemctl", "--user", "daemon-reload"], check=False, live=False)
+        c.sys.reload_units("user")
 
-    step.apply = apply_and_reload
+    step.apply, step.program = apply_and_reload, "handy"
     return step
 
 
@@ -37,19 +37,18 @@ def steps(ctx: Ctx):
         c.sys.proc.run(["udevadm", "trigger", "--subsystem-match=misc", "--sysname-match=uinput"], root=True,
                        check=False, live=False)
 
-    rule.apply = apply_rule
+    rule.apply, rule.program = apply_rule, "handy"
     yield rule
     yield ydotool_retry(ctx)
     yield Step("services.ydotool", "ydotool running (Handy types through it)",
-               lambda c: None if c.sys.user_unit_enabled("ydotool.service") else Change("ydotool running"),
-               lambda c: c.sys.proc.run(["systemctl", "--user", "enable", "--now", "ydotool.service"], live=False),
-               optional=True, hint="it starts after a reboot")
+               lambda c: None if c.sys.unit_state("ydotool.service", "user") == "enabled" else Change("ydotool running"),
+               lambda c: c.sys.unit("enable", "ydotool.service", scope="user", now=True), optional=True, program="handy",
+               hint="it starts after a reboot")
     yield Heading("OpenVPN system service")
     # Only starts tunnels from /etc/openvpn; NetworkManager VPNs do not need it
     yield Step("services.openvpn", "Not active",
                lambda c: Change("Disabled") if c.sys.unit_state("openvpn.service") == "enabled" else None,
-               lambda c: c.sys.proc.run(["systemctl", "disable", "--now", "openvpn.service"], root=True, live=False),
-               root=True)
+               lambda c: c.sys.unit("disable", "openvpn.service", now=True), root=True)
 
 
 BLOCK = Block("services", "Services", "Dictation input and services a desktop does not need", steps)

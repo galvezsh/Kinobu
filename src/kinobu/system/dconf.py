@@ -2,7 +2,13 @@
 
 import re
 
+from kinobu.system.ledger import Ledger, merge
 from kinobu.system.proc import Proc
+
+# Lists Kinobu shares with the user: only the items it adds and takes out are written down
+SHARED = ("/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions",
+          "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings",
+          "/org/gnome/desktop/app-folders/folder-children")
 
 
 def from_gvariant(text: str) -> list[str]:
@@ -20,12 +26,26 @@ def gv_string(text: str) -> str:
     return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
+def ini_values(text: str) -> dict[str, str]:
+    """dconf keys and values of a keyfile."""
+    values, group = {}, ""
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("[") and line.endswith("]"):
+            group = line[1:-1].strip("/")
+        elif "=" in line and not line.startswith("#") and group:
+            key, _, value = line.partition("=")
+            values[f"/{group}/{key.strip()}"] = value.strip()
+    return values
+
+
 class Dconf:
     """Reads and writes the user's dconf database (needs the session bus)."""
 
-    def __init__(self, proc: Proc) -> None:
-        """The command runner."""
+    def __init__(self, proc: Proc, ledger: Ledger) -> None:
+        """The command runner and the list where changes are written down."""
         self.proc = proc
+        self.ledger = ledger
 
     def read(self, key: str) -> str:
         """A key's value as dconf prints it, "" when unset."""
@@ -33,23 +53,47 @@ class Dconf:
 
     def write(self, key: str, value: str) -> bool:
         """Set a key when its value differs; True when it changed."""
-        if self.read(key) == value:
+        before = self.read(key)
+        if before == value:
             return False
-        self.proc.run(["dconf", "write", key, value], live=False)
+        self._set(key, value)
+        self._note(key, before)
         return True
+
+    def _set(self, key: str, value: str) -> None:
+        """Write a key."""
+        self.proc.run(["dconf", "write", key, value], live=False)
+
+    def _unset(self, path: str) -> None:
+        """Reset a key, or a whole folder when path ends with /."""
+        argv = ["dconf", "reset", "-f", path] if path.endswith("/") else ["dconf", "reset", path]
+        self.proc.run(argv, live=False, check=False)
+
+    def _note(self, key: str, before: str) -> None:
+        """Write a change down, with the value as dconf prints it (it may not be the text written)."""
+        after = self.read(key)
+        if key not in SHARED:
+            self.ledger.record("setting", key, user=True, was=before or None, now=after or None)
+            return
+        item = self.ledger.record("setting", key, user=True)
+        if item is not None:
+            merge(item.data, from_gvariant(before), from_gvariant(after))
 
     def reset(self, path: str) -> None:
         """Remove a key, or a whole folder when path ends with /."""
-        argv = ["dconf", "reset", "-f", path] if path.endswith("/") else ["dconf", "reset", path]
-        self.proc.run(argv, live=False, check=False)
+        self._unset(path)
+        for item in self.ledger.items("setting"):
+            if item.name == path or (path.endswith("/") and item.name.startswith(path)):
+                self.ledger.drop(item)
 
     def dump(self, folder: str) -> str:
         """A folder's keys in keyfile form."""
         return self.proc.out(["dconf", "dump", folder])
 
     def load(self, folder: str, text: str) -> None:
-        """Load keyfile text into a folder."""
-        self.proc.run(["dconf", "load", folder], input=text, live=False)
+        """Load keyfile text into a folder, key by key."""
+        for key, value in ini_values(text).items():
+            self.write(folder.rstrip("/") + key, value)
 
     def available(self) -> bool:
         """True when a session bus is there (dconf writes would fail without it)."""

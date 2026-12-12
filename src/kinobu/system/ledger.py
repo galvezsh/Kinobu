@@ -121,15 +121,17 @@ class Ledger:
         """True when a change to this path is written down: not inside Kinobu's own folders, which go whole."""
         return self.paths is not None and not self.paths.own(path)
 
-    def record(self, kind: str, name: str, *, user: bool, **data) -> Item | None:
+    def record(self, kind: str, name: str, *, user: bool, program: str = "", **data) -> Item | None:
         """Write a thing down. One that is there already keeps its version, its date, its program and
-        what was before Kinobu; the rest of its data is the new one. None while the list is closed."""
+        what was before Kinobu; the rest of its data is the new one. The program is the running step's unless one
+        is given. None while the list is closed."""
         if self.paths is None:
             return None
         items = self.lists[USER if user else SYSTEM]
         item = items.get((kind, name))
         if item is None:
-            item = Item(kind, name, self.version, date.today().isoformat(), program=self.program, data=dict(data))
+            item = Item(kind, name, self.version, date.today().isoformat(), program=program or self.program,
+                        data=dict(data))
             items[(kind, name)] = item
         else:
             item.data.update({k: v for k, v in data.items() if k not in FIRST_TIME or k not in item.data})

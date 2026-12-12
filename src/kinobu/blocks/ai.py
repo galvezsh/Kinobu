@@ -38,19 +38,30 @@ def run_installer(ctx: Ctx, url: str, shell: str) -> None:
     ctx.sys.proc.run([shell, str(ctx.sys.files.p(script))])
 
 
+def install_tool(ctx: Ctx, command: str, url: str, shell: str) -> None:
+    """A new tool from its official installer: written down before it starts, taken off when it fails."""
+    item = ctx.sys.ledger.record("tool", command, user=command != "ollama")     # Ollama is for the whole computer
+    ctx.sys.ledger.save()
+    try:
+        run_installer(ctx, url, shell)
+    finally:
+        if item is not None and not has(ctx, command):
+            ctx.sys.ledger.drop(item)
+
+
 def installer_step(software_id: str, command: str, url: str, shell: str) -> Step:
     """A tool installed by its vendor's own installer (a failure is a warning)."""
     name = catalogue.name(software_id)
 
     def apply(c: Ctx) -> None:
         """Run the installer; an agent then needs one sign-in."""
-        run_installer(c, url, shell)
+        install_tool(c, command, url, shell)
         if software_id in catalogue.AGENT_TOOLS:
             c.ui.report.next_step(f"Open {name} once to sign in: type {command} in a terminal")
 
     return Step(f"ai.{software_id}", "Already installed",
                 lambda c: None if has(c, command) else Change("Installed"), apply, optional=True,
-                hint=f"run Kinobu again later, or see {url.rsplit('/', 1)[0]}")
+                program=software_id, hint=f"run Kinobu again later, or see {url.rsplit('/', 1)[0]}")
 
 
 def default_agent(ctx: Ctx) -> str | None:
@@ -99,8 +110,7 @@ def npm_prefix_step() -> Step:
         return None if prefix == str(c.paths.home / ".local") else Change("npm installs global tools in ~/.local")
 
     return Step("ai.npm-prefix", "npm installs global tools in ~/.local", check,
-                lambda c: c.sys.proc.run(["npm", "config", "set", "prefix", str(c.paths.home / ".local")],
-                                         live=False), optional=True)
+                lambda c: c.sys.choose("npm-prefix", str(c.paths.home / ".local")), optional=True, program="devbase")
 
 
 def steps(ctx: Ctx):
@@ -123,7 +133,8 @@ def steps(ctx: Ctx):
         yield deb_step("lmstudio", f"{package} {url}")
     yield Heading("uv (Python tools for your agents)")
     yield Step("ai.uv", "Already installed", lambda c: None if has(c, "uv") else Change("Installed"),
-               lambda c: run_installer(c, UV_URL, "sh"), optional=True, hint="see https://docs.astral.sh/uv/")
+               lambda c: install_tool(c, "uv", UV_URL, "sh"), optional=True, program="uv",
+               hint="see https://docs.astral.sh/uv/")
     yield Heading("Default agent")
     yield agent_step()
 

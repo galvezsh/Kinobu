@@ -110,8 +110,8 @@ def adm_step() -> Step:
         return None
 
     def apply(c: Ctx) -> None:
-        """usermod -aG adm; it counts from the next login."""
-        c.sys.proc.run(["usermod", "-aG", "adm", user], root=True, live=False)
+        """Join it; it counts from the next login."""
+        c.sys.join_group(user, "adm")
         c.ui.report.need_reboot("added to the adm group (logging out is enough)")
 
     return Step("context.adm", "You can read the system logs (adm group)", check, apply, root=True)

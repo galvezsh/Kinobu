@@ -7,6 +7,7 @@ import tarfile
 import zipfile
 
 from kinobu import APP_ID
+from kinobu.apps.theme import SETTINGS_KEYS
 from kinobu.blocks.common import render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
 from kinobu.errors import E_CHECKSUM, KinobuError
@@ -104,8 +105,16 @@ def has_theme(c: Ctx) -> bool:
     return False
 
 
+def note_look(c: Ctx) -> None:
+    """Write down what the settings a theme changes were before the first one (kinobu-theme writes them)."""
+    for key in SETTINGS_KEYS:
+        if c.sys.ledger.find("setting", key) is None:
+            c.sys.ledger.record("setting", key, user=True, look=True, was=c.sys.dconf.read(key) or None)
+
+
 def apply_look(c: Ctx) -> None:
     """kinobu-theme refresh (the user's choices) or set THEME (a new user); its notes are shown."""
+    note_look(c)
     action = ["refresh"] if has_theme(c) else ["set", THEME]
     out = c.sys.proc.run([str(c.paths.command("kinobu-theme")), *action], capture=True).out
     for line in out.splitlines():

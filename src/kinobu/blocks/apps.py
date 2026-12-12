@@ -62,7 +62,7 @@ def repo_step(repo: catalogue.Repo) -> Step:
         ctx.sys.files.put(source_path, source(ctx))
 
     return Step(f"apps.repo.{repo.software}", repo.name, check, apply, optional=True, root=True,
-                hint=f"{repo.name} will not be installed")
+                program=repo.software, hint=f"{repo.name} will not be installed")
 
 
 # --- upgrade ---
@@ -75,19 +75,10 @@ def upgrade(ctx: Ctx) -> None:
         ctx.ui.report.need_reboot(f"system updates ({', '.join(asked[:4])})")
 
 
-def chosen_sources(ctx: Ctx, kind: str) -> list[str]:
-    """The sources of a kind ("apt", "snap", "deb") of the chosen software."""
-    out = []
-    for entry in catalogue.software():
-        if entry.id in ctx.chosen and entry.source.startswith(kind + ":"):
-            out.append(entry.source[len(kind) + 1:])
-    return out
-
-
 def wanted_packages(ctx: Ctx) -> list[str]:
     """The base packages and the chosen apps' APT packages."""
-    extra = [pkg for source in chosen_sources(ctx, "apt") for pkg in source.split()]
-    return APT_PACKAGES + extra
+    chosen = [s.source[4:] for s in catalogue.software() if s.id in ctx.chosen and s.source.startswith("apt:")]
+    return APT_PACKAGES + [package for source in chosen for package in source.split()]
 
 
 # --- virtual machines ---
@@ -133,12 +124,12 @@ def vm_steps(ctx: Ctx, was_in_libvirt: bool):
 
 
 # --- snaps and vendor .debs ---
-def snap_step(spec: str) -> Step:
+def snap_step(software_id: str, spec: str) -> Step:
     """A snap installed (with its flags, e.g. --classic)."""
     name, *flags = spec.split()
     return Step(f"apps.snap.{name}", f"{name} already installed",
                 lambda c: None if c.sys.snap_installed(name) else Change(f"{name} installed"),
-                lambda c: c.sys.proc.run(["snap", "install", name, *flags], root=True), optional=True, root=True,
+                lambda c: c.sys.snap_install(name, *flags), optional=True, root=True, program=software_id,
                 hint="the Snap Store may be busy: run it again later")
 
 
@@ -155,12 +146,13 @@ def deb_step(software_id: str, spec: str) -> Step:
         found = c.sys.proc.out(["dpkg-deb", "-f", str(real), "Package"]).strip()
         if found and found != package:
             raise KinobuError(E_CHECKSUM, f"the download is {found}, not {package}")
-        c.sys.apt.get("install", str(real))
+        c.sys.apt.install([package], deb=real)
 
     return Step(f"apps.deb.{software_id}", f"{name} already installed",
                 lambda c: None if c.sys.apt.installed(package) else Change(f"{name} installed (it keeps itself "
                                                                            "updated with the system)"),
-                apply, optional=True, root=True, hint=f"{name} can be installed later from its website")
+                apply, optional=True, root=True, program=software_id,
+                hint=f"{name} can be installed later from its website")
 
 
 # --- Handy ---
@@ -203,10 +195,10 @@ def handy_steps(ctx: Ctx, configure: bool):
                               "get it from https://github.com/cjpais/Handy/releases")
         deb = c.sys.files.temp_file("handy.deb")
         c.sys.net.download(url, deb, sha256=sha)
-        c.sys.apt.get("install", str(c.sys.files.p(deb)))
+        c.sys.apt.install(["handy"], deb=c.sys.files.p(deb))
 
     yield Heading("Handy (dictation that stays on this computer)")
-    yield Step("apps.handy", "Handy is up to date", check, apply, optional=True, root=True)
+    yield Step("apps.handy", "Handy is up to date", check, apply, optional=True, root=True, program="handy")
     if configure:
         yield handy_settings_step()
 
@@ -250,11 +242,11 @@ def handy_settings_step() -> Step:
         running = c.sys.proc.ok(["pgrep", "-x", "handy"])
         if running:
             c.sys.proc.run(["pkill", "-x", "handy"], check=False, live=False)
-        c.sys.files.edit_json(path(c), handy_change)
+        c.sys.files.edit_json(path(c), handy_change, record=False)      # they are Handy's
         if running:
             c.sys.proc.spawn(["handy"])
 
-    return Step("apps.handy-settings", "Handy is already set up", check, apply, optional=True)
+    return Step("apps.handy-settings", "Handy is already set up", check, apply, optional=True, program="handy")
 
 
 # --- GraalVM ---
@@ -280,7 +272,7 @@ def install_graal(c: Ctx) -> None:
 def graal_step() -> Step:
     """The GraalVM JDK in /opt/java."""
     return Step("apps.graalvm", "Already installed", lambda c: None if graal_installed(c) else
-                Change(f"Installed in {JAVA_DIR}"), install_graal, root=True, optional=True,
+                Change(f"Installed in {JAVA_DIR}"), install_graal, root=True, optional=True, program="java",
                 hint="Java can be installed later: run Kinobu again")
 
 
@@ -295,7 +287,7 @@ def remove_unneeded(c: Ctx) -> None:
     """Purge what a desktop does not need."""
     purge = unneeded(c)
     if purge:
-        c.sys.apt.get("purge", *purge)
+        c.sys.apt.remove(purge, purge=True)
 
 
 def cleanup(c: Ctx) -> None:
@@ -316,13 +308,12 @@ def browser_steps(ctx: Ctx):
             """Installed but not the default → a change."""
             if not c.sys.files.is_file(f"/usr/share/applications/{desktop}"):
                 return None
-            current = c.sys.proc.out(["xdg-settings", "get", "default-web-browser"]).strip()
+            current = c.sys.choice("browser")
             return None if current == desktop else Change(f"{name} (Firefox stays installed)")
 
         yield Step(f"apps.browser.{software_id}", f"{name} (Firefox stays installed)", check,
-                   lambda c, desktop=desktop: c.sys.proc.run(["xdg-settings", "set", "default-web-browser", desktop],
-                                                             live=False),
-                   optional=True, hint="choose it in Settings > Apps")
+                   lambda c, desktop=desktop: c.sys.choose("browser", desktop), optional=True, program=software_id,
+                   hint="choose it in Settings > Apps")
         return
     yield Note("Firefox (no other browser chosen)")
 
@@ -349,11 +340,11 @@ def steps(ctx: Ctx):
         yield Note("Docker: use it as sudo docker (you are kept out of the docker group on purpose)")
     if "virtmanager" in ctx.chosen:
         yield from vm_steps(ctx, was_in_libvirt)
-    snaps = chosen_sources(ctx, "snap")
+    snaps = [s for s in catalogue.software() if s.id in ctx.chosen and s.source.startswith("snap:")]
     if snaps:
         yield Heading("Apps from the Snap Store")
-        for spec in snaps:
-            yield snap_step(spec)
+        for entry in snaps:
+            yield snap_step(entry.id, entry.source[5:])
     for entry in catalogue.software():
         if entry.id in ctx.chosen and entry.source.startswith("deb:"):
             yield Heading(entry.name)
@@ -377,7 +368,7 @@ def update_steps(ctx: Ctx):
                always=True, root=True)
     yield Heading("Apps from the Snap Store")
     yield Step("apps.snap-refresh", "Up to date", lambda c: Change("Up to date"),
-               lambda c: c.sys.proc.run(["snap", "refresh"], root=True), always=True, optional=True, root=True,
+               lambda c: c.sys.snap_refresh(), always=True, optional=True, root=True,
                hint="they update themselves later")
     # Handy's settings are the user's after the first run: only a new install gets Kinobu's
     yield from handy_steps(ctx, configure=not ctx.sys.apt.installed("handy"))

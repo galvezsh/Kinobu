@@ -53,7 +53,6 @@ class TestWholeRuns(unittest.TestCase):
 
     def test_ubuntus_own_is_left_alone(self):
         """Ubuntu's Help and ModemManager stay as Ubuntu has them."""
-        self.w.m.sys.apt.pkgs["yelp"] = "49.0"
         run(self.w)
         self.assertTrue(self.w.m.sys.apt.installed("yelp"))
         self.assertEqual(self.w.units["ModemManager.service"], "enabled")

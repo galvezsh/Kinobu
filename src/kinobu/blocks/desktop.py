@@ -3,7 +3,7 @@
 
 from kinobu.blocks.common import render
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
-from kinobu.system.dconf import from_gvariant, to_gvariant
+from kinobu.system.dconf import from_gvariant, ini_values, to_gvariant
 
 EGO_EXTENSIONS = (                  # downloaded from extensions.gnome.org
     "caffeine@patapon.info",
@@ -102,10 +102,12 @@ def extension_step(uuid: str) -> Step:
         archive = c.sys.files.temp_file(f"{uuid}.zip")
         c.sys.net.download(f"https://extensions.gnome.org{url}", archive)
         c.sys.proc.run(["gnome-extensions", "install", "--force", str(c.sys.files.p(archive))], live=False)
+        c.sys.ledger.record("extension", uuid, user=True)
         c.ui.report.need_reboot("new GNOME extensions (logging out is enough)")
 
     return Step(f"desktop.ext.{uuid}", uuid, lambda c: None if c.sys.files.is_dir(folder(c)) else
-                Change(f"{uuid} installed"), apply, optional=True, hint="try again later")
+                Change(f"{uuid} installed"), apply, optional=True, program="extensions",
+                hint="try again later")
 
 
 def merged_extensions(c: Ctx) -> tuple[list[str], list[str]]:
@@ -162,22 +164,9 @@ def settings_text(c: Ctx) -> str:
     return text
 
 
-def ini_values(text: str) -> dict[str, str]:
-    """dconf keys and values of a keyfile."""
-    values, group = {}, ""
-    for line in text.splitlines():
-        line = line.strip()
-        if line.startswith("[") and line.endswith("]"):
-            group = line[1:-1].strip("/")
-        elif "=" in line and not line.startswith("#") and group:
-            key, _, value = line.partition("=")
-            values[f"/{group}/{key.strip()}"] = value.strip()
-    return values
-
-
 def settings_step() -> Step:
     """Clock, weather, workspaces, power, files and the dock's place (an action: dconf may print
-    values in another form than the file, so it is loaded every time and not compared again)."""
+    values in another form than the file, so they are not compared again)."""
     cache: dict[str, str] = {}
 
     def text(c: Ctx) -> str:
@@ -237,7 +226,7 @@ def geary_steps(ctx: Ctx):
         c.sys.dconf.write("/org/gnome/Geary/run-in-background", "true")
         c.sys.files.put_user(target, c.sys.files.read_bytes(entry) or b"")
 
-    yield Step("desktop.geary", "Geary watches for new mail when closed", check, apply)
+    yield Step("desktop.geary", "Geary watches for new mail when closed", check, apply, program="geary")
 
 
 # --- the app grid (finish block) ---

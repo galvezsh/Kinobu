@@ -16,9 +16,11 @@ def unit_text(ctx: Ctx, name: str) -> str:
                   TARGET=ctx.paths.login_dir / GDM_NAME)
 
 
-def enable(c: Ctx, *argv: str) -> None:
-    """systemctl as root, quietly."""
-    c.sys.proc.run(["systemctl", *argv], root=True, live=False)
+def units_on(c: Ctx) -> None:
+    """The login screen's units read again and turned on."""
+    c.sys.reload_units()
+    for unit in UNITS:
+        c.sys.unit("enable", unit)
 
 
 def login_steps(ctx: Ctx):
@@ -31,7 +33,7 @@ def login_steps(ctx: Ctx):
     yield Step("branding.units-on", "Checked at every start and after Ubuntu's theme updates",
                lambda c: None if all(c.sys.unit_state(u) == "enabled" for u in UNITS) else
                Change("Checked at every start and after Ubuntu's theme updates (Ubuntu's comes back if it fails)"),
-               lambda c: (enable(c, "daemon-reload"), enable(c, "enable", *UNITS)), root=True)
+               units_on, root=True)
     yield Step("branding.login", "Kinobu's background on the login screen (you see it when you sign out)",
                lambda c: Change("Kinobu's background on the login screen (you see it when you sign out)"),
                lambda c: c.sys.proc.run([str(c.paths.command("kinobu-login-screen")), "--if-needed"], root=True),
@@ -59,7 +61,7 @@ def sound_steps(ctx: Ctx):
                lambda c: None if c.sys.files.exists(f"/etc/systemd/user/graphical-session.target.wants/{SOUND_UNIT}")
                else Change("A soft chord when you log in, and its goodbye when you leave (Settings > Sound > alert "
                            "sounds turns them off)"),
-               lambda c: enable(c, "--global", "enable", SOUND_UNIT), optional=True, root=True)
+               lambda c: c.sys.unit("enable", SOUND_UNIT, scope="global"), optional=True, root=True)
 
 
 def steps(ctx: Ctx):

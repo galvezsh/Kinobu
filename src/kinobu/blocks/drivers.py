@@ -13,7 +13,10 @@ def recommended(c: Ctx) -> list[str]:
 def install(c: Ctx) -> None:
     """ubuntu-drivers install; a restart is needed for new drivers."""
     c.sys.apt.wait_idle()
+    before = c.sys.apt.all_installed()
     c.sys.proc.run(["ubuntu-drivers", "install"], root=True)
+    for package in sorted((c.sys.apt.all_installed() - before) & c.sys.apt.manual()):
+        c.sys.ledger.record("driver", package, user=False)
     c.ui.report.need_reboot("new drivers")
     if c.hw.secure_boot == "on":
         c.ui.info("Secure Boot is on: if a blue 'Enroll MOK' screen appears on reboot, accept it")

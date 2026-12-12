@@ -2,9 +2,16 @@
 
 import json
 import unittest
+from unittest import mock
 
+from kinobu import blocks
+from kinobu.blocks import apps, desktop
+from kinobu.engine.runner import Runner
+from kinobu.engine.step import Block, Change, Step
+from kinobu.errors import E_APT, KinobuError
 from kinobu.system.ledger import Ledger, merge
 from tests.unit.fake import Machine
+from tests.unit.world import World
 
 KEY = "/org/gnome/mutter/dynamic-workspaces"
 
@@ -140,6 +147,160 @@ class TestMerge(unittest.TestCase):
         entry: dict = {}
         merge(entry, [{"a": 1}], [{"a": 1}, {"b": [2]}])
         self.assertEqual(entry, {"added": [{"b": [2]}], "taken": []})
+
+
+def state(world: World) -> dict[str, dict]:
+    """Everything the simulated computer can tell: what there is of each kind, and its value."""
+    m = world.m
+    files, links = {}, {}
+    for path in m.root.rglob("*"):
+        name = "/" + str(path.relative_to(m.root))
+        if path.is_symlink():
+            links[name] = m.sys.files.read_link(name)
+        elif path.is_file():
+            files[name] = path.read_bytes()
+    units = {f"{scope}:{n}": s for scope, units in (("system", world.units), ("user", world.user_units),
+                                                    ("global", world.global_units)) for n, s in units.items()}
+    groups = {f"{member}:{line.split(':')[0]}": True for line in m.sys.files.read_text("/etc/group").splitlines()
+              for member in line.split(":")[3].split(",") if member}
+    return {"file": files, "link": links, "apt": dict(m.sys.apt.pkgs), "snap": dict.fromkeys(world.snaps),
+            "setting": dict(m.sys.dconf.db), "unit": units, "group": groups}
+
+
+class TestEverythingIsWrittenDown(unittest.TestCase):
+    """A whole install on the simulated Ubuntu, compared with the list (AC5)."""
+
+    def setUp(self):
+        """A computer its owner has used, with a driver to install."""
+        self.w = World()
+        self.addCleanup(self.w.close)
+        self.w.drivers = ["nvidia-driver-595"]
+        self.w.ctx.chosen.discard("helium")       # so Chrome becomes the default browser
+        self.before = state(self.w)
+        self.ledger = self.w.ctx.sys.ledger
+        self.ledger.open(self.w.ctx.paths, "0.5.0", writing=True)
+
+    def install(self) -> None:
+        """Every block, as `kinobu install` runs them."""
+        ctx = self.w.ctx
+        ctx.blocks = tuple(blocks.MODES[ctx.mode])
+        Runner(ctx, blocks.for_mode(ctx.mode)).run()
+
+    def names(self, *kinds: str) -> set[str]:
+        """The names of these kinds in the list."""
+        return {i.name for i in self.ledger.items(*kinds)}
+
+    def covered(self, path: str) -> bool:
+        """True when a path that changed is in the list, inside something of the list or one of Kinobu's."""
+        home = "/home/tester/"
+        reasons = (
+            home + apps.HANDY_STORE,                        # Handy's own settings
+            "/var/lib/AccountsService/icons/tester",        # the account picture
+            *(home + f".local/bin/{n}" for n in self.names("tool")),       # what a vendor's installer leaves
+            home + ".npmrc" if "npm-prefix" in self.names("choice") else "",
+            "/etc/group" if self.names("group") else "",
+            *(f"/etc/systemd/user/graphical-session.target.wants/{n[7:]}" for n in self.names("unit")
+              if n.startswith("global:")))
+        trees = self.names("tree") | {f"{home}.local/share/gnome-shell/extensions/{n}" for n in self.names("extension")}
+        return (self.w.ctx.paths.own(path) or path in reasons or path in self.names("file", "link", "block", "json")
+                or any(path.startswith(tree + "/") for tree in trees))
+
+    def test_everything_is_written_down(self):
+        """Every difference is in the list or in Kinobu's own folders, and what was there before is not."""
+        self.install()
+        after = state(self.w)
+        differs = {kind: {n for n in {**self.before[kind], **now} if self.before[kind].get(n, 0) != now.get(n, 0)}
+                   for kind, now in after.items()}
+        self.assertEqual([p for p in differs["file"] | differs["link"] if not self.covered(p)], [])
+        self.assertEqual(differs["apt"], self.names("apt", "gone", "driver"))
+        self.assertEqual(differs["setting"], {i.name for i in self.ledger.items("setting") if not i.data.get("look")})
+        for kind in ("snap", "unit", "group"):
+            self.assertEqual(differs[kind], self.names(kind), kind)
+        self.assertEqual(self.names("choice"), {"browser", "npm-prefix"})
+        self.assertEqual(self.names("extension"), set(desktop.EGO_EXTENSIONS))
+        self.assertEqual((self.names("gone"), self.names("driver")), ({"cloud-init"}, {"nvidia-driver-595"}))
+        self.assertNotIn("gimp", self.names("apt"))
+
+    def test_what_was_before(self):
+        """Values before Kinobu, shared lists with only Kinobu's part, and the program of each thing."""
+        self.install()
+        find = self.ledger.find
+        clock = find("setting", "/org/gnome/desktop/interface/clock-format")
+        self.assertEqual((clock.data["was"], clock.data["now"]), ("'12h'", "'24h'"))
+        self.assertIsNone(find("setting", "/org/gnome/mutter/dynamic-workspaces").data["was"])
+        enabled = find("setting", "/org/gnome/shell/enabled-extensions").data
+        self.assertNotIn("mine@tester", enabled["added"])
+        self.assertNotIn("ding@rastersoft.com", enabled["added"])
+        self.assertIn("shell@kinobu.os", enabled["added"])
+        bashrc = find("block", "/home/tester/.bashrc")
+        self.assertEqual((bashrc.data["created"], bashrc.data["made"]), (False, ""))
+        claude = find("json", "/home/tester/.claude/settings.json")
+        self.assertTrue(claude.data["created"])
+        self.assertEqual(len(claude.data["keys"]["hooks.Stop"]["added"]), 1)
+        self.assertEqual(claude.data["keys"]["verbose"], {"was": None, "now": False})
+        self.assertEqual(find("choice", "browser").data, {"was": "firefox_firefox.desktop",
+                                                                     "now": "google-chrome.desktop"})
+        for kind, name, program in (("apt", "code", "vscode"), ("snap", "pycharm", "pycharm"), ("apt", "geary", "geary"),
+                                    ("file", "/etc/apt/sources.list.d/vscode.sources", "vscode"), ("tool", "uv", "uv"),
+                                    ("tree", apps.JAVA_DIR, "java"), ("apt", "handy", "handy"), ("tool", "claude", "claude"),
+                                    ("unit", "user:ydotool.service", "handy"), ("apt", "lm-studio", "lmstudio")):
+            self.assertEqual(find(kind, name).program, program, name)
+        self.assertEqual(find("tree", apps.JAVA_DIR).data, {"there": False, "made": "/opt"})
+
+    def test_a_second_run_changes_nothing(self):
+        """The list is the same after doing it all again, and after reading it from the disk."""
+        self.install()
+        first = [i.to_json() for i in self.ledger.items()]
+        self.install()
+        self.assertEqual([i.to_json() for i in self.ledger.items()], first)
+        again = Ledger(self.w.ctx.sys.files)
+        self.assertEqual(again.open(self.w.ctx.paths, "0.5.0", writing=False), set())
+        self.assertEqual([i.to_json() for i in again.items()], first)
+
+    def test_a_step_cut_halfway(self):
+        """What a step did before it failed is in the list on the disk; a package that did not get installed is not."""
+        ctx = self.w.ctx
+
+        def half(c) -> None:
+            """Write a file, then fail."""
+            c.sys.files.put("/etc/kinobu-half.conf", "x")
+            raise KinobuError(E_APT, "cut")
+
+        def apt_fails(*args) -> None:
+            """APT stops after one of the two packages."""
+            on_disk = Ledger(ctx.sys.files)
+            on_disk.open(ctx.paths, "0.5.0", writing=False)
+            self.assertEqual({i.name for i in on_disk.items("apt")}, {"vlc", "krita"})       # before it starts
+            ctx.sys.apt.pkgs["vlc"] = "3.0"
+            raise KinobuError(E_APT, "cut")
+
+        steps = [Step("half", "half", lambda c: Change("half"), half, optional=True),
+                 Step("apt", "apt", lambda c: Change("apt"), lambda c: c.sys.apt.install(["vlc", "krita"]), optional=True)]
+        with mock.patch.object(ctx.sys.apt, "get", apt_fails):
+            Runner(ctx, [Block("x", "X", "x", lambda c: steps)]).run()
+        on_disk = Ledger(ctx.sys.files)
+        on_disk.open(ctx.paths, "0.5.0", writing=False)
+        self.assertEqual({i.name for i in on_disk.items()}, {"/etc/kinobu-half.conf", "vlc"})
+
+    def test_packages_that_go_together(self):
+        """The packages that went with the one taken out are written down too."""
+        apt = self.w.ctx.sys.apt
+        with mock.patch.object(apt, "get", lambda *args: [apt.pkgs.pop(p) for p in ("cloud-init", "yelp")]):
+            apt.remove(["cloud-init"], purge=True)
+        self.assertEqual(self.names("gone"), {"cloud-init", "yelp"})
+
+    def test_what_was_there_stays(self):
+        """A file or a link Kinobu writes over is marked; a JSON file of the user's only names Kinobu's keys."""
+        files = self.w.ctx.sys.files
+        self.w.m.write("/etc/mine.conf", "mine")
+        files.put("/etc/mine.conf", "new")
+        self.assertTrue(self.ledger.find("file", "/etc/mine.conf").data["there"])
+        self.w.m.write("/home/tester/a.json", '{"a": {"b": 1}, "x.y": 2, "l": []}')
+        files.edit_json("/home/tester/a.json", lambda d: {**d, "a": {"b": 3, "c": {"d": 4}}, "x.y": 5})
+        data = self.ledger.find("json", "/home/tester/a.json").data
+        self.assertEqual(data["keys"], {"a.b": {"was": 1, "now": 3}, "a.c.d": {"was": None, "now": 4},
+                                        "x.y": {"was": 2, "now": 5}})
+        self.assertFalse(data["created"])
 
 
 if __name__ == "__main__":

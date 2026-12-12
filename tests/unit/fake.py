@@ -15,6 +15,7 @@ from kinobu.errors import E_CHECKSUM, E_COMMAND, E_DOWNLOAD, KinobuError  # noqa
 from kinobu.paths import Paths  # noqa: E402
 from kinobu.system import System  # noqa: E402
 from kinobu.system.apt import Apt  # noqa: E402
+from kinobu.system.dconf import Dconf  # noqa: E402
 from kinobu.system.files import Files  # noqa: E402
 from kinobu.system.proc import Proc, Result  # noqa: E402
 from kinobu.ui.term import Ui  # noqa: E402
@@ -122,6 +123,7 @@ class FakeApt(Apt):
         self.pkgs: dict[str, str] = {}
         self.missing_from_repos: set[str] = set()
         self.deb_names: dict[str, str] = {}      # a downloaded .deb's file stem → its package
+        self.automatic: set[str] = set()         # what Ubuntu or a dependency brought
 
     def lock_holder(self):
         """Nobody holds apt."""
@@ -143,6 +145,14 @@ class FakeApt(Apt):
         """From the set."""
         return package in self.pkgs
 
+    def all_installed(self) -> set[str]:
+        """The set."""
+        return set(self.pkgs)
+
+    def manual(self) -> set[str]:
+        """What nobody marked as automatic."""
+        return set(self.pkgs) - self.automatic
+
     def version(self, package: str) -> str:
         """From the set."""
         return self.pkgs.get(package, "")
@@ -162,25 +172,23 @@ class FakeApt(Apt):
         return [key_file.read_text().strip()]
 
 
-class FakeDconf:
+class FakeDconf(Dconf):
     """The dconf database as a dict of key → value text."""
 
-    def __init__(self) -> None:
+    def __init__(self, proc, ledger) -> None:
         """Empty database."""
+        super().__init__(proc, ledger)
         self.db: dict[str, str] = {}
 
     def read(self, key: str) -> str:
         """The value, "" when unset."""
         return self.db.get(key, "")
 
-    def write(self, key: str, value: str) -> bool:
-        """Set when different."""
-        if self.db.get(key) == value:
-            return False
+    def _set(self, key: str, value: str) -> None:
+        """Into the dict."""
         self.db[key] = value
-        return True
 
-    def reset(self, path: str) -> None:
+    def _unset(self, path: str) -> None:
         """Remove a key or a folder."""
         for key in [k for k in self.db if k == path or (path.endswith("/") and k.startswith(path))]:
             del self.db[key]
@@ -196,18 +204,6 @@ class FakeDconf:
             groups.setdefault(group or "/", []).append(f"{name}={value}")
         return "\n".join(f"[{g}]\n" + "\n".join(lines) + "\n" for g, lines in groups.items())
 
-    def load(self, folder: str, text: str) -> None:
-        """Keyfile text into the database."""
-        group = ""
-        for line in text.splitlines():
-            line = line.strip()
-            if line.startswith("[") and line.endswith("]"):
-                group = line[1:-1]
-                group = "" if group == "/" else group + "/"
-            elif "=" in line and not line.startswith("#"):
-                key, _, value = line.partition("=")
-                self.db[folder + group + key.strip()] = value.strip()
-
     def available(self) -> bool:
         """Always a bus in tests."""
         return True
@@ -221,9 +217,11 @@ class FakeSystem(System):
         self.ui = Ui(out=io.StringIO(), tty=False)
         self.proc = FakeProc(self.ui)
         self.files = Files(self.proc, root, system_writes)
+        self.ledger = self.files.ledger
+        self.home = Path(HOME)
         self.net = FakeNet(self.files)
         self.apt = FakeApt(self.proc, self.files, self.net)
-        self.dconf = FakeDconf()
+        self.dconf = FakeDconf(self.proc, self.ledger)
 
     def output(self) -> str:
         """Everything printed so far."""

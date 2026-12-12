@@ -50,6 +50,8 @@ class World:
         self.ctx.hw = Hardware(v3=True, kvm=True)
         self.units: dict[str, str] = {"ModemManager.service": "enabled", "openvpn.service": "enabled"}
         self.user_units: dict[str, str] = {}
+        self.global_units: dict[str, str] = {}
+        self.drivers: list[str] = []
         self.snaps: set[str] = set()
         self.fonts = False
         self.browser = "firefox_firefox.desktop"
@@ -74,6 +76,12 @@ class World:
         for name in ("google-chrome.desktop", "org.gnome.Nautilus.desktop", "org.gnome.Ptyxis.desktop",
                      "spotify.desktop"):
             w(f"/usr/share/applications/{name}", "[Desktop Entry]\n")
+        # What this person has had since before Kinobu
+        w(f"{HOME}/.bashrc", "export MINE=1\n")
+        w(f"{HOME}/.local/share/gnome-shell/extensions/mine@tester/metadata.json", "{}")
+        self.m.sys.dconf.db.update({"/org/gnome/shell/enabled-extensions": "['mine@tester', 'ding@rastersoft.com']",
+                                    "/org/gnome/desktop/interface/clock-format": "'12h'"})
+        self.m.sys.apt.pkgs.update({"gimp": "3.0", "cloud-init": "25.4", "yelp": "49.0"})
         net = self.m.sys.net
         for repo in catalogue.REPOS:
             net.data[repo.key_url] = repo.fingerprints[0].encode()
@@ -103,6 +111,8 @@ class World:
         if cmd == "systemctl":
             return self.systemctl(rest)
         if cmd == "snap":
+            if rest == ["list"]:
+                return (0, "Name Version Rev\n" + "".join(f"{s} 1.0 1\n" for s in sorted(self.snaps)))
             if rest[0] == "list":
                 return (0 if rest[1] in self.snaps else 1, "")
             if rest[0] == "install":
@@ -134,6 +144,7 @@ class World:
         if cmd == "npm":
             if rest[:2] == ["config", "set"]:
                 self.npm_prefix = rest[-1]
+                self.m.write(f"{HOME}/.npmrc", f"prefix={rest[-1]}\n")
             return (0, self.npm_prefix + "\n")
         if cmd == "git" and rest[:1] == ["clone"]:
             target = Path(rest[-1])
@@ -162,7 +173,9 @@ class World:
         if cmd == "gdbus":
             return self.gdbus(rest)
         if cmd == "ubuntu-drivers":
-            return (0, "")
+            if rest[0] == "install":
+                self.m.sys.apt.pkgs.update({d: "1.0" for d in self.drivers})
+            return (0, "\n".join(self.drivers))
         if cmd == "pgrep":
             return (1, "")
         if cmd == "kinobu-theme":
@@ -172,12 +185,10 @@ class World:
     def systemctl(self, rest: list[str]):
         """Unit states: enable, mask, disable, is-enabled (system, --user and --global)."""
         user = "--user" in rest
-        if "--global" in rest:
-            unit = rest[-1]
-            self.m.write(f"/etc/systemd/user/graphical-session.target.wants/{unit}", "")
-            return (0, "")
         args = [a for a in rest if not a.startswith("--")]
-        units = self.user_units if user else self.units
+        units = self.global_units if "--global" in rest else self.user_units if user else self.units
+        if "--global" in rest and args[0] == "enable":
+            self.m.write(f"/etc/systemd/user/graphical-session.target.wants/{args[1]}", "")
         if args[0] == "is-enabled":
             state = units.get(args[1], "")
             return (0 if state == "enabled" else 1, state + "\n")

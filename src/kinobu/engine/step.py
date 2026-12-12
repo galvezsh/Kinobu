@@ -63,6 +63,7 @@ class Step:
     hint: str = ""                               # what to do when an optional step fails
     always: bool = False                         # an action, not a state: no check after it
     root: bool = False                           # needs administrator rights: skipped in user runs
+    program: str = ""                            # the program it belongs to (catalogue.py): it goes with it
 
 
 @dataclass(frozen=True)

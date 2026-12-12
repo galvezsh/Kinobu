@@ -3,16 +3,31 @@
 Every path given here is the real absolute path; `root` maps it (tests use a temporary root).
 """
 
+import hashlib
 import json
 import os
 import shutil
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from kinobu import APP_ID
 from kinobu.errors import E_FILE, KinobuError
+from kinobu.system.ledger import Ledger, merge
 from kinobu.system.proc import Proc
+
+
+def json_changes(old: dict, new: dict, prefix: str = "") -> Iterator[tuple[str, object, object]]:
+    """What differs between two JSON objects, going down through them: ("hooks.Stop", before, after), None
+    for what is not there."""
+    for key in [*old, *(k for k in new if k not in old)]:
+        before, after, name = old.get(key), new.get(key), prefix + key
+        sides = [side for side in (before, after) if side is not None]
+        if sides and all(isinstance(side, dict) for side in sides):
+            yield from json_changes(before or {}, after or {}, name + ".")
+        elif before != after:
+            yield name, before, after
 
 
 class Files:
@@ -24,6 +39,7 @@ class Files:
         self.root = root
         self.system_writes = system_writes
         self.tmp: Path | None = None
+        self.ledger = Ledger(self)
 
     # --- paths ---
     def p(self, path: str | Path) -> Path:
@@ -100,6 +116,36 @@ class Files:
         base = self.p(folder)
         return sorted(Path(folder) / m.relative_to(base) for m in base.glob(pattern))
 
+    # --- the list of what Kinobu installs (ledger.py) ---
+    def _before(self, path: str | Path) -> dict | None:
+        """What was at a path before it is written: if it was there, and the topmost folder that is missing
+        and will be made for it. None when the path is not written down."""
+        if not self.ledger.keeps(path):
+            return None
+        made, folder = "", Path(path).parent
+        while not self.exists(folder) and folder != folder.parent:
+            made, folder = str(folder), folder.parent
+        return {"there": self.exists(path), "made": made}
+
+    def _note(self, kind: str, path: str | Path, before: dict | None, user: bool, **data) -> None:
+        """Write down a path that was just written."""
+        if before is not None:
+            self.ledger.record(kind, str(path), user=user, **before, **data)
+
+    @contextmanager
+    def noted(self, kind: str, path: str | Path, user: bool) -> Iterator[None]:
+        """Around a command that makes a file or a folder by itself: it is written down when it ends well."""
+        before = self._before(path)
+        yield
+        self._note(kind, path, before, user)
+
+    def _forget(self, path: str | Path) -> None:
+        """A path Kinobu removed leaves the list."""
+        for kind in ("file", "tree", "link"):
+            item = self.ledger.find(kind, str(path))
+            if item is not None:
+                self.ledger.drop(item)
+
     # --- system files ---
     def writable(self, path: str | Path) -> bool:
         """True when the nearest existing folder above the path accepts writes without sudo."""
@@ -122,6 +168,7 @@ class Files:
         real = self.p(path)
         if self.read_bytes(path) == raw and self._mode(real) == mode:
             return False
+        before = self._before(path)
         if self.writable(path):
             real.parent.mkdir(parents=True, exist_ok=True)
             tmp = real.with_name(f".{real.name}.{APP_ID}-new")
@@ -133,6 +180,7 @@ class Files:
             tmp.write_bytes(raw)
             self._sys(path, ["install", "-D", "-m", f"{mode:o}", str(tmp), str(real)])
             tmp.unlink(missing_ok=True)
+        self._note("file", path, before, user=False, sha256=hashlib.sha256(raw).hexdigest())
         return True
 
     def _mode(self, real: Path) -> int | None:
@@ -163,6 +211,7 @@ class Files:
                 real.unlink()
         else:
             self._sys(path, ["rm", "-rf", str(real)])
+        self._forget(path)
         return True
 
     def install_tree(self, source: Path, path: str | Path) -> None:
@@ -170,6 +219,7 @@ class Files:
         system folder the copy is root's: the source is often the user's own, and root runs some of it."""
         if not self.system_writes:
             return
+        before = self._before(path)
         real = self.p(path)
         new = real.with_name(real.name + ".new")
         if self.writable(Path(path).parent):
@@ -196,11 +246,13 @@ class Files:
             self._sys(path, ["chmod", "-R", "u=rwX,go=rX", str(new)])
             self._sys(path, ["rm", "-rf", str(real)])
             self._sys(path, ["mv", str(new), str(real)])
+        self._note("tree", path, before, user=False)
 
     def link(self, target: str, path: str | Path) -> bool:
         """Point a system link at target (swapped in whole); True when it changed."""
         if not self.system_writes or self.read_link(path) == target:
             return False
+        before = self._before(path)
         real = self.p(path)
         new = real.with_name(real.name + ".new")
         if self.writable(Path(path).parent):
@@ -212,11 +264,21 @@ class Files:
         else:
             self._sys(path, ["ln", "-sfn", target, str(new)])
             self._sys(path, ["mv", "-T", str(new), str(real)])
+        self._note("link", path, before, user=False, target=target)
         return True
 
     # --- user files ---
     def put_user(self, path: str | Path, data: str | bytes, mode: int | None = None) -> bool:
         """Write a file of the user's when its content differs; True when it changed."""
+        before = self._before(path)
+        if not self._write_user(path, data, mode):
+            return False
+        raw = data.encode() if isinstance(data, str) else data
+        self._note("file", path, before, user=True, sha256=hashlib.sha256(raw).hexdigest())
+        return True
+
+    def _write_user(self, path: str | Path, data: str | bytes, mode: int | None = None) -> bool:
+        """put_user without writing it down (a file that is the user's, only changed)."""
         raw = data.encode() if isinstance(data, str) else data
         real = self.p(path)
         if self.read_bytes(path) == raw and (mode is None or self._mode(real) == mode):
@@ -234,6 +296,7 @@ class Files:
     def remove_user(self, path: str | Path) -> bool:
         """Remove a user file, link or folder; True when something was there."""
         real = self.p(path)
+        self._forget(path)
         if real.is_dir() and not real.is_symlink():
             shutil.rmtree(real)
             return True
@@ -247,10 +310,12 @@ class Files:
         real = self.p(path)
         if self.read_link(path) == target:
             return False
+        before = self._before(path)
         real.parent.mkdir(parents=True, exist_ok=True)
         if real.is_symlink() or real.is_file():
             real.unlink()
         os.symlink(target, real)
+        self._note("link", path, before, user=True, target=target)
         return True
 
     def block(self, path: str | Path, begin: str, end: str, content: str) -> bool:
@@ -259,9 +324,14 @@ class Files:
         text = self.with_block(path, begin, end, content)
         if text == old:
             return False
+        before = self._before(path)
         if old:
-            self.put_user(f"{path}.{APP_ID}.bak", old)
-        return self.put_user(path, text)
+            self._write_user(f"{path}.{APP_ID}.bak", old)
+        self._write_user(path, text)
+        if before is not None:
+            self.ledger.record("block", str(path), user=True, begin=begin, end=end, created=not before["there"],
+                               made=before["made"])
+        return True
 
     def with_block(self, path: str | Path, begin: str, end: str, content: str) -> str:
         """The text a user file would have with the marked block (nothing is written): replaced where it
@@ -283,8 +353,9 @@ class Files:
             kept += block
         return "\n".join(kept) + "\n"
 
-    def edit_json(self, path: str | Path, change: Callable[[dict], dict]) -> bool | None:
-        """Apply change() to a user JSON file (created when missing); a backup is kept on change.
+    def edit_json(self, path: str | Path, change: Callable[[dict], dict], record: bool = True) -> bool | None:
+        """Apply change() to a user JSON file (created when missing); a backup is kept on change. The keys it
+        changed are written down, but with record=False (a file that belongs to a program).
 
         Returns True when it changed, False when it was already so, None when the file is not plain
         JSON (comments) and was left alone.
@@ -299,14 +370,30 @@ class Files:
                 return None
         else:
             data = {}
-        before = json.dumps(data, sort_keys=True)
-        new = change(json.loads(before))
-        if json.dumps(new, sort_keys=True) == before and old_text.strip():
+        old = json.dumps(data, sort_keys=True)
+        new = change(json.loads(old))
+        if json.dumps(new, sort_keys=True) == old and old_text.strip():
             return False
+        before = self._before(path) if record else None
         if old_text.strip():
-            self.put_user(f"{path}.{APP_ID}.bak", old_text)
-        self.put_user(path, json.dumps(new, indent=2, ensure_ascii=False) + "\n")
+            self._write_user(f"{path}.{APP_ID}.bak", old_text)
+        self._write_user(path, json.dumps(new, indent=2, ensure_ascii=False) + "\n")
+        if before is not None:
+            self._note_json(path, before, data, new)
         return True
+
+    def _note_json(self, path: str | Path, before: dict, old: dict, new: dict) -> None:
+        """Write down the keys of a JSON file that changed: what they were and are, or, in the lists shared
+        with the user (the hooks), what Kinobu added and took out."""
+        item = self.ledger.record("json", str(path), user=True, created=not before["there"], made=before["made"])
+        if item is None:
+            return
+        keys = item.data.setdefault("keys", {})
+        for name, was, now in json_changes(old, new):
+            if name.startswith("hooks.") and isinstance(was or [], list) and isinstance(now or [], list):
+                merge(keys.setdefault(name, {}), was or [], now or [])
+            else:
+                keys.setdefault(name, {"was": was})["now"] = now
 
     def require(self, path: str | Path, what: str) -> str:
         """A file's text, or an error naming what is missing."""

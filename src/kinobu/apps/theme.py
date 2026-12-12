@@ -52,6 +52,17 @@ MODES = ("dark", "light")
 QUALITY = {"text": 7.0, "muted": 4.5, "accent": 3.0}
 COLOURS = ("accent", "background", "view", "sidebar", "card", "foreground", "muted",
            "success", "warning", "error")
+# The GNOME settings apply() writes, as dconf keys, besides the palette of each terminal profile
+SETTINGS_KEYS = (
+    *(f"/org/gnome/desktop/interface/{key}" for key in (
+        "color-scheme", "accent-color", "gtk-theme", "icon-theme", "cursor-theme", "font-name", "document-font-name",
+        "monospace-font-name")),
+    "/org/gnome/desktop/wm/preferences/button-layout",
+    "/org/gnome/desktop/background/picture-uri", "/org/gnome/desktop/background/picture-uri-dark",
+    "/org/gnome/desktop/screensaver/picture-uri", "/org/gnome/Ptyxis/interface-style",
+    "/org/gnome/shell/extensions/workspace-wallpapers/workspace-wallpapers",
+    "/org/gnome/shell/extensions/blur-my-shell/popup/preserve-shell-theme",
+)
 # GNOME's accents and the Yaru variant Ubuntu pairs with each ("" is plain Yaru)
 GNOME_ACCENTS = {
     "blue": ("#3584E4", "blue"), "teal": ("#2190A4", "prussiangreen"),

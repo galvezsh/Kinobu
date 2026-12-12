@@ -106,7 +106,12 @@ class Runner:
                     self.planned += 1
                 return
             ui.log(f"  … {change.text}")
-            step.apply(ctx)
+            ctx.sys.ledger.program = step.program
+            try:
+                step.apply(ctx)
+            finally:                                  # cut or failed: what was done is in the list
+                ctx.sys.ledger.program = ""
+                ctx.sys.ledger.save()
             self.changed += 1
             self.applied.append((step.id, step.always))
             if not step.always:

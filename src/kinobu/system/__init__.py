@@ -3,8 +3,10 @@
 Blocks get a System (or the tests' FakeSystem) and never run anything themselves.
 """
 
+import os
 from pathlib import Path
 
+from kinobu import catalogue
 from kinobu.system.apt import Apt
 from kinobu.system.dconf import Dconf
 from kinobu.system.files import Files
@@ -21,23 +23,84 @@ class System:
         self.ui = ui
         self.proc = Proc(ui)
         self.files = Files(self.proc, root, system_writes)
+        self.ledger = self.files.ledger
+        self.home = Path(os.path.expanduser("~"))
         self.net = Net(self.proc, self.files)
         self.apt = Apt(self.proc, self.files, self.net)
-        self.dconf = Dconf(self.proc)
+        self.dconf = Dconf(self.proc, self.ledger)
 
     @property
     def system_writes(self) -> bool:
         """False in user runs: system files are someone else's job."""
         return self.files.system_writes
 
+    # --- snaps ---
     def snap_installed(self, name: str) -> bool:
         """True when a snap is installed."""
         return self.proc.ok(["snap", "list", name])
 
-    def user_unit_enabled(self, unit: str) -> bool:
-        """True when a systemd user unit is enabled."""
-        return self.proc.out(["systemctl", "--user", "is-enabled", unit]).strip() == "enabled"
+    def all_snaps(self) -> set[str]:
+        """Every installed snap."""
+        return {line.split()[0] for line in self.proc.out(["snap", "list"]).splitlines()[1:] if line.strip()}
 
-    def unit_state(self, unit: str) -> str:
-        """`systemctl is-enabled` of a system unit ("enabled", "masked", "" when unknown)."""
-        return self.proc.out(["systemctl", "is-enabled", unit]).strip()
+    def snap_install(self, name: str, *flags: str) -> None:
+        """Install a snap; written down before it starts, taken off when it did not get installed."""
+        new = not self.snap_installed(name)
+        item = self.ledger.record("snap", name, user=False, program=catalogue.program_of(name)) if new else None
+        self.ledger.save()
+        try:
+            self.proc.run(["snap", "install", name, *flags], root=True)
+        finally:
+            if item is not None and not self.snap_installed(name):
+                self.ledger.drop(item)
+
+    def snap_refresh(self) -> None:
+        """Update every snap."""
+        self.proc.run(["snap", "refresh"], root=True)
+
+    # --- services ---
+    def unit_state(self, unit: str, scope: str = "system") -> str:
+        """`systemctl is-enabled` of a unit of the system, of the user or of every user ("global"): "enabled",
+        "masked"… and "" when there is none."""
+        argv = ["systemctl", *([] if scope == "system" else [f"--{scope}"]), "is-enabled", unit]
+        state = self.proc.out(argv).strip()
+        return "" if state == "not-found" else state
+
+    def unit(self, action: str, name: str, scope: str = "system", now: bool = False) -> None:
+        """enable, disable, mask or unmask a unit (now: start or stop it too), and write down what it was."""
+        before = self.unit_state(name, scope)
+        argv = ["systemctl", *([] if scope == "system" else [f"--{scope}"]), action, *(["--now"] if now else []), name]
+        self.proc.run(argv, root=scope != "user", live=False)
+        after = self.unit_state(name, scope)
+        if after != before:
+            self.ledger.record("unit", f"{scope}:{name}", user=scope == "user", was=before, now=after)
+
+    def reload_units(self, scope: str = "system") -> None:
+        """Let systemd read unit files that changed."""
+        user = scope == "user"
+        self.proc.run(["systemctl", *(["--user"] if user else []), "daemon-reload"], root=not user, check=not user,
+                      live=False)
+
+    # --- the user's groups and choices ---
+    def join_group(self, user: str, group: str) -> None:
+        """Add a user to a group (it counts from the next login)."""
+        self.proc.run(["usermod", "-aG", group, user], root=True, live=False)
+        self.ledger.record("group", f"{user}:{group}", user=False)
+
+    def choice(self, what: str) -> str:
+        """The default browser ("browser") or the folder of npm's global tools the user's ~/.npmrc names
+        ("npm-prefix"), "" without one."""
+        if what == "browser":
+            return self.proc.out(["xdg-settings", "get", "default-web-browser"]).strip()
+        lines = [line.partition("=") for line in self.files.read_text(self.home / ".npmrc").splitlines()]
+        return next((value.strip() for key, _, value in lines if key.strip() == "prefix"), "")
+
+    def choose(self, what: str, value: str) -> None:
+        """Change one of those choices and write down what it was; "" takes npm's folder back to its own."""
+        before = self.choice(what)
+        if what == "browser":
+            argv = ["xdg-settings", "set", "default-web-browser", value]
+        else:
+            argv = ["npm", "config", "set", "prefix", value] if value else ["npm", "config", "delete", "prefix"]
+        self.proc.run(argv, live=False)
+        self.ledger.record("choice", what, user=True, was=before, now=value)

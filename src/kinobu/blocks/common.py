@@ -88,6 +88,6 @@ def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], don
         if unavailable:
             ctx.ui.warn(f"Not available in the repositories: {' '.join(unavailable)}")
         if todo:
-            ctx.sys.apt.get("install", *todo)
+            ctx.sys.apt.install(todo)
 
     return Step(id, title, check, apply, done=done or "Installed what was missing", root=True)

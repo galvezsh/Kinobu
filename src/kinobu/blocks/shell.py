@@ -33,14 +33,20 @@ ACCOUNTS = "org.freedesktop.Accounts"
 
 
 # --- Oh My Bash and the font ---
+def clone_omb(c: Ctx) -> None:
+    """Clone it into ~/.oh-my-bash."""
+    folder = c.paths.home / ".oh-my-bash"
+    with c.sys.files.noted("tree", folder, user=True):
+        c.sys.proc.run(["git", "clone", "--depth", "1", "https://github.com/ohmybash/oh-my-bash.git",
+                        str(c.sys.files.p(folder))])
+
+
 def omb_step() -> Step:
     """Oh My Bash, cloned (its installer would replace ~/.bashrc)."""
     return Step("shell.omb", "Oh My Bash already installed (updates itself)",
                 lambda c: None if c.sys.files.is_file(c.paths.home / ".oh-my-bash/oh-my-bash.sh")
                 else Change("Oh My Bash installed in ~/.oh-my-bash"),
-                lambda c: c.sys.proc.run(["git", "clone", "--depth", "1", "https://github.com/ohmybash/oh-my-bash.git",
-                                          str(c.sys.files.p(c.paths.home / ".oh-my-bash"))]),
-                optional=True, hint="run Kinobu again later")
+                clone_omb, optional=True, hint="run Kinobu again later")
 
 
 def font_installed(c: Ctx) -> bool:
@@ -53,9 +59,10 @@ def install_font(c: Ctx) -> None:
     archive = c.sys.files.temp_file("nerdfont.tar.xz")
     c.sys.net.download(f"https://github.com/ryanoasis/nerd-fonts/releases/download/{NERD_FONT_VERSION}/"
                        f"{NERD_FONT_ARCHIVE}.tar.xz", archive, sha256=NERD_FONT_SHA256)
-    folder = c.sys.files.p(c.paths.home / ".local/share/fonts/NerdFonts" / NERD_FONT_ARCHIVE)
-    folder.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(c.sys.files.p(archive)) as tar:
+    path = c.paths.home / ".local/share/fonts/NerdFonts" / NERD_FONT_ARCHIVE
+    folder = c.sys.files.p(path)
+    with c.sys.files.noted("tree", path, user=True), tarfile.open(c.sys.files.p(archive)) as tar:
+        folder.mkdir(parents=True, exist_ok=True)
         members = [m for m in tar.getmembers() if m.isfile() and NERD_FONT_FILES.search(m.name)]
         for member in members:
             member.name = member.name.rsplit("/", 1)[-1]
