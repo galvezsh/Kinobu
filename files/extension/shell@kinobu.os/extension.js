@@ -4,14 +4,15 @@
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Gestures} from './gestures.js';
+import {Notices} from './notices.js';
 import {PanelColours} from './colours.js';
 
 export default class Kinobu extends Extension {
     enable() {
         this._parts = [];
-        for (const Part of [PanelColours, Gestures]) {
+        for (const Part of [PanelColours, Gestures, Notices]) {
             try {
-                this._parts.push(new Part());
+                this._parts.push(new Part(this));
             } catch (e) {   // one part failing must not take the others with it
                 console.error(`Kinobu: ${Part.name}: ${e}`);
             }

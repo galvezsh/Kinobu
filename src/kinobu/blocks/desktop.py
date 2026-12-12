@@ -22,7 +22,7 @@ SYSTEM_EXTENSIONS = (               # shipped with Ubuntu / gnome-shell-extensio
     "places-menu@gnome-shell-extensions.gcampax.github.com", "drive-menu@gnome-shell-extensions.gcampax.github.com",
     "user-theme@gnome-shell-extensions.gcampax.github.com",
 )
-OWN_EXTENSION = "shell@kinobu.os"   # Kinobu's own (files/extension): the panels' colours, Ripple's gestures
+OWN_EXTENSION = "shell@kinobu.os"   # Kinobu's own (files/extension): the panels' colours, Ripple's gestures, Echo's notices
 IDLE_DELAY = 300                    # seconds before the screen turns off (AC and battery)
 SLEEP_ON_AC = 1800                  # seconds before suspending on AC power
 SLEEP_ON_BATTERY = 900              # seconds before suspending on battery
@@ -43,7 +43,7 @@ APP_FOLDERS = (   # (id, name, translate the name, apps)
         "org.gnome.Logs.desktop", "org.gnome.Sysprof.desktop")),
     ("Settings", "Kinobu-Settings.directory", "true", (
         "org.gnome.Settings.desktop", "os.kinobu.Themes.desktop", "os.kinobu.Ripple.desktop",
-        "org.gnome.Extensions.desktop")),
+        "os.kinobu.Echo.desktop", "org.gnome.Extensions.desktop")),
     ("Utilities", "X-GNOME-Shell-Utilities.directory", "true", (
         "org.gnome.Papers.desktop", "org.gnome.Loupe.desktop", "org.gnome.Showtime.desktop",
         "org.gnome.Characters.desktop", "org.gnome.font-viewer.desktop", "gnome-language-selector.desktop",
@@ -126,7 +126,7 @@ def own_extension_step(ctx: Ctx) -> Step:
         c.sys.files.install_tree(source, target)
         c.ui.report.need_reboot("new GNOME extensions (logging out is enough)")
 
-    return Step("desktop.own-extension", "Kinobu's GNOME extension (the panels' colours, the gestures)", check, apply, root=True)
+    return Step("desktop.own-extension", "Kinobu's GNOME extension (the panels' colours, the gestures, the notices)", check, apply, root=True)
 
 
 def merged_extensions(c: Ctx) -> tuple[list[str], list[str]]:
@@ -309,10 +309,12 @@ def steps(ctx: Ctx):
         yield extension_step(uuid)
     yield own_extension_step(ctx)
     launcher = ctx.paths.command("kinobu-launch")
-    yield system_file("desktop.ripple", str(ctx.paths.applications / "os.kinobu.Ripple.desktop"),
-                      lambda c: render("apps/ripple.desktop", LAUNCHER=launcher), "Ripple is in the app grid")
-    yield system_file("desktop.ripple-icon", str(ctx.paths.icons / "hicolor/scalable/apps/os.kinobu.Ripple.svg"),
-                      lambda c: render("apps/ripple.svg"), "Ripple's icon is installed")
+    for name in ("Ripple", "Echo"):
+        app = name.lower()
+        yield system_file(f"desktop.{app}", str(ctx.paths.applications / f"os.kinobu.{name}.desktop"),
+                          lambda c, app=app: render(f"apps/{app}.desktop", LAUNCHER=launcher), f"{name} is in the app grid")
+        yield system_file(f"desktop.{app}-icon", str(ctx.paths.icons / f"hicolor/scalable/apps/os.kinobu.{name}.svg"),
+                          lambda c, app=app: render(f"apps/{app}.svg"), f"{name}'s icon is installed")
     yield extensions_step()
     yield Heading("Clock, weather, workspaces, power and files")
     yield settings_step()

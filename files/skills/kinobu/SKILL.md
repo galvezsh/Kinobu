@@ -46,7 +46,7 @@ The user may call them by name; open them with `@LAUNCHER@ <command>`.
 | Seasons | themes, icons, cursors, fonts and wallpapers | `themes` |
 | Ripple | what a touchpad swipe with three or four fingers does | `gestures` |
 | Willow | the voice assistant (Super+Shift+Space) | `voice` |
-| Echo | the agents' notifications (no window) | — |
+| Echo | the agents' notifications, and notices about the computer (slow charger, slow USB port, drive not ejected) with their switches | `notices` |
 | Gate | the window that approves an agent's permission request | — |
 
 ## Investigating the system

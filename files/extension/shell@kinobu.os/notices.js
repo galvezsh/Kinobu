@@ -1,0 +1,183 @@
+// Notices other systems give and GNOME does not, the ones left on in Echo: a charger that cannot keep up,
+// a fast USB drive in a slow port, a drive unplugged without ejecting it. Everything comes from what
+// GNOME and UPower already announce: nothing here polls, except the minutes after plugging a charger in.
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
+
+import {charger, fasterPort} from './rules.js';
+import {Watch} from './watch.js';
+
+const SETTLE = 60;          // seconds a charger and the computer take to agree on the power
+const EVERY = 20, TIMES = 7;
+const UPOWER = 'org.freedesktop.UPower';
+
+// The texts of Kinobu's apps, in the desktop's language over English
+function texts(folder) {
+    const out = {};
+    for (const language of ['en', GLib.get_language_names()[0].split(/[_.@]/)[0]]) {
+        try {
+            const [, bytes] = GLib.file_get_contents(`${folder}/${language}.json`);
+            Object.assign(out, JSON.parse(new TextDecoder().decode(bytes)).echo);
+        } catch {   // a language Kinobu does not speak
+        }
+    }
+    return out;
+}
+
+// "" when it is not there
+function sysfs(path) {
+    try {
+        return GLib.file_get_contents(path)[1];
+    } catch {
+        return new Uint8Array();
+    }
+}
+
+export class Notices {
+    constructor(extension) {
+        this._texts = texts(`${extension.path}/../../../kinobu/current/files/i18n`);
+        this._off = new Set();
+        this._watch = new Watch([GLib.get_user_config_dir(), 'kinobu', 'echo.json'], file => this._read(file));
+        this._watchCharger();
+        this._watchDrives();
+    }
+
+    destroy() {
+        this._watch.destroy();
+        this._stopReading();
+        this._upower?.disconnect(this._upowerId);
+        this._cancel.cancel();
+        this._volumes.disconnectObject(this);
+        this._source?.destroy();
+    }
+
+    _read(file) {
+        this._off = new Set();
+        try {
+            const [, bytes] = file.load_contents(null);
+            this._off = new Set(JSON.parse(new TextDecoder().decode(bytes)).off);
+        } catch (e) {
+            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
+                console.error(`Kinobu: echo.json: ${e.message}`);
+        }
+    }
+
+    _tell(which, title, icon, values = {}) {
+        const fill = text => text?.replace(/\{(\w+)\}/g, (_all, key) => values[key]);
+        if (this._off.has(which) || !this._texts[title])
+            return;
+        if (!this._source) {
+            this._source = new MessageTray.Source({title: 'Kinobu', iconName: 'os.kinobu.Echo'});
+            this._source.connect('destroy', () => (this._source = null));
+            Main.messageTray.add(this._source);
+        }
+        this._source.addNotification(new MessageTray.Notification({
+            source: this._source, title: fill(this._texts[title]), body: fill(this._texts[`${title}_body`]), iconName: icon,
+        }));
+    }
+
+    // --- the charger ---
+    _watchCharger() {
+        this._cancel = new Gio.Cancellable();
+        const proxy = (path, name, done) => Gio.DBusProxy.new_for_bus(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, null,
+            UPOWER, path, name, this._cancel, (_source, result) => {
+                try {
+                    done(Gio.DBusProxy.new_for_bus_finish(result));
+                } catch (e) {
+                    if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        console.error(`Kinobu: UPower: ${e.message}`);
+                }
+            });
+        proxy('/org/freedesktop/UPower/devices/DisplayDevice', `${UPOWER}.Device`, battery => (this._battery = battery));
+        proxy('/org/freedesktop/UPower', UPOWER, upower => {
+            this._upower = upower;
+            this._plugged = !upower.get_cached_property('OnBattery')?.deepUnpack();
+            this._upowerId = upower.connect('g-properties-changed', () => this._powerChanged());
+        });
+    }
+
+    _powerChanged() {
+        const plugged = !this._upower.get_cached_property('OnBattery')?.deepUnpack();
+        if (plugged === this._plugged)
+            return;
+        this._plugged = plugged;
+        this._stopReading();
+        if (!plugged || this._off.has('charger'))
+            return;
+        this._readings = [];
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, SETTLE, () => {
+            this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, EVERY, () => this._reading());
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _stopReading() {
+        if (this._timer)
+            GLib.source_remove(this._timer);
+        this._timer = 0;
+    }
+
+    _reading() {
+        const value = name => this._battery?.get_cached_property(name)?.deepUnpack();
+        if (!value('IsPresent')) {          // a desktop computer
+            this._timer = 0;
+            return GLib.SOURCE_REMOVE;
+        }
+        this._readings.push({state: value('State'), percentage: value('Percentage'), watts: value('EnergyRate'),
+            energy: value('Energy'), full: value('EnergyFull')});
+        if (this._readings.length < TIMES)
+            return GLib.SOURCE_CONTINUE;
+        this._timer = 0;
+        const found = charger(this._readings);
+        if (found)
+            this._tell('charger', `charger_${found.what}`, 'battery-caution-charging-symbolic', found);
+        return GLib.SOURCE_REMOVE;
+    }
+
+    // --- USB drives ---
+    _watchDrives() {
+        this._ejecting = new Set();
+        this._devices = new Map();          // a mounted folder → the device it was on
+        this._volumes = Gio.VolumeMonitor.get();
+        const known = mount => {
+            const volume = mount.get_volume();
+            const device = volume?.get_identifier('unix-device');
+            if (device && (mount.get_drive()?.is_removable() || volume.can_eject() || mount.can_eject()))
+                this._devices.set(mount.get_root().get_uri(), device);
+        };
+        this._volumes.get_mounts().forEach(known);
+        this._volumes.connectObject(
+            'mount-added', (_monitor, mount) => known(mount),
+            'mount-pre-unmount', (_monitor, mount) => this._ejecting.add(mount.get_root().get_uri()),
+            'mount-removed', (_monitor, mount) => this._gone(mount),
+            'drive-connected', (_monitor, drive) => this._slowPort(drive), this);
+    }
+
+    // Unplugged while in use: its device went away before its folder did
+    _gone(mount) {
+        const folder = mount.get_root().get_uri();
+        const device = this._devices.get(folder);
+        this._devices.delete(folder);
+        if (!this._ejecting.delete(folder) && device && !GLib.file_test(device, GLib.FileTest.EXISTS))
+            this._tell('unplugged', 'unplugged', 'drive-removable-media-symbolic', {name: mount.get_name()});
+    }
+
+    _slowPort(drive) {
+        const device = drive.get_identifier('unix-device')?.split('/').pop();
+        if (!device)
+            return;
+        // /sys/class/block/sdb is a link into the USB device's own folder, some levels up
+        const link = `/sys/class/block/${device}`;
+        if (!GLib.file_test(link, GLib.FileTest.IS_SYMLINK))
+            return;
+        let folder = GLib.canonicalize_filename(GLib.file_read_link(link), '/sys/class/block');
+        while (folder.startsWith('/sys/devices/') && !GLib.file_test(`${folder}/bos_descriptors`, GLib.FileTest.EXISTS))
+            folder = GLib.path_get_dirname(folder);
+        const speed = parseFloat(new TextDecoder().decode(sysfs(`${folder}/speed`)));
+        if (fasterPort(speed, sysfs(`${folder}/bos_descriptors`)))
+            this._tell('usb', 'usb_slow', 'media-removable-symbolic', {name: drive.get_name()});
+    }
+}

@@ -334,5 +334,27 @@
     "reset": "Zurück zu GNOMEs Gesten",
     "no_touchpad": "Dieser Computer hat kein Touchpad.",
     "log_out": "Melde dich einmal ab und wieder an, damit deine Gesten funktionieren."
+  },
+  "echo": {
+    "subtitle": "Hinweise",
+    "intro": "Echo sagt dir, wenn ein KI-Agent fertig ist oder dich braucht. Es kann dich auch auf Dinge an deinem Computer hinweisen.",
+    "computer": "Dein Computer",
+    "switch_charger": "Ein langsames Ladegerät",
+    "switch_charger_desc": "Wenn das angeschlossene Ladegerät nicht mithält",
+    "switch_usb": "Ein langsamer USB-Anschluss",
+    "switch_usb_desc": "Wenn ein schnelles USB-Gerät an einem Anschluss oder Kabel hängt, das es bremst",
+    "switch_unplugged": "Ein zu früh getrenntes Laufwerk",
+    "switch_unplugged_desc": "Wenn du ein USB-Laufwerk ohne Auswerfen abziehst",
+    "settings": "Benachrichtigungen jeder App",
+    "settings_desc": "In GNOMEs Einstellungen",
+    "log_out": "Melde dich einmal ab und wieder an, damit diese Hinweise funktionieren.",
+    "charger_slow": "Langsames Ladegerät",
+    "charger_slow_body": "Mit diesem Ladegerät braucht der Akku noch etwa {hours} Std. Das Ladegerät deines Computers ist schneller.",
+    "charger_drains": "Dieses Ladegerät reicht nicht aus",
+    "charger_drains_body": "Der Akku leert sich, obwohl er angeschlossen ist. Nimm ein stärkeres Ladegerät, zum Beispiel das deines Computers.",
+    "usb_slow": "Dieses USB-Gerät kann schneller sein",
+    "usb_slow_body": "{name} steckt in einem langsamen Anschluss. Versuche einen schnelleren (oft blau oder mit SS markiert) oder ein anderes Kabel.",
+    "unplugged": "Wirf das Laufwerk vor dem Abziehen aus",
+    "unplugged_body": "{name} wurde ohne Auswerfen abgezogen. Die zuletzt kopierten Dateien können beschädigt sein: Prüfe sie."
   }
 }

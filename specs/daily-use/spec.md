@@ -53,9 +53,21 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
       in [themes.md](../themes.md) §2. On by default, with a switch in Seasons (Themes).
       - Checked in a private session: dark and light themes, the quick settings' dark-style button, and
         off (`tests/desktop/scenes/panels.sh`); the text's contrast in every palette (`TestShellCss`).
-- [ ] **I3 Notices Windows gives and Ubuntu does not**: a slow charger first (**by hand**: depends on
-      what each computer's firmware reports). Propose others; only useful ones, never repeated, each
-      with its switch.
+- [x] **I3 Notices Windows gives and Ubuntu does not**, each with its switch in Echo's new window, told
+      once each time it happens. Kinobu's GNOME extension gives them (`notices.js`; the decisions, apart, in
+      `rules.js`), from what GNOME and UPower already announce: no new program runs.
+      - **A slow charger**: three minutes after plugging one in, if in every reading of the last two the
+        battery goes down, or would need more than 5 hours to fill from empty. Never over 80 %: every
+        charger slows down there. UPower gives the watts on any computer; what the charger could give
+        (USB-C) is not used, many computers do not report it.
+      - **A fast USB drive in a slow port**: it says it is USB 3 (its BOS descriptor) and works at USB 2
+        speed, because of the port or the cable.
+      - **A drive unplugged without ejecting it**, the usual way of losing files.
+      - Looked at and left out: battery low, disk full, updates waiting, a program that does not answer
+        (GNOME and Ubuntu already tell); a microphone in use (GNOME shows it in the bar).
+      - Checked in the test VM: a USB drive ejected and pulled out, and a pretend battery
+        (`tests/vm/upower.py`) with a slow, a good and a too small charger. **By hand**: a real slow
+        charger, and a USB 3 drive in a USB 2 port.
 
 ## Open questions
 - Geary opens its "add an account" window at every login until there is an account: keep it, or

@@ -334,5 +334,27 @@
     "reset": "Voltar aos gestos do GNOME",
     "no_touchpad": "Este computador não tem painel tátil.",
     "log_out": "Termina a sessão e volta a entrar uma vez para que os teus gestos funcionem."
+  },
+  "echo": {
+    "subtitle": "Avisos",
+    "intro": "O Echo avisa-te quando um agente de IA termina ou precisa de ti. Também pode avisar-te sobre o teu computador.",
+    "computer": "O teu computador",
+    "switch_charger": "Um carregador lento",
+    "switch_charger_desc": "Quando o carregador que ligas não chega",
+    "switch_usb": "Uma porta USB lenta",
+    "switch_usb_desc": "Quando um dispositivo USB rápido está numa porta ou num cabo que o trava",
+    "switch_unplugged": "Uma unidade desligada cedo demais",
+    "switch_unplugged_desc": "Quando desligas uma unidade USB sem a ejetar",
+    "settings": "As notificações de cada aplicação",
+    "settings_desc": "Nas Definições do GNOME",
+    "log_out": "Termina a sessão e volta a entrar uma vez para que estes avisos funcionem.",
+    "charger_slow": "Carregador lento",
+    "charger_slow_body": "Com este carregador, a bateria precisa de mais {hours} h, aproximadamente. O carregador do teu computador será mais rápido.",
+    "charger_drains": "Este carregador não é suficiente",
+    "charger_drains_body": "A bateria está a descer apesar de estar ligada. Usa um carregador mais potente, como o do teu computador.",
+    "usb_slow": "Este dispositivo USB pode ser mais rápido",
+    "usb_slow_body": "{name} está numa porta lenta. Experimenta uma mais rápida (costuma ser azul ou ter as letras SS) ou outro cabo.",
+    "unplugged": "Ejeta a unidade antes de a desligar",
+    "unplugged_body": "{name} foi desligada sem ser ejetada e os últimos ficheiros copiados podem estar danificados. Verifica-os."
   }
 }

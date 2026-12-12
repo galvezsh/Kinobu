@@ -14,6 +14,7 @@ TOOLS = {
     "boot-splash": "kinobu.tools.boot_splash",
     "theme": "kinobu.apps.theme",
     "seasons": "kinobu.apps.seasons",
+    "echo": "kinobu.apps.echo",
     "ripple": "kinobu.apps.ripple",
     "willow": "kinobu.apps.willow",
     "tts-worker": "kinobu.apps.tts_worker",

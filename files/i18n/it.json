@@ -334,5 +334,27 @@
     "reset": "Tornare ai gesti di GNOME",
     "no_touchpad": "Questo computer non ha un touchpad.",
     "log_out": "Esci dalla sessione e rientra una volta perché i tuoi gesti funzionino."
+  },
+  "echo": {
+    "subtitle": "Avvisi",
+    "intro": "Echo ti avvisa quando un agente IA finisce o ha bisogno di te. Può anche segnalarti cose del tuo computer.",
+    "computer": "Il tuo computer",
+    "switch_charger": "Un caricatore lento",
+    "switch_charger_desc": "Quando il caricatore collegato non basta",
+    "switch_usb": "Una porta USB lenta",
+    "switch_usb_desc": "Quando un dispositivo USB veloce è su una porta o un cavo che lo rallenta",
+    "switch_unplugged": "Un'unità scollegata troppo presto",
+    "switch_unplugged_desc": "Quando scolleghi un'unità USB senza espellerla",
+    "settings": "Le notifiche di ogni app",
+    "settings_desc": "Nelle Impostazioni di GNOME",
+    "log_out": "Esci dalla sessione e rientra una volta perché questi avvisi funzionino.",
+    "charger_slow": "Caricatore lento",
+    "charger_slow_body": "Con questo caricatore la batteria ha bisogno di altre {hours} h circa. Il caricatore del tuo computer sarà più veloce.",
+    "charger_drains": "Questo caricatore non basta",
+    "charger_drains_body": "La batteria si sta scaricando anche se è collegata. Usa un caricatore più potente, come quello del tuo computer.",
+    "usb_slow": "Questo dispositivo USB può andare più veloce",
+    "usb_slow_body": "{name} è su una porta lenta. Provane una più veloce (spesso blu o con la sigla SS) o un altro cavo.",
+    "unplugged": "Espelli l'unità prima di scollegarla",
+    "unplugged_body": "{name} è stata scollegata senza espellerla e gli ultimi file copiati potrebbero essere danneggiati. Controllali."
   }
 }

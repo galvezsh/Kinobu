@@ -334,5 +334,27 @@
     "reset": "Go back to GNOME's gestures",
     "no_touchpad": "This computer has no touchpad.",
     "log_out": "Log out and in once so that your gestures start working."
+  },
+  "echo": {
+    "subtitle": "Notices",
+    "intro": "Echo tells you when an AI agent finishes or needs you. It can also warn you about your computer.",
+    "computer": "Your computer",
+    "switch_charger": "A slow charger",
+    "switch_charger_desc": "When the charger you plug in cannot keep up",
+    "switch_usb": "A slow USB port",
+    "switch_usb_desc": "When a fast USB device is in a port or cable that holds it back",
+    "switch_unplugged": "A drive unplugged too soon",
+    "switch_unplugged_desc": "When you unplug a USB drive without ejecting it",
+    "settings": "Every app's notifications",
+    "settings_desc": "In GNOME's Settings",
+    "log_out": "Log out and in once so that these notices start working.",
+    "charger_slow": "Slow charger",
+    "charger_slow_body": "With this charger the battery needs about {hours} h more to fill. Your computer's own charger will be faster.",
+    "charger_drains": "This charger is not enough",
+    "charger_drains_body": "The battery is going down although it is plugged in. Use a more powerful charger, such as your computer's own.",
+    "usb_slow": "This USB device can go faster",
+    "usb_slow_body": "{name} is in a slow port. Try a faster one (often blue or marked SS) or another cable.",
+    "unplugged": "Eject the drive before unplugging it",
+    "unplugged_body": "{name} was unplugged without ejecting it, and the last files you copied may be damaged. Check them."
   }
 }

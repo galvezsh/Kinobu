@@ -205,6 +205,29 @@ class TestRipple(unittest.TestCase):
                 self.assertIn(f"do_{action}", texts, language.name)
 
 
+class TestEcho(unittest.TestCase):
+    """Echo's switches and the extension's notices."""
+
+    def test_switches_and_notices(self):
+        """What it saves is what it reads, and the extension has each notice with its texts."""
+        from kinobu.apps import echo
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(echo, "CONFIG", str(Path(folder) / "kinobu" / "echo.json")):
+            self.assertEqual(echo.off(), [])
+            echo.shellext.write(echo.CONFIG, off=["usb"])
+            self.assertEqual(echo.off(), ["usb"])
+            for text in ("[]", '{"off": 3}', '{"off": ["other"]}', "{"):
+                Path(echo.CONFIG).write_text(text)
+                self.assertEqual(echo.off(), [], text)
+        js = (files_dir() / "extension" / echo.shellext.UUID / "notices.js").read_text()
+        self.assertEqual(set(re.findall(r"_tell\('([a-z]+)'", js)), set(echo.NOTICES))
+        for language in I18N.glob("*.json"):
+            texts = json.loads(language.read_text())["echo"]
+            for title in ("charger_slow", "charger_drains", "usb_slow", "unplugged"):
+                self.assertIn(title, texts, language.name)
+                self.assertIn(f"{title}_body", texts, language.name)
+
+
 class TestWillow(unittest.TestCase):
     """Willow's links: shown in the window, never read aloud."""
 

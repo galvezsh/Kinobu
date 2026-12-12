@@ -334,5 +334,27 @@
     "reset": "Revenir aux gestes de GNOME",
     "no_touchpad": "Cet ordinateur n'a pas de pavé tactile.",
     "log_out": "Ferme ta session et rouvre-la une fois pour que tes gestes fonctionnent."
+  },
+  "echo": {
+    "subtitle": "Avis",
+    "intro": "Echo te prévient quand un agent d'IA a fini ou a besoin de toi. Il peut aussi te signaler des choses sur ton ordinateur.",
+    "computer": "Ton ordinateur",
+    "switch_charger": "Un chargeur lent",
+    "switch_charger_desc": "Quand le chargeur branché ne suffit pas",
+    "switch_usb": "Un port USB lent",
+    "switch_usb_desc": "Quand un appareil USB rapide est sur un port ou un câble qui le freine",
+    "switch_unplugged": "Un disque débranché trop tôt",
+    "switch_unplugged_desc": "Quand tu débranches un disque USB sans l'éjecter",
+    "settings": "Les notifications de chaque application",
+    "settings_desc": "Dans les Paramètres de GNOME",
+    "log_out": "Ferme ta session et rouvre-la une fois pour que ces avis fonctionnent.",
+    "charger_slow": "Chargeur lent",
+    "charger_slow_body": "Avec ce chargeur, la batterie a encore besoin d'environ {hours} h. Le chargeur de ton ordinateur sera plus rapide.",
+    "charger_drains": "Ce chargeur ne suffit pas",
+    "charger_drains_body": "La batterie se vide alors qu'elle est branchée. Utilise un chargeur plus puissant, comme celui de ton ordinateur.",
+    "usb_slow": "Cet appareil USB peut aller plus vite",
+    "usb_slow_body": "{name} est sur un port lent. Essaie un port plus rapide (souvent bleu ou marqué SS) ou un autre câble.",
+    "unplugged": "Éjecte le disque avant de le débrancher",
+    "unplugged_body": "{name} a été débranché sans être éjecté et les derniers fichiers copiés peuvent être abîmés. Vérifie-les."
   }
 }
