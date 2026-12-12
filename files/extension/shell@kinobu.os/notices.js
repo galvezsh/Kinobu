@@ -1,13 +1,13 @@
 // Notices other systems give and GNOME does not, the ones left on in Echo: a charger that is not enough,
-// a disk that is failing, a fast USB device in a slow port, a drive unplugged without ejecting it. Everything comes
-// from what GNOME, UPower, UDisks and udev already announce: nothing here polls, except the minutes after plugging a charger in.
+// a disk that is failing, a fast USB device in a slow port, a drive unplugged without ejecting it, a Windows
+// drive that does not open. Everything comes from what GNOME, UPower, UDisks and udev already announce: nothing here polls, except the minutes after plugging a charger in.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
-import {diskFailing, drains, slowUsb, usbName} from './rules.js';
+import {cannotOpen, diskFailing, drains, slowUsb, usbName} from './rules.js';
 import {Watch} from './watch.js';
 
 // Ubuntu's package gir1.2-gudev-1.0: without it only the notice of the USB devices is missing
@@ -22,6 +22,7 @@ const SETTLE = 60;          // seconds a charger and the computer take to agree 
 const EVERY = 20, TIMES = 7;
 const USB_SETTLE = 5;       // seconds: a USB 3 device may show up at USB 2 speed first
 const USB_GONE = 10;        // seconds without it to call it unplugged: waking the computer up takes them all away and back
+const OPENS = 10;           // seconds GNOME has to open a drive by itself
 const UPOWER = 'org.freedesktop.UPower';
 const UDISKS = 'org.freedesktop.UDisks2';
 
@@ -57,6 +58,7 @@ const sysfsText = path => new TextDecoder().decode(sysfs(path)).trim();
 export class Notices {
     constructor(extension) {
         this._texts = texts(`${extension.path}/../../../kinobu/current/files/i18n`);
+        this._launcher = `${extension.path}/../../../../bin/kinobu-launch`;
         this._off = new Set();
         this._watch = new Watch([GLib.get_user_config_dir(), 'kinobu', 'echo.json'], file => this._read(file));
         this._cancel = new Gio.Cancellable();
@@ -191,18 +193,21 @@ export class Notices {
         this._lookAtDisks();
     }
 
-    _lookAtDisks() {
+    // Everything UDisks knows: the path of each object → its interfaces → their values
+    _udisks(done) {
         Gio.DBus.system.call(UDISKS, '/org/freedesktop/UDisks2', 'org.freedesktop.DBus.ObjectManager', 'GetManagedObjects',
             null, null, Gio.DBusCallFlags.NONE, -1, this._cancel, (bus, result) => {
                 try {
-                    const [objects] = bus.call_finish(result).deepUnpack();
-                    for (const [disk, interfaces] of Object.entries(objects))
-                        this._health(disk, interfaces);
+                    done(bus.call_finish(result).deepUnpack()[0]);
                 } catch (e) {
                     if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                         console.error(`Kinobu: UDisks: ${e.message}`);
                 }
             });
+    }
+
+    _lookAtDisks() {
+        this._udisks(objects => Object.entries(objects).forEach(([disk, interfaces]) => this._health(disk, interfaces)));
     }
 
     _health(disk, interfaces) {
@@ -260,6 +265,8 @@ export class Notices {
     _watchDrives() {
         this._ejecting = new Set();
         this._devices = new Map();          // a mounted folder → the device it was on
+        this._opened = new Set();           // the devices that opened since they were plugged in
+        this._closed = new Map();           // a drive that does not open → its notice
         this._volumes = Gio.VolumeMonitor.get();
         const known = mount => {
             const volume = mount.get_volume();
@@ -269,7 +276,16 @@ export class Notices {
         };
         this._volumes.get_mounts().forEach(known);
         this._volumes.connectObject(
-            'mount-added', (_monitor, mount) => known(mount),
+            'mount-added', (_monitor, mount) => {
+                known(mount);
+                this._opened.add(mount.get_volume()?.get_identifier('unix-device'));
+            },
+            'volume-added', (_monitor, volume) => {
+                const device = volume.get_identifier('unix-device');
+                this._opened.delete(device);
+                this._later(OPENS, () => this._didItOpen(volume, device?.split('/').pop() ?? ''));
+            },
+            'volume-removed', (_monitor, volume) => this._closed.get(volume)?.destroy(),
             'mount-pre-unmount', (_monitor, mount) => this._ejecting.add(mount.get_root().get_uri()),
             'mount-removed', (_monitor, mount) => this._gone(mount), this);
     }
@@ -281,5 +297,58 @@ export class Notices {
         this._devices.delete(folder);
         if (!this._ejecting.delete(folder) && device && !GLib.file_test(device, GLib.FileTest.EXISTS))
             this._tell('unplugged', 'unplugged', 'drive-removable-media-symbolic', {name: mount.get_name()});
+    }
+
+    // A drive pulled out of Windows without ejecting it: the kernel refuses it and GNOME only writes it in the log
+    _didItOpen(volume, device) {
+        if (!/^[a-z0-9]+$/.test(device) || this._opened.has(`/dev/${device}`))
+            return;
+        const path = `/org/freedesktop/UDisks2/block_devices/${device}`;
+        this._udisks(objects => {
+            if (!this._isThere(volume))
+                return;
+            const block = objects[path]?.[`${UDISKS}.Block`];
+            const drive = objects[block?.Drive.deepUnpack()]?.[`${UDISKS}.Drive`];
+            const settings = new Gio.Settings({schema_id: 'org.gnome.desktop.media-handling'});
+            if (block && drive && cannotOpen({
+                type: block.IdType.deepUnpack(),
+                usb: drive.Removable.deepUnpack() || drive.ConnectionBus.deepUnpack() === 'usb',
+                mounted: Boolean(volume.get_mount() || objects[path][`${UDISKS}.Filesystem`]?.MountPoints.deepUnpack().length),
+                automount: settings.get_boolean('automount') && volume.should_automount(),
+            }))
+                this._open(volume, device, path);
+        });
+    }
+
+    // An unplugged volume must not even be looked at
+    _isThere(volume) {
+        return this._volumes.get_volumes().includes(volume);
+    }
+
+    // Asked once more, for the real answer: only a drive that UDisks fails to open is told
+    _open(volume, device, path) {
+        const quietly = new GLib.Variant('(a{sv})', [{'auth.no_user_interaction': new GLib.Variant('b', true)}]);
+        Gio.DBus.system.call(UDISKS, path, `${UDISKS}.Filesystem`, 'Mount', quietly, null, Gio.DBusCallFlags.NONE, -1,
+            this._cancel, (bus, result) => {
+                try {
+                    bus.call_finish(result);
+                } catch (e) {
+                    const failed = Gio.DBusError.get_remote_error(e) === `${UDISKS}.Error.Failed`;
+                    if (!failed || !this._isThere(volume))
+                        return;
+                    const notice = this._tell('windows', 'windows', 'drive-removable-media-symbolic', {name: volume.get_name()},
+                        {clicked: () => this._repair(device)});
+                    if (!notice)
+                        return;
+                    this._closed.set(volume, notice);
+                    notice.connect('destroy', () => this._closed.delete(volume));
+                }
+            });
+    }
+
+    // The window that repairs it (apps/repair.py), in front: the click gives it the focus
+    _repair(device) {
+        Gio.AppInfo.create_from_commandline(`${GLib.shell_quote(this._launcher)} repair ${device}`, 'Echo',
+            Gio.AppInfoCreateFlags.SUPPORTS_STARTUP_NOTIFICATION).launch([], global.create_app_launch_context(0, -1));
     }
 }

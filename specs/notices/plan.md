@@ -25,11 +25,13 @@ Only what is left to build: N1, N2, N3 and AC11 of [spec.md](spec.md). The agent
 - **N1**: `volume-added` of the same `Gio.VolumeMonitor`. After 10 s, if the volume is still there without a mount: UDisks'
   `Block.IdType` must be `ntfs`, its `Drive.Removable` or `Drive.ConnectionBus == 'usb'`, GNOME's `automount` on and
   `volume.should_automount()`. Then `Filesystem.Mount({})` once, for the real answer: it opens → nothing to tell; it
-  fails → the notice. The error `org.freedesktop.UDisks2.Error.AlreadyMounted` counts as open. A click (`activated`) runs
+  fails → the notice. The error `org.freedesktop.UDisks2.Error.AlreadyMounted` counts as open, and only `Error.Failed` is told; a drive
+  that opened and was closed by the person in those 10 s is left alone. Unplugging the drive takes its notice away. A click (`activated`) runs
   `<prefix>/bin/kinobu-launch repair <device>`, with `<prefix>` four folders above the extension's.
   - The window: what happens in plain words, Repair and Close. Repair calls `Filesystem.Repair({})`, then `Mount({})`, with no
     time limit and the button busy. It opens → "It opens again", with Open folder. It fails → "check it in Windows", with
-    how (`chkdsk`, from the drive's properties). Drive unplugged meanwhile → said, nothing else.
+    how (`chkdsk`, from the drive's properties). Drive unplugged meanwhile → said, nothing else. Pressing
+    Repair looks at the drive again: only NTFS, on USB or removable, and the same one (`IdUUID`) as when the window opened.
 - **N2**: `GetManagedObjects` of UDisks once, and a subscription to `PropertiesChanged` whose first argument is
   `org.freedesktop.UDisks2.NVMe.Controller`. Any of `spare`, `degraded`, `readonly`, `volatile_mem`, `pmr_readonly` is a failing disk;
   `temperature` alone is not. Told with the disk's `Drive.Model`, as critical (it stays until it is read). Locking the screen

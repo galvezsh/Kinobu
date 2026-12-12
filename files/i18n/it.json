@@ -362,6 +362,8 @@
     "switch_usb_desc": "Quando un dispositivo USB veloce è su una porta o un cavo che lo rallenta",
     "switch_unplugged": "Un'unità scollegata troppo presto",
     "switch_unplugged_desc": "Quando scolleghi un'unità USB senza espellerla",
+    "switch_windows": "Un'unità di Windows che non si apre",
+    "switch_windows_desc": "Quando è stata scollegata da Windows senza espellerla",
     "settings": "Le notifiche di ogni app",
     "settings_desc": "Nelle Impostazioni di GNOME",
     "log_out": "Esci dalla sessione e rientra una volta perché questi avvisi funzionino.",
@@ -372,6 +374,20 @@
     "usb_slow": "Questo dispositivo USB può andare più veloce",
     "usb_slow_body": "{name} è su una porta lenta. Provane una più veloce (spesso blu o con la sigla SS) o un altro cavo.",
     "unplugged": "Espelli l'unità prima di scollegarla",
-    "unplugged_body": "{name} è stata scollegata senza espellerla e gli ultimi file copiati potrebbero essere danneggiati. Controllali."
+    "unplugged_body": "{name} è stata scollegata senza espellerla e gli ultimi file copiati potrebbero essere danneggiati. Controllali.",
+    "windows": "Impossibile aprire {name}",
+    "windows_body": "È stata scollegata senza espellerla. Fai clic qui per ripararla."
+  },
+  "repair": {
+    "title": "Riparare un'unità",
+    "what": "{name} è stata scollegata da Windows senza espellerla e Ubuntu non la apre per non danneggiare i tuoi file.",
+    "note": "La riparazione è veloce e conserva i tuoi file. Il controllo completo è quello di Windows.",
+    "repair": "Ripara",
+    "close": "Chiudi",
+    "open": "Apri cartella",
+    "busy": "Riparazione in corso… Non scollegarla.",
+    "done": "Si apre di nuovo",
+    "failed": "Non è stato possibile ripararla qui. Collegala a un computer con Windows, apri Proprietà > Strumenti e scegli Controlla.",
+    "gone": "L'unità non è più collegata"
   }
 }

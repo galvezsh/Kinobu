@@ -362,6 +362,8 @@
     "switch_usb_desc": "When a fast USB device is in a port or cable that holds it back",
     "switch_unplugged": "A drive unplugged too soon",
     "switch_unplugged_desc": "When you unplug a USB drive without ejecting it",
+    "switch_windows": "A Windows drive that does not open",
+    "switch_windows_desc": "When it was unplugged from Windows without ejecting it",
     "settings": "Every app's notifications",
     "settings_desc": "In GNOME's Settings",
     "log_out": "Log out and in once so that these notices start working.",
@@ -372,6 +374,20 @@
     "usb_slow": "This USB device can go faster",
     "usb_slow_body": "{name} is in a slow port. Try a faster one (often blue or marked SS) or another cable.",
     "unplugged": "Eject the drive before unplugging it",
-    "unplugged_body": "{name} was unplugged without ejecting it, and the last files you copied may be damaged. Check them."
+    "unplugged_body": "{name} was unplugged without ejecting it, and the last files you copied may be damaged. Check them.",
+    "windows": "{name} cannot be opened",
+    "windows_body": "It was unplugged without ejecting it. Click here to repair it."
+  },
+  "repair": {
+    "title": "Repair a drive",
+    "what": "{name} was unplugged from Windows without ejecting it, and Ubuntu does not open it so as not to damage your files.",
+    "note": "The repair is quick and keeps your files. The complete check is the one Windows does.",
+    "repair": "Repair",
+    "close": "Close",
+    "open": "Open folder",
+    "busy": "Repairing… Do not unplug it.",
+    "done": "It opens again",
+    "failed": "It could not be repaired here. Plug it into a Windows computer, open its Properties > Tools and choose Check.",
+    "gone": "The drive is no longer plugged in"
   }
 }

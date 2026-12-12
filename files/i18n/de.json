@@ -362,6 +362,8 @@
     "switch_usb_desc": "Wenn ein schnelles USB-Gerät an einem Anschluss oder Kabel hängt, das es bremst",
     "switch_unplugged": "Ein zu früh getrenntes Laufwerk",
     "switch_unplugged_desc": "Wenn du ein USB-Laufwerk ohne Auswerfen abziehst",
+    "switch_windows": "Ein Windows-Laufwerk, das sich nicht öffnet",
+    "switch_windows_desc": "Wenn es ohne Auswerfen von Windows getrennt wurde",
     "settings": "Benachrichtigungen jeder App",
     "settings_desc": "In GNOMEs Einstellungen",
     "log_out": "Melde dich einmal ab und wieder an, damit diese Hinweise funktionieren.",
@@ -372,6 +374,20 @@
     "usb_slow": "Dieses USB-Gerät kann schneller sein",
     "usb_slow_body": "{name} steckt in einem langsamen Anschluss. Versuche einen schnelleren (oft blau oder mit SS markiert) oder ein anderes Kabel.",
     "unplugged": "Wirf das Laufwerk vor dem Abziehen aus",
-    "unplugged_body": "{name} wurde ohne Auswerfen abgezogen. Die zuletzt kopierten Dateien können beschädigt sein: Prüfe sie."
+    "unplugged_body": "{name} wurde ohne Auswerfen abgezogen. Die zuletzt kopierten Dateien können beschädigt sein: Prüfe sie.",
+    "windows": "{name} lässt sich nicht öffnen",
+    "windows_body": "Es wurde ohne Auswerfen abgezogen. Klicke hier, um es zu reparieren."
+  },
+  "repair": {
+    "title": "Ein Laufwerk reparieren",
+    "what": "{name} wurde ohne Auswerfen von Windows getrennt, und Ubuntu öffnet es nicht, um deine Dateien nicht zu beschädigen.",
+    "note": "Die Reparatur geht schnell und behält deine Dateien. Die vollständige Prüfung macht Windows.",
+    "repair": "Reparieren",
+    "close": "Schließen",
+    "open": "Ordner öffnen",
+    "busy": "Wird repariert… Zieh es nicht ab.",
+    "done": "Es lässt sich wieder öffnen",
+    "failed": "Es konnte hier nicht repariert werden. Schließe es an einen Computer mit Windows an, öffne Eigenschaften > Tools und wähle Prüfen.",
+    "gone": "Das Laufwerk ist nicht mehr angeschlossen"
   }
 }

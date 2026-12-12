@@ -52,6 +52,14 @@ class TestRules(unittest.TestCase):
                         [False, None, "cube", "old"], [True, None, "cube", "old"], [None, None, "gnome", None]):
             self.assertFalse(self.call("coverLost", *healthy), healthy)
 
+    def test_cannot_open(self):
+        """Only a Windows drive that should have opened: not one with a password, another format or already open."""
+        drive = {"type": "ntfs", "usb": True, "mounted": False, "automount": True}
+        self.assertTrue(self.call("cannotOpen", drive))
+        for fine in ({"type": "crypto_LUKS"}, {"type": "BitLocker"}, {"type": ""}, {"type": "vfat"}, {"usb": False},
+                     {"mounted": True}, {"automount": False}):
+            self.assertFalse(self.call("cannotOpen", drive | fine), fine)
+
     def test_slow_usb(self):
         """Any USB 3 device at USB 2 speed, but a hub, a USB-C adapter's billboard or what is inside the computer."""
         device = {"speed": 480, "bos": bos(USB3), "class": "00", "removable": "removable"}

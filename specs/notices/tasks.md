@@ -20,7 +20,7 @@ How to imitate the hardware in the test VM: the author's `drafts/notices/README.
   - Does: `slowUsb({speed, bos, class, removable}) → boolean`; `_watchUsb()`; `_slowPort` and `usbDevice` go away with `drive-connected`.
   - Check: unit tests with a hub, a fixed device, a USB 2 one and a USB 3 one at 480 and at 5000; in the VM, the pretend
     device → one notice, the same plugged in again → another, a hub → none; **by hand**, the author's adapter → none.
-- [ ] T4: A Windows drive that does not open (N1: AC1 to AC4, AC9)
+- [x] T4: A Windows drive that does not open (N1: AC1 to AC4, AC9)
   - Files: `rules.js`, `notices.js`, `apps/repair.py`, `run.py`, `tools/launch.py`, `echo.py`, `files/i18n/*.json`, the tests
   - Does: `cannotOpen({type, usb, mounted, automount}) → boolean`; `_watchVolumes()`; the window of plan.md.
   - Like: `apps/gate.py` for the window.

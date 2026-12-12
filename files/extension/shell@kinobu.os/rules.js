@@ -29,6 +29,12 @@ export function fasterPort(speed, bos) {
     return false;
 }
 
+// A drive that should have opened by itself and did not, of the only kind Kinobu repairs: Windows' (NTFS), on USB or
+// removable. `automount` is GNOME's own setting and what the drive says about opening by itself.
+export function cannotOpen({type, usb, mounted, automount}) {
+    return type === 'ntfs' && usb && !mounted && automount;
+}
+
 // A USB device plugged into a port that holds it back, told from its own data in sysfs. Not a hub (class 09: its
 // slow half always says that it can go faster), nor a USB-C adapter's description of itself (11, Billboard), nor
 // what is fixed inside the computer.

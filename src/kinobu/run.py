@@ -15,6 +15,7 @@ TOOLS = {
     "theme": "kinobu.apps.theme",
     "seasons": "kinobu.apps.seasons",
     "echo": "kinobu.apps.echo",
+    "repair": "kinobu.apps.repair",
     "ripple": "kinobu.apps.ripple",
     "willow": "kinobu.apps.willow",
     "tts-worker": "kinobu.apps.tts_worker",

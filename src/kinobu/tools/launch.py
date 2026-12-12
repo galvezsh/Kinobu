@@ -2,10 +2,11 @@
 so changing the default browser or terminal needs no new setup.
 
 Usage: kinobu-launch terminal|files|browser|monitor|agent|dictation|emoji|keys|welcome|voice|gestures|notices
-                     |themes [page]|sound login|logout|user-setup
+                     |themes [page]|repair DEVICE|sound login|logout|user-setup
 """
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -21,7 +22,7 @@ APPS = {"keys": "keys", "welcome": "welcome", "themes": "seasons", "gestures": "
 MONITORS = ("mission-center", "resources", "gnome-system-monitor")
 SOUND_LIMIT = {"login": 10, "logout": 4}    # seconds: the session waits 5 s for the goodbye at most
 USAGE = ("Usage: kinobu-launch terminal|files|browser|monitor|agent|dictation|emoji|keys|welcome|voice|gestures"
-         "|notices|themes|sound|user-setup")
+         "|notices|themes|repair|sound|user-setup")
 
 
 def notice(text: str) -> int:
@@ -146,6 +147,8 @@ def main(argv: list[str]) -> int:
     if what in APPS:
         page = ["--page", argv[1]] if what == "themes" and len(argv) > 1 else []
         return run_app(APPS[what], *page)
+    if what == "repair" and len(argv) > 1 and re.fullmatch("[a-z0-9]+", argv[1]):
+        return run_app("repair", argv[1])
     if what == "sound":
         return sound(argv[1] if len(argv) > 1 else "")
     if what == "user-setup":

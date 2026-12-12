@@ -362,6 +362,8 @@
     "switch_usb_desc": "Quand un appareil USB rapide est sur un port ou un câble qui le freine",
     "switch_unplugged": "Un disque débranché trop tôt",
     "switch_unplugged_desc": "Quand tu débranches un disque USB sans l'éjecter",
+    "switch_windows": "Un disque de Windows qui ne s'ouvre pas",
+    "switch_windows_desc": "Quand il a été débranché de Windows sans être éjecté",
     "settings": "Les notifications de chaque application",
     "settings_desc": "Dans les Paramètres de GNOME",
     "log_out": "Ferme ta session et rouvre-la une fois pour que ces avis fonctionnent.",
@@ -372,6 +374,20 @@
     "usb_slow": "Cet appareil USB peut aller plus vite",
     "usb_slow_body": "{name} est sur un port lent. Essaie un port plus rapide (souvent bleu ou marqué SS) ou un autre câble.",
     "unplugged": "Éjecte le disque avant de le débrancher",
-    "unplugged_body": "{name} a été débranché sans être éjecté et les derniers fichiers copiés peuvent être abîmés. Vérifie-les."
+    "unplugged_body": "{name} a été débranché sans être éjecté et les derniers fichiers copiés peuvent être abîmés. Vérifie-les.",
+    "windows": "Impossible d'ouvrir {name}",
+    "windows_body": "Il a été débranché sans être éjecté. Clique ici pour le réparer."
+  },
+  "repair": {
+    "title": "Réparer un disque",
+    "what": "{name} a été débranché de Windows sans être éjecté et Ubuntu ne l'ouvre pas pour ne pas abîmer tes fichiers.",
+    "note": "La réparation est rapide et conserve tes fichiers. La vérification complète est celle de Windows.",
+    "repair": "Réparer",
+    "close": "Fermer",
+    "open": "Ouvrir le dossier",
+    "busy": "Réparation en cours… Ne le débranche pas.",
+    "done": "Il s'ouvre à nouveau",
+    "failed": "Impossible de le réparer ici. Branche-le sur un ordinateur avec Windows, ouvre ses Propriétés > Outils et choisis Vérifier.",
+    "gone": "Le disque n'est plus branché"
   }
 }

@@ -362,6 +362,8 @@
     "switch_usb_desc": "Cuando un dispositivo USB rápido está en un puerto o un cable que lo frena",
     "switch_unplugged": "Una unidad desconectada antes de tiempo",
     "switch_unplugged_desc": "Cuando desconectas una unidad USB sin expulsarla",
+    "switch_windows": "Un disco de Windows que no se abre",
+    "switch_windows_desc": "Cuando se desconectó de Windows sin expulsarlo",
     "settings": "Las notificaciones de cada aplicación",
     "settings_desc": "En los Ajustes de GNOME",
     "log_out": "Cierra la sesión y vuelve a entrar una vez para que estos avisos empiecen a funcionar.",
@@ -372,6 +374,20 @@
     "usb_slow": "Este dispositivo USB puede ir más rápido",
     "usb_slow_body": "{name} está en un puerto lento. Prueba con uno más rápido (suele ser azul o llevar las letras SS) o con otro cable.",
     "unplugged": "Expulsa la unidad antes de desconectarla",
-    "unplugged_body": "{name} se ha desconectado sin expulsarla y los últimos archivos que copiaste pueden estar dañados. Compruébalos."
+    "unplugged_body": "{name} se ha desconectado sin expulsarla y los últimos archivos que copiaste pueden estar dañados. Compruébalos.",
+    "windows": "No se puede abrir {name}",
+    "windows_body": "Se desconectó sin expulsarla. Pulsa aquí para repararla."
+  },
+  "repair": {
+    "title": "Reparar una unidad",
+    "what": "{name} se desconectó de Windows sin expulsarla y Ubuntu no la abre para no dañar tus archivos.",
+    "note": "La reparación es rápida y conserva tus archivos. La comprobación completa es la que hace Windows.",
+    "repair": "Reparar",
+    "close": "Cerrar",
+    "open": "Abrir carpeta",
+    "busy": "Reparando… No la desconectes.",
+    "done": "Ya se puede abrir",
+    "failed": "No se ha podido reparar aquí. Conéctala a un ordenador con Windows, abre sus Propiedades > Herramientas y elige Comprobar.",
+    "gone": "La unidad ya no está conectada"
   }
 }

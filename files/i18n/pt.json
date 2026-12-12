@@ -362,6 +362,8 @@
     "switch_usb_desc": "Quando um dispositivo USB rápido está numa porta ou num cabo que o trava",
     "switch_unplugged": "Uma unidade desligada cedo demais",
     "switch_unplugged_desc": "Quando desligas uma unidade USB sem a ejetar",
+    "switch_windows": "Uma unidade do Windows que não abre",
+    "switch_windows_desc": "Quando foi desligada do Windows sem a ejetar",
     "settings": "As notificações de cada aplicação",
     "settings_desc": "Nas Definições do GNOME",
     "log_out": "Termina a sessão e volta a entrar uma vez para que estes avisos funcionem.",
@@ -372,6 +374,20 @@
     "usb_slow": "Este dispositivo USB pode ser mais rápido",
     "usb_slow_body": "{name} está numa porta lenta. Experimenta uma mais rápida (costuma ser azul ou ter as letras SS) ou outro cabo.",
     "unplugged": "Ejeta a unidade antes de a desligar",
-    "unplugged_body": "{name} foi desligada sem ser ejetada e os últimos ficheiros copiados podem estar danificados. Verifica-os."
+    "unplugged_body": "{name} foi desligada sem ser ejetada e os últimos ficheiros copiados podem estar danificados. Verifica-os.",
+    "windows": "Não é possível abrir {name}",
+    "windows_body": "Foi desligada sem a ejetar. Clica aqui para a reparar."
+  },
+  "repair": {
+    "title": "Reparar uma unidade",
+    "what": "{name} foi desligada do Windows sem a ejetar e o Ubuntu não a abre para não danificar os teus ficheiros.",
+    "note": "A reparação é rápida e conserva os teus ficheiros. A verificação completa é a que o Windows faz.",
+    "repair": "Reparar",
+    "close": "Fechar",
+    "open": "Abrir pasta",
+    "busy": "A reparar… Não a desligues.",
+    "done": "Já se pode abrir",
+    "failed": "Não foi possível repará-la aqui. Liga-a a um computador com Windows, abre as suas Propriedades > Ferramentas e escolhe Verificar.",
+    "gone": "A unidade já não está ligada"
   }
 }

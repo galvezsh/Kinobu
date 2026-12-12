@@ -266,9 +266,103 @@ class TestEcho(unittest.TestCase):
             for notice in echo.NOTICES:
                 self.assertIn(f"switch_{notice}", texts, language.name)
                 self.assertIn(f"switch_{notice}_desc", texts, language.name)
-            for title in ("charger_drains", "disk", "usb_slow", "unplugged"):
+            for title in ("charger_drains", "disk", "usb_slow", "unplugged", "windows"):
                 self.assertIn(title, texts, language.name)
                 self.assertIn(f"{title}_body", texts, language.name)
+
+
+class FakeUDisks:
+    """UDisks with one drive, sdb1: `answers` is what Repair and Mount give, None being an error."""
+    BLOCK = "/org/freedesktop/UDisks2/block_devices/sdb1"
+
+    def __init__(self, **answers):
+        """A dirty Windows drive on USB, closed."""
+        self.answers, self.asked = answers, []
+        self.block = {"Drive": "/drive", "IdType": "ntfs", "IdUUID": "A1", "IdLabel": "PHOTOS"}
+        self.drive = {"Removable": True, "ConnectionBus": "usb", "Model": "Stick"}
+        self.folders = []
+        self.there = True
+
+    def call_sync(self, *_args):
+        """GetManagedObjects."""
+        from gi.repository import GLib
+        if not self.there:
+            return GLib.Variant("(a{oa{sa{sv}}})", ({},))
+
+        def values(data):
+            """A dictionary of D-Bus values."""
+            return {key: GLib.Variant("b" if isinstance(v, bool) else "s", v) for key, v in data.items()}
+
+        return GLib.Variant("(a{oa{sa{sv}}})", ({
+            self.BLOCK: {"org.freedesktop.UDisks2.Block": values(self.block), "org.freedesktop.UDisks2.Filesystem": {
+                "MountPoints": GLib.Variant("aay", [f"{folder}\0".encode() for folder in self.folders])}},
+            "/drive": {"org.freedesktop.UDisks2.Drive": values(self.drive)}},))
+
+    def call(self, _name, path, _interface, method, *_args):
+        """Repair or Mount, answered at once."""
+        self.asked.append((path, method))
+        _args[-1](self, method)
+
+    def call_finish(self, method):
+        """The answer of that method."""
+        from gi.repository import GLib
+        answer = self.answers.get(method)
+        if answer is None:
+            raise GLib.Error("wrong fs type")
+        return GLib.Variant("(b)" if method == "Repair" else "(s)", (answer,))
+
+
+class TestRepair(unittest.TestCase):
+    """The window that repairs a Windows drive: what it asks UDisks and how it ends."""
+
+    def start(self, disks, **changes):
+        """What the window is told after pressing Repair; `changes` happen to the drive before it."""
+        from kinobu.apps import repair
+        told = []
+        repairer = repair.Repairer(disks, "sdb1", lambda *state: told.append(state))
+        self.assertEqual((repairer.drive.name, disks.asked), ("PHOTOS", []))        # nothing before the person's yes
+        for name, value in changes.items():
+            setattr(disks, name, value)
+        with mock.patch("sys.stderr", io.StringIO()):
+            repairer.start()
+        return told
+
+    def test_endings(self):
+        """It opens, it does not, and it was unplugged while it was being repaired."""
+        disks = FakeUDisks(Repair=True, Mount="/media/me/PHOTOS")
+        self.assertEqual(self.start(disks), [("busy", ""), ("done", "/media/me/PHOTOS")])
+        self.assertEqual(disks.asked, [(disks.BLOCK, "Repair"), (disks.BLOCK, "Mount")])
+        for repaired in (None, False, True):
+            self.assertEqual(self.start(FakeUDisks(Repair=repaired)), [("busy", ""), ("failed", "")])
+        disks = FakeUDisks()
+        disks.call_finish = lambda _method: setattr(disks, "there", False) or FakeUDisks().call_finish("Mount")
+        self.assertEqual(self.start(disks), [("busy", ""), ("gone", "")])
+
+    def test_changed_before_pressing(self):
+        """Unplugged, another drive in its place, or opened meanwhile: nothing is repaired."""
+        other = {"Drive": "/drive", "IdType": "ntfs", "IdUUID": "B2", "IdLabel": "OTHER"}
+        for changes, ending in (({"there": False}, ("gone", "")), ({"block": other}, ("gone", "")),
+                                ({"folders": ["/media/me/PHOTOS"]}, ("done", "/media/me/PHOTOS"))):
+            disks = FakeUDisks(Repair=True, Mount="/x")
+            self.assertEqual(self.start(disks, **changes), [ending])
+            self.assertEqual(disks.asked, [])
+
+    def test_only_windows_drives(self):
+        """Never a disk inside the computer, nor another format."""
+        from kinobu.apps import repair
+        for part, change in (("drive", {"Removable": False, "ConnectionBus": ""}), ("block", {"IdType": "ext4"})):
+            disks = FakeUDisks()
+            getattr(disks, part).update(change)
+            self.assertIsNone(repair.Repairer(disks, "sdb1", print).drive, change)
+
+    def test_launch(self):
+        """Only a device's name gets to the window."""
+        with mock.patch.object(launch, "run_app", return_value=0) as window, mock.patch("sys.stderr", io.StringIO()):
+            self.assertEqual(launch.main(["repair", "sdb1"]), 0)
+            window.assert_called_once_with("repair", "sdb1")
+            for wrong in ([], ["../sda"], ["sd b"], [""]):
+                self.assertEqual(launch.main(["repair", *wrong]), 1)
+            window.assert_called_once()
 
 
 class TestWillow(unittest.TestCase):
