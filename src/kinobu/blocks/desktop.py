@@ -192,7 +192,7 @@ def settings_step() -> Step:
         if not differs:
             return None
         return Change(f"24 h clock, weather, {WORKSPACES} fixed workspaces, dock at the bottom; screen off after "
-                      f"{IDLE_DELAY // 60} min, suspend after {SLEEP_ON_AC // 60} min on AC")
+                      f"{IDLE_DELAY // 60} min without asking for the password, suspend after {SLEEP_ON_AC // 60} min on AC")
 
     def apply(c: Ctx) -> None:
         """Load the file; say when no city was found."""

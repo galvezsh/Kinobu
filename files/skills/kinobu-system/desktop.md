@@ -17,6 +17,9 @@ The look (accent, icons, cursor, fonts, wallpapers) comes from a theme: change i
   `org.gnome.desktop.wm.preferences num-workspaces`.
 - The app grid starts with the System, Settings and Utilities folders
   (`org.gnome.desktop.app-folders`); the apps follow where GNOME or the user puts them.
+- Screen lock: the screen that turns off by itself comes back without a password
+  (`org.gnome.desktop.screensaver lock-enabled` false); a suspend (`ubuntu-lock-on-suspend` true) and
+  Super+L always lock. To lock the idle screen too: `lock-enabled` true.
 - Clock: 24 h with weekday and date. Weather: the location set in GNOME Weather
   (`org.gnome.shell.weather locations`).
 
