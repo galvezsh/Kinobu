@@ -74,8 +74,10 @@ def free_gb(sys: System) -> int:
     return st.f_bavail * st.f_frsize // (1024 ** 3)
 
 
-def requirements(ui: Ui, sys: System, paths: Paths, user_mode: bool, is_online=online) -> list[str]:
-    """Print the requirements; return the reasons that stop the setup (empty when all is in order)."""
+def requirements(ui: Ui, sys: System, paths: Paths, user_mode: bool, is_online=online,
+                 light: bool = False) -> list[str]:
+    """Print the requirements; return the reasons that stop the setup (empty when all is in order). light, for
+    taking Kinobu out: neither disk space nor internet, nor a Kinobu on the computer."""
     fails: list[str] = []
     ui.section("System")
     user = os.environ.get("USER") or os.environ.get("LOGNAME") or "you"
@@ -86,7 +88,9 @@ def requirements(ui: Ui, sys: System, paths: Paths, user_mode: bool, is_online=o
         ui.line_ok("Regular user", user)
 
     groups = sys.proc.out(["id", "-nG"]).split()
-    if user_mode:
+    if user_mode and light:
+        pass                          # what is left of it may be only this user's part
+    elif user_mode:
         if sys.files.is_file(paths.system_version):
             ui.line_ok(f"{NAME} on this computer", sys.files.read_text(paths.system_version).strip())
         else:
@@ -125,6 +129,8 @@ def requirements(ui: Ui, sys: System, paths: Paths, user_mode: bool, is_online=o
         fails.append(f"Open a terminal inside the GNOME desktop and run {NAME} there (not over SSH or a "
                      "text console).")
 
+    if light:
+        return fails
     free = free_gb(sys)
     if user_mode:
         ui.line_ok("Free disk space", f"{free} GB free")

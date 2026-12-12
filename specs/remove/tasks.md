@@ -20,7 +20,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
     - install, remove with the default answers → Chrome, VS Code and Handy are there with their sources, the udev rule and ydotool.
     - stopped at each block in turn (a step that raises) and run again → the same end. No download in any of them.
     - `REMOVE_USER` → nothing outside the home changed, no root command, `removed` is there.
-- [ ] T5: The command (AC1, AC2, AC3, AC4, AC15, AC17, AC18)
+- [x] T5: The command (AC1, AC2, AC3, AC4, AC15, AC17, AC18)
   - Files: `cli.py`, `check.py`, `removal.py`, `tests/unit/{test_core,test_remove}.py`
   - Check: `parse` with every form; the items of the question and which are ticked, with sure and not sure programs; Q in the question and in the screen → nothing written and code 4; without a terminal; full disk and no internet → it goes on; `remove user` without `system_dir` → it works; `plan remove` writes nothing; with a list from a lost file (AC15); install → remove → a setting
     changed → install → remove → that setting as it was changed.

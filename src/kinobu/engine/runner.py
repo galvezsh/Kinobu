@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from kinobu import NAME, VERSION
-from kinobu.engine.step import Block, Ctx, Heading, Note, Step
+from kinobu.engine.step import REMOVE, REMOVE_USER, Block, Ctx, Heading, Note, Step
 from kinobu.errors import E_FILE, E_LOCK, KinobuError, VerifyError
 
 
@@ -99,7 +99,7 @@ class Runner:
                 ui.ok(step.title)
                 return
             if ctx.plan:
-                if step.always:                       # runs every time, whatever the computer's state
+                if step.always and ctx.mode not in (REMOVE, REMOVE_USER):     # runs every time, whatever the computer's state
                     ui.info(f"On every run: {change.text}")
                 else:
                     ui.plan(change.text)

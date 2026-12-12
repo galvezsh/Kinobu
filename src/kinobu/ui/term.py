@@ -332,3 +332,8 @@ def elapsed(start: float) -> str:
     """Minutes and seconds since start."""
     seconds = int(time.monotonic() - start)
     return f"{seconds // 60} min {seconds % 60} s" if seconds >= 60 else f"{seconds} s"
+
+
+def plural(count: int, word: str) -> str:
+    """"1 theme", "2 themes"."""
+    return f"{count} {word}" + ("" if count == 1 else "s")

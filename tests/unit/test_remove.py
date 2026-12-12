@@ -3,7 +3,7 @@
 import unittest
 from unittest import mock
 
-from kinobu import blocks
+from kinobu import blocks, check, cli, removal
 from kinobu.adopt import open_list
 from kinobu.blocks import remove
 from kinobu.engine.runner import Runner
@@ -210,6 +210,131 @@ class TestOneUser(RemoveTest):
         run(self.w, REMOVE_USER, BY_DEFAULT)
         run(self.w, INSTALL, self.menu)
         self.assertFalse(self.files.exists(f"{HOME}/.config/kinobu/removed"))
+
+
+class TestTheCommand(RemoveTest):
+    """The question, the screen and the modes (AC1 to AC4, AC15, AC18)."""
+
+    def setUp(self):
+        """The computer is in order, there is a terminal and every Enter is pressed."""
+        super().setUp()
+        self.asked = []
+        self.enter = [True, True]
+        self.ticked = None
+        self.w.proc.on("getent", out=f"root:x:0:0::/root:/bin/sh\ntester:x:1000:1000::{HOME}:/bin/bash\n"
+                       "ana:x:1001:1001::/home/ana:/bin/bash\nluis:x:1002:1002::/home/luis:/bin/bash\n")
+        self.w.proc.on("test", "-f", "/home/luis/.config/kinobu/version", code=1)
+        self.w.proc.commands.add("dconf")
+        for patch in (mock.patch.object(cli, "requirements", lambda *a, **k: []),
+                      mock.patch.object(cli, "has_tty", lambda: True),
+                      mock.patch.object(cli, "wait_enter", lambda ui, text: self.enter.pop(0)),
+                      mock.patch.object(removal.cl, "checklist", self.checklist),
+                      mock.patch.object(cli, "Lock"),
+                      mock.patch.object(Runner, "start_log")):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.choose = removal.choose
+        patch = mock.patch.object(removal, "choose", lambda ui, ctx: self.choose(ui, ctx, self.checklist))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def checklist(self, ui, title, text, step, items):
+        """The person leaves the ticks as they come, or sets their own; None quits."""
+        self.asked = items
+        if self.ticked == "quit":
+            return removal.cl.QUIT, []
+        return 0, [i.id for i in items if i.on and not i.heading] if self.ticked is None else self.ticked
+
+    def command(self, *words: str) -> int:
+        """Run it the way main() does."""
+        command, extra = cli.parse(list(words))
+        with mock.patch.object(cli, "copy_settings", return_value=None):
+            return cli.run_command(command, extra, self.sys.ui, self.sys, self.w.ctx.paths)
+
+    def lines(self) -> dict[str, list[str]]:
+        """The question's headings with the ids under each."""
+        out: dict[str, list[str]] = {}
+        for item in self.asked:
+            if item.heading:
+                out[item.label] = []
+            else:
+                out[list(out)[-1]].append(item.id)
+        return out
+
+    def test_the_question(self):
+        """Only what nobody else uses is ticked."""
+        self.w.own = [f"{HOME}/.config/kinobu/themes/a", f"{HOME}/.local/share/kinobu/wallpapers/b.jpg",
+                      f"{HOME}/.local/share/kinobu/wallpapers/c.jpg"]
+        self.enter = [True, False]
+        self.assertEqual(self.command("remove"), cli.EXIT_CANCELLED)
+        lines = self.lines()
+        self.assertEqual(set(lines["Only Kinobu uses these"]), BY_DEFAULT)
+        self.assertTrue({"chrome", "claude", "java", "handy", "ollama"} <= set(lines["Programs"]))
+        self.assertNotIn("They may be older than Kinobu", lines)
+        self.assertEqual({i.id for i in self.asked if i.on}, BY_DEFAULT)
+        self.assertEqual(self.asked[-1].desc, "1 theme, 2 pictures")
+        self.assertIn("ana also uses Kinobu here", self.sys.output())
+        self.assertNotIn("luis", self.sys.output())
+
+    def test_leaving_it(self):
+        """Q at any point: nothing has changed; no terminal: it says so."""
+        before = state_of(self.w)
+        for enter, ticked in (([False], None), ([True], "quit"), ([True, False], None)):
+            self.enter, self.ticked = enter, ticked
+            self.assertEqual(self.command("remove"), cli.EXIT_CANCELLED)
+        with mock.patch.object(cli, "has_tty", lambda: False), self.assertRaises(KinobuError) as error:
+            self.command("remove")
+        self.assertEqual(error.exception.code, "E-TTY")
+        self.assertEqual(self.command("plan", "remove"), 0)
+        self.assertEqual(self.command("plan", "remove", "user"), 0)
+        self.assertEqual(state_of(self.w), before)
+
+    def test_whole(self):
+        """Everything ticked: the computer from before; a second time there is nothing to take out."""
+        self.ticked = sorted(self.menu | EVERYTHING)
+        self.assertEqual(self.command("remove"), 0)
+        self.same_as_before()
+        for words in (("remove",), ("remove", "user")):
+            with self.assertRaises(KinobuError) as error:
+                self.command(*words)
+            self.assertIn("there is nothing to take out", error.exception.message)
+
+    def test_without_the_list(self):
+        """A computer set up by 0.4.0: the list is made from what is there, and its programs are not ticked (AC15)."""
+        for path in (self.w.ctx.paths.system_list, self.w.ctx.paths.user_list):
+            self.w.m.real(path).unlink()
+        self.ticked = sorted(self.menu | EVERYTHING)
+        self.assertEqual(self.command("remove"), 0)
+        self.assertIn("chrome", self.lines()["They may be older than Kinobu"])
+        self.assertEqual([i.id for i in self.asked if i.on], [])
+        self.assertFalse(self.files.exists("/usr/local/share/kinobu"))
+        self.assertNotIn("kinobu", self.files.read_text(f"{HOME}/.bashrc"))
+        self.assertNotIn("handy", self.sys.apt.pkgs)
+
+    def test_the_computer_lost_it(self):
+        """Another person took Kinobu out: one's own part can still go (AC18)."""
+        self.files.remove("/usr/local/share/kinobu")
+        self.assertEqual(self.command("remove", "user"), 0)
+        self.assertEqual(self.files.listdir(f"{HOME}/.config/kinobu"), ["removed"])
+        self.assertNotIn("# >>> kinobu", self.files.read_text(f"{HOME}/.bashrc"))
+        self.assertTrue(all(i.heading or i.id in ("claude", "uv", "extensions") for i in self.asked))
+
+
+class TestRequirements(unittest.TestCase):
+    """What a removal asks of the computer."""
+
+    def test_full_disk_and_no_internet(self):
+        """Neither matters (AC12), nor a Kinobu that is not there."""
+        world = World()
+        self.addCleanup(world.close)
+        world.proc.on("dpkg", out="amd64\n")
+        sys = world.ctx.sys
+        env = {"XDG_CURRENT_DESKTOP": "ubuntu:GNOME", "WAYLAND_DISPLAY": "wayland-0"}
+        with mock.patch.dict("os.environ", env), mock.patch.object(check, "free_gb", lambda sys: 0):
+            world.m.write("/etc/os-release", "ID=ubuntu\nVERSION_ID=26.04\n")
+            fails = check.requirements(sys.ui, sys, world.ctx.paths, True, lambda: False, light=True)
+            self.assertEqual(fails, [])
+            self.assertTrue(check.requirements(sys.ui, sys, world.ctx.paths, True, lambda: False))
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ from kinobu import LAST_0_4, NAME, REPOSITORY, UPDATES_FROM, VERSION
 from kinobu import paths as paths_mod
 from kinobu.check import probe, requirements, show_hardware, verdict
 from kinobu.engine.runner import Lock, Runner
-from kinobu.engine.step import INSTALL, UPDATE, USER, USER_UPDATE, Ctx
+from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, UPDATE, USER, USER_UPDATE, Ctx
 from kinobu.errors import E_DOWNGRADE, E_NOT_INSTALLED, E_TOO_OLD, E_TTY, E_USAGE, KinobuError
 from kinobu.paths import Paths
 from kinobu.system import System
@@ -17,9 +17,10 @@ from kinobu.ui import term
 from kinobu.ui.term import Ui
 
 EXIT_OK, EXIT_ERROR, EXIT_USAGE, EXIT_CHECK, EXIT_CANCELLED, EXIT_INTERRUPTED = 0, 1, 2, 3, 4, 130
-COMMANDS = ("install", "update", "user", "check", "plan", "list", "version", "help")
-# The word each command accepts after it
-EXTRAS = {"update": ("--continued",), "plan": ("install", "update", "user"), "list": ("all",)}
+COMMANDS = ("install", "update", "user", "check", "plan", "list", "remove", "version", "help")
+# What each command accepts after it
+EXTRAS = {"update": ("--continued",), "plan": ("install", "update", "user", "remove", "remove user"), "list": ("all",),
+          "remove": ("user",)}
 ALIASES = {"-v": "version", "--version": "version", "-h": "help", "--help": "help"}
 KEEP_BACKUPS = 10
 
@@ -40,6 +41,8 @@ def usage(ui: Ui) -> str:
                (no password needed; it also runs by itself at your first login)
     plan       Show what install or update would change now; nothing is changed
     list       Show what {NAME} has put on this computer ("kinobu list all": every file and setting)
+    remove     Take {NAME} off this computer and put Ubuntu back as it was
+               ("kinobu remove user": only for your user; "kinobu plan remove" shows it first)
     check      Only check this computer; nothing is changed
     version    Show the version
     help       Show this help
@@ -56,9 +59,8 @@ def parse(argv: list[str]) -> tuple[str, list[str]]:
     command = ALIASES.get(first, first)
     if command not in COMMANDS:
         raise KinobuError(E_USAGE, f"Unknown command: {first}", "see kinobu help")
-    for extra in rest:
-        if extra not in EXTRAS.get(command, ()) or len(rest) > 1:
-            raise KinobuError(E_USAGE, f"Unknown option: {extra}", "see kinobu help")
+    if rest and " ".join(rest) not in EXTRAS.get(command, ()):
+        raise KinobuError(E_USAGE, f"Unknown option: {' '.join(rest)}", "see kinobu help")
     return command, rest
 
 
@@ -155,14 +157,20 @@ def check_not_too_old(system: System, paths: Paths) -> None:
 def backup_settings(system: System, paths: Paths, run_id: str):
     """Save every GNOME setting before anything changes; the backup's path. The last ten are kept, and the
     first one for good: it is the desktop as it was before Kinobu."""
-    if system.proc.which("dconf") is None:
-        return None
-    paths.state.mkdir(parents=True, exist_ok=True)
-    backup = paths.state / f"dconf-{run_id}.ini"
-    backup.write_text(system.dconf.dump("/"), encoding="utf-8")
+    backup = copy_settings(system, paths, f"dconf-{run_id}")
     old = sorted(paths.state.glob("dconf-*.ini"))
     for extra in old[1:-KEEP_BACKUPS]:
         extra.unlink(missing_ok=True)
+    return backup
+
+
+def copy_settings(system: System, paths: Paths, name: str):
+    """Every GNOME setting in a file of the state folder; its path, None without dconf."""
+    if system.proc.which("dconf") is None:
+        return None
+    paths.state.mkdir(parents=True, exist_ok=True)
+    backup = paths.state / f"{name}.ini"
+    backup.write_text(system.dconf.dump("/"), encoding="utf-8")
     system.ui.ok("Your GNOME settings were saved first")
     return backup
 
@@ -170,7 +178,7 @@ def backup_settings(system: System, paths: Paths, run_id: str):
 def again_command(mode: str) -> str:
     """The command to run again after a failure, for the mode that failed (F8)."""
     return {INSTALL: "kinobu install", UPDATE: "kinobu update", USER: "kinobu user",
-            USER_UPDATE: "kinobu user"}.get(mode, "kinobu install")
+            USER_UPDATE: "kinobu user", REMOVE: "kinobu remove", REMOVE_USER: "kinobu remove user"}.get(mode, "kinobu install")
 
 
 def stopped(ui: Ui, error: KinobuError, code: int) -> int:
@@ -209,7 +217,7 @@ def main(argv: list[str]) -> int:
 
 
 def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: Paths) -> int:
-    """check, list, plan, install, update and user."""
+    """check, list, remove, plan, install, update and user."""
     from kinobu import blocks as registry
     from kinobu.menus import choose_software, preselected, software_summary
 
@@ -219,6 +227,8 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
     if command == "list":
         from kinobu.listing import show
         return show(Ctx(paths=paths, sys=system, ui=ui, plan=True), everything="all" in extra)
+    if "remove" in (command, *extra):
+        return remove(ui, system, paths, REMOVE_USER if "user" in extra else REMOVE, command == "plan")
     user_has = system.files.is_file(paths.user_version)
     if command == "plan":
         target = extra[0] if extra and extra[0] in ("install", "update", "user") else (
@@ -276,12 +286,57 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
     return apply(ui, ctx, blocks)
 
 
+def remove(ui: Ui, system: System, paths: Paths, mode: str, planning: bool) -> int:
+    """`kinobu remove`: ask what goes, show it, and take it out. Nothing is written before the last Enter. What it
+    needs is imported now: at the end, the files of this code may be gone."""
+    from kinobu import blocks as registry
+    from kinobu import removal
+    from kinobu.adopt import open_list
+
+    user_mode = mode == REMOVE_USER
+    if user_mode:
+        system.files.system_writes = False
+    ui.banner(VERSION, paths_mod.files_dir() / "branding" / "wordmark.txt",
+              paths_mod.files_dir() / "branding" / "taglines.txt")
+    if not verdict(ui, requirements(ui, system, paths, user_mode, light=True)) and not planning:
+        return EXIT_CHECK
+    blocks = registry.for_mode(mode)
+    ctx = Ctx(paths=paths, sys=system, ui=ui, mode=mode, plan=planning, blocks=tuple(b.name for b in blocks))
+    ctx.kept = removal.own_files(ctx)
+    removal.check_there(ctx)
+    open_list(ctx, writing=False)
+    if planning:
+        ctx.chosen = removal.by_default(ctx)
+        removal.show(ui, ctx, [])
+        return plan(ui, ctx, blocks)
+    if not has_tty():
+        raise KinobuError(E_TTY, "This needs a terminal to ask what goes and what stays.")
+    if not wait_enter(ui, "Press Enter to choose what goes, or Q to quit."):
+        return cancelled(ui)
+    chosen = removal.choose(ui, ctx)
+    if chosen is None:
+        return cancelled(ui)
+    ctx.chosen = chosen
+    if removal.OWN in chosen:
+        ctx.kept = ()
+    others = []
+    if not user_mode:
+        ui.note("Your password, to see who else uses this computer and to take out what is for every user:")
+        system.proc.sudo_start()
+        others = removal.others(ctx)
+    removal.show(ui, ctx, others)
+    if not wait_enter(ui, "Press Enter to take it out, or Q to leave everything as it is."):
+        return cancelled(ui)
+    return apply(ui, ctx, blocks)
+
+
 def plan(ui: Ui, ctx: Ctx, blocks) -> int:
     """Show every change the run would make now, changing nothing."""
     from kinobu.adopt import open_list
     open_list(ctx, writing=False)
     runner = Runner(ctx, blocks)
     runner.run()
+    ui.stays()
     ui.write()
     if runner.planned:
         ui.write(f"  {ui.c.accent}{runner.planned} change(s){ui.c.reset} would be made. "
@@ -310,7 +365,9 @@ def apply(ui: Ui, ctx: Ctx, blocks) -> int:
         if system.system_writes:
             system.proc.sudo_start()
         from kinobu.adopt import open_list
-        backup = backup_settings(system, paths, datetime.now().strftime("%Y%m%d-%H%M%S"))
+        run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
+        backup = (copy_settings(system, paths, f"removed-{run_id}") if ctx.mode in (REMOVE, REMOVE_USER)
+                  else backup_settings(system, paths, run_id))
         open_list(ctx, writing=True)
         runner.run()
     except KinobuError as e:
