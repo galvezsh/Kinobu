@@ -78,10 +78,12 @@ class TestWholeRuns(unittest.TestCase):
         for path in new:
             self.assertTrue(files.exists(path), path)
             files.remove(path)
+        self.w.ctx.sys.apt.get("remove", "gir1.2-gudev-1.0")        # what Echo needs for the USB devices
         others = [e for e in from_gvariant(dconf.read(own.ENABLED)) if e != own.OWN_EXTENSION]
         dconf.write(own.ENABLED, to_gvariant(others))
         run(self.w, UPDATE)
         self.assertEqual([path for path in new if not files.exists(path)], [])
+        self.assertTrue(self.w.ctx.sys.apt.installed("gir1.2-gudev-1.0"))
         self.assertEqual(from_gvariant(dconf.read(own.ENABLED)), [*others, own.OWN_EXTENSION])
         dconf.write(own.ENABLED, to_gvariant(others))
         dconf.write(own.DISABLED, to_gvariant([own.OWN_EXTENSION]))

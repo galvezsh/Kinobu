@@ -1,7 +1,6 @@
 # Notices — what Windows tells and Ubuntu keeps quiet about
-Status: approved (the author, 2026-12-12). The agents' sounds are built (AC10, AC12 and AC13); the notices N1 to N3 and AC11 are
-next ([plan.md](plan.md), [tasks.md](tasks.md)); no question is open.
-Goes first in 0.5, before `kinobu rollback` and `kinobu remove`.
+Status: done (2026-12-12), everything seen working in the test VM; N3 also read on a real USB-C adapter, which is not told, as
+expected. How it is built: [plan.md](plan.md), [tasks.md](tasks.md).
 
 ## Goal
 Someone who comes from Windows is told when something is wrong with what they plugged in or with their
@@ -10,7 +9,7 @@ disk, in plain words and with what to do. And they can tell by ear an agent's no
 The author's rule: a notice is done well or not at all. Here that means: it works on any computer that gives
 the data, it was seen working in the test VM or on real hardware, and it does not cry wolf.
 
-## What there is today
+## What there was before
 - Echo (GNOME extension, `notices.js` and `rules.js`): a charger that is not enough (the battery goes down while
   plugged in), a fast USB **drive** in a slow port, a drive unplugged without ejecting it. They make no sound.
 - The agents (`kinobu-notify`), until their own sounds came: `complete`, `dialog-warning` and `message-new-instant`, Ubuntu's own sounds.

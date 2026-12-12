@@ -34,8 +34,6 @@ APT_PACKAGES = [
     "libgio-2.0-dev-bin",
     # GTK 4 and libadwaita from Python: Kinobu's own windows
     "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1",
-    # Tells Kinobu's GNOME extension when a USB device is plugged in (Echo)
-    "gir1.2-gudev-1.0",
 ]
 APT_REMOVE = ["yelp"]
 # Packages for services a desktop does not use (enterprise login, systemd-networkd, cloud)

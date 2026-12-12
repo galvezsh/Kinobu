@@ -16,7 +16,7 @@ How to imitate the hardware in the test VM: the author's `drafts/notices/README.
   - Check: unit tests for `[]`, `["temperature"]`, `["degraded"]`, `["temperature", "spare"]`; in the VM, QEMU's `nvme` with
     `smart_critical_warning` 4 → one notice within 10 minutes, and one after logging in again.
 - [x] T3: Any fast USB device in a slow port (N3: AC7, AC8, AC9)
-  - Files: `rules.js`, `notices.js`, `blocks/apps.py`, `files/i18n/*.json`, `tests/vm/fakeusb.py` and `tests/vm/attachusb.py`, `test_extension.py`, `specs/rebuild/testing.md`
+  - Files: `rules.js`, `notices.js`, `blocks/own.py`, `files/i18n/*.json`, `tests/vm/fakeusb.py` and `tests/vm/attachusb.py`, `test_extension.py`, `specs/rebuild/testing.md`
   - Does: `slowUsb({speed, bos, class, removable}) → boolean`; `_watchUsb()`; `_slowPort` and `usbDevice` go away with `drive-connected`.
   - Check: unit tests with a hub, a fixed device, a USB 2 one and a USB 3 one at 480 and at 5000; in the VM, the pretend
     device → one notice, the same plugged in again → another, a hub → none; **by hand**, the author's adapter → none.
@@ -26,6 +26,6 @@ How to imitate the hardware in the test VM: the author's `drafts/notices/README.
   - Like: `apps/gate.py` for the window.
   - Check: unit tests of the rule and of the window's three endings with UDisks answered by a mock; in the VM, a dirty NTFS
     drive → the notice in 15 s, the click, Repair, the drive opens and is written to; a LUKS one and a healthy one → none.
-- [ ] T5: Documents and the whole in the VM
+- [x] T5: Documents and the whole in the VM
   - Files: `README.md`, `files/skills/kinobu-system/desktop.md`, `SKILL.md`, `specs/rebuild/testing.md`, `spec.md` (done)
   - Check: `bash tests/run`; an update in the VM → `kinobu plan` finds nothing after it.

@@ -90,6 +90,8 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 
 - **Offer an app**: a line in `CATALOGUE` (`catalogue.py`); a new vendor source also needs `REPOS`
   (with its key fingerprint) and its file in `files/apt/`.
+- **A package Kinobu itself needs**: in the block that uses it, with `packages_step`; `APT_PACKAGES` of `blocks/apps.py` is
+  installed only the first time, not by an update.
 - **A shortcut**: `SHORTCUTS` in `blocks/shortcuts.py`; a `launch:<x>` also needs a case in
   `tools/launch.py`; a clash with a GNOME default goes in `RELEASES`.
 - **A text or a language**: `files/i18n/<language>.json` (`en.json` has every key).

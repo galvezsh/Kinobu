@@ -36,7 +36,10 @@ percentage of GNOME's) needs a library in GNOME Shell, loaded by
 that file GNOME Shell starts as Ubuntu ships it.
 
 Echo's notices about the computer come from the same extension; the ones turned off are in
-`~/.config/kinobu/echo.json` (`{"off": ["charger", "usb", "unplugged"]}`). They make no sound; the agents' do ([agents.md](agents.md)).
+`~/.config/kinobu/echo.json` (`{"off": ["charger", "disk", "usb", "unplugged", "windows"]}`). They sound like Ubuntu's alerts; the
+agents' have their own sounds ([agents.md](agents.md)). `disk` is the health of NVMe disks (UDisks' `SmartCriticalWarning`; see it
+with `udisksctl info -d DRIVE`). `windows` is an NTFS drive unplugged without ejecting it: its notice opens
+`@LAUNCHER@ repair DEVICE` (such as `sdb1`), a window that repairs it with UDisks.
 
 User extensions live in `~/.local/share/gnome-shell/extensions/`; new ones load after logging out
 and in. The dock is Ubuntu Dock (`dash-to-dock` settings), with @APP_NAME@'s logo on its Show Apps

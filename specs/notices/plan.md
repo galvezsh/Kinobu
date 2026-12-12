@@ -11,7 +11,7 @@ Only what is left to build: N1, N2, N3 and AC11 of [spec.md](spec.md). The agent
 | `src/kinobu/apps/repair.py` | New window of Echo: "this drive does not open", Repair, and what happened. Opened by a click on N1's notice |
 | `src/kinobu/run.py`, `tools/launch.py` | `repair DEVICE` (`sdb1`: letters and digits only) |
 | `src/kinobu/apps/echo.py` | `NOTICES` gains `windows` and `disk`; `usb` keeps its name and covers every device |
-| `src/kinobu/blocks/apps.py` | The package `gir1.2-gudev-1.0` (22 kB, Ubuntu's): tells the extension when a USB device is plugged in |
+| `src/kinobu/blocks/own.py` | The package `gir1.2-gudev-1.0` (22 kB, Ubuntu's): tells the extension when a USB device is plugged in. Not in `apps`: an update does not install that block's packages |
 | `files/i18n/*.json` | The texts, in the six languages |
 
 ## How each one works

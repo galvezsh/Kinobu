@@ -83,7 +83,10 @@ menus, the password at sudo's prompt; the output kept in `last-run.log`), `shot 
 Hardware it does not have, as root in the VM: `tests/vm/touchpad.py 3:-40:0` swipes on a touchpad made with
 `/dev/uinput` (Ripple); `tests/vm/upower.py`, with `upower.service` masked, is a battery and a charger that say
 what they are told (Echo); `tests/vm/fakeusb.py fast|usb2|hub|billboard`, left running, is a USB device that
-`tests/vm/attachusb.py` plugs in (after `modprobe vhci_hcd`; Echo's slow port). A USB drive is a raw image plugged in with `virsh attach-device`. To read GNOME
+`tests/vm/attachusb.py` plugs in (after `modprobe vhci_hcd`; Echo's slow port). A USB drive is a raw image plugged in with
+`virsh attach-device`; an NTFS one with the dirty bit set is a drive pulled out of Windows. QEMU's `nvme` device with
+`smart_critical_warning` (`qom-set`) is a failing disk: UDisks sees it at its next check, or at once with `SmartUpdate`.
+GNOME keeps a notice on screen, and the next ones waiting, until the pointer moves: move it when counting them. To read GNOME
 Shell's own state, a drop-in of `org.gnome.Shell@.service` in the VM starts it with `--unsafe-mode`
 (`org.gnome.Shell.Eval`): never on a real computer. The idle time is set to 0 first: a locked screen turns
 the extension off. Useful there: `Main.screenShield.lock(true)` and `.deactivate(false)`; power saving through

@@ -3,7 +3,7 @@ updates too, unlike "desktop", whose settings are the user's after the first ins
 
 import hashlib
 
-from kinobu.blocks.common import render, system_file
+from kinobu.blocks.common import packages_step, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Step
 from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
@@ -72,6 +72,8 @@ def enable_step() -> Step:
 
 def steps(ctx: Ctx):
     """The block's steps."""
+    # Tells the extension when a USB device is plugged in (Echo). Here and not in "apps": updates must bring it too
+    yield packages_step("own.gudev", "Echo can see the USB devices", lambda c: ["gir1.2-gudev-1.0"])
     yield own_extension_step(ctx)
     yield enable_step()
     yield scroll_step(ctx)
