@@ -1,5 +1,5 @@
 # Face unlock (Howdy)
-Status: written (2026-12-12). The author asked for it; D1, D2 and the app's name wait for their yes. How: [plan.md](plan.md), [tasks.md](tasks.md).
+Status: approved (2026-12-12). How: [plan.md](plan.md), [tasks.md](tasks.md).
 
 ## Goal
 On a computer with an infrared camera like the ones of Windows Hello, looking at the screen opens the locked session. Kinobu offers it only where it can work, and the password always works too.
@@ -37,7 +37,7 @@ On a computer with an infrared camera like the ones of Windows Hello, looking at
 - D2: **Not after turning on.** GNOME's keyring (browser passwords, mail accounts) is opened with the password typed there. With a face it stays closed and asks for it a moment later, which is worse.
 - D3: Howdy 3 (MIT), the version its author packages, repacked by Kinobu on the computer as one package, `kinobu-face`. Why not the original: its install script downloads and builds code as root without checking it, installs it into Ubuntu's Python and turns D1's everything on; and its
   repository does not offer it to computers with Ubuntu's `amd64v3` packages. Slimbook Face has no version for Ubuntu 26.04 and is based on Howdy 2.
-- D4: An app of Kinobu's own, in GTK 4: Howdy's runs whole as root, in GTK 3. Its name, **Iris**, is a flower and a part of the eye.
+- D4: An app of Kinobu's own, in GTK 4. Howdy 3 has a window too (`howdy-gtk`), but it runs whole as root, in GTK 3, and installing it brings code from PyPI without checking it. Its name, **Iris**, is a flower and a part of the eye.
 
 ## Open questions
 None.

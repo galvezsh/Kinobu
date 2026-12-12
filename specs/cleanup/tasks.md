@@ -4,11 +4,12 @@ In order; each one leaves `bash tests/run` green. Read [spec.md](spec.md) first.
 
 - [ ] T1: The version is 0.5.0, and a computer older than 0.4.0 is stopped (AC1, AC2, AC3)
   - Files: `src/kinobu/__init__.py`, `errors.py`, `cli.py`, `README.md` (the version line), `tests/unit/test_core.py`
-  - Does: `VERSION = "0.5.0"`; `UPDATES_FROM = "0.4.0"  # the oldest version this one can update`; `E_TOO_OLD = "E-TOO-OLD"`.
+  - Does: `VERSION = "0.5.0"`; `UPDATES_FROM = "0.4.0"  # the oldest version this one can update`; `E_TOO_OLD = "E-TOO-OLD"`;
+    `LAST_0_4 = "49de3cb283fe69b7180985cc509b96b40caada03"  # the last commit of 0.4.0, which has no tag`.
     `cli.check_not_too_old(system: System, paths: Paths) -> None`: no `paths.system_version` file → returns; `version_tuple(text) < version_tuple(UPDATES_FROM)`
     (an unreadable text gives `()`, which is smaller) → `KinobuError(E_TOO_OLD, f"This computer has Kinobu {found}, and this version can only update {UPDATES_FROM} and later.",
     hint)`, where `found` is the text of the file ("of an unknown version" when it is not a version) and the hint is `"install Kinobu 0.4.0 first
-    (https://github.com/{REPOSITORY}/archive/refs/tags/v0.4.0.tar.gz: unpack it and run ./kinobu update in its folder), then run this again"`.
+    (https://github.com/{REPOSITORY}/archive/{LAST_0_4}.tar.gz: unpack it and run ./kinobu update in its folder), then run this again"`.
     Called in `run_command` for every command but `check`, right after `installed` is known and before the banner.
   - Check: `test_core.py`: version files `0.2.0`, `nonsense`, `0.4.0`, `0.5.0` and none, for `install`, `update`, `user`, `plan` and `check` → the error only for the first two and never for `check`;
     no command was run as root.
@@ -40,11 +41,10 @@ In order; each one leaves `bash tests/run` green. Read [spec.md](spec.md) first.
       `test_apps.py` line 612 and `test_core.py` line 199, "0.3.3" becomes "0.4.0" and "an older version"; in `themes-apply.sh` the lines of `look-dracula.toml`, `look-kept.toml`, `dracula-moved` and `old-look`,
       and their two asserts in `test_desktop.py`.
   - Check: `bash tests/run`; `bash tests/desktop/shots.sh` with Seasons' scene → the window opens with the theme in use marked.
-- [ ] T5: yelp is hidden, and ModemManager is left alone (AC8, AC9)
-  - Files: `blocks/apps.py`, `blocks/services.py`, `blocks/shortcuts.py`, `files/apps/` (a new launcher), `tests/unit/test_blocks.py`
-  - Does: `APT_REMOVE` goes; `unneeded(c) -> list[str]` gives only what is purged. A `system_file` with the same file name as yelp's own launcher (read it in the VM `clean`: `dpkg -L yelp`) in `paths.applications`, which GNOME reads before `/usr/share`, with `NoDisplay=true`
-    and `Hidden` absent, so that other apps can still open their help. In `services.py`, the ModemManager part and `has_modem` go.
-  - Check: a fresh install in the simulated Ubuntu leaves `yelp` installed and `ModemManager.service` `enabled`; in the VM, Help is not in the app grid and `yelp` opens from a terminal.
+- [ ] T5: yelp and ModemManager are left alone (AC8, AC9)
+  - Files: `blocks/apps.py`, `blocks/services.py`, `tests/unit/test_blocks.py`
+  - Does: `APT_REMOVE` goes; `unneeded(c) -> list[str]` gives only what is purged. In `services.py`, the ModemManager part and `has_modem` go.
+  - Check: a fresh install in the simulated Ubuntu leaves `yelp` installed and `ModemManager.service` `enabled`.
 - [ ] T6: The test VM and the documents
   - Files: `tests/vm/vm.sh`, `specs/rebuild/{core,blocks,testing,tasks}.md`, `README.md`, `AGENTS.md`, `CONTEXT.md`
   - Does:

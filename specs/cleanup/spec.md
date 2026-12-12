@@ -6,17 +6,12 @@ Status: approved (2026-12-12). The work, in order: [tasks.md](tasks.md). It repl
 0.4.0 carries code that only serves a computer coming from the Bash 0.3.3. Once the author's computers are on 0.4.0 nobody needs it:
 it goes, with its tests and its mentions, and one check takes its place. The result is **Kinobu 0.5.0**.
 
-## Before it starts (the author)
-| What | Why |
-|---|---|
-| Both of the author's computers are on 0.4.0 | The code that brings them from 0.3.3 is what this task deletes |
-| A signed tag `v0.4.0` on the last commit before the first one of this task, pushed | The check sends old computers to that tag. A tag is not a release: `kinobu update` only looks at releases |
-
-Until both are done, the commits of this task are made but **not pushed**: `dev` on GitHub is what the other computer downloads.
+## Before it starts
+Both of the author's computers are on 0.4.0 (done, 2026-12-12): the code that brings them from 0.3.3 is what this task deletes. The last commit of 0.4.0 is `49de3cb`; there is no tag for it (the author, 2026-12-12).
 
 ## Acceptance criteria
 - AC1: When `install`, `update`, `user` or `plan` runs on a computer whose `SYSTEM_DIR/version` is older than 0.4.0 or cannot be read as a version,
-  Kinobu says so, says what to do (install 0.4.0 first, with the address of the tag's archive) and ends with exit code 1. Nothing is changed and no
+  Kinobu says so, says what to do (install 0.4.0 first, with the address of that commit's archive) and ends with exit code 1. Nothing is changed and no
   password is asked.
 - AC2: If there is no `SYSTEM_DIR/version`, nothing changes from today (the computer does not have Kinobu).
 - AC3: `kinobu check`, `version` and `help` work on that old computer.
@@ -28,7 +23,7 @@ Until both are done, the commits of this task are made but **not pushed**: `dev`
 ### Faults found while preparing this (they go in the same task: each is small)
 - AC7: When a command stops with one of Kinobu's own errors before the run starts (not installed, no terminal, a release whose checksum does not match), the
   person sees one plain line with the hint and the exit code is 1, not a Python traceback. Today `cli.main` only catches `KeyboardInterrupt`.
-- AC8: Kinobu hides **yelp** (Ubuntu's Help, whose place Sprout and Trail take) from the app grid and no longer uninstalls it: with it, APT also takes out `ubuntu-desktop-minimal`, the package that Ubuntu's upgrades to a new version rely on (facts.md, 2026-12-12).
+- AC8: Kinobu no longer touches **yelp** (Ubuntu's Help): it is neither taken out nor hidden. Some people use it, and with it APT also takes out `ubuntu-desktop-minimal`, the package that Ubuntu's upgrades to a new version rely on (facts.md, 2026-12-12).
 - AC9: Kinobu no longer touches **ModemManager**: it stays as Ubuntu has it.
 
 ## Out of scope
