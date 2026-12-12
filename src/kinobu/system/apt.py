@@ -1,0 +1,170 @@
+"""APT: waits for other installers, installs what is missing, checks signing keys' fingerprints."""
+
+import time
+from pathlib import Path
+
+from kinobu import NAME
+from kinobu.errors import E_APT, E_KEY, KinobuError
+from kinobu.system.files import Files
+from kinobu.system.net import Net
+from kinobu.system.proc import Proc
+
+LOCKS = ("/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock", "/var/lib/apt/lists/lock",
+         "/var/cache/apt/archives/lock")
+WAIT_LIMIT = 3600
+APT_GET = ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "-y", "-q", "-o", "DPkg::Lock::Timeout=600",
+           "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+
+
+class Apt:
+    """Ubuntu's packages."""
+
+    def __init__(self, proc: Proc, files: Files, net: Net, sleep=time.sleep) -> None:
+        """The command runner, the file layer, the downloads; sleep is replaced in tests."""
+        self.proc = proc
+        self.files = files
+        self.net = net
+        self.sleep = sleep
+
+    # --- waiting for other programs ---
+    def lock_holder(self) -> int | None:
+        """PID of the process holding an apt or dpkg lock, None if none (from /proc/locks: no sudo)."""
+        locks = self.files.read_text("/proc/locks")
+        for lock in LOCKS:
+            try:
+                inode = self.files.p(lock).stat().st_ino
+            except OSError:
+                continue
+            for line in locks.splitlines():
+                field = line.split()
+                if len(field) > 5 and field[1] != "->" and field[5].split(":")[-1] == str(inode):
+                    return int(field[4])
+        return None
+
+    def wait_idle(self) -> None:
+        """Wait calmly while another program (usually Ubuntu's automatic updates) is using apt."""
+        pid = self.lock_holder()
+        if pid is None:
+            return
+        ui = self.proc.ui
+        name = self.files.read_text(f"/proc/{pid}/comm").strip()
+        if name.startswith(("unattended-upgr", "apt.systemd.dai")):
+            what = "Ubuntu is installing its automatic updates in the background"
+        elif name == "packagekitd":
+            what = "The Software app is installing or updating something"
+        else:
+            what = f"Another program ({name or f'PID {pid}'}) is installing software"
+        ui.info(f"{what}.")
+        ui.info(f"Nothing is wrong: {NAME} waits for it and goes on by itself (a slow connection makes it longer).")
+        waited = 0
+        while self.lock_holder() is not None:
+            if waited >= WAIT_LIMIT:
+                raise KinobuError(E_APT, f"The system is still busy after {WAIT_LIMIT // 60} minutes "
+                                  f"({name or pid}): try again later.")
+            self.sleep(5)
+            waited += 5
+            if waited % 300 == 0:
+                ui.info(f"Still waiting ({waited // 60} min)…")
+        ui.ok("The system is free, going on")
+
+    # --- packages ---
+    def get(self, *args: str) -> None:
+        """Non-interactive apt-get with sudo: waits for other apt users, finishes what a cut left halfway,
+        keeps changed config files."""
+        self.wait_idle()
+        self.repair()
+        try:
+            self.proc.run([*APT_GET, *args], root=True)
+        except KinobuError as e:
+            raise KinobuError(E_APT, f"apt-get {args[0]} failed",
+                              "the log says why; running Kinobu again goes on from here") from e
+
+    def interrupted(self) -> bool:
+        """True when dpkg was cut halfway: its journal has entries, or packages are half done."""
+        journal = [n for n in self.files.listdir("/var/lib/dpkg/updates") if n.isdigit()]
+        return bool(journal) or bool(self.proc.run(["dpkg", "--audit"], capture=True, check=False).out.strip())
+
+    def repair(self) -> None:
+        """Finish an installation that was cut halfway (a power cut, a closed terminal): apt refuses to
+        do anything else until then."""
+        if not self.interrupted():
+            return
+        self.proc.ui.info("An earlier installation was cut halfway: it is finished first")
+        self.proc.run(["env", "DEBIAN_FRONTEND=noninteractive", "dpkg", "--force-confdef", "--force-confold",
+                       "--configure", "-a"], root=True, check=False)     # what is still missing, apt brings next
+        try:
+            self.proc.run([*APT_GET, "--fix-broken", "install"], root=True)
+        except KinobuError as e:
+            raise KinobuError(E_APT, "An earlier installation was cut halfway and could not be finished",
+                              "the log says which package fails") from e
+
+    def installed(self, package: str) -> bool:
+        """True when a package is installed."""
+        return self.proc.out(["dpkg-query", "-W", "-f=${db:Status-Status}", package]).strip() == "installed"
+
+    def version(self, package: str) -> str:
+        """The installed version of a package, "" when it is not installed."""
+        if not self.installed(package):
+            return ""
+        return self.proc.out(["dpkg-query", "-W", "-f=${Version}", package]).strip()
+
+    def candidate(self, package: str) -> bool:
+        """True when the repositories have a version of the package to install."""
+        policy = self.proc.out(["apt-cache", "policy", package], env={"LC_ALL": "C"})
+        return "Candidate:" in policy and "Candidate: (none)" not in policy
+
+    def missing(self, packages: list[str]) -> tuple[list[str], list[str]]:
+        """(packages to install, packages the repositories do not have), skipping installed ones."""
+        todo, unavailable = [], []
+        for package in packages:
+            if self.installed(package):
+                continue
+            (todo if self.candidate(package) else unavailable).append(package)
+        return todo, unavailable
+
+    def version_ge(self, a: str, b: str) -> bool:
+        """True when Debian version a >= b."""
+        return self.proc.ok(["dpkg", "--compare-versions", a, "ge", b])
+
+    def reboot_required(self) -> list[str]:
+        """Packages that asked for a restart (Ubuntu's /var/run/reboot-required.pkgs)."""
+        if not self.files.exists("/var/run/reboot-required"):
+            return []
+        pkgs = self.files.read_text("/var/run/reboot-required.pkgs").split()
+        return sorted(set(pkgs)) or ["the system"]
+
+    # --- signing keys ---
+    def fingerprints(self, key_file: Path) -> list[str]:
+        """Fingerprints of the primary keys in a key file (armored or not)."""
+        out = self.proc.out(["gpg", "--batch", "--show-keys", "--with-colons", "--with-fingerprint", str(key_file)])
+        prints, primary = [], False
+        for line in out.splitlines():
+            kind = line.split(":")[0]
+            if kind == "pub":
+                primary = True
+            elif kind == "sub":
+                primary = False
+            elif kind == "fpr" and primary:
+                prints.append(line.split(":")[9].upper())
+                primary = False
+        return prints
+
+    def key_file(self, url: str, fingerprints: tuple[str, ...]) -> Path:
+        """Download a signing key and check it is the vendor's (a pinned fingerprint); its temp path."""
+        tmp = self.files.temp_file("key-" + str(abs(hash(url))))
+        self.net.download(url, tmp)
+        found = self.fingerprints(self.files.p(tmp))
+        wanted = {f.replace(" ", "").upper() for f in fingerprints}
+        if not found or not set(found) <= wanted:
+            raise KinobuError(E_KEY, f"The signing key from {url} is not the expected one "
+                              f"({', '.join(found) or 'unreadable'})", "the vendor may have changed it")
+        return tmp
+
+    def key_bytes(self, key: Path, dest: str) -> bytes:
+        """The key as APT wants it: as it is for .asc, dearmored otherwise."""
+        real = self.files.p(key)
+        if dest.endswith(".asc"):
+            return real.read_bytes()
+        out = self.files.temp_file(real.name + ".gpg")
+        self.proc.run(["gpg", "--batch", "--yes", "--dearmor", "-o", str(out), str(real)], live=False)
+        return out.read_bytes()

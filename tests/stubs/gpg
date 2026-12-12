@@ -1,3 +1,0 @@
-#!/usr/bin/env bash
-# Test double: passes stdin through.
-cat

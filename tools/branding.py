@@ -5,7 +5,9 @@ wordmark whose O is the rings (wordmark.txt, and assets/kinobu-{dark,light}.svg 
 $2 inner ring, $3 centre (the accent). Letters: figlet font Delta Corps Priest 1.
 
 Usage: branding.py [--rows N] [--letters 8|9|10] [--i plain|pine|sprout] [--print]"""
-import argparse, math, pathlib
+import argparse
+import math
+import pathlib
 
 GA = 137.5   # golden angle between the notches of the rings
 RINGS = ([(275, 90, -45, 70), (140, 60, -45 + GA, 60)], 56)   # (radius, width, notch angle, notch length), centre radius

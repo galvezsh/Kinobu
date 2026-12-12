@@ -1,0 +1,334 @@
+"""The skeleton: command line, engine, files, menus."""
+
+import contextlib
+import io
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from kinobu import catalogue, cli, menus
+from kinobu.engine.runner import Lock, Runner
+from kinobu.engine.step import UPDATE, USER, Block, Change, Heading, Note, Step
+from kinobu.errors import E_LOCK, E_USAGE, E_VERIFY, KinobuError
+from kinobu.system.apt import Apt
+from kinobu.ui import checklist as cl
+from kinobu.ui.term import Ui
+from tests.unit.fake import Machine
+
+
+class TestCli(unittest.TestCase):
+    """Parsing the command line."""
+
+    def test_commands_and_legacy_options(self):
+        """Every command and the 0.3.3 options."""
+        self.assertEqual(cli.parse([]), ("help", []))
+        for option, command in (("--install", "install"), ("-u", "update"), ("--user", "user"),
+                                ("-c", "check"), ("--version", "version"), ("plan", "plan")):
+            self.assertEqual(cli.parse([option])[0], command)
+
+    def test_manual_is_gone(self):
+        """--manual says it is gone and points to plan."""
+        with self.assertRaises(KinobuError) as e:
+            cli.parse(["--manual"])
+        self.assertEqual(e.exception.code, E_USAGE)
+        self.assertIn("plan", e.exception.hint)
+
+    def test_unknown(self):
+        """Unknown commands and options are usage errors."""
+        for argv in (["--yes"], ["install", "--yes"]):
+            with self.assertRaises(KinobuError):
+                cli.parse(argv)
+
+    def test_version_and_help_exit_zero(self):
+        """version and help print and succeed."""
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["version"]), 0)
+            self.assertEqual(cli.main(["help"]), 0)
+
+    def test_again_command_per_mode(self):
+        """The error screen names the command of the mode that failed (F8)."""
+        self.assertEqual(cli.again_command(UPDATE), "kinobu update")
+        self.assertEqual(cli.again_command(USER), "kinobu user")
+
+    def test_version_tuple(self):
+        """Versions compare as numbers."""
+        self.assertLess(cli.version_tuple("0.3.10"), cli.version_tuple("0.4.0"))
+        self.assertGreater(cli.version_tuple("0.10.0"), cli.version_tuple("0.9.9"))
+
+
+def block_of(*steps):
+    """A block with these steps."""
+    return Block("test", "Test", "a test block", lambda ctx: iter(steps))
+
+
+class TestEngine(unittest.TestCase):
+    """check → apply → check again."""
+
+    def setUp(self):
+        """A fresh machine."""
+        self.m = Machine()
+        self.addCleanup(self.m.close)
+        self.state = {"x": False}
+
+    def step(self, **kw):
+        """A step that sets x."""
+        defaults = dict(id="t.x", title="x is set", check=lambda ctx: None if self.state["x"] else Change("set x"),
+                        apply=lambda ctx: self.state.update(x=True))
+        defaults.update(kw)
+        return Step(**defaults)
+
+    def test_apply_then_idempotent(self):
+        """A change is applied once; a second run changes nothing."""
+        runner = Runner(self.m.ctx, [block_of(self.step())])
+        runner.run()
+        self.assertTrue(self.state["x"])
+        self.assertEqual(runner.changed, 1)
+        runner = Runner(self.m.ctx, [block_of(self.step())])
+        runner.run()
+        self.assertEqual(runner.changed, 0)
+
+    def test_plan_changes_nothing(self):
+        """plan counts and prints the change but applies nothing."""
+        self.m.ctx.plan = True
+        runner = Runner(self.m.ctx, [block_of(Heading("h"), Note("n"), self.step())])
+        runner.run()
+        self.assertFalse(self.state["x"])
+        self.assertEqual(runner.planned, 1)
+        self.assertIn("+ set x", self.m.sys.output())
+
+    def test_plan_tells_every_run_steps_apart(self):
+        """A step that runs every time is a note in plan, not a change (an up-to-date computer plans 0)."""
+        self.m.ctx.plan = True
+        runner = Runner(self.m.ctx, [block_of(Step("u", "Updated", lambda c: Change("Ubuntu is up to date"),
+                                                   lambda c: None, always=True))])
+        runner.run()
+        self.assertEqual(runner.planned, 0)
+        self.assertIn("On every run: Ubuntu is up to date", self.m.sys.output())
+
+    def test_verify(self):
+        """A change that does not hold is E-VERIFY (a warning for an optional step)."""
+        broken = self.step(apply=lambda ctx: None)
+        with self.assertRaises(KinobuError) as e:
+            Runner(self.m.ctx, [block_of(broken)]).run()
+        self.assertEqual(e.exception.code, E_VERIFY)
+        Runner(self.m.ctx, [block_of(self.step(apply=lambda ctx: None, optional=True))]).run()
+        self.assertEqual(len(self.m.sys.ui.report.warnings), 1)
+
+    def test_optional_failure_is_a_warning(self):
+        """An optional step's error is collected, the run goes on."""
+        def fail(ctx):
+            raise KinobuError("E-DOWNLOAD", "down", "later")
+        Runner(self.m.ctx, [block_of(self.step(apply=fail, optional=True), self.step(id="t.y"))]).run()
+        self.assertTrue(self.state["x"])
+        self.assertIn("down", self.m.sys.ui.report.warnings[0])
+
+    def test_root_steps_skipped_in_user_runs(self):
+        """A root step does nothing without system writes."""
+        self.m.sys.files.system_writes = False
+        Runner(self.m.ctx, [block_of(self.step(root=True))]).run()
+        self.assertFalse(self.state["x"])
+
+    def test_always_steps_are_not_checked_again(self):
+        """An action runs every time and is not verified."""
+        calls = []
+        action = Step("t.a", "a", lambda ctx: Change("do a"), lambda ctx: calls.append(1), always=True)
+        Runner(self.m.ctx, [block_of(action)]).run()
+        self.assertEqual(calls, [1])
+
+    def test_lock(self):
+        """A second run is refused while the first holds the lock."""
+        path = self.m.root / "lock"
+        first, second = Lock(path), Lock(path)
+        first.acquire()
+        self.addCleanup(first.release)
+        with self.assertRaises(KinobuError) as e:
+            second.acquire()
+        self.assertEqual(e.exception.code, E_LOCK)
+
+
+class TestSettingsBackup(unittest.TestCase):
+    """The copy of GNOME's settings every run starts with."""
+
+    def test_first_kept_for_good(self):
+        """After many runs the first copy is still there, as it was, with the last ten."""
+        m = Machine()
+        self.addCleanup(m.close)
+        with tempfile.TemporaryDirectory() as folder:
+            paths = mock.Mock(state=Path(folder))
+            m.sys.proc.which = lambda _name: "/usr/bin/dconf"
+            for run in range(1, 26):
+                m.sys.dconf.dump = lambda _path, run=run: f"run {run}"
+                cli.backup_settings(m.sys, paths, f"202612{run:02}-120000")
+            kept = sorted(Path(folder).glob("dconf-*.ini"))
+            self.assertEqual([f.read_text() for f in kept], ["run 1", *(f"run {n}" for n in range(16, 26))])
+
+
+class TestFiles(unittest.TestCase):
+    """Writing only on change, managed blocks, JSON edits, trees and links."""
+
+    def setUp(self):
+        """A fresh machine."""
+        self.m = Machine()
+        self.addCleanup(self.m.close)
+        self.f = self.m.sys.files
+
+    def test_put_only_on_change(self):
+        """put writes once, then reports no change; a mode change counts."""
+        self.assertTrue(self.f.put("/etc/x.conf", "a\n"))
+        self.assertFalse(self.f.put("/etc/x.conf", "a\n"))
+        self.assertTrue(self.f.put("/etc/x.conf", "a\n", 0o755))
+        self.assertEqual(self.m.real("/etc/x.conf").read_text(), "a\n")
+
+    def test_put_is_a_no_op_without_system_writes(self):
+        """User runs never write system files."""
+        self.f.system_writes = False
+        self.assertFalse(self.f.put("/etc/x.conf", "a"))
+        self.assertFalse(self.m.real("/etc/x.conf").exists())
+
+    def test_block(self):
+        """A managed block is added once, replaced in place, the rest kept, a backup made."""
+        path = "/home/tester/.bashrc"
+        self.m.write(path, "mine\n")
+        self.assertTrue(self.f.block(path, "# >>>", "# <<<", "one"))
+        self.assertFalse(self.f.block(path, "# >>>", "# <<<", "one"))
+        self.assertTrue(self.f.block(path, "# >>>", "# <<<", "two"))
+        self.assertEqual(self.m.real(path).read_text(), "mine\n# >>>\ntwo\n# <<<\n")
+        self.assertTrue(self.m.real(path + ".kinobu.bak").exists())
+        # Lines the user wrote after the block stay after it (0.3.3 moved the block to the end)
+        self.m.write(path, "mine\n# >>>\nold\n# <<<\n\nexport LATER=1\n")
+        self.assertFalse(self.f.block(path, "# >>>", "# <<<", "old"))
+        self.assertTrue(self.f.block(path, "# >>>", "# <<<", "new"))
+        self.assertEqual(self.m.real(path).read_text(), "mine\n# >>>\nnew\n# <<<\n\nexport LATER=1\n")
+
+    def test_edit_json(self):
+        """JSON edits write on change only; a file with comments is left alone."""
+        path = "/home/tester/s.json"
+        self.assertTrue(self.f.edit_json(path, lambda d: {**d, "a": 1}))
+        self.assertFalse(self.f.edit_json(path, lambda d: {**d, "a": 1}))
+        self.m.write(path, "// comment\n{}")
+        self.assertIsNone(self.f.edit_json(path, lambda d: {**d, "a": 2}))
+
+    def test_tree_and_link(self):
+        """A tree is copied whole and replaced; links are swapped."""
+        src = self.m.root / "src"
+        (src / "sub").mkdir(parents=True)
+        (src / "sub" / "f").write_text("1")
+        self.f.install_tree(src, "/usr/local/share/kinobu/versions/1")
+        (src / "sub" / "f").write_text("2")
+        self.f.install_tree(src, "/usr/local/share/kinobu/versions/1")
+        self.assertEqual(self.m.real("/usr/local/share/kinobu/versions/1/sub/f").read_text(), "2")
+        self.assertTrue(self.f.link("versions/1", "/usr/local/share/kinobu/current"))
+        self.assertFalse(self.f.link("versions/1", "/usr/local/share/kinobu/current"))
+        self.assertEqual(self.f.read_link("/usr/local/share/kinobu/current"), "versions/1")
+
+    def test_system_tree_is_roots(self):
+        """In a folder of root's the copy never keeps the user as its owner, even over one that did."""
+        src = self.m.root / "src"
+        src.mkdir()
+        parent = self.m.real("/usr/local/share/kinobu/versions")
+        (parent / "1").mkdir(parents=True)          # writable by the user, in a folder that is not
+        os.symlink("versions/1", parent.parent / "current")
+        with mock.patch("kinobu.system.files.os.access", lambda path, mode: Path(path) not in (parent, parent.parent)), \
+                mock.patch.object(self.f, "_sys") as sudo:
+            self.f.install_tree(src, "/usr/local/share/kinobu/versions/1")
+            self.f.link("versions/2", "/usr/local/share/kinobu/current")
+        commands = [call.args[1] for call in sudo.call_args_list]
+        copy = next(c for c in commands if c[0] == "cp")
+        self.assertNotIn("-a", copy)
+        self.assertIn("--preserve=mode,timestamps", copy)
+        self.assertTrue(any(c[0] == "ln" for c in commands))
+
+
+class TestMenus(unittest.TestCase):
+    """The software menus."""
+
+    def setUp(self):
+        """A machine planning every block."""
+        self.m = Machine()
+        self.addCleanup(self.m.close)
+        self.m.ctx.blocks = ("apps", "ai")
+
+    def test_preselected(self):
+        """Only the preselected software is taken without a terminal."""
+        self.assertEqual(menus.preselected(self.m.ctx),
+                         {"chrome", "missioncenter", "vscode", "intellij", "pycharm", "claude"})
+
+    def test_user_runs_offer_only_agents(self):
+        """In a user run only the coding agents are offered."""
+        self.m.ctx.mode = USER
+        self.assertEqual(menus.preselected(self.m.ctx), {"claude"})
+
+    def test_ticks_back_and_quit(self):
+        """Space ticks, B goes back keeping the ticks, Q quits."""
+        answers = iter([(cl.CONFIRMED, ["vlc"]), (cl.BACK, []), (cl.CONFIRMED, ["vlc", "gimp"]),
+                        (cl.CONFIRMED, []), (cl.CONFIRMED, ["claude"]), (cl.CONFIRMED, [])])
+        seen = []
+
+        def fake(ui, title, text, step, lines):
+            seen.append(step)
+            return next(answers)
+
+        chosen = menus.choose_software(self.m.sys.ui, self.m.ctx, checklist=fake, has_tty=lambda: True)
+        self.assertEqual(chosen, {"vlc", "gimp", "claude"})
+        self.assertEqual(seen[:3], ["1/4", "2/4", "1/4"])
+        quit_all = menus.choose_software(self.m.sys.ui, self.m.ctx, checklist=lambda *a: (cl.QUIT, []),
+                                         has_tty=lambda: True)
+        self.assertIsNone(quit_all)
+
+    def test_checklist_keys(self):
+        """The checklist itself: arrows, space, all, enter."""
+        ui = Ui(out=io.StringIO(), tty=False)
+        keys = iter(["\x1b[B", " ", "a", "a", " ", "\r"])
+        items = [cl.Item("-", "Head"), cl.Item("a", "A"), cl.Item("b", "B", on=True)]
+        result, picked = cl.checklist(ui, "T", "text", "", items, keys=lambda: next(keys))
+        self.assertEqual((result, picked), (cl.CONFIRMED, ["b"]))
+
+    def test_catalogue_ids_are_unique(self):
+        """Every software id appears once and every source has a known form."""
+        ids = [s.id for s in catalogue.software()]
+        self.assertEqual(len(ids), len(set(ids)))
+        for s in catalogue.software():
+            self.assertTrue(s.source == "" or s.source.split(":")[0] in ("apt", "snap", "deb"), s.id)
+
+
+
+class TestAptRepair(unittest.TestCase):
+    """An installation cut halfway is finished before apt is asked for anything."""
+
+    def setUp(self):
+        """The real Apt over fake commands and files."""
+        self.m = Machine()
+        self.addCleanup(self.m.close)
+        s = self.m.sys
+        self.apt = Apt(s.proc, s.files, s.net, sleep=lambda _: None)
+
+    def root_calls(self):
+        """The commands run as root, without their options."""
+        return [" ".join(a) for a, root in self.m.sys.proc.calls if root]
+
+    def test_nothing_to_repair(self):
+        """A healthy dpkg: only what was asked."""
+        self.apt.get("update")
+        self.assertEqual(len(self.root_calls()), 1)
+
+    def test_cut_by_the_journal_or_the_audit(self):
+        """dpkg's journal or half-done packages: configure, fix, then what was asked."""
+        for cut in ("journal", "audit"):
+            self.m.sys.proc.calls.clear()
+            if cut == "journal":
+                self.m.write("/var/lib/dpkg/updates/0001", "x")
+            else:
+                self.m.real("/var/lib/dpkg/updates/0001").unlink()
+                self.m.sys.proc.on("dpkg", "--audit", out="The following packages are only half configured")
+            self.apt.get("full-upgrade")
+            calls = self.root_calls()
+            self.assertEqual(len(calls), 3, cut)
+            self.assertTrue(calls[0].endswith("--configure -a"), cut)
+            self.assertIn("--fix-broken", calls[1], cut)
+            self.assertTrue(calls[2].endswith("full-upgrade"), cut)
+
+
+if __name__ == "__main__":
+    unittest.main()

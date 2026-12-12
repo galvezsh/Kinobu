@@ -1,0 +1,219 @@
+"""A fresh Ubuntu 26.04 desktop simulated on the FakeSystem: commands change and report state the way the
+real ones do, so whole runs (install, update, user) can be checked end to end, twice."""
+
+import io
+import json
+import tarfile
+import zipfile
+from pathlib import Path
+
+from kinobu import catalogue
+from kinobu.blocks import apps, desktop, look, shell
+from kinobu.check import Hardware
+from kinobu.engine.step import INSTALL
+from tests.unit.fake import HOME, Machine
+
+WEATHER = "<(uint32 2, <('Madrid', 'LEMD', true, [(0.71, -0.06)], [(0.70, -0.06)])>)>"
+HANDY_DEB = "https://github.com/cjpais/Handy/releases/download/v0.10.3/Handy_0.10.3_amd64.deb"
+INSTALLERS = {"claude.ai": "claude", "ollama.com": "ollama", "astral.sh": "uv"}
+
+
+def tar_bytes(files: dict[str, bytes], mode: str = "w:gz") -> bytes:
+    """An archive holding these files."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode=mode) as tar:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            info.mode = 0o755
+            tar.addfile(info, io.BytesIO(data))
+    return buffer.getvalue()
+
+
+def zip_bytes(files: dict[str, bytes]) -> bytes:
+    """A zip archive holding these files."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+    return buffer.getvalue()
+
+
+class World:
+    """The machine plus the state its commands keep (units, snaps, fonts, browser, groups…)."""
+
+    def __init__(self, mode: str = INSTALL, system_writes: bool = True, chosen: set[str] | None = None) -> None:
+        """A fresh desktop, everything in the menus chosen unless told otherwise."""
+        self.m = Machine(system_writes, mode)
+        self.ctx = self.m.ctx
+        self.ctx.chosen = set(chosen if chosen is not None else (s.id for s in catalogue.software()))
+        self.ctx.hw = Hardware(v3=True, kvm=True)
+        self.units: dict[str, str] = {"ModemManager.service": "enabled", "openvpn.service": "enabled"}
+        self.user_units: dict[str, str] = {}
+        self.snaps: set[str] = set()
+        self.fonts = False
+        self.browser = "firefox_firefox.desktop"
+        self.net_autostart = False
+        self.npm_prefix = "/usr"
+        self.proc = self.m.sys.proc
+        self.proc.handler = self.handle
+        self.proc.commands.update({"npm", "git"})
+        self.m.sys.apt.deb_names.update({"chrome": "google-chrome-stable", "lmstudio": "lm-studio"})
+        self.fixtures()
+
+    # --- files and downloads ---
+    def fixtures(self) -> None:
+        """What a fresh Ubuntu desktop has, and what the internet serves."""
+        w = self.m.write
+        w("/etc/os-release", 'NAME="Ubuntu"\nVERSION_ID="26.04"\nUBUNTU_CODENAME=resolute\n')
+        w("/etc/group", "root:x:0:\nadm:x:4:syslog\nlibvirt:x:130:\n")
+        w(shell.PTYXIS_SCHEMA, "<schemalist/>")
+        w("/usr/share/applications/geary-autostart.desktop", "[Desktop Entry]\nName=Geary\n")
+        w("/usr/share/pixmaps/faces/leaf.jpg", "jpg")
+        w("/var/lib/AccountsService/icons/none", "")
+        for name in ("google-chrome.desktop", "org.gnome.Nautilus.desktop", "org.gnome.Ptyxis.desktop",
+                     "spotify.desktop"):
+            w(f"/usr/share/applications/{name}", "[Desktop Entry]\n")
+        net = self.m.sys.net
+        for repo in catalogue.REPOS:
+            net.data[repo.key_url] = repo.fingerprints[0].encode()
+        net.json[apps.HANDY_API] = {"tag_name": "v0.10.3", "assets": [
+            {"name": "Handy_0.10.3_amd64.deb", "browser_download_url": HANDY_DEB, "digest": "sha256:" + "a" * 64}]}
+        net.data[apps.GRAAL_URL] = tar_bytes({"graalvm-jdk-25.0.5+9.1/bin/java": b"#!/bin/sh\n"})
+        net.data[f"https://github.com/ryanoasis/nerd-fonts/releases/download/{shell.NERD_FONT_VERSION}/"
+                 f"{shell.NERD_FONT_ARCHIVE}.tar.xz"] = tar_bytes(
+            {"UbuntuSansMonoNerdFontMono-Regular.ttf": b"ttf", "README.md": b"readme"}, "w:xz")
+        for uuid in desktop.EGO_EXTENSIONS:
+            net.json[f"https://extensions.gnome.org/extension-info/?uuid={uuid}&shell_version=50"] = {
+                "download_url": f"/download-extension/{uuid}.shell-extension.zip"}
+        for _name, url, _sha, folders in look.PACKS:
+            members = {}
+            for item in folders.split():
+                members[item.partition(":")[0] + "/index.theme"] = b"[Icon Theme]\n"
+            net.data[url] = zip_bytes(members) if url.endswith(".zip") else tar_bytes(members, "w:gz")
+
+    # --- commands ---
+    def home(self, *parts: str) -> Path:
+        """A real path in the fake home."""
+        return self.m.real(str(Path(HOME, *parts)))
+
+    def handle(self, argv: list[str]):
+        """Answer a command like Ubuntu would; None for the FakeProc's own rules."""
+        cmd, rest = Path(argv[0]).name, argv[1:]
+        if cmd == "systemctl":
+            return self.systemctl(rest)
+        if cmd == "snap":
+            if rest[0] == "list":
+                return (0 if rest[1] in self.snaps else 1, "")
+            if rest[0] == "install":
+                self.snaps.add(rest[1])
+            return (0, "")
+        if cmd == "gnome-shell":
+            return (0, "GNOME Shell 50.1\n")
+        if cmd == "timedatectl":
+            return (0, "Europe/Madrid\n")
+        if cmd == "python3" and rest[:1] == ["-"]:
+            return (0, WEATHER + "\n")
+        if cmd == "gnome-extensions":
+            uuid = Path(rest[-1]).name.removesuffix(".zip")
+            self.home(".local/share/gnome-shell/extensions", uuid).mkdir(parents=True, exist_ok=True)
+            return (0, "")
+        if cmd == "fc-list":
+            return (0, shell.NERD_FONT_FAMILY + "\n" if self.fonts else "Ubuntu Sans\n")
+        if cmd == "fc-cache":
+            self.fonts = True
+            return (0, "")
+        if cmd == "xdg-settings":
+            if rest[0] == "set":
+                self.browser = rest[-1]
+            return (0, self.browser + "\n")
+        if cmd == "virsh":
+            if "net-autostart" in rest:
+                self.net_autostart = True
+            return (0, f"Name: default\nAutostart:      {'yes' if self.net_autostart else 'no'}\n")
+        if cmd == "npm":
+            if rest[:2] == ["config", "set"]:
+                self.npm_prefix = rest[-1]
+            return (0, self.npm_prefix + "\n")
+        if cmd == "git" and rest[:1] == ["clone"]:
+            target = Path(rest[-1])
+            (target).mkdir(parents=True, exist_ok=True)
+            (target / "oh-my-bash.sh").write_text("# omb\n")
+            return (0, "")
+        if cmd in ("bash", "sh") and rest and rest[0].endswith("installer.sh"):
+            url = next(u for u in reversed(self.m.sys.net.got) if any(h in u for h in INSTALLERS))
+            name = next(n for h, n in INSTALLERS.items() if h in url)
+            self.home(".local/bin").mkdir(parents=True, exist_ok=True)
+            self.home(".local/bin", name).write_text("#!/bin/sh\n")
+            return (0, "")
+        if cmd == "gcc":
+            Path(rest[rest.index("-o") + 1]).write_bytes(b"built")
+            return (0, "")
+        if cmd == "gpg":
+            out, src = Path(rest[rest.index("-o") + 1]), Path(rest[-1])
+            out.write_bytes(b"dearmored:" + src.read_bytes())
+            return (0, "")
+        if cmd == "usermod":
+            self.edit_group(rest[-2], rest[-1], add=True)
+            return (0, "")
+        if cmd == "gpasswd":
+            self.edit_group(rest[-1], rest[-2], add=False)
+            return (0, "")
+        if cmd == "gdbus":
+            return self.gdbus(rest)
+        if cmd == "ubuntu-drivers":
+            return (0, "")
+        if cmd == "pgrep":
+            return (1, "")
+        if cmd == "kinobu-theme":
+            return (0, "· Wallpapers download in the background\n")
+        return None
+
+    def systemctl(self, rest: list[str]):
+        """Unit states: enable, mask, disable, is-enabled (system, --user and --global)."""
+        user = "--user" in rest
+        if "--global" in rest:
+            unit = rest[-1]
+            self.m.write(f"/etc/systemd/user/graphical-session.target.wants/{unit}", "")
+            return (0, "")
+        args = [a for a in rest if not a.startswith("--")]
+        units = self.user_units if user else self.units
+        if args[0] == "is-enabled":
+            state = units.get(args[1], "")
+            return (0 if state == "enabled" else 1, state + "\n")
+        for unit in args[1:]:
+            units[unit] = {"enable": "enabled", "mask": "masked", "disable": "disabled"}.get(args[0], units.get(unit, ""))
+        return (0, "")
+
+    def edit_group(self, group: str, user: str, add: bool) -> None:
+        """Add or remove a member in /etc/group."""
+        lines = []
+        for line in self.m.real("/etc/group").read_text().splitlines():
+            field = line.split(":")
+            if field[0] == group:
+                members = [m for m in field[3].split(",") if m and m != user]
+                if add:
+                    members.append(user)
+                field[3] = ",".join(members)
+            lines.append(":".join(field))
+        self.m.real("/etc/group").write_text("\n".join(lines) + "\n")
+
+    def gdbus(self, rest: list[str]):
+        """AccountsService: the user, their picture."""
+        method = rest[rest.index("--method") + 1]
+        if method.endswith("FindUserByName"):
+            return (0, "(objectpath '/org/freedesktop/Accounts/User1000',)\n")
+        if method.endswith("Properties.Get"):
+            icon = self.m.real("/var/lib/AccountsService/icons/tester")
+            return (0, "(<'/var/lib/AccountsService/icons/tester'>,)\n" if icon.is_file() else "(<''>,)\n")
+        if method.endswith("SetIconFile"):
+            self.m.write("/var/lib/AccountsService/icons/tester", "picture")
+        return (0, "()\n")
+
+    def settings(self) -> dict:
+        """The user's Claude Code settings."""
+        return json.loads(self.home(".claude/settings.json").read_text())
+
+    def close(self) -> None:
+        """Remove the machine."""
+        self.m.close()

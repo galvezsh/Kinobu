@@ -1,0 +1,257 @@
+"""FakeSystem: the machine for the unit tests. Files live under a temp root; no command really runs."""
+
+import io
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from kinobu.check import Hardware  # noqa: E402
+from kinobu.engine.step import INSTALL, Ctx  # noqa: E402
+from kinobu.errors import E_CHECKSUM, E_COMMAND, E_DOWNLOAD, KinobuError  # noqa: E402
+from kinobu.paths import Paths  # noqa: E402
+from kinobu.system import System  # noqa: E402
+from kinobu.system.apt import Apt  # noqa: E402
+from kinobu.system.files import Files  # noqa: E402
+from kinobu.system.proc import Proc, Result  # noqa: E402
+from kinobu.ui.term import Ui  # noqa: E402
+
+HOME = "/home/tester"
+
+
+class FakeProc(Proc):
+    """Records every command; answers from rules (argv prefix → code, output, side effect)."""
+
+    def __init__(self, ui: Ui) -> None:
+        """No rules, no calls yet."""
+        super().__init__(ui)
+        self.calls: list[tuple[list[str], bool]] = []
+        self.rules: list[tuple[tuple[str, ...], int, str, object]] = []
+        self.commands: set[str] = set()
+        self.spawned: list[list[str]] = []
+        self.sudo = False
+        self.handler = None      # optional: argv → (code, out) or None (tests/unit/world.py)
+
+    def on(self, *prefix: str, code: int = 0, out: str = "", effect=None) -> None:
+        """Answer commands starting with prefix (the longest matching prefix wins)."""
+        self.rules.append((prefix, code, out, effect))
+
+    def run(self, argv, *, root=False, live=True, check=True, capture=False, input=None, env=None,
+            cwd=None, timeout=None) -> Result:
+        """Record argv and answer it; unknown commands succeed silently."""
+        argv = list(argv)
+        self.calls.append((argv, root))
+        best = None
+        for rule in self.rules:
+            prefix = rule[0]
+            if tuple(argv[: len(prefix)]) == prefix and (best is None or len(prefix) > len(best[0])):
+                best = rule
+        code, out = 0, ""
+        answer = self.handler(argv) if self.handler else None
+        if answer is not None:
+            code, out = answer
+        elif best is not None:
+            _, code, out, effect = best
+            if effect is not None:
+                effect(argv)
+        if check and code != 0:
+            raise KinobuError(E_COMMAND, f"{argv[0]} failed (exit code {code})")
+        return Result(code, out if capture else "")
+
+    def which(self, name: str):
+        """Commands the test declared installed."""
+        return f"/usr/bin/{name}" if name in self.commands else None
+
+    def spawn(self, argv, env=None) -> None:
+        """Record a background start."""
+        self.spawned.append(list(argv))
+
+    def sudo_start(self) -> None:
+        """Pretend the password was given."""
+        self.sudo = True
+
+    def ran(self, *prefix: str) -> list[list[str]]:
+        """The recorded commands that start with prefix."""
+        return [argv for argv, _ in self.calls if tuple(argv[: len(prefix)]) == prefix]
+
+
+class FakeNet:
+    """Downloads write fixture bytes; chosen URLs fail or mismatch."""
+
+    def __init__(self, files: Files) -> None:
+        """No fixtures yet."""
+        self.files = files
+        self.data: dict[str, bytes] = {}
+        self.json: dict[str, object] = {}
+        self.text: dict[str, str] = {}
+        self.fail: set[str] = set()
+        self.bad: set[str] = set()
+        self.got: list[str] = []
+
+    def download(self, url, dest, sha256=None, resume=False) -> None:
+        """Write the fixture to dest (or fail as the test asked)."""
+        self.got.append(url)
+        if url in self.fail:
+            raise KinobuError(E_DOWNLOAD, f"{url} could not be downloaded")
+        if url in self.bad:
+            raise KinobuError(E_CHECKSUM, f"{url} did not match its checksum")
+        real = self.files.p(dest)
+        real.parent.mkdir(parents=True, exist_ok=True)
+        real.write_bytes(self.data.get(url, b"fixture"))
+
+    def get_json(self, url):
+        """The JSON fixture of url, None when there is none."""
+        self.got.append(url)
+        return self.json.get(url)
+
+    def get_text(self, url):
+        """The text fixture of url, None when there is none."""
+        self.got.append(url)
+        return self.text.get(url)
+
+
+class FakeApt(Apt):
+    """Packages as sets: installed ones and the ones the repositories have."""
+
+    def __init__(self, proc, files, net) -> None:
+        """Nothing installed; everything available unless listed in missing_from_repos."""
+        super().__init__(proc, files, net, sleep=lambda s: None)
+        self.pkgs: dict[str, str] = {}
+        self.missing_from_repos: set[str] = set()
+        self.deb_names: dict[str, str] = {}      # a downloaded .deb's file stem → its package
+
+    def lock_holder(self):
+        """Nobody holds apt."""
+        return None
+
+    def get(self, *args: str) -> None:
+        """Record apt-get; install marks packages installed, remove/purge drops them."""
+        self.proc.run(["apt-get", *args], root=True)
+        if args[0] == "install":
+            for pkg in args[1:]:
+                name = Path(pkg).stem.split("_")[0] if pkg.endswith(".deb") else pkg
+                name = self.deb_names.get(name, name)
+                self.pkgs[name] = "1.0"
+        elif args[0] in ("remove", "purge"):
+            for pkg in args[1:]:
+                self.pkgs.pop(pkg, None)
+
+    def installed(self, package: str) -> bool:
+        """From the set."""
+        return package in self.pkgs
+
+    def version(self, package: str) -> str:
+        """From the set."""
+        return self.pkgs.get(package, "")
+
+    def candidate(self, package: str) -> bool:
+        """Everything but missing_from_repos."""
+        return package not in self.missing_from_repos
+
+    def version_ge(self, a: str, b: str) -> bool:
+        """Dotted numbers compared."""
+        def parts(v):
+            return [int(x) for x in "".join(c if c.isdigit() or c == "." else "." for c in v).split(".") if x]
+        return parts(a) >= parts(b)
+
+    def fingerprints(self, key_file: Path) -> list[str]:
+        """The fixture key's 'fingerprint' is its content."""
+        return [key_file.read_text().strip()]
+
+
+class FakeDconf:
+    """The dconf database as a dict of key → value text."""
+
+    def __init__(self) -> None:
+        """Empty database."""
+        self.db: dict[str, str] = {}
+
+    def read(self, key: str) -> str:
+        """The value, "" when unset."""
+        return self.db.get(key, "")
+
+    def write(self, key: str, value: str) -> bool:
+        """Set when different."""
+        if self.db.get(key) == value:
+            return False
+        self.db[key] = value
+        return True
+
+    def reset(self, path: str) -> None:
+        """Remove a key or a folder."""
+        for key in [k for k in self.db if k == path or (path.endswith("/") and k.startswith(path))]:
+            del self.db[key]
+
+    def dump(self, folder: str) -> str:
+        """Keyfile text of a folder."""
+        groups: dict[str, list[str]] = {}
+        for key, value in sorted(self.db.items()):
+            if not key.startswith(folder):
+                continue
+            rest = key[len(folder):]
+            group, _, name = rest.rpartition("/")
+            groups.setdefault(group or "/", []).append(f"{name}={value}")
+        return "\n".join(f"[{g}]\n" + "\n".join(lines) + "\n" for g, lines in groups.items())
+
+    def load(self, folder: str, text: str) -> None:
+        """Keyfile text into the database."""
+        group = ""
+        for line in text.splitlines():
+            line = line.strip()
+            if line.startswith("[") and line.endswith("]"):
+                group = line[1:-1]
+                group = "" if group == "/" else group + "/"
+            elif "=" in line and not line.startswith("#"):
+                key, _, value = line.partition("=")
+                self.db[folder + group + key.strip()] = value.strip()
+
+    def available(self) -> bool:
+        """Always a bus in tests."""
+        return True
+
+
+class FakeSystem(System):
+    """System parts wired to fakes, files under a temporary root."""
+
+    def __init__(self, root: Path, system_writes: bool = True) -> None:
+        """Build the fakes (the ui writes into a buffer)."""
+        self.ui = Ui(out=io.StringIO(), tty=False)
+        self.proc = FakeProc(self.ui)
+        self.files = Files(self.proc, root, system_writes)
+        self.net = FakeNet(self.files)
+        self.apt = FakeApt(self.proc, self.files, self.net)
+        self.dconf = FakeDconf()
+
+    def output(self) -> str:
+        """Everything printed so far."""
+        return self.ui.out.getvalue()
+
+
+class Machine:
+    """A temp root with a home folder and a FakeSystem; call close() (or use addCleanup)."""
+
+    def __init__(self, system_writes: bool = True, mode: str = INSTALL) -> None:
+        """Create the root, the paths and the context."""
+        self.root = Path(tempfile.mkdtemp(prefix="kinobu-test-"))
+        self.sys = FakeSystem(self.root, system_writes)
+        self.paths = Paths(Path("/usr/local"), Path(HOME))
+        (self.root / HOME.lstrip("/")).mkdir(parents=True)
+        self.ctx = Ctx(paths=self.paths, sys=self.sys, ui=self.sys.ui, mode=mode, hw=Hardware())
+
+    def real(self, path: str | Path) -> Path:
+        """Where an absolute path lives in this machine."""
+        return self.sys.files.p(path)
+
+    def write(self, path: str, text: str) -> None:
+        """Put a file on the machine (fixtures)."""
+        real = self.real(path)
+        real.parent.mkdir(parents=True, exist_ok=True)
+        real.write_text(text)
+
+    def close(self) -> None:
+        """Remove the temp root."""
+        self.sys.files.cleanup()
+        shutil.rmtree(self.root, ignore_errors=True)

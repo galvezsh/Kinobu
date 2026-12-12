@@ -1,0 +1,27 @@
+#cloud-config
+# Ubuntu Desktop's unattended install for the test VM (testing.md §5). vm.sh fills the @MARKS@.
+autoinstall:
+  version: 1
+  interactive-sections: []
+  locale: @LOCALE@
+  keyboard:
+    layout: @KEYBOARD@
+  timezone: Europe/Madrid
+  identity:
+    hostname: kinobu-test
+    realname: Tester
+    username: @USER@
+    password: "@PASSWORD_HASH@"
+  ssh:
+    install-server: true
+    allow-pw: false
+    authorized-keys:
+      - "@SSH_KEY@"
+  storage:
+    layout:
+      name: direct
+  late-commands:
+    # A GNOME session with no one at the keyboard: log the test user in and skip the first-login tour
+    - curtin in-target -- sh -c 'printf "[daemon]\nAutomaticLoginEnable=true\nAutomaticLogin=@USER@\n" > /etc/gdm3/custom.conf'
+    - curtin in-target -- sh -c 'mkdir -p /home/@USER@/.config && echo yes > /home/@USER@/.config/gnome-initial-setup-done && chown -R @USER@:@USER@ /home/@USER@/.config'
+  shutdown: poweroff

@@ -1,0 +1,135 @@
+"""Block "kinobu": the tools Kinobu needs, Kinobu itself for every user (its version, its commands,
+the login entry that sets up each user)."""
+
+import hashlib
+import shutil
+
+from kinobu import NAME, VERSION
+from kinobu.blocks.common import packages_step, render, system_file
+from kinobu.engine.step import Block, Change, Ctx, Heading, Step
+from kinobu.paths import ROOT, installed_prefix
+
+BOOTSTRAP = ["curl", "ca-certificates", "gnupg"]
+# Kinobu's commands: name → what the wrapper runs ("kinobu" runs the version's own launcher)
+TOOLS = {
+    "kinobu": None,
+    "kinobu-launch": "launch",
+    "kinobu-notify": "notify",
+    "kinobu-theme": "theme",
+    "kinobu-do": "do",
+    "kinobu-login-screen": "login-screen",
+    "kinobu-boot-splash": "boot-splash",
+}
+COPIED = ("kinobu", "src", "files", "LICENSE")    # what a version folder holds
+STAMP = ".kinobu-stamp"
+KEEP_VERSIONS = 2
+
+
+def tree_hash() -> str:
+    """A fingerprint of the running code and files (detects any change in a checkout)."""
+    digest = hashlib.sha256()
+    for name in COPIED:
+        base = ROOT / name
+        items = [base] if base.is_file() else sorted(p for p in base.rglob("*") if p.is_file())
+        for item in items:
+            if "__pycache__" in item.parts:
+                continue
+            digest.update(str(item.relative_to(ROOT)).encode())
+            digest.update(item.read_bytes())
+    return digest.hexdigest()
+
+
+def running_installed(ctx: Ctx) -> bool:
+    """True when this code already runs from this computer's versions folder."""
+    prefix = installed_prefix()
+    return prefix is not None and prefix == ctx.paths.prefix
+
+
+def version_dir(ctx: Ctx) -> str:
+    """Where this version lives on the computer."""
+    return str(ctx.paths.versions / VERSION)
+
+
+def check_version(ctx: Ctx) -> Change | None:
+    """This version's files are in versions/<v> (same stamp as the running tree)."""
+    if running_installed(ctx):
+        return None
+    if ctx.sys.files.read_text(f"{version_dir(ctx)}/{STAMP}").strip() == tree_hash():
+        return None
+    return Change(f"{NAME} {VERSION} copied to {version_dir(ctx)}")
+
+
+def copy_version(ctx: Ctx) -> None:
+    """Copy launcher, src/, files/ and LICENSE into a temp tree, stamp it, swap it into place."""
+    tmp = ctx.sys.files.temp_dir() / "version"
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir()
+    for name in COPIED:
+        source = ROOT / name
+        if source.is_dir():
+            shutil.copytree(source, tmp / name, ignore=shutil.ignore_patterns("__pycache__"))
+        else:
+            shutil.copy2(source, tmp / name)
+    (tmp / STAMP).write_text(tree_hash() + "\n")
+    ctx.sys.files.install_tree(tmp, version_dir(ctx))
+
+
+def check_current(ctx: Ctx) -> Change | None:
+    """`current` points at this version."""
+    want = f"versions/{VERSION}"
+    return None if ctx.sys.files.read_link(ctx.paths.current) == want else Change(f"{NAME} {VERSION} made the active version")
+
+
+def others(ctx: Ctx) -> list[str]:
+    """Installed versions beyond the KEEP_VERSIONS newest (this one always kept)."""
+    names = [n for n in ctx.sys.files.listdir(ctx.paths.versions) if not n.endswith((".new", ".old"))]
+
+    def key(name: str) -> tuple[int, ...]:
+        """Version order."""
+        try:
+            return tuple(int(x) for x in name.split("."))
+        except ValueError:
+            return ()
+
+    keep = {VERSION}
+    for name in sorted(names, key=key, reverse=True):
+        if len(keep) >= KEEP_VERSIONS:
+            break
+        keep.add(name)
+    return [n for n in names if n not in keep]
+
+
+def wrapper(ctx: Ctx, command: str) -> str:
+    """The small sh script of one of Kinobu's commands."""
+    current = ctx.paths.current
+    tool = TOOLS[command]
+    if tool is None:
+        body = f'exec "{current}/kinobu" "$@"'
+    else:
+        body = f'exec python3 -I -X utf8 "{current}/src/kinobu/run.py" {tool} "$@"'
+    return f"#!/bin/sh\n# {NAME}'s {command}: runs the active version. Rewritten by every {NAME} run.\n{body}\n"
+
+
+def steps(ctx: Ctx):
+    """The block's steps."""
+    yield Heading("Tools Kinobu needs")
+    yield packages_step("kinobu.bootstrap", "Already there", lambda c: BOOTSTRAP,
+                        done=f"Installed the tools {NAME} needs")
+    yield Heading(f"{NAME} for every user of this computer")
+    yield Step("kinobu.version", f"{NAME} {VERSION} is installed", check_version, copy_version, root=True)
+    yield Step("kinobu.current", f"{NAME} {VERSION} is the active version", check_current,
+               lambda c: c.sys.files.link(f"versions/{VERSION}", c.paths.current), root=True)
+    yield Step("kinobu.prune", "No old versions left over",
+               lambda c: Change(f"Old versions removed: {', '.join(others(c))}") if others(c) else None,
+               lambda c: [c.sys.files.remove(c.paths.versions / n) for n in others(c)], root=True)
+    for command in TOOLS:
+        yield system_file(f"kinobu.bin.{command}", str(ctx.paths.command(command)),
+                          lambda c, command=command: wrapper(c, command), f"The {command} command", mode=0o755)
+    yield system_file("kinobu.login-entry", str(ctx.paths.autostart / "kinobu-user.desktop"),
+                      lambda c: render("apps/user-setup.desktop", LAUNCHER=c.paths.command("kinobu-launch")),
+                      "The login entry sets up each user", done="Login entry written: each user gets their part")
+
+
+BLOCK = Block("kinobu", NAME, "Kinobu itself, for every user of this computer", steps,
+              update_desc="Kinobu itself, for every user of this computer")
+

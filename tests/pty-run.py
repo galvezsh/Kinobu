@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
 """Runs a command in a pseudo-terminal (34 x 120), types the given keys and prints what it showed.
 Usage: pty-run.py KEY... -- COMMAND...   A key written as @TEXT waits until TEXT is on screen."""
-import fcntl, os, pty, select, struct, sys, termios, time
+import fcntl
+import os
+import pty
+import select
+import struct
+import sys
+import termios
+import time
+
 keys, cmd = sys.argv[1:sys.argv.index("--")], sys.argv[sys.argv.index("--") + 1:]
 pid, fd = pty.fork()
 if pid == 0:

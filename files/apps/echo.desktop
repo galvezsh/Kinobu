@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Echo
+Comment=Choose which notices about your computer you get: a slow charger, a slow USB port, a drive unplugged too soon
+Comment[es]=Elige qué avisos sobre tu equipo recibes: un cargador lento, un puerto USB lento, una unidad desconectada antes de tiempo
+Exec=@LAUNCHER@ notices
+Icon=os.kinobu.Echo
+Terminal=false
+Categories=GNOME;GTK;Settings;HardwareSettings;
+Keywords=Kinobu;Echo;Notifications;Notices;Charger;Battery;USB;
+Keywords[es]=Kinobu;Echo;Notificaciones;Avisos;Cargador;Batería;USB;
+StartupNotify=true
+StartupWMClass=os.kinobu.Echo

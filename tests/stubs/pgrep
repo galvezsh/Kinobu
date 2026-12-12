@@ -1,3 +1,0 @@
-#!/usr/bin/env bash
-# Test double: nothing is running.
-exit 1

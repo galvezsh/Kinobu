@@ -2,10 +2,12 @@
 name: @APP_ID@-dev
 description: >
   How to create or change a program on this computer, in any language, from a small script to a
-  large app: a spec agreed before the code, git checkpoints, a CONTEXT.md to pick up the work, a
-  README and an AGENTS.md, and clean code that can grow. Load it before writing or changing code.
+  large app: a spec agreed before the code, which model and effort to plan and to build with, git
+  checkpoints, a CONTEXT.md to pick up the work, a README and an AGENTS.md, and clean code that can
+  grow. Load it before writing or changing code, and when the user wants to plan an app or a
+  feature or asks for a spec. Not for this computer's own settings (the @APP_ID@-system skill).
 ---
-<!-- Managed by Kinobu: rewritten on every run and --update. Do not edit it, changes are lost: add your own skills next to this one. -->
+<!-- Managed by Kinobu: rewritten on every run and update. Do not edit it, changes are lost: add your own skills next to this one. -->
 
 # Developing a program
 
@@ -21,6 +23,9 @@ exactly that.
 - A feature or a new app: a spec in `specs/<feature>/` first. Read [specs.md](specs.md) before
   writing one. Before the user approves a large one, offer in one line to pass it through the
   `@APP_ID@-council` skill.
+- The spec leaves no decision to whoever builds it. That lets a large job be thought out with the
+  strongest model and built with a lighter setup, which saves the user's tokens: suggest it in one
+  line, never insist ([specs.md](specs.md), "Which model for what").
 - Show it to the user in their language and plain words; code only after their yes, task by
   task. A change of behaviour changes the spec first; what it leaves open is asked, never guessed.
 - A user who programs: keep their spec, stack and architecture, add only what is missing, ask

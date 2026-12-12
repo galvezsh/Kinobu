@@ -1,0 +1,158 @@
+"""kinobu-launch: what Kinobu's keyboard shortcuts and launchers open. Apps are found when they are opened,
+so changing the default browser or terminal needs no new setup.
+
+Usage: kinobu-launch terminal|files|browser|monitor|agent|dictation|emoji|keys|welcome|voice|gestures|notices
+                     |themes [page]|sound login|logout|user-setup
+"""
+
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from kinobu import NAME
+from kinobu.paths import ROOT, Paths
+
+APPS = {"keys": "keys", "welcome": "welcome", "themes": "seasons", "gestures": "ripple", "notices": "echo",
+        "voice": "willow"}
+MONITORS = ("mission-center", "resources", "gnome-system-monitor")
+SOUND_LIMIT = {"login": 10, "logout": 4}    # seconds: the session waits 5 s for the goodbye at most
+USAGE = ("Usage: kinobu-launch terminal|files|browser|monitor|agent|dictation|emoji|keys|welcome|voice|gestures"
+         "|notices|themes|sound|user-setup")
+
+
+def notice(text: str) -> int:
+    """A desktop notification when something cannot be opened."""
+    if shutil.which("notify-send"):
+        subprocess.run(["notify-send", NAME, text], check=False)
+    return 1
+
+
+def run_app(name: str, *args: str) -> int:
+    """One of Kinobu's windows (run.py of this version), in place of this process."""
+    os.execv(sys.executable, [sys.executable, "-I", "-X", "utf8", str(ROOT / "src" / "kinobu" / "run.py"), name,
+                              *args])
+    return 0
+
+
+def terminal(*command: str) -> int:
+    """A maximised terminal, running a command when given."""
+    if shutil.which("ptyxis"):
+        argv = ["ptyxis", "--new-window", "--maximize"] + (["-x", shlex.join(command)] if command else [])
+    elif shutil.which("gnome-terminal"):
+        argv = ["gnome-terminal", "--window", "--maximize"] + (["--", *command] if command else [])
+    else:
+        argv = ["x-terminal-emulator"] + (["-e", *command] if command else [])
+    os.execvp(argv[0], argv)
+    return 0
+
+
+def first(*commands: str) -> str | None:
+    """The first of these commands that is installed."""
+    return next((c for c in commands if shutil.which(c)), None)
+
+
+def agent() -> int:
+    """The default agent in a terminal, in the home folder."""
+    path = Path.home() / ".config" / "kinobu" / "agent"
+    chosen = path.read_text().strip() if path.is_file() else ""
+    if not chosen or not os.access(chosen, os.X_OK):
+        return notice("No default agent set: run kinobu install and choose one")
+    os.chdir(Path.home())
+    return terminal("bash", "-lc", f"exec {shlex.quote(chosen)}")
+
+
+def sound(which: str) -> int:
+    """The sound when the session starts or ends: Kinobu's, the user's own or none (Seasons > Sounds);
+    silent when the alert sounds are off. A long file of the user's is cut."""
+    if which not in SOUND_LIMIT:
+        return 1
+    file = ""
+    theme = Paths.installed().command("kinobu-theme")
+    try:
+        done = subprocess.run([str(theme), "sound", which], capture_output=True, text=True, check=False, timeout=10)
+        file = done.stdout.strip() if done.returncode == 0 else ""
+        chosen = done.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        chosen = False
+    if not chosen:
+        file = str(ROOT / "files" / "branding" / "sounds" / f"{which}.oga")
+    if not file or not Path(file).is_file():
+        return 0
+    events = subprocess.run(["gsettings", "get", "org.gnome.desktop.sound", "event-sounds"], capture_output=True,
+                            text=True, check=False).stdout.strip()
+    if events == "false":
+        return 0
+    if which == "login":
+        # GNOME may start this before PipeWire has chosen where sound goes: wait for an output (10 s at
+        # most), then 3 s more, or a screen that plays the sound (HDMI) only lets the end be heard
+        for _ in range(40):
+            if subprocess.run(["wpctl", "inspect", "@DEFAULT_AUDIO_SINK@"], capture_output=True,
+                              check=False).returncode == 0:
+                break
+            time.sleep(0.25)
+        time.sleep(float(os.environ.get("KINOBU_SOUND_SETTLE", "3")))
+    os.execvp("timeout", ["timeout", str(SOUND_LIMIT[which]), "pw-play", file])
+    return 0
+
+
+def user_setup() -> int:
+    """At every login: a user who is new, or behind the installed version, gets their part."""
+    paths = Paths.installed()
+
+    def read(path: Path) -> str:
+        """A version file, "" when missing."""
+        try:
+            return path.read_text().strip()
+        except OSError:
+            return ""
+
+    if read(paths.system_version) and read(paths.system_version) != read(paths.user_version):
+        return terminal(str(paths.command("kinobu")), "user")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    """Open what the first argument names."""
+    what = argv[0] if argv else ""
+    if what == "terminal":
+        return terminal()
+    if what == "files":
+        if shutil.which("nautilus"):
+            os.execvp("nautilus", ["nautilus", "--new-window", str(Path.home())])
+        os.execvp("xdg-open", ["xdg-open", str(Path.home())])
+    if what == "browser":
+        browser = subprocess.run(["xdg-settings", "get", "default-web-browser"], capture_output=True, text=True,
+                                 check=False).stdout.strip()
+        os.execvp("gtk-launch", ["gtk-launch", browser])
+    if what == "emoji":
+        if shutil.which("gnome-characters"):
+            os.execvp("gnome-characters", ["gnome-characters"])
+        return notice("GNOME Characters is not installed")
+    if what == "monitor":
+        monitor = first(*MONITORS)
+        if monitor:
+            os.execvp(monitor, [monitor])
+        return notice("No system monitor installed")
+    if what == "agent":
+        return agent()
+    if what == "dictation":
+        if shutil.which("handy"):
+            os.execvp("handy", ["handy", "--toggle-transcription"])
+        return notice("Handy is not installed: run kinobu install to add it")
+    if what in APPS:
+        page = ["--page", argv[1]] if what == "themes" and len(argv) > 1 else []
+        return run_app(APPS[what], *page)
+    if what == "sound":
+        return sound(argv[1] if len(argv) > 1 else "")
+    if what == "user-setup":
+        return user_setup()
+    print(USAGE, file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

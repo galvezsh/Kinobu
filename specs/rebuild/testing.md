@@ -1,0 +1,104 @@
+# Kinobu rebuild — tests
+Part of [spec.md](spec.md). `tests/run` must pass before every commit (AC21).
+
+## 1. tests/run (seconds, no real system change)
+1. `ruff check src tests tools` (rules E9, F, B, the project's pyproject.toml selection).
+2. `python3 -m compileall -q src tools tests`.
+3. Unit tests: `python3 -m unittest discover -s tests/unit -t .` with the system Python.
+4. Whole runs (§3) and themes on a private desktop (§4), skipped with a note when
+   `dbus-run-session`, `dconf` or `gsettings` is missing.
+5. Data checks carried over from the Bash suite (`tests/unit/test_texts.py`): every key of
+   en.json in every language; the skills name no versions, plans or removed commands; word
+   limits (note.md ≤ 220, kinobu-system SKILL.md ≤ 600, kinobu-dev SKILL.md ≤ 1000, kinobu-council
+   SKILL.md ≤ 900); nothing says Orkestr; no removed agent named; `shellcheck -x -S style` on
+   the shell files (`kinobu`, `tests/run`, `tests/desktop/*.sh`, the scenes).
+6. With `KINOBU_TEST_WINDOWS=1` and a display: Gate opens for a moment and no button may start
+   with the keyboard focus (`tests/desktop/gate-focus.py`).
+
+## 2. Unit tests (tests/unit, FakeSystem)
+`tests/unit/fake.py`: `FakeSystem` with the same interface as `kinobu.system.System`:
+- files under a temp root (system paths mapped inside it), `put`/`put_user` record writes;
+- `proc.run` records argv and answers from a table `{argv prefix: (code, stdout)}`;
+- `apt` with sets of installed packages and candidates; `dconf` as a dict; `net.download`
+  writes fixture bytes (or fails on request); `hw` facts set by the test.
+What to cover, at least:
+- engine: check→apply→check; plan prints and applies nothing; optional failure = warning;
+  E-VERIFY; always-steps; KeyboardInterrupt handling; lock (second run → E-LOCK).
+- cli: modes, legacy aliases, `--manual` refused with its hint, help, version, root refused.
+- each block: a fresh computer → the expected changes; a second run → no changes (idempotent);
+  user mode → no root steps; the 0.3.3 behaviours listed in blocks.md (one test per bullet
+  where it can be checked without the real desktop).
+- safety: a checksum mismatch skips with a warning; a key with another fingerprint is refused;
+  an unverified Handy (no digest) is not installed; downgrade refused against the system file.
+- selfupdate: newer/older/equal, checksum mismatch, offline, developer mode, versions kept (2).
+- login screen: stale stamp → rebuild; failed build → alternative removed; missing resource →
+  removed.
+- the apps' pure logic (theme engine: validate, contrast, palettes, look file; Willow: marks,
+  config fallback from qwen to kokoro; notify: event parsing) without GTK.
+
+## 3. Whole runs (tests/unit/test_blocks.py, built)
+Whole `install`, a second `install`, `plan`, `update` and `user` runs of every block, with the
+real engine and blocks on `tests/unit/world.py`: a FakeSystem that simulates a fresh Ubuntu 26.04
+(os-release, groups, systemctl, snap, gnome-shell, gnome-extensions, the installers, apt, the
+vendors' keys, release JSON and archives as fixtures). Checked: the second run repeats only
+`always` steps; `plan` writes nothing and runs no root command; user runs touch only the home;
+no `@MARK@` is left in a written file; the safety cases (a wrong key, an unverified Handy, a bad
+GraalVM checksum). This replaced the Bash suite's stubs (`tests/stubs`, removed): nothing real
+runs, so no settings database is involved.
+Menus: keys are fed to the checklist in `test_core.py`; `tests/pty-run.py KEY... -- COMMAND`
+types into a real terminal (for the VM).
+
+## 4. The apps on a real desktop
+- `tests/unit/test_desktop.py` runs `tests/desktop/themes-apply.sh` once in a private GNOME
+  session: `env -i` with a fake `HOME` and every `XDG_*` folder **before** `dbus-run-session`,
+  `KINOBU_TEST_HOME` (the script refuses to run without it), `KINOBU_NO_DOWNLOAD=1`; it applies
+  themes, palettes, picks, Papirus' folders and sounds and checks what GNOME and the files got.
+  The real `dconf dump /` is compared before and after; the test fails if it changed.
+- `tests/unit/test_apps.py`: the theme engine (validate, terminal contrast, stylesheets, own
+  themes in a temp home), Wallhaven's query, Willow's links, `kinobu-do` refusals,
+  `kinobu-launch user-setup`, the translations.
+- By hand when the look changes: `bash tests/desktop/shots.sh SCENE OUT_DIR` (headless GNOME
+  Shell, screenshots; scenes in `tests/desktop/scenes/`).
+
+## 5. The test VM (tests/vm) — AC22
+Host: a computer with system libvirt (`qemu:///system`) and a user in the `libvirt` group (no
+sudo needed). Everything of the VM (disks, Ubuntu's image, the ssh key, the generated password
+in `private.env`) lives in `$KINOBU_VM_DIR` (default `~/VMs/Kinobu-test`), never in the
+repository.
+VM `kinobu-test`: UEFI (OVMF, Secure Boot off), 4 vCPU, 8 GB RAM, 60 GB qcow2, NAT network
+`default`, virtio GPU, the official Ubuntu 26.04.1 Desktop amd64 image checked against Ubuntu's
+`SHA256SUMS` (itself checked with `gpgv` against `ubuntu-archive-keyring.gpg`).
+Unattended install (`tests/vm/user-data.yaml`): the image's kernel booted directly by
+virt-install (`--location ISO,kernel=casper/vmlinuz,initrd=casper/initrd`) with `autoinstall
+ds=nocloud`, and the autoinstall config on a `CIDATA` disc; user `tester`, ssh by key, GDM
+autologin and GNOME's first-login tour skipped so a session exists. (Whether Ubuntu Desktop's
+installer takes it this way is recorded in facts.md once seen.)
+Snapshots are qcow2 overlays, not libvirt snapshots (internal snapshots refuse UEFI VMs):
+`clean.qcow2` ← `<name>.qcow2` ← `run.qcow2` (the disk the VM uses).
+Helpers `tests/vm/vm.sh`: `create [LOCALE KEYBOARD]`, `start`, `off`, `ip`, `state`, `snap NAME`,
+`revert NAME`, `ssh [CMD]`, `push` (the working tree to `~/kinobu`, without `.git` or
+`CONTEXT.md`), `push-dev` (0.3.3 to `~/kinobu-033`), `session CMD` (CMD in the user's GNOME
+session environment over `ssh -tt`, answered by `tests/vm/answer.py`: Enter at questions and
+menus, the password at sudo's prompt; the output kept in `last-run.log`), `shot FILE.png`.
+Hardware it does not have, as root in the VM: `tests/vm/touchpad.py 3:-40:0` swipes on a touchpad made with
+`/dev/uinput` (Ripple); `tests/vm/upower.py`, with `upower.service` masked, is a battery and a charger that say
+what they are told (Echo). A USB drive is a raw image plugged in with `virsh attach-device`. To read GNOME
+Shell's own state, a drop-in of `org.gnome.Shell@.service` in the VM starts it with `--unsafe-mode`
+(`org.gnome.Shell.Eval`): never on a real computer. The idle time is set to 0 first: a locked screen turns
+the extension off. Useful there: `Main.screenShield.lock(true)` and `.deactivate(false)`; power saving through
+`Main.panel.statusArea.quickSettings._powerProfiles.quickSettingsItems[0]._proxy.ActiveProfile` (over ssh it is
+not allowed); and a workspace switch held halfway for a screenshot, with `_switchWorkspaceBegin(tracker, 0)`,
+`_switchWorkspaceUpdate(tracker, 0.4)` and `_switchWorkspaceEnd(tracker, 250, 0)` of `Main.wm._workspaceAnimation`,
+where `tracker` is `{confirmSwipe() {}}`.
+Snapshots: `clean` (fresh desktop, autologin, ssh), `v033` (clean + Kinobu 0.3.3, commit `49cf62a`).
+Runs (each from its snapshot; the log copied back to the host for review):
+1. clean → `kinobu install` (default software) → reboot → `kinobu plan` shows no changes but the
+   always-steps; the login screen, the boot splash, the session sounds, Willow's window open.
+2. v033 → this version's `kinobu update` (run from the pushed tree) → the 0.3.3 leftovers are
+   gone, the look is kept, `kinobu plan` clean.
+3. clean + install → a second user created → their login runs `kinobu user` → their part set.
+4. clean with the desktop in English → install.
+5. Fault injection: cut the network during a download (`virsh domif-setlink … down`), then run
+   again → resumes; kill the run during apt → `kinobu install` again finishes.
+6. Login-screen fail-safe: replace Yaru's gresource with a changed copy and reboot → rebuilt;
+   make the build fail (remove `glib-compile-resources`) and reboot → Ubuntu's login screen.

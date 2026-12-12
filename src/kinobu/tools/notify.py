@@ -1,0 +1,282 @@
+"""kinobu-notify: turns the coding agents' hooks into GNOME notifications.
+
+Usage: kinobu-notify <agent> <start|done|failed|waiting|permission|compacted>   (hook JSON on stdin)
+  start       a task begins (remembered, so short tasks do not notify when they end)
+  done        the agent finished: notifies when the task took KINOBU_NOTIFY_MIN_SECONDS or more
+  failed      the turn ended on an error (API, usage limit): always notifies
+  waiting     the agent waits for the user (idle, an MCP server asking for a value or a link,
+              a background agent that needs an answer)
+  permission  approval (Claude Code): Gate, Kinobu's window with Allow, Deny and "In terminal"
+              (GNOME 50 shows no buttons in notifications). Closing it, "In terminal" or no answer
+              in time leave the decision to the agent's own prompt in the terminal
+  compacted   the conversation was just compacted: tells the agent (stdout) to read the project's
+              CONTEXT.md again and bring it up to date
+One notice per turn and session: a new one replaces the last, and "waiting" after a "finished" is
+skipped. Privacy: only the agent's name, the project folder, the tool, the command and the agent's own
+text are shown. Nothing is logged or sent anywhere, and fields such as user_email are never read.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from kinobu.paths import ROOT, files_dir
+
+MIN_SECONDS = 20        # "finished" only for tasks that took at least this long
+WAIT = 45               # seconds Gate waits before the terminal decides
+APPROVALS = "dialog"    # dialog: Gate's Allow / Deny window | notify: a notification only
+SOUND = True            # a short sound with each notice (silent with Do Not Disturb)
+AGENTS = {"claude": "Claude Code"}
+ERRORS = {"authentication_failed": "err_auth", "oauth_org_not_allowed": "err_org", "account_on_hold": "err_hold",
+          "billing_error": "err_billing", "invalid_request": "err_request", "model_not_found": "err_model",
+          "server_error": "err_server", "max_output_tokens": "err_long", "cloud_credential_error": "err_cloud"}
+WAITING = {"elicitation_dialog": "form", "elicitation_url_dialog": "link", "agent_needs_input": "agent_input"}
+COMPACTED = ("The conversation was just compacted and details were lost. If this project has a CONTEXT.md, read it "
+             "again now and bring it up to date with what was done before the compaction.")
+ALLOW = {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}}
+DENY = {"hookSpecificOutput": {"hookEventName": "PermissionRequest",
+                               "decision": {"behavior": "deny", "message": "Denied by the user from the desktop"}}}
+
+
+def env_int(name: str, default: int) -> int:
+    """An integer setting from the environment (tests change them)."""
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+def lang() -> str:
+    """The desktop language ("es")."""
+    raw = next((os.environ[v] for v in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(v)), "en")
+    return re.split(r"[_.:]", raw)[0] or "en"
+
+
+def t(key: str) -> str:
+    """A text of the notices in the desktop language, English when missing."""
+    for code in (lang(), "en"):
+        try:
+            text = json.loads((files_dir() / "i18n" / f"{code}.json").read_text())["notify"].get(key)
+        except (OSError, KeyError, ValueError):
+            text = None
+        if text:
+            return text
+    return key
+
+
+def short(text: str, limit: int = 180) -> str:
+    """Plain, short text for a notification body (no Markdown)."""
+    text = re.sub(r"\[([^]]*)\]\([^)]*\)", r"\1", text.replace("\n", " "))
+    text = re.sub(r"[`*_#>]+", "", text)
+    text = re.sub(r" +", " ", text).strip()
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def field(data: dict, *paths: str) -> str:
+    """The first non-empty field among dotted paths ("tool_input.command")."""
+    for path in paths:
+        value: object = data
+        for part in path.split("."):
+            value = value.get(part) if isinstance(value, dict) else None
+        if value not in (None, "", [], {}):
+            return value if isinstance(value, str) else json.dumps(value)
+    return ""
+
+
+def terminal_app() -> str:
+    """The app the agent runs in, from the environment it passes to its hooks ("" when unknown)."""
+    if os.environ.get("PTYXIS_VERSION"):
+        app = "org.gnome.Ptyxis"
+    elif os.environ.get("TERM_PROGRAM") == "vscode":
+        app = "cursor" if "cursor" in os.environ.get("VSCODE_GIT_ASKPASS_NODE", "") else "com.microsoft.VSCode"
+    elif os.environ.get("GNOME_TERMINAL_SCREEN"):
+        app = "org.gnome.Terminal"
+    else:
+        return ""
+    folders = ("/usr/share/applications", "/var/lib/snapd/desktop/applications",
+               os.path.expanduser("~/.local/share/applications"))
+    return app if any(Path(f, f"{app}.desktop").is_file() for f in folders) else ""
+
+
+def quiet(argv: list[str]) -> None:
+    """Start a program in the background, detached, its output dropped."""
+    try:
+        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except OSError:
+        pass
+
+
+def chime(sound_id: str) -> None:
+    """A short sound from the desktop's sound theme; silent with Do Not Disturb."""
+    if not SOUND or os.environ.get("KINOBU_NOTIFY_SOUND", "true") != "true":
+        return
+    try:
+        banners = subprocess.run(["gsettings", "get", "org.gnome.desktop.notifications", "show-banners"],
+                                 capture_output=True, text=True, check=False, timeout=3).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        banners = ""
+    if banners == "false":
+        return
+    file = Path(f"/usr/share/sounds/freedesktop/stereo/{sound_id}.oga")
+    if shutil.which("canberra-gtk-play"):
+        quiet(["canberra-gtk-play", f"--id={sound_id}"])
+    elif shutil.which("pw-play") and file.is_file():
+        quiet(["pw-play", str(file)])
+
+
+def app(name: str) -> list[str]:
+    """The command of one of Kinobu's windows (run.py of this version)."""
+    return [sys.executable, "-I", "-X", "utf8", str(ROOT / "src" / "kinobu" / "run.py"), name]
+
+
+class Notifier:
+    """One hook call: the agent, its session mark and the hook's data."""
+
+    def __init__(self, agent: str, data: dict) -> None:
+        """Read what the notices show."""
+        self.data = data
+        self.name = AGENTS.get(agent, agent)
+        folder = str(data.get("cwd") or "").rstrip("/")
+        self.project = folder.rsplit("/", 1)[-1] if folder else ""
+        self.title = self.project or self.name
+        state = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "kinobu-notify"
+        state.mkdir(parents=True, exist_ok=True)
+        session = re.sub(r"[^A-Za-z0-9_-]", "", str(data.get("session_id") or "")) or "default"
+        self.mark = state / f"{agent}-{session}"
+        self.done_mark = self.mark.with_name(self.mark.name + ".done")
+
+    def notify(self, urgency: str, summary: str, body: str) -> None:
+        """A notice that replaces this session's last one; a click brings back the terminal."""
+        id_file = self.mark.with_name(self.mark.name + ".id")
+        try:
+            last = int(id_file.read_text().strip())
+        except (OSError, ValueError):
+            last = 0
+        level = {"low": 0, "critical": 2}.get(urgency, 1)
+        quiet([*app("notice"), "--app-name", self.name, "--summary", summary, "--body", body, "--urgency", str(level),
+               "--replace-id", str(last), "--id-file", str(id_file), "--terminal", terminal_app()])
+
+    def start(self) -> None:
+        """A new turn: remember when, and allow a new "finished"."""
+        self.mark.write_text(str(int(time.time())))
+        self.done_mark.unlink(missing_ok=True)
+
+    def done(self) -> None:
+        """Finished: only for long tasks, once per end."""
+        try:
+            started = int(self.mark.read_text().strip())
+        except (OSError, ValueError):
+            started = 0
+        self.mark.unlink(missing_ok=True)
+        now = time.time()
+        if started and now - started < env_int("KINOBU_NOTIFY_MIN_SECONDS", MIN_SECONDS):
+            return
+        if self.done_mark.exists() and now - self.done_mark.stat().st_mtime < 5:
+            return
+        self.done_mark.touch()
+        status = field(self.data, "status", "terminationReason")
+        message = field(self.data, "last_assistant_message")
+        if status in ("error", "aborted"):
+            chime("dialog-warning")
+            self.notify("normal", f"❌ {self.title}", f"{t('stopped')}: {status}")
+            return
+        tasks = self.data.get("background_tasks") or []
+        running = sum(1 for task in tasks if isinstance(task, dict) and task.get("status") in ("running", "pending"))
+        if running:
+            message = f"{t('still_running').replace('%s', str(running))}. {message or t('finished')}"
+        chime("complete")
+        self.notify("normal", f"✅ {self.title}", short(message or t("finished")))
+
+    def failed(self) -> None:
+        """The turn ended on an API error or a usage limit, said plainly."""
+        self.mark.unlink(missing_ok=True)
+        self.done_mark.touch()
+        kind = field(self.data, "error.type", "error")
+        if kind.startswith("rate_limit"):
+            text = t("limit")
+        elif kind in ERRORS:
+            text = t(ERRORS[kind])
+        else:
+            reason = field(self.data, "last_assistant_message", "error_details", "error.message", "message", "reason")
+            text = t("failed") + (f": {short(reason, 160)}" if reason else "")
+        chime("dialog-warning")
+        self.notify("normal", f"❌ {self.title}", text)
+
+    def waiting(self) -> None:
+        """The agent waits for the user (its own text is English: said in the desktop language)."""
+        kind = field(self.data, "notification_type")
+        if kind == "idle_prompt" and self.done_mark.exists():
+            return
+        if kind in WAITING:
+            message = t(WAITING[kind])
+        elif kind:
+            message = t("idle")
+        else:
+            message = field(self.data, "message", "toolCall.args.Question", "toolCall.args.question", "description",
+                            "command")
+        self.done_mark.touch()
+        chime("message-new-instant")
+        self.notify("normal", f"💬 {self.title}", short(message or t("waiting")))
+
+    def permission(self) -> dict | None:
+        """Gate's answer (allow or deny) or None: the terminal decides."""
+        # In auto mode a classifier approves most requests within a second or two and cancels this hook:
+        # wait a moment first, so Gate only opens for the ones that need the user
+        if self.data.get("permission_mode") == "auto":
+            time.sleep(env_int("KINOBU_NOTIFY_AUTO_WAIT", 4))
+        tool = field(self.data, "tool_name") or "Tool"
+        detail = field(self.data, "tool_input.command", "tool_input.file_path", "tool_input.url",
+                       "tool_input.description")
+        chime("dialog-warning")
+        approvals = os.environ.get("KINOBU_NOTIFY_APPROVALS", APPROVALS)
+        if approvals == "dialog" and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+            wait = env_int("KINOBU_NOTIFY_WAIT", WAIT)
+            try:
+                answer = subprocess.run(
+                    [*app("gate"), "--agent", self.name, "--project", self.project, "--tool", tool,
+                     "--detail", short(detail, 600), "--timeout", str(wait), "--title", t("approval"),
+                     "--question", t("needs"), "--allow", t("allow"), "--deny", t("deny"),
+                     "--terminal", t("terminal"), "--countdown", t("countdown"), "--terminal-app", terminal_app()],
+                    capture_output=True, text=True, check=False, timeout=wait + 10).stdout.strip()
+            except (OSError, subprocess.TimeoutExpired):
+                answer = ""
+            return ALLOW if answer == "allow" else DENY if answer == "deny" else None
+        what = short(f"{tool}: {detail}" if detail else tool, 400)
+        self.notify("critical", f"🔐 {self.project + ' · ' if self.project else ''}{t('needs')}", short(what))
+        return None
+
+
+def main(argv: list[str]) -> int:
+    """Handle one hook; never fails the agent (exit 0)."""
+    agent = argv[0] if argv else "agent"
+    event = argv[1] if len(argv) > 1 else ""
+    if event == "compacted":
+        print(COMPACTED)
+        return 0
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    try:
+        notifier = Notifier(agent, data)
+        if event == "permission":
+            answer = notifier.permission()
+            if answer:
+                print(json.dumps(answer))
+        elif event in ("start", "done", "failed", "waiting"):
+            getattr(notifier, event)()
+    except OSError:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

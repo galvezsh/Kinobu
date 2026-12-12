@@ -1,0 +1,155 @@
+"""kinobu update and GitHub releases: what is checked before a new version runs, and the release tool."""
+
+import hashlib
+import importlib.util
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from kinobu import selfupdate
+from kinobu.errors import E_CHECKSUM, E_SIGNATURE, E_UPDATE, KinobuError
+from kinobu.paths import ROOT
+from tests.unit.fake import Machine
+from tests.unit.world import tar_bytes
+
+NEW = "9.9.0"
+BASE = "https://github.com/galvezsh/Kinobu/releases/download/v9.9.0/"
+
+
+def release_tar(version: str = NEW) -> bytes:
+    """A release archive holding that version."""
+    top = f"kinobu-{NEW}"
+    return tar_bytes({f"{top}/kinobu": b"#!/bin/sh\n", f"{top}/src/kinobu/__init__.py": f'VERSION = "{version}"\n'.encode(),
+                      f"{top}/files/x.txt": b"x"})
+
+
+class TestSelfUpdate(unittest.TestCase):
+    """A newer release is checked, unpacked and handed the run; anything wrong stops it."""
+
+    def setUp(self):
+        """An installed Kinobu on a fake machine, a release on a fake GitHub."""
+        self.m = Machine()
+        self.addCleanup(self.m.close)
+        for target, value in (("is_checkout", False), ("installed_prefix", self.m.paths.prefix)):
+            patcher = mock.patch.object(selfupdate, target, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.data = release_tar()
+        sha = hashlib.sha256(self.data).hexdigest()
+        net = self.m.sys.net
+        self.release = {"tag_name": f"v{NEW}", "prerelease": False, "assets": [
+            {"name": f"kinobu-{NEW}.tar.gz", "browser_download_url": BASE + f"kinobu-{NEW}.tar.gz",
+             "digest": f"sha256:{sha}"},
+            {"name": "SHA256SUMS", "browser_download_url": BASE + "SHA256SUMS"}]}
+        net.json[selfupdate.API] = self.release
+        net.text[BASE + "SHA256SUMS"] = f"{sha}  kinobu-{NEW}.tar.gz\n"
+        net.data[BASE + f"kinobu-{NEW}.tar.gz"] = self.data
+        self.execs = []
+
+    def switch(self):
+        """Run maybe_switch, recording the exec instead of doing it."""
+        selfupdate.maybe_switch(self.m.ctx.ui, self.m.sys, self.m.paths, execv=lambda *a: self.execs.append(a))
+
+    def installed(self) -> Path:
+        """Where the new version would be."""
+        return self.m.real(self.m.paths.versions / NEW)
+
+    def test_newer_release_runs(self):
+        """Checked, unpacked into versions/X.Y.Z, then its update carries on (--continued)."""
+        self.switch()
+        self.assertTrue((self.installed() / "src/kinobu/__init__.py").is_file())
+        self.assertEqual(self.execs[0][1][-2:], ["update", "--continued"])
+        self.assertTrue(self.execs[0][1][1].endswith(f"versions/{NEW}/kinobu"))
+
+    def test_same_or_older_does_nothing(self):
+        """No newer release: nothing downloaded, nothing run."""
+        self.release["tag_name"] = "v0.0.1"
+        self.switch()
+        self.assertEqual(self.execs, [])
+        self.assertFalse(self.installed().exists())
+
+    def test_prerelease_ignored(self):
+        """A pre-release is never installed by update."""
+        self.release["prerelease"] = True
+        self.switch()
+        self.assertEqual(self.execs, [])
+
+    def test_offline_goes_on(self):
+        """GitHub cannot be asked: a warning, the installed version is applied again."""
+        del self.m.sys.net.json[selfupdate.API]
+        self.switch()
+        self.assertEqual(self.execs, [])
+        self.assertEqual(len(self.m.sys.ui.report.warnings), 1)
+
+    def assert_stopped(self, code: str):
+        """The update stops with that error and nothing is installed."""
+        with self.assertRaises(KinobuError) as e:
+            self.switch()
+        self.assertEqual(e.exception.code, code)
+        self.assertFalse(self.installed().exists())
+        self.assertEqual(self.execs, [])
+
+    def test_digest_mismatch(self):
+        """GitHub's digest and SHA256SUMS disagree: stopped."""
+        self.release["assets"][0]["digest"] = "sha256:" + "0" * 64
+        self.assert_stopped(E_CHECKSUM)
+
+    def test_not_in_sums(self):
+        """The archive is not listed in SHA256SUMS: stopped."""
+        self.m.sys.net.text[BASE + "SHA256SUMS"] = "0" * 64 + "  other.tar.gz\n"
+        self.assert_stopped(E_CHECKSUM)
+
+    def test_wrong_version_inside(self):
+        """An archive that holds another version: stopped."""
+        data = release_tar("1.0.0")
+        sha = hashlib.sha256(data).hexdigest()
+        self.m.sys.net.data[BASE + f"kinobu-{NEW}.tar.gz"] = data
+        self.m.sys.net.text[BASE + "SHA256SUMS"] = f"{sha}  kinobu-{NEW}.tar.gz\n"
+        self.release["assets"][0]["digest"] = f"sha256:{sha}"
+        self.assert_stopped(E_UPDATE)
+
+    def test_signature_required_with_key(self):
+        """A running version that ships the release key refuses an unsigned or badly signed release."""
+        files = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, files)
+        (files / selfupdate.RELEASE_KEY).write_text("key")
+        with mock.patch.object(selfupdate, "files_dir", return_value=files):
+            self.assert_stopped(E_SIGNATURE)                    # no SHA256SUMS.asc at all
+            self.release["assets"].append({"name": "SHA256SUMS.asc", "browser_download_url": BASE + "SHA256SUMS.asc"})
+            self.m.sys.net.text[BASE + "SHA256SUMS.asc"] = "signature"
+            self.m.sys.proc.on("gpgv", code=1)
+            self.assert_stopped(E_SIGNATURE)                    # a signature that does not verify
+            self.m.sys.proc.rules.clear()
+            self.switch()                                       # a good one
+            self.assertEqual(len(self.execs), 1)
+
+    def test_checkout_never_replaced(self):
+        """A git checkout (developer mode) is never swapped for a release."""
+        with mock.patch.object(selfupdate, "is_checkout", return_value=True):
+            self.switch()
+        self.assertEqual(self.m.sys.net.got, [])
+
+
+class TestReleaseTool(unittest.TestCase):
+    """tools/release.py."""
+
+    def setUp(self):
+        """Load the tool."""
+        spec = importlib.util.spec_from_file_location("release", ROOT / "tools" / "release.py")
+        self.tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.tool)
+
+    def test_reproducible_and_tracked_only(self):
+        """The same files give the same bytes; only tracked, shipped files, nothing local."""
+        files = self.tool.tracked()
+        self.assertIn("src/kinobu/__init__.py", files)
+        self.assertIn("kinobu", files)
+        self.assertFalse(any(f.startswith(("tests/", "specs/", "lib/")) or f == "CONTEXT.md" for f in files))
+        sample = [f for f in files if f.startswith("src/kinobu/") and f.endswith(".py")][:5]
+        self.assertEqual(self.tool.archive("kinobu-x", sample), self.tool.archive("kinobu-x", sample))
+
+
+if __name__ == "__main__":
+    unittest.main()

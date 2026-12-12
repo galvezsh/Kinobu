@@ -9,12 +9,12 @@
 
 > **Stable roots, endless growth.**
 
-**The agentic Ubuntu desktop.** One script that turns a fresh Ubuntu 26.04 LTS into a computer ready to work with AI: the apps, the development tools, AI agents truly integrated into the system, a voice assistant and a familiar, good-looking desktop where everything works together from the first minute.
+**The agentic Ubuntu desktop.** One command that turns a fresh Ubuntu 26.04 LTS into a computer ready to work with AI: the apps, the development tools, AI agents truly integrated into the system, a voice assistant and a familiar, good-looking desktop where everything works together from the first minute.
 
-By **Alberto Gálvez** ([agalvezsh](https://github.com/agalvezsh)) · version **0.3.3** (in development) · [AGPL-3.0-or-later](LICENSE)
+By **Alberto Gálvez** ([agalvezsh](https://github.com/galvezsh)) · version **0.4.0** (in development) · [AGPL-3.0-or-later](LICENSE)
 
 > [!WARNING]
-> Kinobu 0.3.3 is in development. It has been installed and updated on its author's computer, and otherwise run in simulation (see the [Roadmap](ROADMAP.md)): do not use it on a computer you care about yet.
+> Kinobu 0.4.0 is a rebuild of 0.3.3 in Python, still in development and tested in simulation and on a test computer: do not use it on a computer you care about yet.
 
 ## Why it exists
 
@@ -33,35 +33,64 @@ The logo is a trunk seen from above: the thick outer ring is the base, the inner
 ## What you get
 
 - **A desktop you already know.** A dock at the bottom, four workspaces, shortcuts that are easy to guess and **Trail**, the cheat sheet on **Super+K**.
-- **AI agents, integrated.** Claude Code opens with **Super+Shift+Enter**, knows this system through Kinobu's skill, builds programs the right way (a spec agreed before the code, today's documentation, git checkpoints, a context that survives a new conversation, an architecture that can grow), debates your ideas honestly with a council of independent advisors, can ask a read-only investigator for help and notifies you when it finishes or needs your permission. More agents will follow once this one is complete.
+- **AI agents, integrated.** Claude Code opens with **Super+Shift+Enter**, knows this system through Kinobu's skill, builds programs the right way (a spec agreed before the code and precise enough to think it out with the strongest model and build it with a lighter one, today's documentation, git checkpoints, a context that survives a new conversation, an architecture that can grow), debates your ideas honestly with a council of independent advisors, can ask a read-only investigator for help and notifies you when it finishes or needs your permission. More agents will follow once this one is complete.
 - **Talk to your computer.** **Willow** (Super+Shift+Space) listens and answers aloud with voices that run on your computer. It changes the volume, the theme or the music, sets reminders, looks at your screen when you ask, checks things in the background and hands real work to your agent. **Handy** (Super+Space) types what you dictate.
 - **Your look, your way.** **Seasons** changes the whole look at once with eight themes (Kinobu, Tokyo Night, Catppuccin with Dracula, Nord, Gruvbox, Rosé Pine, Windows and macOS), each with at least two dark and two light palettes: app colours, icons, cursor, terminal and window buttons. Pick your own icons, cursor, fonts and a wallpaper per workspace, and they stay when you change themes; make a theme of your own from any other and change its colours. The login screen wears Kinobu's own background, without Ubuntu's logo, Kinobu's small rings turn under the maker's logo while the computer starts, and a soft chord greets you when you log in (or a sound of your own, or none). With Papirus icons, the folders take the theme's colour.
 - **Easy to follow.** A quick check of your computer, menus to choose your software and a clean screen that shows each step, made for people who are new to the terminal.
 - **For every user of the computer.** Kinobu installs itself once for the whole system; each user gets their own part at their first login.
 - **Done right, then left alone.** Run it again at any time: it only does what is missing. It saves your GNOME settings first, logs every run and never touches disks or partitions.
+- **Up to date, safely.** `kinobu update` brings the latest published Kinobu, checks it before it runs, then updates Ubuntu, your apps and your agents. `kinobu plan` shows what it would change, changing nothing. If the login screen's theme cannot be built after an Ubuntu update, Ubuntu's own comes back by itself.
 
 ## Quick start
 
+Download the latest release from [GitHub](https://github.com/galvezsh/Kinobu/releases/latest) (`kinobu-X.Y.Z.tar.gz`), unpack it and run it:
+
 ```bash
-git clone <this-repo> kinobu
-cd kinobu
-bash kinobu.sh --install
+tar xzf kinobu-*.tar.gz
+cd kinobu-*/
+./kinobu install
 ```
 
-Run it **as your normal user** (not with `sudo`), **from a terminal in the GNOME desktop**, on Ubuntu 26.04 LTS (amd64) with about 25 GB free and an internet connection. It checks the computer, lets you choose your software, tells you what it is going to do and asks before changing anything.
+Run it **as your normal user** (not with `sudo`), **from a terminal in the GNOME desktop**, on Ubuntu 26.04 LTS (amd64) with about 25 GB free and an internet connection. It checks the computer, lets you choose your software, tells you what it is going to do and asks before changing anything. Afterwards the `kinobu` command is installed for every user.
+
+Already on 0.3.3? It has no way to bring this version by itself: this once, run `./kinobu plan` and then `./kinobu update` from the unpacked folder. Your look, your choices and your apps are kept.
 
 | Command | What it does |
 |---|---|
-| `bash kinobu.sh` | Shows the help |
-| `bash kinobu.sh --check` | Only checks this computer; nothing is changed |
-| `bash kinobu.sh --install` | Sets this computer up |
-| `bash kinobu.sh --update` | After `git pull`: updates everything and keeps your look |
-| `bash kinobu.sh --manual` | Lets you choose which parts to run |
-| `kinobu --user` | Sets Kinobu up for another user (runs by itself at their first login) |
+| `kinobu install` | Sets this computer up |
+| `kinobu update` | Brings Kinobu, Ubuntu, your apps and your agents up to date; your look is kept |
+| `kinobu plan` | Shows what `install` or `update` would change now; nothing is changed |
+| `kinobu check` | Only checks this computer; nothing is changed |
+| `kinobu user` | Sets Kinobu up for another user of the computer (it also runs by itself at their first login) |
+
+## Kinobu's apps
+
+They speak English, Spanish, German, French, Italian and Portuguese, following the desktop's language.
+
+| App | What it is | Open it |
+|---|---|---|
+| **Sprout** | The welcome tour | Super+F1 |
+| **Trail** | Every keyboard shortcut on screen | Super+K |
+| **Willow** | The voice assistant | Super+Shift+Space |
+| **Seasons** | Themes (GNOME's panels included), icons, cursors, fonts, wallpapers and sounds | The app grid |
+| **Ripple** | What the touchpad does when you swipe with three or four fingers, and how fast two fingers scroll | The app grid |
+| **Gate** | Approves or denies what an agent asks permission for | Opens by itself |
+| **Echo** | Tells you when an agent finishes or needs you, and warns you about a slow charger, a slow USB port or a drive unplugged without ejecting it | Works by itself; its switches, in the app grid |
+
+## Undoing things
+
+| To undo | Do |
+|---|---|
+| All GNOME settings | `dconf load / < ~/.local/state/kinobu/dconf-<date>.ini`, then log out and in. The oldest of those files, never deleted, is from before Kinobu |
+| Shell changes | Remove the `kinobu` block from `~/.bashrc` (a backup is in `~/.bashrc.kinobu.bak`) and `rm -rf ~/.oh-my-bash` |
+| App colours | Remove the `kinobu` block from `~/.config/gtk-4.0/gtk.css` and `~/.config/gtk-3.0/gtk.css` |
+| Agent context and notifications | Remove the `kinobu` links, block and hook entries in `~/.claude/` |
+| Kinobu's login screen | `sudo kinobu-login-screen --remove` (until the next `kinobu update`) |
+| Kinobu's boot splash | `sudo kinobu-boot-splash --remove` (Ubuntu's comes back at the next start) |
+| The login and logout sounds | Seasons > Sounds, or turn the alert sounds off in Settings > Sound |
 
 ## Learn more
 
-- **[Guide](GUIDE.md)**: how it works inside, what each part does, the files it touches and how to undo things.
-- **[Roadmap](ROADMAP.md)**: what is still to do.
-- **[Changelog](CHANGELOG.md)**: what changed in each version.
+- **[specs/](specs/)**: how Kinobu is designed and why, and the facts it relies on.
+- **[AGENTS.md](AGENTS.md)**: how the code is organised and tested, for contributors and AI agents.
 - **[Licence](LICENSE)**: GNU AGPL-3.0-or-later.
