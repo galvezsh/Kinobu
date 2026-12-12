@@ -281,6 +281,8 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
     elif mode == UPDATE:
         ui.note(f"Updating {NAME} {system.files.read_text(paths.system_version).strip() or '(an earlier version)'}"
                 f" to {VERSION}.")
+    if system.files.is_file(paths.removed):
+        ui.note(f"You took {NAME} off your user: this brings it back.")
     if not confirm(ui, ctx, blocks):
         return cancelled(ui)
     return apply(ui, ctx, blocks)

@@ -163,6 +163,11 @@ class Paths:
         return self.config / "version"
 
     @property
+    def removed(self) -> Path:
+        """Left by `kinobu remove user`: their login is left alone until they bring Kinobu back."""
+        return self.config / "removed"
+
+    @property
     def user_list(self) -> Path:
         """What Kinobu installed and changed for this user (system/ledger.py)."""
         return self.state / "installed.json"

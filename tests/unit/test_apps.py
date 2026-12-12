@@ -596,7 +596,7 @@ class TestLaunch(unittest.TestCase):
         """Same versions: nothing; different: kinobu user in a terminal."""
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root)
-        paths = mock.Mock(system_version=root / "sys", user_version=root / "user",
+        paths = mock.Mock(system_version=root / "sys", user_version=root / "user", removed=root / "removed",
                           command=lambda n: Path("/usr/local/bin") / n)
         (root / "sys").write_text("0.5.0\n")
         (root / "user").write_text("0.5.0\n")
@@ -607,6 +607,13 @@ class TestLaunch(unittest.TestCase):
             (root / "user").write_text("0.4.0\n")
             launch.main(["user-setup"])
             terminal.assert_called_once_with("/usr/local/bin/kinobu", "user")
+            # `kinobu remove user`: this user's login is left alone (specs/remove/ AC16)
+            (root / "removed").write_text("0.5.0\n")
+            with mock.patch.object(launch.subprocess, "run") as ran, mock.patch.object(launch.os, "execvp") as played:
+                self.assertEqual((launch.main(["user-setup"]), launch.main(["sound", "login"])), (0, 0))
+            terminal.assert_called_once()
+            ran.assert_not_called()
+            played.assert_not_called()
 
     def test_unknown(self):
         """An unknown name prints the usage."""

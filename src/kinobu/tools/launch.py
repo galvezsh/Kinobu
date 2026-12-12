@@ -68,9 +68,11 @@ def agent() -> int:
 
 def sound(which: str) -> int:
     """The sound when the session starts or ends: Kinobu's, the user's own or none (Seasons > Sounds);
-    silent when the alert sounds are off. A long file of the user's is cut."""
+    silent when the alert sounds are off, or when this user took Kinobu out. A long file of the user's is cut."""
     if which not in SOUND_LIMIT:
         return 1
+    if Paths.installed().removed.is_file():
+        return 0
     file = ""
     theme = Paths.installed().command("kinobu-theme")
     try:
@@ -101,8 +103,11 @@ def sound(which: str) -> int:
 
 
 def user_setup() -> int:
-    """At every login: a user who is new, or behind the installed version, gets their part."""
+    """At every login: a user who is new, or behind the installed version, gets their part; one
+    who took Kinobu out (`kinobu remove user`) is left alone."""
     paths = Paths.installed()
+    if paths.removed.is_file():
+        return 0
 
     def read(path: Path) -> str:
         """A version file, "" when missing."""

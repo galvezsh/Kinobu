@@ -24,7 +24,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
   - Files: `cli.py`, `check.py`, `removal.py`, `tests/unit/{test_core,test_remove}.py`
   - Check: `parse` with every form; the items of the question and which are ticked, with sure and not sure programs; Q in the question and in the screen → nothing written and code 4; without a terminal; full disk and no internet → it goes on; `remove user` without `system_dir` → it works; `plan remove` writes nothing; with a list from a lost file (AC15); install → remove → a setting
     changed → install → remove → that setting as it was changed.
-- [ ] T6: Who left is left alone (AC16)
+- [x] T6: Who left is left alone (AC16)
   - Files: `tools/launch.py`, `blocks/finish.py`, `cli.py` (the note of `update`), `tests/unit/test_apps.py`
   - Check: with the mark, `user-setup` opens nothing and `sound login` plays nothing; `kinobu user` deletes it.
 - [ ] T7: The whole thing in the test VM

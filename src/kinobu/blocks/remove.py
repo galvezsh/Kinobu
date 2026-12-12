@@ -239,14 +239,9 @@ def own_steps(ctx: Ctx):
                root=True)
 
 
-def mark(ctx: Ctx) -> Path:
-    """The file that says this user took Kinobu out while others keep it: their login is left alone."""
-    return ctx.paths.config / "removed"
-
-
 def unmarked(ctx: Ctx) -> bool:
     """True when the mark of `kinobu remove user` is missing."""
-    return ctx.mode != REMOVE and not ctx.sys.files.is_file(mark(ctx))
+    return ctx.mode != REMOVE and not ctx.sys.files.is_file(ctx.paths.removed)
 
 
 def leftovers(ctx: Ctx) -> list[Path]:
@@ -254,7 +249,7 @@ def leftovers(ctx: Ctx) -> list[Path]:
     settings and the mark."""
     files, paths = ctx.sys.files, ctx.paths
     out = [paths.home / ".cache" / APP_ID] if files.exists(paths.home / ".cache" / APP_ID) else []
-    kept = [Path(k) for k in ctx.kept] + ([mark(ctx)] if ctx.mode != REMOVE else [])
+    kept = [Path(k) for k in ctx.kept] + ([paths.removed] if ctx.mode != REMOVE else [])
 
     def clear(folder: Path) -> None:
         """This folder whole, or only what is not kept in it."""
@@ -282,7 +277,7 @@ def remove_own_user(ctx: Ctx) -> None:
         else:
             ctx.sys.files.remove_user(path)
     if ctx.mode != REMOVE:
-        ctx.sys.files.put_user(mark(ctx), VERSION + "\n")
+        ctx.sys.files.put_user(ctx.paths.removed, VERSION + "\n")
 
 
 def own_system(ctx: Ctx) -> list[str]:
