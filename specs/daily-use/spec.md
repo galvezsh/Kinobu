@@ -55,8 +55,9 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
         the apps it opens never load it, and anything odd in the file means GNOME's speed. Back at 100 %
         nothing is left. If a new GNOME stops asking that function, the slider has no effect, nothing more.
       - Checked: `tests/unit/test_scroll.py`, and in the test VM. **By hand**: which speed feels right.
-- [ ] **I1c The mouse's extra buttons**: GNOME has no setting, and an extension does not see them over
-      windows. They already go back and forward in browsers and Files.
+- **I1c The mouse's extra buttons**: left out (the author, 2026-12-12). GNOME has no setting, an extension does
+  not see them over windows, and the only way left changes the system as root. They already go back and
+  forward in browsers and Files.
 - [x] **I2 The theme's colours in GNOME's own panels**: the top bar, the notification centre with the
       calendar, and the quick settings, which were plain grey. Design and why it is safe: "GNOME's panels"
       in [themes.md](../themes.md) §2. On by default, with a switch in Seasons (Themes).
@@ -79,6 +80,6 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
         (`tests/vm/upower.py`) with a slow, a good and a too small charger. **By hand**: a real slow
         charger, and a USB 3 drive in a USB 2 port.
 
-## Open questions
-- Geary opens its "add an account" window at every login until there is an account: keep it, or
-  start it only once there is one (recommended)? Asked on 2026-12-11.
+## Decided
+- Geary at login stays as it is (the author, 2026-12-12): with an account it starts in the background and
+  tells of new mail; without one it opens its window so that the user can add it.
