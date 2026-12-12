@@ -44,6 +44,14 @@ class TestRules(unittest.TestCase):
                          [self.reading(9, state=2)] * 3 + [self.reading(6)] * 4):
             self.assertIsNone(self.call("charger", readings), readings)
 
+    def test_cover_lost(self):
+        """Blur my Shell's change is put back only when it is on and nothing calls it."""
+        self.assertTrue(self.call("coverLost", True, "new", "cube", "old"))      # power saving, then a lock
+        self.assertTrue(self.call("coverLost", True, "new", "old", None))        # the same, the cube turned off
+        for healthy in ([True, "new", "cube", "new"], [True, "new", "new", "old"], [True, "new", "new", None],
+                        [False, None, "cube", "old"], [True, None, "cube", "old"], [None, None, "gnome", None]):
+            self.assertFalse(self.call("coverLost", *healthy), healthy)
+
     def test_faster_port(self):
         """A USB 3 device at USB 2 speed; not the same device in a fast port, nor a USB 2 one."""
         self.assertTrue(self.call("fasterPort", 480, bos(USB3)))

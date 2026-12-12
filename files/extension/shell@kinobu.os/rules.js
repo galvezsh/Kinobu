@@ -35,3 +35,10 @@ export function fasterPort(speed, bos) {
     }
     return false;
 }
+
+// Blur my Shell is on, but its change to the workspace switch is neither the one in use nor the one
+// Desktop Cube calls: nothing covers the windows behind the cube. False when Blur my Shell is off or
+// no longer keeps its change where it did.
+export function coverLost(blurOn, blurSwitch, inUse, calledByCube) {
+    return Boolean(blurOn && blurSwitch) && inUse !== blurSwitch && calledByCube !== blurSwitch;
+}

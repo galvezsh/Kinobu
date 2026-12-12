@@ -79,6 +79,14 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
       - Checked in the test VM: a USB drive ejected and pulled out, and a pretend battery
         (`tests/vm/upower.py`) with a slow, a good and a too small charger. **By hand**: a real slow
         charger, and a USB 3 drive in a USB 2 port.
+- [x] **F3 A real window showed behind the cube** when changing workspace, until the next login.
+      - Why (Blur my Shell 78, Desktop Cube 35): Blur my Shell hides the windows behind the cube with the
+        blurred wallpaper. It turns off with power saving (on purpose: kept) and on again after it, over
+        Desktop Cube's change; after the lock screen Desktop Cube puts back the older one, without the cover.
+      - Kinobu's extension (`cube.js`) looks each time an extension starts or stops and, when the cover is
+        lost, has Blur my Shell put it back. Without either extension, or if they change inside, it does nothing.
+      - Checked in the test VM: the fault first, then power saving and locking in every order, three times,
+        and the cube turned off and on; the decision in `test_extension.py`.
 
 ## Decided
 - Geary at login stays as it is (the author, 2026-12-12): with an account it starts in the background and
