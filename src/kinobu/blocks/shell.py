@@ -23,7 +23,11 @@ NERD_FONT_ARCHIVE = "UbuntuSans"       # https://github.com/ryanoasis/nerd-fonts
 NERD_FONT_SHA256 = "abcbf48bb68e2dd09d43dc0ea04f6878cc8ee46334a9f9ce52b51e06f31aa0d0"
 NERD_FONT_FILES = re.compile(r"UbuntuSansMonoNerdFontMono-.*\.ttf$")
 NERD_FONT_FAMILY = "UbuntuSansMono Nerd Font Mono"
+FONT_FOLDER = f".local/share/fonts/NerdFonts/{NERD_FONT_ARCHIVE}"     # in the user's folder
 TERMINAL_FONT_SIZE = 11
+VSCODE_SETTINGS = ".config/Code/User/settings.json"
+VSCODE_FONT_KEY = "terminal.integrated.fontFamily"
+PTYXIS = "/org/gnome/Ptyxis"
 ACCOUNT_FACES = "/usr/share/pixmaps/faces"   # GNOME's own account pictures
 JETBRAINS_IDES = ("intellij-idea", "pycharm", "webstorm", "clion", "goland", "rider", "phpstorm", "rubymine",
                   "rustrover", "datagrip", "android-studio")
@@ -59,7 +63,7 @@ def install_font(c: Ctx) -> None:
     archive = c.sys.files.temp_file("nerdfont.tar.xz")
     c.sys.net.download(f"https://github.com/ryanoasis/nerd-fonts/releases/download/{NERD_FONT_VERSION}/"
                        f"{NERD_FONT_ARCHIVE}.tar.xz", archive, sha256=NERD_FONT_SHA256)
-    path = c.paths.home / ".local/share/fonts/NerdFonts" / NERD_FONT_ARCHIVE
+    path = c.paths.home / FONT_FOLDER
     folder = c.sys.files.p(path)
     with c.sys.files.noted("tree", path, user=True), tarfile.open(c.sys.files.p(archive)) as tar:
         folder.mkdir(parents=True, exist_ok=True)
@@ -114,6 +118,12 @@ def fastfetch_steps(ctx: Ctx):
 
 
 # --- terminals ---
+def keys(_: Ctx) -> list[str]:
+    """The GNOME settings this block writes."""
+    return [f"{PTYXIS}/{key}" for key in ("restore-session", "use-system-font", "font-name", "profile-uuids",
+                                          "default-profile-uuid")]
+
+
 def ptyxis_steps(ctx: Ctx, full: bool):
     """Ptyxis: the Nerd Font, one new window each time; the palette's profile on first setup."""
     yield Heading("Terminal: Ptyxis (font and palette)" if full else "Terminal: one new window each time (Ptyxis)")
@@ -123,10 +133,10 @@ def ptyxis_steps(ctx: Ctx, full: bool):
     if not ctx.sys.dconf.available():
         ctx.ui.warn("No desktop session: Ptyxis was not set up (run Kinobu again from the GNOME desktop)")
         return
-    wanted = {"/org/gnome/Ptyxis/restore-session": "false"}
+    wanted = {f"{PTYXIS}/restore-session": "false"}
     if full:
-        wanted["/org/gnome/Ptyxis/use-system-font"] = "false"
-        wanted["/org/gnome/Ptyxis/font-name"] = f"'{NERD_FONT_FAMILY} {TERMINAL_FONT_SIZE}'"
+        wanted[f"{PTYXIS}/use-system-font"] = "false"
+        wanted[f"{PTYXIS}/font-name"] = f"'{NERD_FONT_FAMILY} {TERMINAL_FONT_SIZE}'"
 
     def differs(c: Ctx) -> list[str]:
         """Keys not as wanted."""
@@ -141,21 +151,21 @@ def ptyxis_steps(ctx: Ctx, full: bool):
         def make_profile(c: Ctx) -> None:
             """A default profile Kinobu's theme engine can colour."""
             uuid = "".join(random.choice("0123456789abcdef") for _ in range(32))
-            c.sys.dconf.write("/org/gnome/Ptyxis/profile-uuids", f"['{uuid}']")
-            c.sys.dconf.write("/org/gnome/Ptyxis/default-profile-uuid", f"'{uuid}'")
+            c.sys.dconf.write(f"{PTYXIS}/profile-uuids", f"['{uuid}']")
+            c.sys.dconf.write(f"{PTYXIS}/default-profile-uuid", f"'{uuid}'")
 
         yield Step("shell.ptyxis-profile", "Ptyxis has its default profile",
-                   lambda c: None if c.sys.dconf.read("/org/gnome/Ptyxis/default-profile-uuid").strip("'")
+                   lambda c: None if c.sys.dconf.read(f"{PTYXIS}/default-profile-uuid").strip("'")
                    else Change("Ptyxis's default profile created"), make_profile)
 
 
 def vscode_step() -> Step:
     """VS Code's terminal uses the Nerd Font (added only when missing; a file with comments is left alone)."""
-    key = "terminal.integrated.fontFamily"
+    key = VSCODE_FONT_KEY
 
     def path(c: Ctx) -> str:
         """VS Code's user settings."""
-        return str(c.paths.home / ".config/Code/User/settings.json")
+        return str(c.paths.home / VSCODE_SETTINGS)
 
     def check(c: Ctx) -> Change | None:
         """The key missing from plain JSON → a change."""

@@ -5,12 +5,13 @@ from kinobu.engine.step import Block, Change, Ctx, Heading, Step
 
 UINPUT_RULE = "/etc/udev/rules.d/60-uinput-uaccess.rules"
 RULE = 'KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"\n'
+RETRY_FILE = ".config/systemd/user/ydotool.service.d/kinobu-retry.conf"      # in the user's folder
 
 
 def ydotool_retry(ctx: Ctx) -> Step:
     """ydotool starts at login, sometimes before GNOME gives the user /dev/uinput: its unit retries
     every 100 ms and gives up after 5 failures. A user drop-in makes it retry every 2 s instead."""
-    path = str(ctx.paths.home / ".config/systemd/user/ydotool.service.d/kinobu-retry.conf")
+    path = str(ctx.paths.home / RETRY_FILE)
     step = user_file("services.ydotool-retry", path, lambda c: render("services/ydotool-retry.conf"),
                      "Login retries already calm", done="Calm retries at login (~/.config/systemd/user/ydotool.service.d/)")
     apply = step.apply

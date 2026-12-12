@@ -272,6 +272,8 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
 
 def plan(ui: Ui, ctx: Ctx, blocks) -> int:
     """Show every change the run would make now, changing nothing."""
+    from kinobu.adopt import open_list
+    open_list(ctx, writing=False)
     runner = Runner(ctx, blocks)
     runner.run()
     ui.write()
@@ -301,7 +303,9 @@ def apply(ui: Ui, ctx: Ctx, blocks) -> int:
         ui.step("Getting ready")
         if system.system_writes:
             system.proc.sudo_start()
+        from kinobu.adopt import open_list
         backup = backup_settings(system, paths, datetime.now().strftime("%Y%m%d-%H%M%S"))
+        open_list(ctx, writing=True)
         runner.run()
     except KinobuError as e:
         ui.failure(e.message, e.hint, runner.current_block, paths.home, again_command(ctx.mode))

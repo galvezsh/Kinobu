@@ -40,18 +40,19 @@ HANDY_WORDS = ["Willow", "Kinobu", "Seasons"]     # names Handy should hear righ
 
 
 # --- repositories ---
+def repo_source(ctx: Ctx, repo: catalogue.Repo) -> tuple[str, str]:
+    """(path, text) of a vendor's source file, with Ubuntu's codename filled in."""
+    return (f"/etc/apt/sources.list.d/{repo.source}",
+            render(f"apt/{repo.source}", CODENAME=os_release(ctx.sys, "UBUNTU_CODENAME")))
+
+
 def repo_step(repo: catalogue.Repo) -> Step:
     """A vendor repository: its key (checked by fingerprint) and its source file."""
-    source_path = f"/etc/apt/sources.list.d/{repo.source}"
-
-    def source(ctx: Ctx) -> str:
-        """The source file, with Ubuntu's codename filled in."""
-        return render(f"apt/{repo.source}", CODENAME=os_release(ctx.sys, "UBUNTU_CODENAME"))
 
     def check(ctx: Ctx) -> Change | None:
         """Key present and source as wanted."""
-        files = ctx.sys.files
-        if files.is_file(repo.keyring) and files.read_text(source_path) == source(ctx):
+        files, (path, text) = ctx.sys.files, repo_source(ctx, repo)
+        if files.is_file(repo.keyring) and files.read_text(path) == text:
             return None
         return Change(f"{repo.name} source added")
 
@@ -59,7 +60,7 @@ def repo_step(repo: catalogue.Repo) -> Step:
         """Download and check the key, then write it and the source."""
         key = ctx.sys.apt.key_file(repo.key_url, repo.fingerprints)
         ctx.sys.files.put(repo.keyring, ctx.sys.apt.key_bytes(key, repo.keyring))
-        ctx.sys.files.put(source_path, source(ctx))
+        ctx.sys.files.put(*repo_source(ctx, repo))
 
     return Step(f"apps.repo.{repo.software}", repo.name, check, apply, optional=True, root=True,
                 program=repo.software, hint=f"{repo.name} will not be installed")

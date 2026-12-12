@@ -4,8 +4,8 @@ import json
 import unittest
 from unittest import mock
 
-from kinobu import blocks
-from kinobu.blocks import apps, desktop
+from kinobu import VERSION, adopt, blocks
+from kinobu.blocks import apps, desktop, services
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import Block, Change, Step
 from kinobu.errors import E_APT, KinobuError
@@ -301,6 +301,69 @@ class TestEverythingIsWrittenDown(unittest.TestCase):
         self.assertEqual(data["keys"], {"a.b": {"was": 1, "now": 3}, "a.c.d": {"was": None, "now": 4},
                                         "x.y": {"was": 2, "now": 5}})
         self.assertFalse(data["created"])
+
+
+class TestRebuilt(TestEverythingIsWrittenDown):
+    """The list made again from the computer (AC8), and what is gone leaves it (AC7)."""
+
+    test_everything_is_written_down = test_what_was_before = test_a_second_run_changes_nothing = None
+    test_a_step_cut_halfway = test_packages_that_go_together = test_what_was_there_stays = None
+
+    def setUp(self):
+        """The same computer, with its first copy of the settings."""
+        super().setUp()
+        self.paths = self.w.ctx.paths
+        self.w.m.write(f"{self.paths.state}/dconf-20260101-100000.ini", self.w.ctx.sys.dconf.dump("/"))
+
+    def rebuild(self) -> None:
+        """Both lists deleted and made again."""
+        for path in (self.paths.system_list, self.paths.user_list):
+            self.w.m.real(path).unlink()
+        self.assertEqual(adopt.open_list(self.w.ctx, writing=True), {"system", "user"})
+
+    def test_rebuilt_as_recorded(self):
+        """What is Kinobu's by its name or its content is found again; the settings with what they were."""
+        kinds = ("file", "tree", "link", "block", "json", "extension", "unit", "choice", "setting")
+        self.install()
+        settings = {i.name: i.data for i in self.ledger.items("setting") if not i.data.get("look")}
+        recorded = {(i.kind, i.name) for i in self.ledger.items(*kinds) if not i.data.get("look")}
+        json_keys = {i.name: i.data["keys"] for i in self.ledger.items("json")}
+        self.w.m.sys.apt.automatic = {"curl", "gnome-calculator"}
+        self.rebuild()
+        self.assertEqual({(i.kind, i.name) for i in self.ledger.items(*kinds) if not i.data.get("look")}, recorded)
+        self.assertEqual({i.name: i.data for i in self.ledger.items("setting") if not i.data.get("look")}, settings)
+        self.assertEqual({i.name: i.data["keys"] for i in self.ledger.items("json")}, json_keys)
+        self.assertEqual({(i.version, i.date) for i in self.ledger.items()}, {(VERSION, "")})
+        self.assertFalse(any(i.sure for i in self.ledger.items("apt", "snap", "tool", "extension")))
+        self.assertTrue(all(i.sure for i in self.ledger.items("file", "setting", "tree")))
+        packages = self.names("apt")
+        self.assertLessEqual({"code", "geary", "handy", "gimp"}, packages)
+        self.assertFalse({"curl", "gnome-calculator", "cloud-init", "nvidia-driver-595"} & packages)
+
+    def test_gone_by_hand(self):
+        """A package, a file and a service changed by hand leave the list at the next run."""
+        self.install()
+        del self.w.m.sys.apt.pkgs["code"]
+        self.w.m.real(apps_retry := "/home/tester/" + services.RETRY_FILE).unlink()
+        self.w.user_units["ydotool.service"] = "disabled"
+        self.w.m.sys.apt.pkgs["cloud-init"] = "25.4"
+        adopt.open_list(self.w.ctx, writing=True)
+        self.assertNotIn("code", self.names("apt"))
+        self.assertNotIn(apps_retry, self.names("file"))
+        self.assertNotIn("user:ydotool.service", self.names("unit"))
+        self.assertEqual(self.names("gone"), set())
+        self.assertIn("vlc", self.names("apt"))
+        self.assertIn("/home/tester/.bashrc", self.names("block"))
+
+    def test_what_the_person_had(self):
+        """On a fresh computer nothing is taken for Kinobu's: not GIMP, nor an agent that was there."""
+        self.w.home(".local/bin").mkdir(parents=True)
+        self.w.home(".local/bin/claude").write_text("theirs")
+        self.assertEqual(adopt.open_list(self.w.ctx, writing=True), set())
+        self.assertEqual(self.ledger.items(), [])
+        self.install()
+        self.assertNotIn("gimp", self.names("apt"))
+        self.assertEqual(self.names("tool"), {"uv", "ollama"})
 
 
 if __name__ == "__main__":

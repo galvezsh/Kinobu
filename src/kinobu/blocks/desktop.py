@@ -47,7 +47,12 @@ APP_FOLDERS = (   # (id, name, translate the name, apps)
         "org.gnome.Characters.desktop", "org.gnome.font-viewer.desktop", "gnome-language-selector.desktop",
         "org.gnome.seahorse.Application.desktop", "org.gnome.TextEditor.desktop")),
 )
+CHILDREN = "/org/gnome/desktop/app-folders/folder-children"
 FOLDERS = "/org/gnome/desktop/app-folders/folders"
+EXTENSION_KEYS = ("/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions",
+                  "/org/gnome/shell/disable-user-extensions")
+DOCK_KEY = "/org/gnome/shell/favorite-apps"
+GEARY_KEY, GEARY_ENTRY = "/org/gnome/Geary/run-in-background", "/usr/share/applications/geary-autostart.desktop"
 WEATHER = """
 import re, sys
 import gi
@@ -84,12 +89,13 @@ def shell_major(ctx: Ctx) -> str:
     return ctx.sys.proc.out(["gnome-shell", "--version"]).strip().rsplit(" ", 1)[-1].split(".")[0]
 
 
+def extension_folder(ctx: Ctx, uuid: str):
+    """Where GNOME keeps one of the user's extensions."""
+    return ctx.paths.home / ".local/share/gnome-shell/extensions" / uuid
+
+
 def extension_step(uuid: str) -> Step:
     """One extension from extensions.gnome.org, for this GNOME Shell (a failure is a warning, F4)."""
-
-    def folder(c: Ctx):
-        """Where GNOME keeps the user's extensions."""
-        return c.paths.home / ".local/share/gnome-shell/extensions" / uuid
 
     def apply(c: Ctx) -> None:
         """Ask extensions.gnome.org for this Shell's release, download it, install it."""
@@ -105,7 +111,7 @@ def extension_step(uuid: str) -> Step:
         c.sys.ledger.record("extension", uuid, user=True)
         c.ui.report.need_reboot("new GNOME extensions (logging out is enough)")
 
-    return Step(f"desktop.ext.{uuid}", uuid, lambda c: None if c.sys.files.is_dir(folder(c)) else
+    return Step(f"desktop.ext.{uuid}", uuid, lambda c: None if c.sys.files.is_dir(extension_folder(c, uuid)) else
                 Change(f"{uuid} installed"), apply, optional=True, program="extensions",
                 hint="try again later")
 
@@ -121,24 +127,24 @@ def merged_extensions(c: Ctx) -> tuple[list[str], list[str]]:
 
 def extensions_step() -> Step:
     """Kinobu's extensions enabled; user extensions allowed."""
-    keys = ("/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions",
-            "/org/gnome/shell/disable-user-extensions")
-
     def wanted(c: Ctx) -> list[str]:
         """The three values."""
         enabled, disabled = merged_extensions(c)
         return [to_gvariant(enabled), to_gvariant(disabled), "false"]
 
+    def differs(c: Ctx) -> dict[str, str]:
+        """The keys that are not as wanted (an empty list and none at all are the same)."""
+        now = {k: c.sys.dconf.read(k) for k in EXTENSION_KEYS}
+        return {k: w for k, w in zip(EXTENSION_KEYS, wanted(c), strict=True)
+                if now[k] != w and not (w == "[]" and now[k] in ("", "@as []"))}
+
     def check(c: Ctx) -> Change | None:
         """Any of them different → a change."""
-        now = [c.sys.dconf.read(k) for k in keys]
-        want = wanted(c)
-        same = all(n == w or (w == "[]" and n in ("", "@as []")) for n, w in zip(now, want, strict=True))
-        return None if same else Change(f"{len(SYSTEM_EXTENSIONS) + len(EGO_EXTENSIONS) + 1} extensions enabled")
+        return None if not differs(c) else Change(f"{len(SYSTEM_EXTENSIONS) + len(EGO_EXTENSIONS) + 1} extensions enabled")
 
     def apply(c: Ctx) -> None:
-        """Write the three values."""
-        for key, value in zip(keys, wanted(c), strict=True):
+        """Write the ones that are not as wanted."""
+        for key, value in differs(c).items():
             c.sys.dconf.write(key, "@as []" if value == "[]" else value)
 
     return Step("desktop.extensions", "Extensions enabled", check, apply)
@@ -200,15 +206,15 @@ def favorites_step() -> Step:
         return to_gvariant([a for a in FAVORITE_APPS if has_app(c, a)])
 
     return Step("desktop.dock", "Dock favourites already pinned",
-                lambda c: None if c.sys.dconf.read("/org/gnome/shell/favorite-apps") == wanted(c)
+                lambda c: None if c.sys.dconf.read(DOCK_KEY) == wanted(c)
                 or wanted(c) == "[]" else Change(f"{len(from_gvariant(wanted(c)))} apps pinned"),
-                lambda c: c.sys.dconf.write("/org/gnome/shell/favorite-apps", wanted(c)))
+                lambda c: c.sys.dconf.write(DOCK_KEY, wanted(c)))
 
 
 def geary_steps(ctx: Ctx):
     """Geary's "Watch for new mail when closed": the setting plus the autostart entry it ships."""
     yield Heading("Geary in the background")
-    entry = "/usr/share/applications/geary-autostart.desktop"
+    entry = GEARY_ENTRY
     if not ctx.sys.files.is_file(entry):
         ctx.ui.warn("Geary is not installed: its background mode was not set")
         return
@@ -216,20 +222,44 @@ def geary_steps(ctx: Ctx):
 
     def check(c: Ctx) -> Change | None:
         """Setting off or entry missing → a change."""
-        same = c.sys.dconf.read("/org/gnome/Geary/run-in-background") == "true" and \
+        same = c.sys.dconf.read(GEARY_KEY) == "true" and \
             c.sys.files.read_bytes(target) == c.sys.files.read_bytes(entry)
         return None if same else Change("Watches for new mail when closed and starts hidden at login (add your "
                                         "account in Online Accounts)")
 
     def apply(c: Ctx) -> None:
         """Turn it on as Geary itself does."""
-        c.sys.dconf.write("/org/gnome/Geary/run-in-background", "true")
+        c.sys.dconf.write(GEARY_KEY, "true")
         c.sys.files.put_user(target, c.sys.files.read_bytes(entry) or b"")
 
     yield Step("desktop.geary", "Geary watches for new mail when closed", check, apply, program="geary")
 
 
 # --- the app grid (finish block) ---
+def grid_values(c: Ctx) -> dict[str, str]:
+    """Every dconf value the grid needs."""
+    values: dict[str, str] = {}
+    ids = [f[0] for f in APP_FOLDERS]
+    mine = [app for f in APP_FOLDERS for app in f[3]]
+    children = from_gvariant(c.sys.dconf.read(CHILDREN))
+    for other in children:
+        if other in ids:
+            continue
+        current = from_gvariant(c.sys.dconf.read(f"{FOLDERS}/{other}/apps"))
+        kept = [a for a in current if a not in mine]
+        if len(kept) != len(current):
+            values[f"{FOLDERS}/{other}/apps"] = to_gvariant(kept)
+    for folder_id, name, translate, apps in APP_FOLDERS:
+        values[f"{FOLDERS}/{folder_id}/name"] = f"'{name}'"
+        values[f"{FOLDERS}/{folder_id}/translate"] = translate
+        values[f"{FOLDERS}/{folder_id}/apps"] = to_gvariant(list(apps))
+    values[CHILDREN] = to_gvariant(
+        children + [i for i in ids if i not in children])
+    layout = ", ".join(f"'{i}': <{{'position': <{n}>}}>" for n, i in enumerate(ids))
+    values["/org/gnome/shell/app-picker-layout"] = f"[{{{layout}}}]"
+    return values
+
+
 def app_grid(ctx: Ctx):
     """Only the APP_FOLDERS first, with their apps; an app lives in one folder only, so Kinobu's apps
     are taken out of other folders (GNOME drops a folder left with a single app)."""
@@ -241,33 +271,17 @@ def app_grid(ctx: Ctx):
                lambda c: c.sys.files.put_user(c.paths.home / ".local/share/desktop-directories/Kinobu-Settings.directory",
                                               render("desktop/settings.directory")))
 
-    def wanted(c: Ctx) -> dict[str, str]:
-        """Every dconf value the grid needs."""
-        values: dict[str, str] = {}
-        ids = [f[0] for f in APP_FOLDERS]
-        mine = [app for f in APP_FOLDERS for app in f[3]]
-        children = from_gvariant(c.sys.dconf.read("/org/gnome/desktop/app-folders/folder-children"))
-        for other in children:
-            if other in ids:
-                continue
-            current = from_gvariant(c.sys.dconf.read(f"{FOLDERS}/{other}/apps"))
-            kept = [a for a in current if a not in mine]
-            if len(kept) != len(current):
-                values[f"{FOLDERS}/{other}/apps"] = to_gvariant(kept)
-        for folder_id, name, translate, apps in APP_FOLDERS:
-            values[f"{FOLDERS}/{folder_id}/name"] = f"'{name}'"
-            values[f"{FOLDERS}/{folder_id}/translate"] = translate
-            values[f"{FOLDERS}/{folder_id}/apps"] = to_gvariant(list(apps))
-        values["/org/gnome/desktop/app-folders/folder-children"] = to_gvariant(
-            children + [i for i in ids if i not in children])
-        layout = ", ".join(f"'{i}': <{{'position': <{n}>}}>" for n, i in enumerate(ids))
-        values["/org/gnome/shell/app-picker-layout"] = f"[{{{layout}}}]"
-        return values
-
     yield Step("desktop.app-grid", f"Folders {' '.join(f[0] for f in APP_FOLDERS)} first",
                lambda c: Change(f"Folders {' '.join(f[0] for f in APP_FOLDERS)} first; the apps after them, where "
-                                "GNOME puts them") if any(c.sys.dconf.read(k) != v for k, v in wanted(c).items()) else None,
-               lambda c: [c.sys.dconf.write(k, v) for k, v in wanted(c).items()], always=True)
+                                "GNOME puts them") if any(c.sys.dconf.read(k) != v for k, v in grid_values(c).items())
+               else None, lambda c: [c.sys.dconf.write(k, v) for k, v in grid_values(c).items()], always=True)
+
+
+def keys(ctx: Ctx) -> list[str]:
+    """The GNOME settings this block writes (the app folders of the user's own too: Kinobu's apps leave them)."""
+    folders = [f"{FOLDERS}/{child}/apps" for child in from_gvariant(ctx.sys.dconf.read(CHILDREN))]
+    return list(dict.fromkeys([*EXTENSION_KEYS, *ini_values(settings_text(ctx)), DOCK_KEY, GEARY_KEY, *grid_values(ctx),
+                               *folders]))
 
 
 def steps(ctx: Ctx):

@@ -78,6 +78,8 @@ class Dconf:
         item = self.ledger.record("setting", key, user=True)
         if item is not None:
             merge(item.data, from_gvariant(before), from_gvariant(after))
+            if not item.data["added"] and not item.data["taken"]:
+                self.ledger.drop(item)
 
     def reset(self, path: str) -> None:
         """Remove a key, or a whole folder when path ends with /."""

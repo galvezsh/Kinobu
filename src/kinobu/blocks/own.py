@@ -2,6 +2,7 @@
 updates too, unlike "desktop", whose settings are the user's after the first install."""
 
 import hashlib
+from pathlib import Path
 
 from kinobu.blocks.common import packages_step, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Step
@@ -13,10 +14,15 @@ SCROLL_LIBRARY = "libkinobu-scroll.so"     # files/scroll; its name is also in a
 ENABLED, DISABLED = "/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions"
 
 
+def extension_dir(ctx: Ctx) -> Path:
+    """Where Kinobu's extension is, for every user."""
+    return ctx.paths.prefix / "share/gnome-shell/extensions" / OWN_EXTENSION
+
+
 def own_extension_step(ctx: Ctx) -> Step:
     """Kinobu's extension for every user of the computer, the same files as this version's."""
     source = files_dir() / "extension" / OWN_EXTENSION
-    target = ctx.paths.prefix / "share/gnome-shell/extensions" / OWN_EXTENSION
+    target = extension_dir(ctx)
 
     def check(c: Ctx) -> Change | None:
         """A file missing, different or no longer ours → a change."""
@@ -54,6 +60,11 @@ def scroll_step(ctx: Ctx) -> Step:
         c.sys.files.put(folder / "scroll.sha256", stamp)
 
     return Step("own.scroll", "Ripple's scroll speed", check, apply, root=True, optional=True)
+
+
+def keys(_: Ctx) -> list[str]:
+    """The GNOME settings this block writes."""
+    return [ENABLED]
 
 
 def enable_step() -> Step:

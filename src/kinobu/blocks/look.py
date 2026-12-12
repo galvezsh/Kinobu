@@ -5,6 +5,7 @@ The themes, their CSS templates and the translations are read from the active ve
 import shutil
 import tarfile
 import zipfile
+from pathlib import Path
 
 from kinobu import APP_ID
 from kinobu.apps.theme import SETTINGS_KEYS
@@ -39,12 +40,22 @@ PACKS = (
 )
 
 
+# Kinobu's logo for Ubuntu Dock's Show Apps button, inside an icon theme
+SHOW_APPS, SHOW_APPS_THEMES = "scalable/actions/view-app-grid-ubuntu-symbolic.svg", ("Yaru", "hicolor")
+
+
+def pack_mark(ctx: Ctx, name: str) -> Path:
+    """The file that says which version of a pack is installed."""
+    return ctx.paths.icons / f".{APP_ID}" / name
+
+
+def pack_folders(ctx: Ctx, folders: str) -> list[Path]:
+    """Where the folders of a pack ("path[:installed name] …") are installed."""
+    return [ctx.paths.icons / item.rsplit("/", 1)[-1].rpartition(":")[2] for item in folders.split()]
+
+
 def pack_step(name: str, url: str, sha256: str, folders: str) -> Step:
     """One pack, installed in PREFIX/share/icons for every user; its mark file holds its checksum."""
-
-    def mark(c: Ctx) -> str:
-        """The pack's mark file."""
-        return str(c.paths.icons / f".{APP_ID}" / name)
 
     def apply(c: Ctx) -> None:
         """Download, check, unpack, put each folder in place whole, then the mark."""
@@ -69,9 +80,9 @@ def pack_step(name: str, url: str, sha256: str, folders: str) -> Step:
             if not folder.is_dir():
                 raise KinobuError(E_CHECKSUM, f"{name}: {path} is missing from its archive")
             c.sys.files.install_tree(folder, c.paths.icons / (installed or path.rsplit("/", 1)[-1]))
-        c.sys.files.put(mark(c), sha256 + "\n")
+        c.sys.files.put(pack_mark(c, name), sha256 + "\n")
 
-    return Step(f"look.pack.{name}", name, lambda c: None if c.sys.files.read_text(mark(c)).strip() == sha256
+    return Step(f"look.pack.{name}", name, lambda c: None if c.sys.files.read_text(pack_mark(c, name)).strip() == sha256
                 else Change(f"{name} installed"), apply, optional=True, root=True,
                 hint="themes that use it show Yaru's instead")
 
@@ -86,9 +97,9 @@ def system_steps(ctx: Ctx):
                       lambda c: render("apps/seasons.svg"), "Seasons' icon is installed")
     # Ubuntu Dock's Show Apps button looks for view-app-grid-ubuntu-symbolic: Kinobu's logo in its place,
     # in Yaru (found before Ubuntu's own in /usr/share) and in hicolor (for the other packs)
-    for theme in ("Yaru", "hicolor"):
+    for theme in SHOW_APPS_THEMES:
         yield system_file(f"look.show-apps.{theme}",
-                          str(ctx.paths.icons / theme / "scalable/actions/view-app-grid-ubuntu-symbolic.svg"),
+                          str(ctx.paths.icons / theme / SHOW_APPS),
                           lambda c: render("branding/show-apps-symbolic.svg"), f"Show Apps icon ({theme})")
     yield Heading("Icons and cursors for the themes")
     for pack in PACKS:

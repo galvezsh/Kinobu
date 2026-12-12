@@ -138,6 +138,11 @@ def wanted(ctx: Ctx) -> dict[str, str]:
     return values
 
 
+def keys(ctx: Ctx) -> list[str]:
+    """The GNOME settings this block writes."""
+    return list(wanted(ctx))
+
+
 def taken(ctx: Ctx) -> list[tuple[str, list[str], list[str]]]:
     """Other bindings that use one of Kinobu's keys: (dconf key, keys kept, keys lost)."""
     owned, targets = {}, set()

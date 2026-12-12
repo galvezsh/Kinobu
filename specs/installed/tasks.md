@@ -19,7 +19,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
   - Check: `TestLedger.test_everything_is_written_down`: files, packages, snaps, units, groups and settings before and after a whole install; every difference is in the list or under `Paths.own`, and what the user had is not. Out of it, each with its reason in the test: Handy's settings, the account picture and
     what each vendor's installer leaves in `~/.local/bin` (it is the `tool`). After a step that
     raises halfway, the list on disk has what it did. `grep -rnE '"(snap|usermod|systemctl|xdg-settings)"' src/kinobu/blocks` only finds reads.
-- [ ] T4: Keeping it true, and rebuilding it (AC7, AC8)
+- [x] T4: Keeping it true, and rebuilding it (AC7, AC8)
   - Files: `cli.py` (`apply`), `adopt.py`, `blocks/{desktop,shell,own,shortcuts}.py` (`keys`), `tests/unit/test_ledger.py`
   - Check: install, delete both lists, `adopt` → the same `(kind, name)` as the recorded ones for `file`, `tree`, `link`, `block`, `json`, `extension`, `unit`, `choice` and `setting`, and the same `was` in the settings; programs are not sure; a package marked automatic is not in it.
     Remove a package and a file by hand → the next run takes them off. A fresh computer with `gimp` and `claude` of the person's own → neither is in the list after the install.
