@@ -63,6 +63,7 @@ To bring a newer version in development, download it again and run `./kinobu pla
 | `kinobu update` | Brings Kinobu, Ubuntu, your apps and your agents up to date; your look is kept |
 | `kinobu plan` | Shows what `install` or `update` would change now; nothing is changed |
 | `kinobu list` | Shows what Kinobu has put on this computer: programs, extensions and changes; `kinobu list all`, every file and setting with what it was before |
+| `kinobu remove` | Takes Kinobu off and puts Ubuntu back as it was. It asks which programs go, shows everything first and never touches your documents. `kinobu remove user`: only your user; `kinobu plan remove`: only look |
 | `kinobu check` | Only checks this computer; nothing is changed |
 | `kinobu user` | Sets Kinobu up for another user of the computer (it also runs by itself at their first login) |
 
@@ -81,6 +82,8 @@ They speak English, Spanish, German, French, Italian and Portuguese, following t
 | **Echo** | Tells you when an agent finishes, fails or needs you, with sounds you can tell apart without looking (three notes, two or one), and warns you about a charger that is not enough, a disk that is failing, a USB device in a slow port, a drive unplugged without ejecting it, or a Windows drive that does not open, which it repairs if you say yes | Works by itself; its switches and sounds, in the app grid |
 
 ## Undoing things
+
+**To leave Kinobu: `kinobu remove`.** GNOME goes back to how it was before Kinobu, setting by setting, but for what you changed yourself since then; your programs stay unless you tick them. To undo only one thing:
 
 | To undo | Do |
 |---|---|

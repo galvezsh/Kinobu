@@ -57,6 +57,7 @@ specs/                      designs and decisions; themes.md, facts.md, ideas.md
   `SYSTEM_DIR/login/` (built GDM theme), `SYSTEM_DIR/version`. Static files are read in place from
   `current/files/` (themes, i18n, fastfetch logo, taglines, sounds, plymouth frames, login
   background).
+- `~/.config/kinobu/removed`: left by `kinobu remove user`; the login then neither sets that user up nor plays sounds.
 - `$PREFIX/bin/`: `kinobu`, `kinobu-launch`, `kinobu-notify`, `kinobu-theme`, `kinobu-do`,
   `kinobu-login-screen`, `kinobu-boot-splash`: each a 2-line sh wrapper
   `exec python3 -I -X utf8 $SYSTEM_DIR/current/src/kinobu/run.py <tool> "$@"` (run.py puts the
@@ -124,6 +125,8 @@ in user modes with one note.
    `~/.local/state/kinobu/run.lock` (user runs); held until exit.
 7. Log + temp dir; downgrade guard against `SYSTEM_DIR/version` (F7); sudo session when
    system writes; dconf backup (the first for good, and the last 10); bootstrap (`curl ca-certificates gnupg` when missing; jq is no longer needed); Kinobu itself.
+   `remove` (../remove/plan.md) has its own steps 2 to 5: a check without disk space or internet, which programs go, and
+   the screen of what goes and what stays. Its copy of the settings is `removed-<run id>.ini`.
 8. Blocks in order. 9. finish (app grid, welcome tour, versions, next steps). 10. Summary.
 
 Exit codes: 0 ok, 1 error, 2 usage, 3 check failed, 4 cancelled, 130 interrupted.

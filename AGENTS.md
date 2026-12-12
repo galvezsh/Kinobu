@@ -26,7 +26,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
   `CONTEXT.md` (git-ignored) and the specs point there. Never put an e-mail address or other
   personal data in a request, a `User-Agent`, a test or a log.
 - They sign commits themselves (GPG): commit only when asked, never push.
-- **Never run `kinobu install`, `kinobu update`, `kinobu user` or a block against the author's
+- **Never run `kinobu install`, `kinobu update`, `kinobu user`, `kinobu remove` or a block against the author's
   computer.** `kinobu check` and `kinobu plan` only read and are safe there. Use the tests (§6).
 - Verify facts (URLs, formats, paths) against official sources; record them in
   [specs/facts.md](specs/facts.md) with the date and how they were checked.
@@ -42,10 +42,11 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | Path | Purpose |
 |---|---|
 | `kinobu` | The launcher (sh): runs `src/kinobu/__main__.py` with `python3 -I -X utf8` |
-| `src/kinobu/cli.py` | Commands (`install`, `update`, `user`, `plan`, `list`, `check`, `version`, `help`), the modes, the run |
+| `src/kinobu/cli.py` | Commands (`install`, `update`, `user`, `remove`, `plan`, `list`, `check`, `version`, `help`), the modes, the run |
 | `src/kinobu/engine/` | `Block`, `Step`, `Ctx`, `Change`; the `Runner` (check → apply → check again) |
 | `src/kinobu/system/` | The **only** code that runs commands or writes files: `proc`, `files`, `net`, `apt`, `dconf`…; `ledger` is the list of what they did |
 | `src/kinobu/{adopt,listing}.py` | That list rebuilt from the computer when it is missing, and without what is gone; `kinobu list` |
+| `src/kinobu/{removal,undo}.py`, `blocks/remove.py` | `kinobu remove`: the question and the screen; one thing of the list put back; the steps |
 | `src/kinobu/blocks/` | One module per block (`kinobu`, `apt`, `apps`, `ai`, `voice`, `drivers`, `services`, `shell`, `desktop`, `own`, `look`, `branding`, `shortcuts`, `context`, `finish`) |
 | `src/kinobu/catalogue.py` | The software menus (data) and the vendors' sources with their key fingerprints |
 | `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo) and the theme engine |
@@ -74,6 +75,8 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 - **Everything that changes the computer goes through `ctx.sys`, which writes it down** (`installed.json`,
   specs/installed/): never a bare `apt-get`, `snap`, `systemctl`, `usermod` or `dconf` from a block. A new kind of
   change needs its kind in the list and its lines in `adopt.py`; a setting a block writes goes in its `keys()`.
+- **What Kinobu adds must be able to go**: a new kind of change brings its `stays` and `undo` (`undo.py`) and passes
+  `test_remove.py`, which installs, removes and compares the whole computer. A list is never trusted with a path: `undo.checked`.
 - Every download goes through `system.net` (curl with timeouts and retries) and anything run or
   installed as root or as code is verified: a pinned SHA-256, a GitHub digest, or a vendor key
   checked by fingerprint (specs/facts.md lists them).
