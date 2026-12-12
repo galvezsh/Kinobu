@@ -112,7 +112,7 @@ changed after Kinobu set it stays theirs in another install (`Dconf.theirs`, fro
 warning ("<uuid> could not be installed: try again later"), the run goes on.
 
 ## own — new with the daily-use list
-Ripple and Echo in the app grid; Kinobu's extension (`files/extension/shell@kinobu.os`) in
+Ripple and Echo in the app grid; Kinobu's extension, which also makes the unlock quicker (`restyle.js`), (`files/extension/shell@kinobu.os`) in
 `$PREFIX/share/gnome-shell/extensions/`, for every user (GNOME sees it at the next login), turned on
 unless the user turned it off; the scroll library built into `$PREFIX/lib/kinobu/`; the package
 `gir1.2-gudev-1.0` for Echo's USB notice (a package an update must bring goes here: `apps` installs its own only the first time). Apart from

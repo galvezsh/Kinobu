@@ -94,6 +94,10 @@ the extension off. Useful there: `Main.screenShield.lock(true)` and `.deactivate
 not allowed); and a workspace switch held halfway for a screenshot, with `_switchWorkspaceBegin(tracker, 0)`,
 `_switchWorkspaceUpdate(tracker, 0.4)` and `_switchWorkspaceEnd(tracker, 250, 0)` of `Main.wm._workspaceAnimation`,
 where `tracker` is `{confirmSwipe() {}}`.
+A change in the extension passes this before it is accepted: 40 locks and unlocks at a calm pace, 60 at once
+(`lock(true)` and `deactivate(false)` together: what crashed the shell), and 24 with 0.5, 1 and 2 s between them; then every
+extension is `ACTIVE`, the stylesheets are in the same order (`get_custom_stylesheets()`), and the journal has no `gsignal` line and
+`/var/crash` no file. A session that was broken stays so: reboot between trials.
 Snapshots: `clean` (fresh desktop, autologin, ssh), `v040` (Kinobu 0.4.0, commit `49de3cb`), `v050` (0.5.0 installed on `clean`).
 Runs (each from its snapshot; the log copied back to the host for review):
 1. clean → `kinobu install` (default software) → reboot → `kinobu plan` shows no changes but the

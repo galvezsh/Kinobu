@@ -9,12 +9,15 @@ import {Watch} from './watch.js';
 export class PanelColours {
     constructor() {
         this._loaded = null;
+        this._ready = false;
         this._settings = St.Settings.get();
         this._watches = ['dark', 'light'].map(mode =>
-            new Watch([GLib.get_user_data_dir(), 'kinobu', `shell-${mode}.css`], () => this._load()));
+            new Watch([GLib.get_user_data_dir(), 'kinobu', `shell-${mode}.css`], () => this._ready && this._load()));
         this._settings.connectObject(
             'notify::color-scheme', () => this._load(),
             'notify::high-contrast', () => this._load(), this);
+        this._ready = true;     // each watch calls back at once: the look is worked out only here
+        this._load();
     }
 
     // The file of the mode in use; none with high contrast, whose colours are there to be read

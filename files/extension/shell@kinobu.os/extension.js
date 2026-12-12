@@ -7,6 +7,7 @@ import {CubeCover} from './cube.js';
 import {Gestures} from './gestures.js';
 import {Notices} from './notices.js';
 import {PanelColours} from './colours.js';
+import {atNextUnlock} from './restyle.js';
 
 export default class Kinobu extends Extension {
     enable() {
@@ -24,5 +25,6 @@ export default class Kinobu extends Extension {
         for (const part of this._parts)
             part.destroy();
         this._parts = null;
+        atNextUnlock();
     }
 }
