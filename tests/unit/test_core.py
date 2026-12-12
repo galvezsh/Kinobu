@@ -30,7 +30,8 @@ class TestCli(unittest.TestCase):
 
     def test_unknown(self):
         """Unknown commands and options are usage errors."""
-        for argv in (["--yes"], ["--install"], ["-u"], ["--manual"], ["install", "--yes"]):
+        for argv in (["--yes"], ["--install"], ["-u"], ["--manual"], ["install", "--yes"], ["install", "all"],
+                     ["list", "user"], ["plan", "install", "user"]):
             with self.assertRaises(KinobuError) as e:
                 cli.parse(argv)
             self.assertEqual(e.exception.code, E_USAGE)

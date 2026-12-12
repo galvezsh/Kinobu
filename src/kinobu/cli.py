@@ -17,7 +17,9 @@ from kinobu.ui import term
 from kinobu.ui.term import Ui
 
 EXIT_OK, EXIT_ERROR, EXIT_USAGE, EXIT_CHECK, EXIT_CANCELLED, EXIT_INTERRUPTED = 0, 1, 2, 3, 4, 130
-COMMANDS = ("install", "update", "user", "check", "plan", "version", "help")
+COMMANDS = ("install", "update", "user", "check", "plan", "list", "version", "help")
+# The word each command accepts after it
+EXTRAS = {"update": ("--continued",), "plan": ("install", "update", "user"), "list": ("all",)}
 ALIASES = {"-v": "version", "--version": "version", "-h": "help", "--help": "help"}
 KEEP_BACKUPS = 10
 
@@ -37,6 +39,7 @@ def usage(ui: Ui) -> str:
     user       Set {NAME} up for your user on a computer that already has it
                (no password needed; it also runs by itself at your first login)
     plan       Show what install or update would change now; nothing is changed
+    list       Show what {NAME} has put on this computer ("kinobu list all": every file and setting)
     check      Only check this computer; nothing is changed
     version    Show the version
     help       Show this help
@@ -54,7 +57,7 @@ def parse(argv: list[str]) -> tuple[str, list[str]]:
     if command not in COMMANDS:
         raise KinobuError(E_USAGE, f"Unknown command: {first}", "see kinobu help")
     for extra in rest:
-        if extra not in ("--continued", "install", "update", "user"):
+        if extra not in EXTRAS.get(command, ()) or len(rest) > 1:
             raise KinobuError(E_USAGE, f"Unknown option: {extra}", "see kinobu help")
     return command, rest
 
@@ -206,13 +209,16 @@ def main(argv: list[str]) -> int:
 
 
 def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: Paths) -> int:
-    """check, plan, install, update and user."""
+    """check, list, plan, install, update and user."""
     from kinobu import blocks as registry
     from kinobu.menus import choose_software, preselected, software_summary
 
     installed = system.files.is_file(paths.system_version)
     if command != "check":
         check_not_too_old(system, paths)
+    if command == "list":
+        from kinobu.listing import show
+        return show(Ctx(paths=paths, sys=system, ui=ui, plan=True), everything="all" in extra)
     user_has = system.files.is_file(paths.user_version)
     if command == "plan":
         target = extra[0] if extra and extra[0] in ("install", "update", "user") else (

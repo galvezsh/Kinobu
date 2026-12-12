@@ -1,10 +1,12 @@
 """The list of what Kinobu installed (specs/installed/)."""
 
+import io
 import json
 import unittest
+from datetime import date
 from unittest import mock
 
-from kinobu import VERSION, adopt, blocks
+from kinobu import VERSION, adopt, blocks, cli
 from kinobu.blocks import apps, desktop, services
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import Block, Change, Step
@@ -364,6 +366,70 @@ class TestRebuilt(TestEverythingIsWrittenDown):
         self.install()
         self.assertNotIn("gimp", self.names("apt"))
         self.assertEqual(self.names("tool"), {"uv", "ollama"})
+
+
+class TestKinobuList(unittest.TestCase):
+    """`kinobu list` on the simulated Ubuntu (AC10 to AC12)."""
+
+    def setUp(self):
+        """A computer where Kinobu is not yet."""
+        self.w = World()
+        self.addCleanup(self.w.close)
+
+    def shown(self, *extra: str) -> str:
+        """What the command prints; it runs nothing as root and writes nothing."""
+        sys = self.w.ctx.sys
+        files = {p: p.read_bytes() for p in self.w.m.root.rglob("*") if p.is_file()}
+        sys.ui.out, calls = io.StringIO(), len(sys.proc.calls)
+        self.assertEqual(cli.run_command("list", list(extra), sys.ui, sys, self.w.ctx.paths), 0)
+        self.assertEqual([argv for argv, root in sys.proc.calls[calls:] if root], [])
+        self.assertEqual({p: p.read_bytes() for p in self.w.m.root.rglob("*") if p.is_file()}, files)
+        return " ".join(sys.output().split())
+
+    def install(self) -> None:
+        """Every block, with the list open."""
+        ctx = self.w.ctx
+        ctx.chosen.discard("helium")
+        ctx.sys.ledger.open(ctx.paths, VERSION, writing=True)
+        ctx.blocks = tuple(blocks.MODES[ctx.mode])
+        Runner(ctx, blocks.for_mode(ctx.mode)).run()
+
+    def test_without_kinobu(self):
+        """Nothing there: one line."""
+        self.assertIn("Kinobu has not installed anything on this computer.", self.shown())
+
+    def test_after_an_install(self):
+        """Each section, in plain words."""
+        self.install()
+        text = self.shown()
+        today = date.today()
+        for part in (f"What Kinobu {VERSION} has put on this computer", "● Development base build-essential nodejs",
+                     f"● VS Code {today.day} {today:%b %Y}", "● PyCharm snap", "● Java (GraalVM)", "GNOME extensions ● caffeine, clip",
+                     "● openvpn turned off", "● ydotool turned on", "● Default browser Google Chrome",
+                     "● npm global tools in ~/.local", "● Groups adm (reads the system logs)",
+                     "Taken out of Ubuntu ● cloud-init sudo apt install cloud-init brings them back",
+                     "settings of yours kinobu list all shows them"):
+            self.assertIn(part, text)
+        for absent in ("may be older", "kinobu-login-screen", "Your settings", "made from what is", "GIMP"):
+            self.assertNotIn(absent, text)
+
+    def test_everything(self):
+        """Each file and each setting, with what it was and what it is."""
+        self.install()
+        text = self.shown("all")
+        for part in ("Files for every user", "/usr/local/bin/kinobu", "Your files", "~/.bashrc", "Your settings",
+                     "/org/gnome/desktop/interface/clock-format '12h' → '24h'", "dynamic-workspaces (not set) → false",
+                     "enabled-extensions + ubuntu-dock@ubuntu.com"):
+            self.assertIn(part, text)
+
+    def test_without_the_list(self):
+        """A computer that comes from 0.4.0: the list it would make, and a note that says so."""
+        self.install()
+        for path in (self.w.ctx.paths.system_list, self.w.ctx.paths.user_list):
+            self.w.m.real(path).unlink()
+        text = self.shown()
+        self.assertIn("This list was made from what is on the computer now", text)
+        self.assertIn("Programs that may be older than Kinobu", text)
 
 
 if __name__ == "__main__":

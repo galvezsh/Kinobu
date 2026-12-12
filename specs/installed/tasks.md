@@ -23,7 +23,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
   - Files: `cli.py` (`apply`), `adopt.py`, `blocks/{desktop,shell,own,shortcuts}.py` (`keys`), `tests/unit/test_ledger.py`
   - Check: install, delete both lists, `adopt` → the same `(kind, name)` as the recorded ones for `file`, `tree`, `link`, `block`, `json`, `extension`, `unit`, `choice` and `setting`, and the same `was` in the settings; programs are not sure; a package marked automatic is not in it.
     Remove a package and a file by hand → the next run takes them off. A fresh computer with `gimp` and `claude` of the person's own → neither is in the list after the install.
-- [ ] T5: `kinobu list` (AC10, AC11, AC12)
+- [x] T5: `kinobu list` (AC10, AC11, AC12)
   - Files: `listing.py`, `cli.py` (`COMMANDS`, `usage`, `parse`: `all` is only for `list`, `run_command` before the banner), `tests/unit/test_ledger.py`
   - Does: the help's line: `list       Show what Kinobu has put on this computer ("kinobu list all": every file and setting)`.
   - Check: after an install in the simulated Ubuntu the sections and one line of each; without Kinobu; without the list; no command run as root and no file written.
