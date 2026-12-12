@@ -46,12 +46,6 @@ shows the failures and the plan anyway).
 3. Wrappers in `$PREFIX/bin` (core.md §2), 0755.
 4. Login entry `/etc/xdg/autostart/kinobu-user.desktop` (`$PREFIX/etc/xdg/autostart` for a
    test prefix), from `files/apps/user-setup.desktop` (runs `kinobu-launch user-setup`).
-5. **Change (AC17)**: remove what 0.3.3 installed and no longer exists, when present:
-   `SYSTEM_DIR/src`, `SYSTEM_DIR/programs`, `SYSTEM_DIR/themes`, `SYSTEM_DIR/i18n`,
-   `SYSTEM_DIR/data/theme-templates`, `/etc/apt/apt.conf.d/99kinobu-login-screen`.
-   Per user (voice block): `~/.local/share/kinobu/voice/llama`, the Qwen model files
-   (`qwen3-tts-*.gguf`, `mmproj-qwen3-tts-*.gguf`, `qwen-ref-*.wav`), and `"engine": "qwen"` in
-   `~/.config/kinobu/voice.json` → `"kokoro"`.
 
 ## apt — `enable_apt_v3`
 With x86-64-v3: `/etc/apt/apt.conf.d/99enable-amd64v3` = `APT::Architecture-Variants
@@ -61,8 +55,8 @@ With x86-64-v3: `/etc/apt/apt.conf.d/99enable-amd64v3` = `APT::Architecture-Vari
 Steps in order: repositories of the chosen apps → apt update + full-upgrade → base packages +
 chosen apt apps (missing ones only; unavailable = warning) → virt-manager extras when chosen
 (libvirt group kept out unless it was there before; default network autostart) → snaps (with
-flags) → vendor .debs → Handy → Handy settings → GraalVM → remove/purge unneeded (sssd kept when
-configured) → autoremove, clean → default browser.
+flags) → vendor .debs → Handy → Handy settings → GraalVM → purge unneeded (sssd kept when
+configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs it) → autoremove, clean → default browser.
 **Changes**:
 - Repositories: each REPOS entry gets the pinned key fingerprint(s) (`apt.add_key`, AC11).
   The fingerprints are looked up from the vendor's official page and recorded in facts.md with
@@ -92,14 +86,13 @@ default agent file `~/.config/kinobu/agent`. Update form: `claude update`, Ollam
 Kokoro model and voices, Piper voices of the desktop language (en otherwise), `willow.py
 --prepare` (uv: Python 3.12 + kokoro-onnx + piper-tts in uv's cache), `voice.json` created
 with `"engine": "kokoro"` when missing, the `.desktop` and icon (system run). Downloads keep
-resuming (`fetch`). **Changes**: no Qwen3-TTS, no llama.cpp, no `VOICE_QWEN`; the 0.3.3 Qwen
-leftovers are removed (block "Kinobu itself" step 5); model files get pinned SHA-256s
+resuming (`fetch`). **Changes**: no Qwen3-TTS, no llama.cpp, no `VOICE_QWEN`; model files get pinned SHA-256s
 (Kokoro's release and Piper's Hugging Face files; values recorded in facts.md when first read).
 
 ## drivers — `install_drivers` · services — `configure_services`
 Unchanged: `ubuntu-drivers list/install`, reboot when packages changed, MOK note with Secure
-Boot. Services: the uinput udev rule, ydotool user service + retry drop-in, ModemManager masked
-without a WWAN modem, openvpn.service disabled.
+Boot. Services: the uinput udev rule, ydotool user service + retry drop-in, openvpn.service
+disabled. ModemManager is left as Ubuntu has it.
 
 ## shell (was "user") — `configure_user`, `update_user_files` (user.sh)
 Oh My Bash cloned (never its installer), the Nerd Font (pinned SHA-256), the `~/.bashrc`
@@ -166,8 +159,6 @@ in shortcuts.md from SHORTCUTS), links in `~/.claude/skills`, the read-only suba
 (managed block, the user's language), Concise output style unless chosen, `verbose` false, the
 hooks in `~/.claude/settings.json` (only entries running kinobu-notify replaced).
 **Change**: kinobu-notify is `tools/notify.py`; Gate is `apps/gate.py`.
-**Change**: 0.3.3's skill `kinobu` is `kinobu-system` and its subagent `kinobu-agent` is `kinobu-inspector`:
-the old link, file and system folder are removed when they are Kinobu's, kept when they are the user's.
 
 ## Finish — `finish_run` (core.sh)
 App grid (install only, when desktop ran), welcome tour once after the first install,

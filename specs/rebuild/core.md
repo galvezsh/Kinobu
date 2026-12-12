@@ -5,9 +5,9 @@ Part of [spec.md](spec.md). Everything here is decided; what is open is marked *
 ```
 kinobu                      launcher (sh): exec python3 -I -X utf8 <dir>/src/kinobu/__main__.py "$@"
 src/kinobu/
-  __init__.py               NAME, APP_ID, VERSION ("0.4.0"), SUPPORTED_UBUNTU
+  __init__.py               NAME, APP_ID, VERSION, UPDATES_FROM (the oldest it can update), SUPPORTED_UBUNTU
   __main__.py               puts src/ on sys.path (python3 -I drops it), runs cli.main()
-  cli.py                    argument parsing, legacy option aliases, the modes, exit codes
+  cli.py                    argument parsing, the modes, exit codes
   errors.py                 KinobuError(code, message, hint); codes E-…; tests assert codes
   paths.py                  Paths: every place Kinobu reads or writes (system and user)
   catalogue.py              the software menus (data): SOFTWARE, MENUS, REPOS, BROWSERS
@@ -55,8 +55,7 @@ specs/                      designs and decisions; themes.md, facts.md, ideas.md
 - Generated system data: `SYSTEM_DIR/data/shortcuts.tsv`, `SYSTEM_DIR/skills/<name>/` (rendered),
   `SYSTEM_DIR/login/` (built GDM theme), `SYSTEM_DIR/version`. Static files are read in place from
   `current/files/` (themes, i18n, fastfetch logo, taglines, sounds, plymouth frames, login
-  background): 0.3.3's copies (`programs/`, `themes/`, `i18n/`, `src/`, those in `data/`) are
-  removed by the finish block.
+  background).
 - `$PREFIX/bin/`: `kinobu`, `kinobu-launch`, `kinobu-notify`, `kinobu-theme`, `kinobu-do`,
   `kinobu-login-screen`, `kinobu-boot-splash`: each a 2-line sh wrapper
   `exec python3 -I -X utf8 $SYSTEM_DIR/current/src/kinobu/run.py <tool> "$@"` (run.py puts the
@@ -112,7 +111,9 @@ user list (as 0.3.3's PLAN in kinobu.sh `main`). A block whose steps are all `ro
 in user modes with one note.
 
 ## 5. The run (runner.py) — order, as 0.3.3's run_plan
-1. Parse args → mode. `help`/`version` print and exit.
+1. Parse args → mode. `help`/`version` print and exit. Every other command but `check` stops here (E-TOO-OLD) when
+   `SYSTEM_DIR/version` is older than `UPDATES_FROM` or cannot be read as a version. One of Kinobu's own errors
+   before step 6 is one plain line and exit code 1.
 2. Banner, system check (`check_system`, blocks.md "Check"): failures listed, exit 1.
 3. Self-update (only `update`, AC15): may switch version and re-exec the new one.
 4. Menus (install, first `user`): software checklist (as 0.3.3's choose_software). `plan` takes

@@ -24,7 +24,7 @@ Part of [spec.md](spec.md). `tests/run` must pass before every commit (AC21).
 What to cover, at least:
 - engine: check→apply→check; plan prints and applies nothing; optional failure = warning;
   E-VERIFY; always-steps; KeyboardInterrupt handling; lock (second run → E-LOCK).
-- cli: modes, legacy aliases, `--manual` refused with its hint, help, version, root refused.
+- cli: modes, old options refused, help, version, a Kinobu too old to update, root refused.
 - each block: a fresh computer → the expected changes; a second run → no changes (idempotent);
   user mode → no root steps; the 0.3.3 behaviours listed in blocks.md (one test per bullet
   where it can be checked without the real desktop).
@@ -34,7 +34,7 @@ What to cover, at least:
 - login screen: stale stamp → rebuild; failed build → alternative removed; missing resource →
   removed.
 - the apps' pure logic (theme engine: validate, contrast, palettes, look file; Willow: marks,
-  config fallback from qwen to kokoro; notify: event parsing) without GTK.
+  config kept; notify: event parsing) without GTK.
 
 ## 3. Whole runs (tests/unit/test_blocks.py, built)
 Whole `install`, a second `install`, `plan`, `update` and `user` runs of every block, with the
@@ -76,8 +76,8 @@ installer takes it this way is recorded in facts.md once seen.)
 Snapshots are qcow2 overlays, not libvirt snapshots (internal snapshots refuse UEFI VMs):
 `clean.qcow2` ← `<name>.qcow2` ← `run.qcow2` (the disk the VM uses).
 Helpers `tests/vm/vm.sh`: `create [LOCALE KEYBOARD]`, `start`, `off`, `ip`, `state`, `snap NAME`,
-`revert NAME`, `ssh [CMD]`, `push` (the working tree to `~/kinobu`, without `.git` or
-`CONTEXT.md`), `push-dev` (0.3.3 to `~/kinobu-033`), `session CMD` (CMD in the user's GNOME
+`revert NAME`, `ssh [CMD]`, `push [REF]` (the working tree, or the commit REF, to `~/kinobu`,
+without `.git` or `CONTEXT.md`; with `KINOBU_VM_VERSION=X.Y.Z` the copy says it is that version), `session CMD` (CMD in the user's GNOME
 session environment over `ssh -tt`, answered by `tests/vm/answer.py`: Enter at questions and
 menus, the password at sudo's prompt; the output kept in `last-run.log`), `shot FILE.png`.
 Hardware it does not have, as root in the VM: `tests/vm/touchpad.py 3:-40:0` swipes on a touchpad made with
@@ -94,12 +94,12 @@ the extension off. Useful there: `Main.screenShield.lock(true)` and `.deactivate
 not allowed); and a workspace switch held halfway for a screenshot, with `_switchWorkspaceBegin(tracker, 0)`,
 `_switchWorkspaceUpdate(tracker, 0.4)` and `_switchWorkspaceEnd(tracker, 250, 0)` of `Main.wm._workspaceAnimation`,
 where `tracker` is `{confirmSwipe() {}}`.
-Snapshots: `clean` (fresh desktop, autologin, ssh), `v033` (clean + Kinobu 0.3.3, commit `49cf62a`).
+Snapshots: `clean` (fresh desktop, autologin, ssh), `v040` (Kinobu 0.4.0, commit `49de3cb`).
 Runs (each from its snapshot; the log copied back to the host for review):
 1. clean → `kinobu install` (default software) → reboot → `kinobu plan` shows no changes but the
    always-steps; the login screen, the boot splash, the session sounds, Willow's window open.
-2. v033 → this version's `kinobu update` (run from the pushed tree) → the 0.3.3 leftovers are
-   gone, the look is kept, `kinobu plan` clean.
+2. `v040` → this version's `kinobu update` (run from the pushed tree) → no warnings, the look is
+   kept, `kinobu plan` clean.
 3. clean + install → a second user created → their login runs `kinobu user` → their part set.
 4. clean with the desktop in English → install.
 5. Fault injection: cut the network during a download (`virsh domif-setlink … down`), then run

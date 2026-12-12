@@ -56,5 +56,4 @@ on the branch `rebuild` (merged into `dev` on 2026-12-12) and CONTEXT.md rewritt
       5. The owner's computer goes from 0.3.3 to 0.4.0 before the release, from the checkout (`./kinobu plan`,
          `./kinobu update`); from then on `kinobu update` alone. The first update that comes from GitHub
          (0.4.0 to the next) is tried in the test VM first.
-- [ ] T15 What only serves the step from 0.3.3 is taken out once the owner's computers are on 0.4.0 (the
-      author, 2026-12-12): its own spec, [../cleanup/](../cleanup/spec.md).
+- [x] T15 What only served the step from 0.3.3 is taken out: done in [../cleanup/](../cleanup/spec.md).

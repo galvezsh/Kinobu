@@ -13,10 +13,8 @@ system or a distribution**: never call it one. Python 3 standard library only fo
 GTK 4 + libadwaita (`gi`) only in the apps. It must stay **generic**: no dependency on specific
 hardware, on files of the author's computer or on personal data.
 
-Version 0.4.0 is the Python rebuild of the Bash 0.3.3 (commit `49cf62a`, the behavioural reference:
-`git show 49cf62a:lib/<file>.sh`). Its design is [specs/rebuild/](specs/rebuild/): `spec.md`
-(requirements and decisions), `core.md` (architecture), `blocks.md` (what each block does),
-`testing.md`, `tasks.md` (the ordered work).
+The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and decisions), `core.md`
+(architecture), `blocks.md` (what each block does), `testing.md`. Each later feature has its own folder in `specs/`.
 
 ## 2. Working with the author
 
@@ -75,6 +73,8 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 - Every download goes through `system.net` (curl with timeouts and retries) and anything run or
   installed as root or as code is verified: a pinned SHA-256, a GitHub digest, or a vendor key
   checked by fingerprint (specs/facts.md lists them).
+- What an update must take out or convert has a step of its own in its block, deleted once every computer has passed it;
+  `UPDATES_FROM` (`__init__.py`) then names the oldest version that can still update. No general migrations mechanism.
 - What goes to a system folder is root's, never the user's (`files.put`, `install_tree`): root runs part of it.
 - Type hints, a one-line docstring on every function and class; frozen dataclasses for data.
   The installer must run on Python 3.12 and later.

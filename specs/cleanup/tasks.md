@@ -45,7 +45,7 @@ In order; each one leaves `bash tests/run` green. Read [spec.md](spec.md) first.
   - Files: `blocks/apps.py`, `blocks/services.py`, `tests/unit/test_blocks.py`
   - Does: `APT_REMOVE` goes; `unneeded(c) -> list[str]` gives only what is purged. In `services.py`, the ModemManager part and `has_modem` go.
   - Check: a fresh install in the simulated Ubuntu leaves `yelp` installed and `ModemManager.service` `enabled`.
-- [ ] T6: The test VM and the documents
+- [x] T6: The test VM and the documents
   - Files: `tests/vm/vm.sh`, `specs/rebuild/{core,blocks,testing,tasks}.md`, `README.md`, `AGENTS.md`, `CONTEXT.md`
   - Does:
     - `vm.sh`: `push-dev` goes. `push [REF]`: without REF, the working tree as today; with REF, that commit, with `git archive`. With `KINOBU_VM_VERSION=X.Y.Z`, the `VERSION` line of the copy is rewritten

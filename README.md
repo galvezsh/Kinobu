@@ -55,7 +55,7 @@ cd Kinobu-dev/
 
 Run it **as your normal user** (not with `sudo`), **from a terminal in the GNOME desktop**, on Ubuntu 26.04 LTS (amd64) with about 25 GB free and an internet connection. It checks the computer, lets you choose your software, tells you what it is going to do and asks before changing anything. Afterwards the `kinobu` command is installed for every user.
 
-To bring a newer version in development (also from 0.3.3), download it again and run `./kinobu plan` and then `./kinobu update` from the unpacked folder. Your look, your choices and your apps are kept. From 1.0 on, `kinobu update` will bring it by itself.
+To bring a newer version in development, download it again and run `./kinobu plan` and then `./kinobu update` from the unpacked folder. Your look, your choices and your apps are kept. A Kinobu older than 0.4.0 goes to 0.4.0 first (Kinobu tells you how). From 1.0 on, `kinobu update` will bring it by itself.
 
 | Command | What it does |
 |---|---|

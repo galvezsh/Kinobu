@@ -8,8 +8,8 @@
 #   vm.sh start | off | ip | state
 #   vm.sh snap NAME | revert NAME    (VM off) keep the disk as NAME | go back to NAME
 #   vm.sh ssh [CMD]                  as the test user
-#   vm.sh push                       this working tree to ~/kinobu in the VM (no git, no CONTEXT.md)
-#   vm.sh push-dev                   0.3.3 (the dev branch) to ~/kinobu-033 in the VM
+#   vm.sh push [REF]                 this working tree, or the commit REF, to ~/kinobu in the VM (no git, no
+#                                    CONTEXT.md); KINOBU_VM_VERSION=X.Y.Z makes the copy say it is that version
 #   vm.sh session CMD                CMD in the user's GNOME session, answered by answer.py
 #   vm.sh shot FILE.png              a screenshot of the VM's screen
 set -Eeuo pipefail
@@ -166,12 +166,17 @@ case ${1:-} in
     ssh) shift; credentials; remote "$@" ;;
     push)
         credentials
-        rsync -a --delete -e "ssh ${SSH_OPTS[*]}" --exclude .git --exclude CONTEXT.md --exclude __pycache__ \
-            --exclude dist --exclude drafts "$REPO/" "$KINOBU_VM_USER@$(ip):kinobu/"
-        ;;
-    push-dev)
-        credentials
-        git -C "$REPO" archive --format=tar dev | remote "rm -rf kinobu-033 && mkdir kinobu-033 && tar -x -C kinobu-033"
+        if [[ -n ${2:-} ]]; then
+            git -C "$REPO" rev-parse -q --verify "$2^{commit}" >/dev/null || die "no commit $2"
+            git -C "$REPO" archive --format=tar "$2" | remote "rm -rf kinobu && mkdir kinobu && tar -x -C kinobu"
+        else
+            rsync -a --delete -e "ssh ${SSH_OPTS[*]}" --exclude .git --exclude CONTEXT.md --exclude __pycache__ \
+                --exclude dist --exclude drafts "$REPO/" "$KINOBU_VM_USER@$(ip):kinobu/"
+        fi
+        if [[ -n ${KINOBU_VM_VERSION:-} ]]; then
+            [[ $KINOBU_VM_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "KINOBU_VM_VERSION=X.Y.Z"
+            remote "sed -i 's/^VERSION = .*/VERSION = \"$KINOBU_VM_VERSION\"/' kinobu/src/kinobu/__init__.py"
+        fi
         ;;
     session) shift; session "$@" ;;
     shot)
