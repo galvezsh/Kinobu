@@ -322,6 +322,39 @@ class TestMenus(unittest.TestCase):
 
 
 
+class TestPrograms(unittest.TestCase):
+    """The packages installed always, under the name a person would use."""
+
+    def test_base_packages(self):
+        """The packages of the base are these, each once."""
+        self.assertEqual(sorted(catalogue.base_packages()), sorted("""
+            curl wget git jq unzip fastfetch ripgrep fd-find gh build-essential nodejs npm python3-pip python3-venv
+            python-is-python3 gnome-contacts gnome-calendar gnome-weather gnome-clocks gnome-calculator
+            gnome-characters geary gnome-shell-extensions gnome-shell-ubuntu-extensions gnome-browser-connector
+            wireguard libfuse2t64 vulkan-tools mesa-utils ydotool playerctl brightnessctl papirus-icon-theme
+            numix-icon-theme-circle elementary-icon-theme bibata-cursor-theme breeze-cursor-theme fonts-inter
+            fonts-jetbrains-mono libgio-2.0-dev-bin python3-gi gir1.2-gtk-4.0 gir1.2-adw-1""".split()))
+
+    def test_every_package_has_one_program(self):
+        """No package is in two programs, and the ones of other blocks have theirs."""
+        ids = [p.id for p in catalogue.PROGRAMS] + [s.id for s in catalogue.software()]
+        self.assertEqual(len(ids), len(set(ids)))
+        packages = [p for i in ids for p in catalogue.packages_of(i)[1]]
+        self.assertEqual(len(packages), len(set(packages)))
+        for package, program in (("handy", "handy"), ("lm-studio", "lmstudio"), ("google-chrome-stable", "chrome"),
+                                 ("pycharm", "pycharm"), ("docker-ce-cli", "docker"), ("gnupg", "support"),
+                                 ("ubuntu-drivers-common", "support"), ("gimp", "gimp"), ("linux-image", "")):
+            self.assertEqual(catalogue.program_of(package), program, package)
+
+    def test_names(self):
+        """Programs of both kinds have a name and what they are for."""
+        self.assertEqual(catalogue.program_name("chrome"), "Google Chrome")
+        self.assertEqual(catalogue.program_name("java"), "Java (GraalVM)")
+        self.assertEqual(catalogue.program_name("nothing"), "nothing")
+        self.assertTrue(catalogue.program_desc("vlc") and catalogue.program_desc("uv"))
+        self.assertEqual(catalogue.program_desc("nothing"), "")
+
+
 class TestAptRepair(unittest.TestCase):
     """An installation cut halfway is finished before apt is asked for anything."""
 

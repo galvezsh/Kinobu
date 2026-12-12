@@ -12,29 +12,8 @@ from kinobu.check import os_release
 from kinobu.engine.step import UPDATE, Block, Change, Ctx, Heading, Note, Step
 from kinobu.errors import E_CHECKSUM, E_DOWNLOAD, KinobuError
 
-# APT packages installed always (the rest is chosen in the menus, catalogue.py)
-APT_PACKAGES = [
-    # Command line essentials
-    "curl", "wget", "git", "jq", "unzip", "fastfetch", "ripgrep", "fd-find", "gh",
-    # Development: build tools, Node.js and Python as a system-wide base
-    "build-essential", "nodejs", "npm", "python3-pip", "python3-venv", "python-is-python3",
-    # GNOME apps (they sync with Google, Microsoft... through Settings > Online Accounts)
-    "gnome-contacts", "gnome-calendar", "gnome-weather", "gnome-clocks", "gnome-calculator",
-    "gnome-characters", "geary",
-    # GNOME extensions support
-    "gnome-shell-extensions", "gnome-shell-ubuntu-extensions", "gnome-browser-connector",
-    # System helpers: VPN, AppImages, graphics info, typing on Wayland
-    "wireguard", "libfuse2t64", "vulkan-tools", "mesa-utils", "ydotool",
-    # What Willow's safe actions use (kinobu-do): music players and screen brightness
-    "playerctl", "brightnessctl",
-    # The themes' icons, cursors and fonts from Ubuntu (Seasons; the others are in look.py)
-    "papirus-icon-theme", "numix-icon-theme-circle", "elementary-icon-theme", "bibata-cursor-theme",
-    "breeze-cursor-theme", "fonts-inter", "fonts-jetbrains-mono",
-    # Builds Kinobu's login screen theme (glib-compile-resources; kinobu-login-screen)
-    "libgio-2.0-dev-bin",
-    # GTK 4 and libadwaita from Python: Kinobu's own windows
-    "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1",
-]
+# APT packages installed always (the rest is chosen in the menus)
+APT_PACKAGES = catalogue.base_packages()
 # Packages for services a desktop does not use (enterprise login, systemd-networkd, cloud)
 APT_PURGE_UNUSED = ["sssd", "networkd-dispatcher", "cloud-init", "cloud-init-base"]
 

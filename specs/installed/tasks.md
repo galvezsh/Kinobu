@@ -7,7 +7,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
   - Does: `Item`, `merge`, `Ledger`; `Paths.system_list`, `Paths.user_list`, `Paths.own`.
   - Check: an item recorded twice keeps `was` and `version` and takes the new `now`; `merge` with the user adding and removing items between two runs of Kinobu leaves only Kinobu's in `added`; a run without system writes
     does not touch the system's file; a file with `[]`, with broken text or with `"format": 99` → `open` gives it as missing and the file ends as `installed.json.broken`; closed, `record` does nothing.
-- [ ] T2: The programs with names
+- [x] T2: The programs with names
   - Files: `catalogue.py`, `blocks/apps.py`, `tests/unit/test_core.py`
   - Does: `Program`, `PROGRAMS`, `base_packages`, `program_of`, `program_name`, `program_desc`; `APT_PACKAGES = base_packages()`.
   - Check: the set of packages is the one of today (written in the test); no package is in two programs; every package any block installs has a program.

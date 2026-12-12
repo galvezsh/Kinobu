@@ -39,6 +39,17 @@ class Repo:
     fingerprints: tuple[str, ...]    # primary keys accepted (facts.md: where each was checked)
 
 
+@dataclass(frozen=True)
+class Program:
+    """Software Kinobu installs without asking, as a person would name it."""
+
+    id: str
+    name: str
+    desc: str
+    packages: tuple[str, ...] = ()
+    only_kinobu: bool = False        # nobody uses it once Kinobu is gone
+
+
 MENUS = ("apps", "dev", "ai", "extra")
 MENU_TITLE = {"apps": "Applications", "dev": "Development", "ai": "AI agents", "extra": "Extra tools"}
 MENU_TEXT = {
@@ -114,6 +125,32 @@ REPOS = (
     Repo("docker", "Docker", "https://download.docker.com/linux/ubuntu/gpg",
          "/etc/apt/keyrings/docker.asc", "docker.sources", ("9DC858229FC7DD38854AE2D88D81803C0EBFCD88",)),
 )
+# What is installed always, and the packages of each one (a package is written only here)
+PROGRAMS = (
+    Program("cli", "Command line tools", "curl, git, ripgrep and others",
+            ("curl", "wget", "git", "jq", "unzip", "fastfetch", "ripgrep", "fd-find", "gh")),
+    Program("devbase", "Development base", "build tools, Node.js and Python",
+            ("build-essential", "nodejs", "npm", "python3-pip", "python3-venv", "python-is-python3")),
+    Program("gnomeapps", "GNOME apps", "contacts, calendar, weather, clocks, calculator and characters",
+            ("gnome-contacts", "gnome-calendar", "gnome-weather", "gnome-clocks", "gnome-calculator", "gnome-characters")),
+    Program("geary", "Geary", "mail", ("geary",)),
+    Program("helpers", "System helpers", "VPN, AppImages and graphics information",
+            ("wireguard", "libfuse2t64", "vulkan-tools", "mesa-utils")),
+    Program("handy", "Handy", "dictation that stays on this computer", ("handy", "ydotool")),
+    Program("java", "Java (GraalVM)", "the JDK in /opt/java"),
+    Program("uv", "uv", "Python tools"),
+    Program("extensions", "GNOME extensions", "the desktop's extensions",
+            ("gnome-shell-extensions", "gnome-shell-ubuntu-extensions", "gnome-browser-connector"), True),
+    Program("looks", "Icons, cursors and fonts", "the ones the themes use",
+            ("papirus-icon-theme", "numix-icon-theme-circle", "elementary-icon-theme", "bibata-cursor-theme",
+             "breeze-cursor-theme", "fonts-inter", "fonts-jetbrains-mono"), True),
+    # kinobu-do's music and brightness, the login screen's builder, GTK 4 and libadwaita from Python
+    Program("support", "What Kinobu's own apps use", "nothing you open by yourself",
+            ("playerctl", "brightnessctl", "libgio-2.0-dev-bin", "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1",
+             "gir1.2-gudev-1.0", "ca-certificates", "gnupg", "ubuntu-drivers-common"), True),
+)
+# Installed by a block of their own (Handy comes from GitHub), not with the rest of the base
+ELSEWHERE = ("handy", "gir1.2-gudev-1.0", "ca-certificates", "gnupg", "ubuntu-drivers-common")
 # Browsers that can become the default one, in order of preference: (software id, launcher)
 BROWSERS = (("helium", "helium.desktop"), ("chrome", "google-chrome.desktop"))
 
@@ -137,3 +174,40 @@ def name(software_id: str) -> str:
 def block_of(software_id: str) -> str:
     """The block that installs a software id."""
     return "ai" if software_id in AI_TOOLS else "apps"
+
+
+def base_packages() -> list[str]:
+    """The APT packages the block "apps" installs always."""
+    return [p for program in PROGRAMS for p in program.packages if p not in ELSEWHERE]
+
+
+def packages_of(software_id: str) -> tuple[str, list[str]]:
+    """(kind, names) of what a program is made of: ("apt", packages) or ("snap", [name]); ("", []) for the
+    ones that are neither (Java, an agent)."""
+    for program in PROGRAMS:
+        if program.id == software_id:
+            return ("apt", list(program.packages)) if program.packages else ("", [])
+    if software_id == "lmstudio":
+        return "apt", ["lm-studio"]
+    entry = find(software_id)
+    kind, _, rest = (entry.source if entry else "").partition(":")
+    if kind == "apt":
+        return "apt", rest.split()
+    return ("", []) if not rest else ({"deb": "apt"}.get(kind, kind), rest.split()[:1])
+
+
+def program_of(package: str) -> str:
+    """The program an APT package or a snap belongs to, "" when it is none of Kinobu's."""
+    ids = [p.id for p in PROGRAMS] + [s.id for s in software()]
+    return next((i for i in ids if package in packages_of(i)[1]), "")
+
+
+def program_name(program_id: str) -> str:
+    """A program as a person names it ("Google Chrome"); an unknown id as it is."""
+    return next((p.name for p in PROGRAMS if p.id == program_id), name(program_id))
+
+
+def program_desc(program_id: str) -> str:
+    """What a program is for; "" for an unknown one."""
+    entry = find(program_id)
+    return next((p.desc for p in PROGRAMS if p.id == program_id), entry.desc if entry else "")
