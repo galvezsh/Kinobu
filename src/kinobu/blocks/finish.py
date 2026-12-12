@@ -11,6 +11,11 @@ def versions(ctx: Ctx):
                    lambda c: None if c.sys.files.read_text(c.paths.system_version).strip() == VERSION
                    else Change(f"The computer is now at {NAME} {VERSION}"),
                    lambda c: c.sys.files.put(c.paths.system_version, VERSION + "\n"), root=True)
+    removed = ctx.paths.config / "removed"                  # left by `kinobu remove user`
+    if ctx.sys.files.is_file(removed):
+        yield Step("finish.back", f"{NAME} is back for your user",
+                   lambda c: Change(f"{NAME} is back for your user") if c.sys.files.is_file(removed) else None,
+                   lambda c: c.sys.files.remove_user(removed))
     yield Step("finish.user-version", f"Your user is at {NAME} {VERSION}",
                lambda c: None if c.sys.files.read_text(c.paths.user_version).strip() == VERSION
                else Change(f"Your user is now at {NAME} {VERSION}"),

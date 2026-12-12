@@ -74,6 +74,8 @@ class Report:
     warnings: list[str] = field(default_factory=list)
     reboots: list[str] = field(default_factory=list)
     next_steps: list[str] = field(default_factory=list)
+    stays: list[str] = field(default_factory=list)       # what a removal leaves, and why
+    settings_kept: int = 0                               # GNOME's settings the person changed after Kinobu
 
     def need_reboot(self, reason: str) -> None:
         """Ask for a restart at the end (once per reason)."""
@@ -262,6 +264,7 @@ class Ui:
             self.section("To look at")
             for text in r.warnings:
                 self.write(f"    {self.c.warn}!{self.c.reset} {text}")
+        self.stays()
         if r.reboots:
             self.section("Restart the computer to finish")
             for text in r.reboots:
@@ -276,6 +279,16 @@ class Ui:
         if log is not None:
             self.note(f"Everything that was done is in {tilde(log, home)}")
         self.write()
+
+    def stays(self) -> None:
+        """What a removal leaves as it is, and why."""
+        lines = list(self.report.stays)
+        if self.report.settings_kept:
+            lines.append(f"{self.report.settings_kept} GNOME setting(s) that you changed yourself")
+        if lines:
+            self.section("This stays")
+            for text in lines:
+                self.write(f"    · {text}")
 
     def failure(self, message: str, hint: str, block: str, home: Path, again: str) -> None:
         """Where it failed in plain words, the last log lines and how to go on."""

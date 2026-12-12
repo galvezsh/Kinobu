@@ -3,12 +3,13 @@ real ones do, so whole runs (install, update, user) can be checked end to end, t
 
 import io
 import json
+import shutil
 import tarfile
 import zipfile
 from pathlib import Path
 
 from kinobu import catalogue
-from kinobu.blocks import apps, desktop, look, shell
+from kinobu.blocks import apps, desktop, look, remove, shell
 from kinobu.check import Hardware
 from kinobu.engine.step import INSTALL
 from tests.unit.fake import HOME, Machine
@@ -57,6 +58,8 @@ class World:
         self.browser = "firefox_firefox.desktop"
         self.net_autostart = False
         self.npm_prefix = "/usr"
+        self.own: list[str] = []             # what `kinobu-theme own` prints
+        self.masked: dict[str, str] = {}     # what a unit was before it was masked
         self.proc = self.m.sys.proc
         self.proc.handler = self.handle
         self.proc.commands.update({"npm", "git"})
@@ -117,11 +120,29 @@ class World:
                 return (0 if rest[1] in self.snaps else 1, "")
             if rest[0] == "install":
                 self.snaps.add(rest[1])
+            if rest[0] == "remove":
+                self.snaps.discard(rest[1])
             return (0, "")
         if cmd == "gnome-shell":
             return (0, "GNOME Shell 50.1\n")
         if cmd == "timedatectl":
             return (0, "Europe/Madrid\n")
+        if cmd == "kinobu-login-screen":
+            self.m.write("/usr/local/share/kinobu/login/gdm-theme.gresource", "")
+            self.m.write(remove.GDM_SETTINGS, "")
+            return (0, "")
+        if cmd == "kinobu-boot-splash":
+            self.m.write(f"{remove.SPLASH}/kinobu.plymouth", "")
+            return (0, "")
+        if cmd == "python3" and "login-screen" in rest:
+            shutil.rmtree(self.m.real("/usr/local/share/kinobu/login"), ignore_errors=True)
+            self.m.real(remove.GDM_SETTINGS).unlink(missing_ok=True)
+            return (0, "")
+        if cmd == "python3" and "boot-splash" in rest:
+            shutil.rmtree(self.m.real(remove.SPLASH), ignore_errors=True)
+            return (0, "")
+        if cmd == "python3" and "theme" in rest:
+            return (0, "".join(f"{path}\n" for path in self.own) if rest[-1] == "own" else "")
         if cmd == "python3" and rest[:1] == ["-"]:
             return (0, WEATHER + "\n")
         if cmd == "gnome-extensions":
@@ -145,6 +166,9 @@ class World:
             if rest[:2] == ["config", "set"]:
                 self.npm_prefix = rest[-1]
                 self.m.write(f"{HOME}/.npmrc", f"prefix={rest[-1]}\n")
+            if rest[:2] == ["config", "delete"]:
+                self.npm_prefix = "/usr"
+                self.home(".npmrc").unlink()
             return (0, self.npm_prefix + "\n")
         if cmd == "git" and rest[:1] == ["clone"]:
             target = Path(rest[-1])
@@ -154,6 +178,10 @@ class World:
         if cmd in ("bash", "sh") and rest and rest[0].endswith("installer.sh"):
             url = next(u for u in reversed(self.m.sys.net.got) if any(h in u for h in INSTALLERS))
             name = next(n for h, n in INSTALLERS.items() if h in url)
+            if name == "ollama":                 # for the whole computer
+                self.m.write("/usr/local/bin/ollama", "#!/bin/sh\n")
+                self.proc.commands.add("ollama")
+                return (0, "")
             self.home(".local/bin").mkdir(parents=True, exist_ok=True)
             self.home(".local/bin", name).write_text("#!/bin/sh\n")
             return (0, "")
@@ -169,6 +197,9 @@ class World:
             return (0, "")
         if cmd == "gpasswd":
             self.edit_group(rest[-1], rest[-2], add=False)
+            return (0, "")
+        if cmd == "userdel":
+            self.proc.commands.discard(rest[-1])
             return (0, "")
         if cmd == "gdbus":
             return self.gdbus(rest)
@@ -192,7 +223,13 @@ class World:
         if args[0] == "is-enabled":
             state = units.get(args[1], "")
             return (0 if state == "enabled" else 1, state + "\n")
+        if "--global" in rest and args[0] == "disable":
+            self.m.real(f"/etc/systemd/user/graphical-session.target.wants/{args[1]}").unlink()
         for unit in args[1:]:
+            if args[0] == "mask":
+                self.masked[unit] = units.get(unit, "")
+            if args[0] == "unmask":
+                units[unit] = self.masked.pop(unit, "")
             units[unit] = {"enable": "enabled", "mask": "masked", "disable": "disabled"}.get(args[0], units.get(unit, ""))
         return (0, "")
 

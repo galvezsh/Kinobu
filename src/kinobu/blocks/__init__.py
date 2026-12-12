@@ -2,7 +2,7 @@
 
 from importlib import import_module
 
-from kinobu.engine.step import INSTALL, UPDATE, USER, USER_UPDATE, Block
+from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, UPDATE, USER, USER_UPDATE, Block
 
 ORDER = ("kinobu", "apt", "apps", "ai", "voice", "drivers", "services", "shell", "desktop", "own", "look",
          "branding", "shortcuts", "context", "finish")
@@ -21,6 +21,9 @@ def block(name: str) -> Block:
 
 def for_mode(mode: str) -> list[Block]:
     """The blocks a mode runs, in order (blocks not written yet are left out)."""
+    if mode in (REMOVE, REMOVE_USER):
+        from kinobu.blocks import remove
+        return list(remove.BLOCKS if mode == REMOVE else remove.USER_BLOCKS)
     out = []
     for name in MODES[mode]:
         try:

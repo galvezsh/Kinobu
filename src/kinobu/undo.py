@@ -56,6 +56,8 @@ def stays(ctx: Ctx, item: Item) -> str:
             return setting_stays(ctx, item)
         case "unit":
             scope, _, unit = name.partition(":")
+            if unit.startswith(f"{APP_ID}-"):
+                return ""
             return CHANGED if ctx.sys.unit_state(unit, scope) not in (data.get("now"), data.get("was"), "") else ""
         case "choice":
             return CHANGED if ctx.sys.choice(name) not in (data.get("now"), data.get("was")) else ""

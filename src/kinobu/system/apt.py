@@ -110,16 +110,21 @@ class Apt:
         asked = self.manual()
         return {p for p in self.simulate("purge", *names) if p in PROTECTED or (p not in names and p in asked)}
 
-    def remove(self, names: list[str], purge: bool = False) -> dict[str, str]:
-        """Take packages out, but never one whose removal takes something nobody asked for. What stayed, with
-        the package that would have gone too. Ubuntu's own that go are written down, with the ones that went with
-        them; Kinobu's leave the list."""
+    def split(self, names: list[str]) -> tuple[list[str], dict[str, str]]:
+        """Which of these packages can go, and which stay with the package that would have gone too."""
         stayed: dict[str, str] = {}
         go = [name for name in names if self.installed(name)]
         while go and (more := self.beyond(go)):
             alone = {name: sorted(found) for name in go if (found := self.beyond([name]))}
             stayed.update({name: found[0] for name, found in alone.items()} or {go[-1]: sorted(more)[0]})
             go = [name for name in go if name not in stayed]
+        return go, stayed
+
+    def remove(self, names: list[str], purge: bool = False) -> dict[str, str]:
+        """Take packages out, but never one whose removal takes something nobody asked for: what stayed, as
+        split() says. Ubuntu's own that go are written down, with the ones that went with them; Kinobu's leave
+        the list."""
+        go, stayed = self.split(names)
         if not go:
             return stayed
         before = self.all_installed()

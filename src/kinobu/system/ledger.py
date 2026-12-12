@@ -191,7 +191,8 @@ class Ledger:
             return
         for part, put in ((SYSTEM, self.files.put), (USER, self.files.put_user)):
             text = self.text(part)
-            if part in self.forgotten or text == self.saved[part] or (part == SYSTEM and not self.files.system_writes):
+            empty = not self.lists[part] and self.saved[part] is None and part not in self.broken
+            if part in self.forgotten or empty or text == self.saved[part] or (part == SYSTEM and not self.files.system_writes):
                 continue
             mode = 0o644 if part == SYSTEM else 0o600
             if part in self.broken:

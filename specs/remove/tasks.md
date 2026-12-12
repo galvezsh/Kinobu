@@ -12,7 +12,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
 - [x] T3: The theme engine takes its files out
   - Files: `apps/theme.py`, `tests/desktop/themes-apply.sh`, `tests/unit/test_desktop.py`
   - Check: in the private session, a home with a `gtk.css` and an icon folder of its own: `set`, two `pick`, `remove` → the same files as before, byte for byte; `own` prints the theme made with `new` and not the factory's wallpapers.
-- [ ] T4: The steps (AC8, AC9, AC11, AC12, AC13)
+- [x] T4: The steps (AC8, AC9, AC11, AC12, AC13)
   - Files: `blocks/remove.py`, `blocks/__init__.py`, `engine/step.py`, `ui/term.py`, `blocks/finish.py`, `tests/unit/{world,test_remove}.py`
   - Does: plan.md "The steps". `world.py` answers `gpasswd`, `snap remove`, `unmask`, `start`, `npm config delete`, `userdel`, `kinobu-theme own`.
   - Check, on the simulated Ubuntu (which has things of the person's own from the start):

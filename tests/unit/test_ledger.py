@@ -7,7 +7,7 @@ from datetime import date
 from unittest import mock
 
 from kinobu import VERSION, adopt, blocks, cli
-from kinobu.blocks import apps, desktop, services
+from kinobu.blocks import apps, desktop, remove, services
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import Block, Change, Step
 from kinobu.errors import E_APT, KinobuError
@@ -199,6 +199,8 @@ class TestEverythingIsWrittenDown(unittest.TestCase):
             home + apps.HANDY_STORE,                        # Handy's own settings
             "/var/lib/AccountsService/icons/tester",        # the account picture
             *(home + f".local/bin/{n}" for n in self.names("tool")),       # what a vendor's installer leaves
+            *(f"/usr/local/bin/{n}" for n in self.names("tool")),
+            remove.GDM_SETTINGS, f"{remove.SPLASH}/kinobu.plymouth",       # what --remove of its tools takes out
             home + ".npmrc" if "npm-prefix" in self.names("choice") else "",
             "/etc/group" if self.names("group") else "",
             *(f"/etc/systemd/user/graphical-session.target.wants/{n[7:]}" for n in self.names("unit")
