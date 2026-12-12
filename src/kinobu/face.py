@@ -17,7 +17,7 @@ from kinobu.engine.step import Ctx
 from kinobu.errors import E_FILE, KinobuError
 
 PACKAGE = "kinobu-face"
-REVISION = 1                                 # raise it with any change in files/face, in build() or in the pins
+REVISION = 2                                 # raise it with any change in files/face, in build() or in the pins
 HOWDY_VERSION, DLIB = "3.0.2", "dlib-19.24.9"
 HOWDY_URL = ("https://github.com/boltgolt/howdy/releases/download/v3.0.2/howdy_3.0.2_amd64.deb",
              "6c48fea3e231bb2a397169fe817a13295ac515e56e51a6df341cfdd4f1822d47")

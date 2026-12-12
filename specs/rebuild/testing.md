@@ -94,7 +94,7 @@ the extension off. Useful there: `Main.screenShield.lock(true)` and `.deactivate
 not allowed); and a workspace switch held halfway for a screenshot, with `_switchWorkspaceBegin(tracker, 0)`,
 `_switchWorkspaceUpdate(tracker, 0.4)` and `_switchWorkspaceEnd(tracker, 250, 0)` of `Main.wm._workspaceAnimation`,
 where `tracker` is `{confirmSwipe() {}}`.
-Snapshots: `clean` (fresh desktop, autologin, ssh), `v040` (Kinobu 0.4.0, commit `49de3cb`).
+Snapshots: `clean` (fresh desktop, autologin, ssh), `v040` (Kinobu 0.4.0, commit `49de3cb`), `v050` (0.5.0 installed on `clean`).
 Runs (each from its snapshot; the log copied back to the host for review):
 1. clean → `kinobu install` (default software) → reboot → `kinobu plan` shows no changes but the
    always-steps; the login screen, the boot splash, the session sounds, Willow's window open.
@@ -106,3 +106,11 @@ Runs (each from its snapshot; the log copied back to the host for review):
    again → resumes; kill the run during apt → `kinobu install` again finishes.
 6. Login-screen fail-safe: replace Yaru's gresource with a changed copy and reboot → rebuilt;
    make the build fail (remove `glib-compile-resources`) and reboot → Ubuntu's login screen.
+7. `v050` → `kinobu remove`: the default answers, everything ticked (`KINOBU_VM_TICK=all`), as a second user
+   (`remove user`), and with the power cut while APT removes (`virsh destroy`), then again → compare the packages, the
+   settings (`dconf dump /`) and `grep -ril kinobu` with `clean`. After a `push`, `sync` in the VM before cutting the
+   power: a copy that is not on the disk yet comes back as empty files.
+8. `v050` → an update to a copy with another version (`KINOBU_VM_VERSION`) and one more shortcut and file → the route out
+   deleted → `kinobu rollback`; again with a syntax error in the newer `cli.py`.
+9. Face unlock: `bash tests/vm/face.sh camera`, then `kinobu install`, which finds the pretend camera, and
+   `bash tests/vm/face.sh checks`.

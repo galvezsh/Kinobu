@@ -109,6 +109,8 @@ For [screen-lock/](screen-lock/spec.md) and [face/](face/spec.md). Tried in the 
     `howdy-gtk`'s installs `elevate` from PyPI. The models are not downloaded on a first install.
   - Taken apart and packed again without its scripts, with dlib (PyPI's source, SHA-256 checked, `pip install --target`) next to `compare.py`, it works: a face in 1.1 s, the lock screen opens in some 2 s.
   - 3.0.2 ignores `timeout_notice`: "Failure, timeout reached" is shown under the password (fixed after it, `4ac9488210`).
+  - As Kinobu's own package (`kinobu-face`, the same day, `tests/vm/face.sh`): the face opens the lock screen in 1.1 s; another face or nobody, never, and the password typed at once opens it when the camera gives up (some 6 s after the key); without the gate,
+    `pam_howdy.so`, dlib, the camera or `device_path`, the password opens it in 3 to 4 s; `sudo` and the login after signing out never ask the camera, and that login opens the keyring. After `apt purge`, `common-auth` is byte for byte the one from before.
 - **PAM**: GDM asks with the service `gdm-password` both at the login and at the lock screen. What tells them apart is whether the user already has a session of class `user` and type `wayland`. What is typed while the camera looks is kept and used when the password's turn comes. After a login without a password,
   `pam_gnome_keyring` has nothing to open the keyring with.
 - **An infrared camera in Linux** is a capture device of its own that only offers greyscale formats (`GREY`); `/dev/v4l/by-path` gives it a name that does not change. Some laptops need [linux-enable-ir-emitter](https://github.com/EmixamPP/linux-enable-ir-emitter) (7.0.0, 2026-11-07) to turn the light on.

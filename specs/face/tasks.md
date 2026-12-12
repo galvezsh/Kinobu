@@ -8,7 +8,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
 - [x] T2: The package (AC6, AC11, AC12, AC13)
   - Files: `face.py`, `blocks/face.py`, `blocks/__init__.py`, `files/face/`, `tests/unit/{world,test_face}.py`
   - Check: a download with another SHA-256 stops the block with nothing installed; the folder given to `dpkg-deb -b` has none of Howdy's scripts nor its PAM profile; an update with the same version builds nothing, with another Python it builds, without the package it does nothing; without a camera it installs and `device_path` stays `none`; `kinobu remove` takes it out.
-- [ ] T3: It opens the lock screen and nothing else (AC3, AC4, AC5)
+- [x] T3: It opens the lock screen and nothing else (AC3, AC4, AC5)
   - Does, in the test VM: `v4l2loopback-dkms` and `ffmpeg` give a public-domain portrait as `/dev/video10` (it is not greyscale: the test sets `device_path` by hand), and the block is run. Add to `tests/vm/` the script that does it.
   - Check: locked, a key → open in 3 s; another portrait → the password, typed at once; the login after `loginctl terminate-session` asks for the password and GNOME's keyring opens; `sudo` in a terminal of the desktop and a `pkexec` leave no line of `pam_howdy` in the journal; then without `gate`, without
     `pam_howdy.so`, without dlib, without the camera and with `device_path = none`, one at a time: the password opens. `apt purge kinobu-face` → `common-auth` is byte for byte the one from before, and `/etc/howdy` is gone.

@@ -13,7 +13,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
 - [x] T3: Not again by surprise, and the failure's line (AC7, AC11)
   - Files: `selfupdate.py`, `cli.py`, `ui/term.py`, `tests/unit/{test_selfupdate,test_rollback}.py`
   - Check: the latest release is the skipped one, with Enter, with Q and without a terminal; a newer one → no question; after installing it on purpose, `data/skipped` is gone; a failed update with and without a version to go back to.
-- [ ] T4: The whole thing in the test VM
+- [x] T4: The whole thing in the test VM
   - Does, from `v050`: `KINOBU_VM_VERSION=0.5.1 vm.sh push` with three changes in the copy (one more shortcut, one more file in `$PREFIX/share/applications`, one more key in `look.toml`), `./kinobu update`, restart; then the network cut (`virsh domif-setlink`) and `kinobu rollback`.
   - Check: `kinobu version` is 0.5.0; the shortcut and the file are gone; the theme and the picks are the same; `kinobu plan` shows no changes; after logging in again GNOME has the extension of 0.5.0 without errors; a second user who had 0.5.1 gets 0.5.0 at their login. Then 0.5.1 again with a syntax error in `cli.py`: AC10's command goes back.
 - [x] T5: The documents

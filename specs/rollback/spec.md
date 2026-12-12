@@ -1,5 +1,5 @@
 # `kinobu rollback` — back to the version before
-Status: approved (2026-12-12). How it is built: [plan.md](plan.md), [tasks.md](tasks.md). It needs the list of [../installed/](../installed/spec.md) and the undoing of
+Status: **built** and tried in the test VM (2026-12-12). How it is built: [plan.md](plan.md), [tasks.md](tasks.md). It needs the list of [../installed/](../installed/spec.md) and the undoing of
 [../remove/](../remove/spec.md).
 
 ## Goal
