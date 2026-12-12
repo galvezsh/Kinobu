@@ -30,7 +30,10 @@ gnome-extensions prefs <uuid>
 
 Touchpad gestures with 3 and 4 fingers: Ripple writes `~/.config/kinobu/ripple.json`
 (`{"gestures": {"3-sides": "windows", "4-up": "desktop"}}`; a missing one is GNOME's own) and the
-extension `shell@kinobu.os` follows it at once. GNOME has no setting for the scroll speed.
+extension `shell@kinobu.os` follows it at once. The scroll speed (`~/.config/kinobu/scroll-speed`, a
+percentage of GNOME's) needs a library in GNOME Shell, loaded by
+`~/.config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf` from the next login on; without
+that file GNOME Shell starts as Ubuntu ships it.
 
 Echo's notices about the computer come from the same extension; the ones turned off are in
 `~/.config/kinobu/echo.json` (`{"off": ["charger", "usb", "unplugged"]}`).

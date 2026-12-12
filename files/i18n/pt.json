@@ -329,11 +329,14 @@
     "do_agent": "Agente de IA",
     "do_willow": "Falar com a Willow",
     "overview_note": "Na vista de atividades, os gestos são sempre os do GNOME.",
-    "settings": "Velocidade do ponteiro, toques e deslocamento",
+    "settings": "Velocidade do ponteiro e toques",
     "settings_desc": "Nas Definições do GNOME",
     "reset": "Voltar aos gestos do GNOME",
     "no_touchpad": "Este computador não tem painel tátil.",
-    "log_out": "Termina a sessão e volta a entrar uma vez para que os teus gestos funcionem."
+    "log_out": "Termina a sessão e volta a entrar uma vez para que os teus gestos funcionem.",
+    "scroll": "Deslocamento com dois dedos",
+    "scroll_desc": "Quanto se move a página, em comparação com a velocidade do GNOME. A roda do rato fica igual.",
+    "scroll_log_out": "Termina a sessão e volta a entrar uma vez para que esta velocidade funcione. Depois, o controlo atua enquanto o moves."
   },
   "echo": {
     "subtitle": "Avisos",

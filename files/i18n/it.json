@@ -329,11 +329,14 @@
     "do_agent": "Agente IA",
     "do_willow": "Parlare con Willow",
     "overview_note": "Nella panoramica attività i gesti sono sempre quelli di GNOME.",
-    "settings": "Velocità del puntatore, tocchi e scorrimento",
+    "settings": "Velocità del puntatore e tocchi",
     "settings_desc": "Nelle Impostazioni di GNOME",
     "reset": "Tornare ai gesti di GNOME",
     "no_touchpad": "Questo computer non ha un touchpad.",
-    "log_out": "Esci dalla sessione e rientra una volta perché i tuoi gesti funzionino."
+    "log_out": "Esci dalla sessione e rientra una volta perché i tuoi gesti funzionino.",
+    "scroll": "Scorrimento con due dita",
+    "scroll_desc": "Quanto si muove la pagina, rispetto alla velocità di GNOME. La rotella del mouse resta com'è.",
+    "scroll_log_out": "Esci dalla sessione e rientra una volta perché questa velocità funzioni. Poi il cursore agisce mentre lo muovi."
   },
   "echo": {
     "subtitle": "Avvisi",

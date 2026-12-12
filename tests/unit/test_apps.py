@@ -193,6 +193,23 @@ class TestRipple(unittest.TestCase):
             self.file.write_text(text)
             self.assertEqual(self.ripple.gestures(), {}, text)
 
+    def test_scroll_speed(self):
+        """A speed writes its file and loads the library; GNOME's own leaves nothing behind."""
+        speed, drop_in = self.file.parent / "scroll-speed", self.file.parent / "units" / "kinobu-scroll.conf"
+        with mock.patch.object(self.ripple, "SPEED", speed), mock.patch.object(self.ripple, "DROP_IN", drop_in), \
+                mock.patch.object(self.ripple.subprocess, "run") as run:
+            self.assertEqual(self.ripple.scroll_speed(), 100)
+            self.ripple.set_scroll_speed(100)
+            self.assertFalse(run.called)
+            self.ripple.set_scroll_speed(50)
+            self.ripple.set_scroll_speed(45)
+            self.assertEqual((self.ripple.scroll_speed(), run.call_count), (45, 1))
+            self.assertIn(f"LD_PRELOAD={self.ripple.LIBRARY}\n", drop_in.read_text())
+            self.ripple.set_scroll_speed(100)
+            self.assertEqual((speed.exists(), drop_in.exists(), run.call_count), (False, False, 2))
+            speed.write_text("900")
+            self.assertEqual(self.ripple.scroll_speed(), 100)
+
     def test_same_actions_as_the_extension(self):
         """The app's list, the extension's and the texts are one."""
         js = (files_dir() / "extension" / self.ripple.shellext.UUID / "actions.js").read_text()

@@ -146,6 +146,9 @@ class World:
             self.home(".local/bin").mkdir(parents=True, exist_ok=True)
             self.home(".local/bin", name).write_text("#!/bin/sh\n")
             return (0, "")
+        if cmd == "gcc":
+            Path(rest[rest.index("-o") + 1]).write_bytes(b"built")
+            return (0, "")
         if cmd == "gpg":
             out, src = Path(rest[rest.index("-o") + 1]), Path(rest[-1])
             out.write_bytes(b"dearmored:" + src.read_bytes())

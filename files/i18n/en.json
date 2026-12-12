@@ -329,11 +329,14 @@
     "do_agent": "AI agent",
     "do_willow": "Talk to Willow",
     "overview_note": "Inside the Activities overview, the gestures are always GNOME's.",
-    "settings": "Pointer speed, taps and scrolling",
+    "settings": "Pointer speed and taps",
     "settings_desc": "In GNOME's Settings",
     "reset": "Go back to GNOME's gestures",
     "no_touchpad": "This computer has no touchpad.",
-    "log_out": "Log out and in once so that your gestures start working."
+    "log_out": "Log out and in once so that your gestures start working.",
+    "scroll": "Two-finger scrolling",
+    "scroll_desc": "How far the page moves, compared with GNOME's own speed. Mouse wheels stay as they are.",
+    "scroll_log_out": "Log out and in once so that this speed starts working. After that, the slider works while you move it."
   },
   "echo": {
     "subtitle": "Notices",

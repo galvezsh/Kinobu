@@ -44,8 +44,17 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
         choices every swipe does the same as without the extension; the author's example (3 fingers change
         window, 4 change workspace); the desktop, minimise, maximise, close and both panels.
         **By hand**: how the gestures feel on a real touchpad.
-- [ ] **I1b The speed of two-finger scrolling**: the author finds it more than twice as fast as Windows.
-      GNOME has no setting for it, and an extension cannot change it before the apps get it.
+- [x] **I1b The speed of two-finger scrolling**: the author finds it more than twice as fast as Windows.
+      A slider in Ripple, from 25 % to 200 % of GNOME's speed; GNOME's own until the user moves it.
+      - Why this way: GNOME 50 has no setting, its extensions cannot change a scroll before the apps get
+        it, and Ubuntu's libinput is built without the plugins that could. What is left is a small library
+        inside GNOME Shell (`files/scroll/kinobu-scroll.c`) that multiplies the one distance libinput
+        answers for the fingers; mouse wheels ask another function.
+      - Kept safe: built on the computer, root's, and loaded only for a user who chose a speed (a drop-in of
+        `org.gnome.Shell@.service` in their home, from the next login on). It acts only inside GNOME Shell,
+        the apps it opens never load it, and anything odd in the file means GNOME's speed. Back at 100 %
+        nothing is left. If a new GNOME stops asking that function, the slider has no effect, nothing more.
+      - Checked: `tests/unit/test_scroll.py`, and in the test VM. **By hand**: which speed feels right.
 - [ ] **I1c The mouse's extra buttons**: GNOME has no setting, and an extension does not see them over
       windows. They already go back and forward in browsers and Files.
 - [x] **I2 The theme's colours in GNOME's own panels**: the top bar, the notification centre with the

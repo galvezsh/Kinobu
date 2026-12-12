@@ -329,11 +329,14 @@
     "do_agent": "KI-Agent",
     "do_willow": "Mit Willow sprechen",
     "overview_note": "In der Aktivitäten-Übersicht gelten immer GNOMEs Gesten.",
-    "settings": "Zeigergeschwindigkeit, Tippen und Scrollen",
+    "settings": "Zeigergeschwindigkeit und Tippen",
     "settings_desc": "In GNOMEs Einstellungen",
     "reset": "Zurück zu GNOMEs Gesten",
     "no_touchpad": "Dieser Computer hat kein Touchpad.",
-    "log_out": "Melde dich einmal ab und wieder an, damit deine Gesten funktionieren."
+    "log_out": "Melde dich einmal ab und wieder an, damit deine Gesten funktionieren.",
+    "scroll": "Scrollen mit zwei Fingern",
+    "scroll_desc": "Wie weit sich die Seite bewegt, verglichen mit GNOMEs Geschwindigkeit. Mausräder bleiben, wie sie sind.",
+    "scroll_log_out": "Melde dich einmal ab und wieder an, damit diese Geschwindigkeit gilt. Danach wirkt der Regler, während du ihn bewegst."
   },
   "echo": {
     "subtitle": "Hinweise",
