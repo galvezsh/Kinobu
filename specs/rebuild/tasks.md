@@ -52,3 +52,13 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
          `gh release create v0.4.0 …` line it prints, with release notes written on GitHub.
       5. On the owner's computer (0.3.3): download the release, `./kinobu plan`, then
          `./kinobu update`; from then on `kinobu update` alone.
+- [ ] T15 First release after 0.4.0 (the author, 2026-12-12): once the owner's computers are on 0.4.0, take out
+      everything that only serves the step from 0.3.3, with its tests:
+      - `blocks/finish.py`: `OLD_SYSTEM`, `OLD_APT_HOOK`, `leftovers` and their step.
+      - `blocks/context.py`: `OLD_NAMES`, `old_names`, `old_names_step`.
+      - `blocks/voice.py`: `QWEN_LEFTOVERS`, `qwen_leftovers`, `leftovers_step`, the `qwen` case of the engine.
+      - `blocks/look.py`: `ACCENT_LEFTOVER`, `accent_leftover`, `drop_accent_leftover` and their step.
+      - `cli.py`: `--manual` and the old options in `ALIASES` (keep `--help` and `--version`).
+      - README: the paragraph "Already on 0.3.3?". `grep -rn "0\.3\.3" src files README.md` finds the rest.
+      - In its place, one check: a computer whose `SYSTEM_DIR/version` is older than 0.4.0 is told to install
+        0.4.0 first, and nothing is changed.
