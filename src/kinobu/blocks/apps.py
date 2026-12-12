@@ -35,7 +35,6 @@ APT_PACKAGES = [
     # GTK 4 and libadwaita from Python: Kinobu's own windows
     "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1",
 ]
-APT_REMOVE = ["yelp"]
 # Packages for services a desktop does not use (enterprise login, systemd-networkd, cloud)
 APT_PURGE_UNUSED = ["sssd", "networkd-dispatcher", "cloud-init", "cloud-init-base"]
 
@@ -307,19 +306,15 @@ def graal_step() -> Step:
 
 
 # --- cleanup and the browser ---
-def unneeded(c: Ctx) -> tuple[list[str], list[str]]:
-    """(packages to remove, packages to purge) that are installed; a configured sssd is kept."""
-    remove = [p for p in APT_REMOVE if c.sys.apt.installed(p)]
-    purge = [p for p in APT_PURGE_UNUSED if c.sys.apt.installed(p)
-             and not (p == "sssd" and c.sys.files.exists("/etc/sssd/sssd.conf"))]
-    return remove, purge
+def unneeded(c: Ctx) -> list[str]:
+    """The packages to purge that are installed; a configured sssd is kept."""
+    return [p for p in APT_PURGE_UNUSED if c.sys.apt.installed(p)
+            and not (p == "sssd" and c.sys.files.exists("/etc/sssd/sssd.conf"))]
 
 
 def remove_unneeded(c: Ctx) -> None:
-    """Remove and purge what a desktop does not need."""
-    remove, purge = unneeded(c)
-    if remove:
-        c.sys.apt.get("remove", *remove)
+    """Purge what a desktop does not need."""
+    purge = unneeded(c)
     if purge:
         c.sys.apt.get("purge", *purge)
 
@@ -389,7 +384,7 @@ def steps(ctx: Ctx):
     yield graal_step()
     yield Heading("Removing what a desktop does not need")
     yield Step("apps.remove", "Nothing to remove",
-               lambda c: Change("Removed: " + " ".join(sum(unneeded(c), []))) if any(unneeded(c)) else None,
+               lambda c: Change("Removed: " + " ".join(unneeded(c))) if unneeded(c) else None,
                remove_unneeded, root=True)
     yield Step("apps.autoremove", "Unused packages removed", lambda c: Change("Unused packages removed"), cleanup,
                always=True, root=True)

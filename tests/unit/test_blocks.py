@@ -51,6 +51,13 @@ class TestWholeRuns(unittest.TestCase):
         second = run(self.w)
         self.assertEqual([i for i, always in second.applied if not always], [])
 
+    def test_ubuntus_own_is_left_alone(self):
+        """Ubuntu's Help and ModemManager stay as Ubuntu has them."""
+        self.w.m.sys.apt.pkgs["yelp"] = "49.0"
+        run(self.w)
+        self.assertTrue(self.w.m.sys.apt.installed("yelp"))
+        self.assertEqual(self.w.units["ModemManager.service"], "enabled")
+
     def test_plan_writes_nothing(self):
         """plan on a fresh desktop lists changes and writes no file, runs no root command."""
         before = snapshot(self.w)

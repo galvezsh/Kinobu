@@ -24,11 +24,6 @@ def ydotool_retry(ctx: Ctx) -> Step:
     return step
 
 
-def has_modem(c: Ctx) -> bool:
-    """True with a mobile broadband modem (built-in WWAN or SIM dongle)."""
-    return bool(c.sys.files.listdir("/sys/class/wwan")) or bool(c.sys.files.glob("/sys/class/net", "wwan*"))
-
-
 def steps(ctx: Ctx):
     """The block's steps."""
     yield Heading("ydotool (types dictated text on Wayland)")
@@ -49,16 +44,6 @@ def steps(ctx: Ctx):
                lambda c: None if c.sys.user_unit_enabled("ydotool.service") else Change("ydotool running"),
                lambda c: c.sys.proc.run(["systemctl", "--user", "enable", "--now", "ydotool.service"], live=False),
                optional=True, hint="it starts after a reboot")
-    yield Heading("ModemManager")
-    # Only needed for mobile broadband modems; phone hotspots and USB/Bluetooth tethering do not use it
-    if has_modem(ctx):
-        yield Step("services.modem", "Mobile broadband modem found: kept", lambda c: None, lambda c: None)
-    else:
-        yield Step("services.modem", "Disabled (undo: sudo systemctl unmask --now ModemManager)",
-                   lambda c: None if c.sys.unit_state("ModemManager.service") in ("masked", "")
-                   else Change("Disabled (undo: sudo systemctl unmask --now ModemManager)"),
-                   lambda c: c.sys.proc.run(["systemctl", "mask", "--now", "ModemManager.service"], root=True,
-                                            live=False), root=True)
     yield Heading("OpenVPN system service")
     # Only starts tunnels from /etc/openvpn; NetworkManager VPNs do not need it
     yield Step("services.openvpn", "Not active",

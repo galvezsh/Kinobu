@@ -41,7 +41,7 @@ In order; each one leaves `bash tests/run` green. Read [spec.md](spec.md) first.
       `test_apps.py` line 612 and `test_core.py` line 199, "0.3.3" becomes "0.4.0" and "an older version"; in `themes-apply.sh` the lines of `look-dracula.toml`, `look-kept.toml`, `dracula-moved` and `old-look`,
       and their two asserts in `test_desktop.py`.
   - Check: `bash tests/run`; `bash tests/desktop/shots.sh` with Seasons' scene → the window opens with the theme in use marked.
-- [ ] T5: yelp and ModemManager are left alone (AC8, AC9)
+- [x] T5: yelp and ModemManager are left alone (AC8, AC9)
   - Files: `blocks/apps.py`, `blocks/services.py`, `tests/unit/test_blocks.py`
   - Does: `APT_REMOVE` goes; `unneeded(c) -> list[str]` gives only what is purged. In `services.py`, the ModemManager part and `has_modem` go.
   - Check: a fresh install in the simulated Ubuntu leaves `yelp` installed and `ModemManager.service` `enabled`.
