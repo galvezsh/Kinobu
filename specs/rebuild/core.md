@@ -188,8 +188,9 @@ B/← back, Q/Esc quit), alternate screen, restored on any exit. Without a termi
 - Only an installed copy updates itself (`installed_prefix() == paths.prefix`): a git checkout
   or an unpacked release run by hand is the version the person chose and is applied as it is.
   `plan` never downloads.
-- `kinobu rollback` (not built, tasks.md): the previous version stays in `versions/`; switching
-  `current` back and running its `update --continued` would be enough.
+- `kinobu rollback` (../rollback/): the newer version makes the one before it the active one and hands over with `sh
+  versions/<older>/kinobu update --restore`, an update without Ubuntu, the apps and the agents, at the end of which what
+  only the newer one had added goes. `data/skipped` remembers the version left: `update` asks before bringing it again.
 
 ## 9. Errors
 `KinobuError(code, message, hint="")`. Codes: E-ROOT, E-SESSION, E-OS, E-ARCH, E-SPACE,

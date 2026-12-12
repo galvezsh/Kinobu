@@ -16,5 +16,5 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
 - [ ] T4: The whole thing in the test VM
   - Does, from `v050`: `KINOBU_VM_VERSION=0.5.1 vm.sh push` with three changes in the copy (one more shortcut, one more file in `$PREFIX/share/applications`, one more key in `look.toml`), `./kinobu update`, restart; then the network cut (`virsh domif-setlink`) and `kinobu rollback`.
   - Check: `kinobu version` is 0.5.0; the shortcut and the file are gone; the theme and the picks are the same; `kinobu plan` shows no changes; after logging in again GNOME has the extension of 0.5.0 without errors; a second user who had 0.5.1 gets 0.5.0 at their login. Then 0.5.1 again with a syntax error in `cli.py`: AC10's command goes back.
-- [ ] T5: The documents
+- [x] T5: The documents
   - Files: `README.md` (the command, and AC10 in "Undoing things"), `AGENTS.md` (§4: D3's rule; §5 "A release": the next version reads this one's files and this one reads the next's), `specs/rebuild/core.md` §8, `files/skills/kinobu-system/SKILL.md`, `specs/ideas.md`, `CONTEXT.md`

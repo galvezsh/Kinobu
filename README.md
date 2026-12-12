@@ -63,6 +63,7 @@ To bring a newer version in development, download it again and run `./kinobu pla
 | `kinobu update` | Brings Kinobu, Ubuntu, your apps and your agents up to date; your look is kept |
 | `kinobu plan` | Shows what `install` or `update` would change now; nothing is changed |
 | `kinobu list` | Shows what Kinobu has put on this computer: programs, extensions and changes; `kinobu list all`, every file and setting with what it was before |
+| `kinobu rollback` | Goes back to the Kinobu from before the last update, also without internet. Your look, files and programs stay |
 | `kinobu remove` | Takes Kinobu off and puts Ubuntu back as it was. It asks which programs go, shows everything first and never touches your documents. `kinobu remove user`: only your user; `kinobu plan remove`: only look |
 | `kinobu check` | Only checks this computer; nothing is changed |
 | `kinobu user` | Sets Kinobu up for another user of the computer (it also runs by itself at their first login) |
@@ -83,7 +84,11 @@ They speak English, Spanish, German, French, Italian and Portuguese, following t
 
 ## Undoing things
 
-**To leave Kinobu: `kinobu remove`.** GNOME goes back to how it was before Kinobu, setting by setting, but for what you changed yourself since then; your programs stay unless you tick them. To undo only one thing:
+**To leave Kinobu: `kinobu remove`.** GNOME goes back to how it was before Kinobu, setting by setting, but for what you changed yourself since then; your programs stay unless you tick them.
+
+**If an update of Kinobu goes wrong: `kinobu rollback`.** If not even that starts, run the version from before by its own name: `ls /usr/local/share/kinobu/versions` shows the two on the computer, and `sh /usr/local/share/kinobu/versions/<the older one>/kinobu rollback` goes back to it.
+
+To undo only one thing:
 
 | To undo | Do |
 |---|---|

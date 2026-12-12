@@ -62,6 +62,6 @@ and keep only its report. The loop is in [agents.md](agents.md).
   `kinobu plan` shows what it would change, changing nothing. Never suggest `kinobu install` for
   that: it re-applies the whole look.
 - `kinobu list all`: what it installed and changed, and what was there before.
-- Leaving it: the user runs `kinobu remove`.
+- For the user: `kinobu rollback` (bad update), `kinobu remove`.
 - Logs of each run and the GNOME settings saved before it (last 10): `~/.local/state/@APP_ID@/`.
   Restore settings with `dconf load / < <file>`, then log out and in.

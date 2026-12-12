@@ -26,7 +26,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
   `CONTEXT.md` (git-ignored) and the specs point there. Never put an e-mail address or other
   personal data in a request, a `User-Agent`, a test or a log.
 - They sign commits themselves (GPG): commit only when asked, never push.
-- **Never run `kinobu install`, `kinobu update`, `kinobu user`, `kinobu remove` or a block against the author's
+- **Never run `kinobu install`, `kinobu update`, `kinobu user`, `kinobu remove`, `kinobu rollback` or a block against the author's
   computer.** `kinobu check` and `kinobu plan` only read and are safe there. Use the tests (§6).
 - Verify facts (URLs, formats, paths) against official sources; record them in
   [specs/facts.md](specs/facts.md) with the date and how they were checked.
@@ -42,11 +42,12 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | Path | Purpose |
 |---|---|
 | `kinobu` | The launcher (sh): runs `src/kinobu/__main__.py` with `python3 -I -X utf8` |
-| `src/kinobu/cli.py` | Commands (`install`, `update`, `user`, `remove`, `plan`, `list`, `check`, `version`, `help`), the modes, the run |
+| `src/kinobu/cli.py` | Commands (`install`, `update`, `user`, `rollback`, `remove`, `plan`, `list`, `check`, `version`, `help`), the modes, the run |
 | `src/kinobu/engine/` | `Block`, `Step`, `Ctx`, `Change`; the `Runner` (check → apply → check again) |
 | `src/kinobu/system/` | The **only** code that runs commands or writes files: `proc`, `files`, `net`, `apt`, `dconf`…; `ledger` is the list of what they did |
 | `src/kinobu/{adopt,listing}.py` | That list rebuilt from the computer when it is missing, and without what is gone; `kinobu list` |
 | `src/kinobu/{removal,undo}.py`, `blocks/remove.py` | `kinobu remove`: the question and the screen; one thing of the list put back; the steps |
+| `src/kinobu/rollback.py` | `kinobu rollback`: the version to go back to and the hand-over to it (`update --restore`) |
 | `src/kinobu/blocks/` | One module per block (`kinobu`, `apt`, `apps`, `ai`, `voice`, `drivers`, `services`, `shell`, `desktop`, `own`, `look`, `branding`, `shortcuts`, `context`, `finish`) |
 | `src/kinobu/catalogue.py` | The software menus (data) and the vendors' sources with their key fingerprints |
 | `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo) and the theme engine |
@@ -77,6 +78,9 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   change needs its kind in the list and its lines in `adopt.py`; a setting a block writes goes in its `keys()`.
 - **What Kinobu adds must be able to go**: a new kind of change brings its `stays` and `undo` (`undo.py`) and passes
   `test_remove.py`, which installs, removes and compares the whole computer. A list is never trusted with a path: `undo.checked`.
+- **A version must be able to read what the next one writes** (`kinobu rollback`): in configuration files and in the list, new
+  keys are added, the known ones keep their meaning, the unknown ones are ignored and kept. A change that cannot be read back
+  says so in its spec, and raises `ROLLBACK_FROM` (`rollback.py`).
 - Every download goes through `system.net` (curl with timeouts and retries) and anything run or
   installed as root or as code is verified: a pinned SHA-256, a GitHub digest, or a vendor key
   checked by fingerprint (specs/facts.md lists them).
@@ -107,6 +111,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   (`AGENTS`), its name in `tools/notify.py`, a row in `files/skills/kinobu-system/agents.md`.
 - **The logo or wordmark**: `python3 tools/branding.py`, `python3 tools/logo.py`.
 - **A release**: `VERSION` in `src/kinobu/__init__.py`, tests green, the author commits and tags,
+  `kinobu rollback` tried in the test VM from it to the one before,
   then `python3 tools/release.py [--sign]` builds `dist/` and prints the `gh release create` line.
 
 ## 6. Tests
