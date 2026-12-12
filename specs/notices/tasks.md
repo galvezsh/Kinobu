@@ -5,7 +5,7 @@ How to imitate the hardware in the test VM: the author's `drafts/notices/README.
 
 - [x] T0: The agents' sounds (AC10, AC12, AC13)
   - Check: `test_tools.py` `test_sounds`, `test_apps.py` `test_switches_and_notices`; Echo's window seen in `tests/desktop/shots.sh`.
-- [ ] T1: The computer's notices sound like Ubuntu's (AC11)
+- [x] T1: The computer's notices sound like Ubuntu's (AC11)
   - Files: `notices.js`
   - Does: `_tell` gives every notification `new MessageTray.Sound(null, 'dialog-warning')`, and takes `options` (plan.md).
   - Check: in the test VM, `tests/vm/upower.py` with the battery going down → the notice, and GNOME Shell's stream in `pw-cli ls Node`.

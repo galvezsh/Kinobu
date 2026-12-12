@@ -65,18 +65,26 @@ export class Notices {
         }
     }
 
-    _tell(which, title, icon, values = {}) {
+    // options.critical: it stays on screen until it is read. options.clicked: what a click on it does
+    _tell(which, title, icon, values = {}, {critical = false, clicked = null} = {}) {
         const fill = text => text?.replace(/\{(\w+)\}/g, (_all, key) => values[key]);
         if (this._off.has(which) || !this._texts[title])
-            return;
+            return null;
         if (!this._source) {
             this._source = new MessageTray.Source({title: 'Kinobu', iconName: 'os.kinobu.Echo'});
             this._source.connect('destroy', () => (this._source = null));
             Main.messageTray.add(this._source);
         }
-        this._source.addNotification(new MessageTray.Notification({
+        const notice = new MessageTray.Notification({
             source: this._source, title: fill(this._texts[title]), body: fill(this._texts[`${title}_body`]), iconName: icon,
-        }));
+            urgency: critical ? MessageTray.Urgency.CRITICAL : MessageTray.Urgency.NORMAL,
+            // Ubuntu's own alert. GNOME shows a critical notice, and plays it, even with Do Not Disturb: not the sound
+            sound: this._source.policy.showBanners ? new MessageTray.Sound(null, 'dialog-warning') : null,
+        });
+        if (clicked)
+            notice.connect('activated', clicked);
+        this._source.addNotification(notice);
+        return notice;
     }
 
     // --- the charger ---
