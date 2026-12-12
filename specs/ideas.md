@@ -6,13 +6,19 @@ agreed with the author.
 
 ## For 0.5 (the author, 2026-12-12)
 
-Three large changes. Each gets its own spec before any code; the notes here are where to start.
+Each of these gets its own spec before any code; the notes here are where to start.
 
 - [ ] **`kinobu rollback`**: back to the version before, when an update goes wrong. The previous version already stays in `versions/` (core.md §8): point `current` at it and run its `update --continued`. To decide: what a newer version added and the older one does not know (it stays, or the newer one takes it out first). It does not bring back older Ubuntu packages, and says so.
-- [ ] **`kinobu remove`**: for whoever is not convinced, back to a clean GNOME with one command instead of the README's table "Undoing things". It shows first what it will take out and what stays, and asks. To decide: the programs chosen in the menus (kept unless the user ticks them), the user's own themes and wallpapers, and whether one user or the whole computer. It needs two things that are not kept today:
-  - The GNOME settings from before the first install: every run saves them, but only the last ten are kept (`KEEP_BACKUPS`), so the first one is lost in time.
-  - What Kinobu itself installed, apart from what was there before: nothing records it.
+- [ ] **`kinobu remove`**: for whoever is not convinced, back to a clean GNOME with one command instead of the README's table "Undoing things". It shows first what it will take out and what stays, and asks. To decide: the programs chosen in the menus (kept unless the user ticks them), the user's own themes and wallpapers, and whether one user or the whole computer. It needs to know:
+  - The GNOME settings from before the first install: kept for good since 0.4.0 (the oldest `dconf-*.ini` in `~/.local/state/kinobu`; `backup_settings`).
+  - What Kinobu itself installed, apart from what was there before: nothing records it yet.
 - [ ] **Willow with more responsibility over the computer.** Today its talk runs on Haiku at low effort (`POWERS` in `willow.py`; Sonnet at medium with "strong") and the only thing that changes the computer is `kinobu-do`, a short list of small actions. The author finds that it does little. Two paths that fit together: more actions in `kinobu-do` and a stronger model when the request needs it, and "Willow drives the full agent by voice", below. To decide in the spec: what it may do alone, what waits for a yes, and what it never does.
+- [ ] **DaVinci Resolve in the software menu** (Media creation). There is no easy way on Linux: not in APT, snap or the store; the maker gives a `.run` installer made for Rocky Linux. The idea: choose it in the menu, and Kinobu does all it can. What others report for Ubuntu 24.04 and 25.10 (read on 2026-12-12, not tried; nothing found for 26.04):
+  - The installer asks for packages by names Ubuntu has changed (`libapr1t64`, `libaprutil1t64`, `libasound2t64`, `libglib2.0-0t64`); people skip its check with `SKIP_PACKAGE_CHECK=1` after installing them, and move its own old GLib out of `/opt/resolve/libs` so that it starts.
+  - `makeresolvedeb` turns the `.run` into a `.deb`, which APT can remove cleanly: System76 documents that way.
+  - It wants a graphics card of its own with its maker's driver (OpenCL 1.2 or CUDA) and plenty of memory: check the computer first and say so before downloading gigabytes.
+  - To find out before the spec, from Blackmagic itself: whether the download can be automated or asks for the user's details in a form (then the user downloads it and Kinobu takes it from there), what its licence allows, how to check the file, today's requirements, whether it works on Wayland, and which video formats the free version opens on Linux.
+  - Tried on a real computer with such a card: the test VM has none.
 
 ## Look
 
@@ -48,7 +54,6 @@ The author considered Willow done on 2026-11-19; on 2026-11-26 they asked for th
   6. Then: the Windows theme back on Fluent and the macOS theme on WhiteSur. The same repository can serve the themes' wallpapers.
 - **More agents**, once Claude Code is complete and there is an account of each to test with (the author, 2026-12-12): Codex, then Antigravity CLI (installer, skill, note, subagent, hooks, the approval window and Willow in their headless modes). They were integrated in early 0.1 and taken out to finish one agent first; the facts found for them are in `specs/facts.md`.
 - **The boot menu (GRUB)**: left alone for now (decided on 2026-11-18). A theme and showing Windows would touch the boot, with Secure Boot on; only with a test in a virtual machine first.
-- **DaVinci Resolve** in the Media creation menu: it is not in APT, snap or the store and needs its own setup.
 - **Version names.** From 1.0 on, each major version is named after a fruit (`Kinobu v1.0 (Yuzu)`).
 - Willow: more languages, a private mode with a local model, and interrupting it by voice while it speaks (it would hear itself without echo cancellation; the stop button, Esc and the shortcut do it today).
 - A desktop notice when Ubuntu's automatic updates start in the background.
