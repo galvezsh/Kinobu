@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -174,6 +175,23 @@ class TestShellCss(unittest.TestCase):
                         value = dict(pairs).get("background-color", "")
                         if selector.split(", ")[0] in (".popup-menu-content", ".message", ".quick-toggle") and value[:1] == "#":
                             self.assertGreaterEqual(theme.contrast(colours["foreground"], value), 4.0, f"{tid}/{pid} {selector}")
+
+
+class TestLook(unittest.TestCase):
+    """look.toml, the person's choices."""
+
+    def test_keys_of_a_newer_kinobu(self):
+        """After `kinobu rollback` what this version does not know is kept, also when the look is written again."""
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "look.toml"
+            file.write_text('theme = "nord"\nfuture = "a \\"b\\""\nmany = ["x", "y"]\nnumber = 3\non = true\n')
+            with mock.patch.object(theme, "LOOK_FILE", str(file)):
+                for _ in range(2):
+                    theme.write_look({**theme.read_look(), "icons": "Papirus"})
+                look = theme.read_look()
+            data = tomllib.loads(file.read_text())
+        self.assertEqual((look["theme"], look["icons"]), ("nord", "Papirus"))
+        self.assertEqual([data[k] for k in ("future", "many", "number", "on")], ['a "b"', ["x", "y"], 3, True])
 
 
 class TestRipple(unittest.TestCase):

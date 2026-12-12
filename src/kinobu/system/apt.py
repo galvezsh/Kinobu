@@ -125,7 +125,9 @@ class Apt:
         split() says. Ubuntu's own that go are written down, with the ones that went with them; Kinobu's leave
         the list."""
         self.settle()
+        halfway = [n for n in names if purge and self.left_version(n)]      # out, but for their settings
         go, stayed = self.split(names)
+        go = [*go, *halfway]
         if not go:
             return stayed
         before = self.all_installed()
@@ -153,6 +155,7 @@ class Apt:
         cut the ones still there would look like the person's. They are written down first, for settle()."""
         if self.ledger.paths is not None and (going := self.simulate(*args) - self.manual()):
             self.files.put(self.ledger.paths.removing, "".join(f"{name}\n" for name in sorted(going)))
+            self.proc.run(["sync"], check=False)        # on the disk before APT starts: a power cut left it empty
         self.get(*args)
         self.forget_removal()
 

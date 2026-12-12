@@ -1150,6 +1150,20 @@ def read_look():
     return look
 
 
+def newer_keys():
+    """What a newer Kinobu wrote in the look and this one does not know (`kinobu rollback`): kept as it is. Each
+    one is a line of its own, never a table: that is all this can keep."""
+    try:
+        with open(LOOK_FILE, "rb") as f:
+            data = tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError):
+        return []
+    known = {*LOOK_KEYS, *SOUND_KEYS.values(), "wallpapers", "panels"}
+    return [f"{key} = {json.dumps(value, ensure_ascii=False)}" for key, value in data.items()
+            if key not in known and re.fullmatch(r"[A-Za-z0-9_-]+", key)
+            and (isinstance(value, (str, bool, int)) or (isinstance(value, list) and all(isinstance(v, str) for v in value)))]
+
+
 def write_look(look):
     def q(value):   # a TOML basic string (JSON's escapes are valid TOML)
         return json.dumps(value, ensure_ascii=False)
@@ -1163,7 +1177,7 @@ def write_look(look):
     for key in SOUND_KEYS.values():
         lines.append(f'{key} = {q(look.get(key, ""))}   # "" Kinobu\'s sound, "off", or a sound file of your own')
     lines.append(f'panels = {q(look.get("panels", ""))}   # "" the theme\'s colours in GNOME\'s panels, or "off"')
-    write_if_changed(LOOK_FILE, "\n".join(lines) + "\n")
+    write_if_changed(LOOK_FILE, "\n".join([*lines, *newer_keys()]) + "\n")
 
 
 def current():

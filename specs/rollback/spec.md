@@ -32,7 +32,7 @@ When an update of Kinobu goes wrong, one command brings back the Kinobu from bef
 ## Decisions
 - D1: The older version does the work, with its own code: it is the one that knows how it wants things. The newer one only hands over.
 - D2: It runs as an update without Ubuntu, the apps and the agents, so there is one way of setting a computer up and not two.
-- D3: New rule (AGENTS.md): **a version must be able to read what the next one writes**: in the configuration files and in the list, new keys are added, the known ones keep their meaning, the unknown ones are ignored and kept. A change that cannot
+- D3: New rule (AGENTS.md): **a version must be able to read what the next one writes**: in the configuration files and in the list, new keys are added, the known ones keep their meaning, the unknown ones are ignored and kept (in `look.toml` a new key is one line, never a table). A change that cannot
   be read back says so in its spec, and its version refuses to go back with a plain message.
 - D4: The version left is remembered (`data/skipped`) until it is installed again on purpose or a newer one arrives.
 

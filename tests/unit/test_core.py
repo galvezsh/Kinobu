@@ -542,6 +542,14 @@ class TestAptRemove(unittest.TestCase):
         self.assertNotIn("libgeary", self.apt.pkgs)
         self.assertFalse(self.m.real(note).exists())
         self.assertTrue(self.m.sys.proc.ran("env", "DEBIAN_FRONTEND=noninteractive", "dpkg"))
+        self.assertTrue(self.m.sys.proc.ran("sync"))
+
+    def test_settings_left_by_a_cut(self):
+        """One that is out but for its settings is purged too."""
+        self.apt.left = {"a": "1"}
+        del self.apt.pkgs["a"]
+        self.apt.remove(["a", "b"], purge=True)
+        self.assertEqual(self.m.sys.proc.ran("apt-get"), [["apt-get", "purge", "b", "a"]])
 
     def test_simulation_is_read(self):
         """The names are read from apt-get's own lines."""
