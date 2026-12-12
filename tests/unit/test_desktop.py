@@ -125,6 +125,12 @@ class TestThemesOnADesktop(unittest.TestCase):
         self.has("not a sound Kinobu can play")
         self.has("sound-own-again=bell.ogg")
 
+    def test_leaving(self):
+        """`kinobu-theme remove` leaves the files that were there before; `own` names only the user's."""
+        self.has("leaving-something-there=yes")
+        self.has("own=.config/kinobu/themes/my-own .local/share/kinobu/wallpapers/wallhaven-mine00.jpg \n")
+        self.has("leaving=same")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -722,16 +722,18 @@ def link_packs(names, folder, record, before):
     write_if_changed(record, "".join(f"{n}\n" for n in made))
 
 
+CURSOR_MARK = "# Written by Kinobu (Seasons)"
+
+
 def default_cursor(cursor):
     """~/.icons/default: the cursor for apps that do not read GNOME's setting (X11 ones)."""
     path = os.path.join(HOME, ".icons", "default", "index.theme")
-    mark = "# Written by Kinobu (Seasons)"
     try:
-        if mark not in read(path):
+        if CURSOR_MARK not in read(path):
             return   # the user's own
     except OSError:
         pass
-    write_if_changed(path, f"{mark}\n[Icon Theme]\nName=Default\nInherits={cursor}\n")
+    write_if_changed(path, f"{CURSOR_MARK}\n[Icon Theme]\nName=Default\nInherits={cursor}\n")
 
 
 def find_dir(name, kind):
@@ -1444,6 +1446,76 @@ def apply(theme_id, palette=None, mode=None, quiet=False):
 
 
 # --- Command line -----------------------------------------------------------------------------
+# --- Leaving Kinobu -----------------------------------------------------------------------------
+def own_files():
+    """What the user made or chose themselves inside Kinobu's folders: their themes, wallpapers and sounds."""
+    factory = set()
+    for name in sorted(os.listdir(SYSTEM_THEMES)):
+        try:
+            theme = tomllib.loads(read(os.path.join(SYSTEM_THEMES, name, "theme.toml")))
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        factory.update(f"wallhaven-{w}" for mode in MODES for w in theme_wallhaven(theme, mode))
+    themes = [os.path.join(USER_THEMES, d) for d in files_in(USER_THEMES) if os.path.isdir(os.path.join(USER_THEMES, d))]
+    pictures = [os.path.join(WALLPAPERS_DIR, f) for f in files_in(WALLPAPERS_DIR) if os.path.splitext(f)[0] not in factory]
+    sounds = [os.path.join(OWN_SOUNDS, which, f) for which in SOUND_KEYS for f in files_in(os.path.join(OWN_SOUNDS, which))]
+    return themes + pictures + sounds
+
+
+def files_in(folder):
+    """The names in a folder, in order ([] when there is none)."""
+    try:
+        return sorted(os.listdir(folder))
+    except OSError:
+        return []
+
+
+def remove_files():
+    """Takes out the files of the look that are outside Kinobu's own folders: the CSS, the links in the home
+    folder, the coloured folders and the terminal's palettes. GNOME's settings are not touched, and what is
+    the user's stays as it is."""
+    import shutil
+    for version in ("gtk-4.0", "gtk-3.0"):
+        unlink(os.path.join(CONFIG, version, f"{APP_ID}.css"))
+        without_import(os.path.join(CONFIG, version, "gtk.css"))
+    icons, home_icons = os.path.join(DATA, "icons"), os.path.join(HOME, ".icons")
+    for record, folder in ((LINKS_FILE, icons), (CURSOR_LINKS_FILE, home_icons)):
+        for name in read(record).splitlines() if os.path.isfile(record) else []:
+            link = os.path.join(folder, name.strip())
+            if os.path.dirname(link) == folder and os.path.islink(link):
+                os.unlink(link)
+    default = os.path.join(home_icons, "default", "index.theme")
+    if os.path.isfile(default) and CURSOR_MARK in read(default):
+        os.unlink(default)
+    for name in files_in(icons):
+        if ours(os.path.join(icons, name)) and not os.path.islink(os.path.join(icons, name)):
+            shutil.rmtree(os.path.join(icons, name))
+    for name in files_in(PTYXIS_PALETTES):
+        if name.startswith(f"{APP_ID}-") and name.endswith(".palette"):
+            unlink(os.path.join(PTYXIS_PALETTES, name))
+    for folder in (os.path.dirname(default), home_icons, PTYXIS_PALETTES):
+        if os.path.isdir(folder) and not os.path.islink(folder) and not os.listdir(folder):
+            os.rmdir(folder)
+
+
+def unlink(path):
+    """Removes a file, when it is there."""
+    if os.path.lexists(path):
+        os.unlink(path)
+
+
+def without_import(gtk_css):
+    """Takes Kinobu's block out of gtk.css, with the blank line import_block() put before it; the file goes
+    when nothing else is in it."""
+    if not os.path.isfile(gtk_css) or BEGIN not in (text := read(gtk_css)):
+        return
+    text = re.sub(r"(\A|\n)\n*" + re.escape(BEGIN) + r".*?" + re.escape(END) + r"\n?", r"\1", text, flags=re.S)
+    if text.strip():
+        write_if_changed(gtk_css, text)
+    else:
+        os.unlink(gtk_css)
+
+
 def main(argv):
     parser = argparse.ArgumentParser(prog="kinobu-theme", description="Kinobu's themes")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1482,6 +1554,8 @@ def main(argv):
     p.add_argument("which", choices=tuple(SOUND_KEYS))
     sub.add_parser("packs", help="the icon packs, cursors and fonts installed")
     sub.add_parser("look", help="your look: the theme and what you picked")
+    sub.add_parser("own", help="your own themes, wallpapers and sounds: the files")
+    sub.add_parser("remove", help="take the look's files out of your folders (kinobu remove uses it)")
     p = sub.add_parser("css", help="print the GTK CSS a theme makes")
     p.add_argument("theme")
     p.add_argument("--palette")
@@ -1575,6 +1649,10 @@ def main(argv):
             print("Cursors: " + ", ".join(name for name, _ in cursor_themes()))
         elif args.command == "look":
             print(read(LOOK_FILE) if os.path.isfile(LOOK_FILE) else "No look chosen yet")
+        elif args.command == "own":
+            print("".join(f"{path}\n" for path in own_files()), end="")
+        elif args.command == "remove":
+            remove_files()
         elif args.command == "css":
             theme = load(args.theme)
             pid = resolve(theme, args.palette)

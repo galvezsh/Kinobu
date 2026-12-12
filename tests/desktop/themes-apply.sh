@@ -123,3 +123,22 @@ k pick login-sound /etc/hostname 2>&1 | head -1
 k pick login-sound kinobu >/dev/null
 k pick login-sound own >/dev/null
 echo "sound-own-again=$(basename "$(k sound login)")"
+# Leaving Kinobu, in another home with a gtk.css and icons of its own: the same files as before, byte for byte
+export HOME="$HOME/leaving"
+mkdir -p "$HOME/.config/gtk-4.0" "$HOME/.local/share/icons/Mine" "$HOME/.local/share/kinobu/wallpapers"
+printf '/* mine */\nwindow { color: red; }\n' >"$HOME/.config/gtk-4.0/gtk.css"
+printf '[Icon Theme]\nName=Mine\n' >"$HOME/.local/share/icons/Mine/index.theme"
+ln -s /usr/share/icons/Yaru "$HOME/.local/share/icons/MyLink"
+files_now() { (cd "$HOME" && find . -path '*/kinobu' -prune -o \( -type f -o -type l \) -print | sort | while read -r f; do echo "$f $(cksum <"$f" 2>/dev/null || readlink "$f")"; done); }
+before=$(files_now)
+k set catppuccin >/dev/null
+k pick cursor Yaru >/dev/null
+k pick icons Papirus-Dark >/dev/null
+echo "leaving-something-there=$([[ $(files_now) != "$before" ]] && echo yes)"
+k new "My own" --from nord >/dev/null
+factory=$(grep -oh 'wallhaven:[a-z0-9]*' files/themes/*/theme.toml | head -1 | cut -d: -f2)
+touch "$HOME/.local/share/kinobu/wallpapers/wallhaven-$factory.jpg" "$HOME/.local/share/kinobu/wallpapers/wallhaven-mine00.jpg"
+echo "own=$(k own | sed "s|$HOME/||" | tr '\n' ' ')"
+k remove
+left=$(diff <(echo "$before") <(files_now))
+echo "leaving=${left:-same}"

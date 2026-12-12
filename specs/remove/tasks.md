@@ -9,7 +9,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
 - [x] T2: One thing put back (AC5, AC6, AC7, AC14)
   - Files: `undo.py`, `system/files.py`, `tests/unit/test_undo.py` (new)
   - Check: one test for each row of the table and each rule of the settings, with what the person changed afterwards; paths refused: `/`, `/usr`, `/etc/passwd/..`, `/home/other/x`, the home itself; a `~/.bashrc` with lines before and after the block is byte for byte the one from before.
-- [ ] T3: The theme engine takes its files out
+- [x] T3: The theme engine takes its files out
   - Files: `apps/theme.py`, `tests/desktop/themes-apply.sh`, `tests/unit/test_desktop.py`
   - Check: in the private session, a home with a `gtk.css` and an icon folder of its own: `set`, two `pick`, `remove` → the same files as before, byte for byte; `own` prints the theme made with `new` and not the factory's wallpapers.
 - [ ] T4: The steps (AC8, AC9, AC11, AC12, AC13)
