@@ -84,15 +84,15 @@ class Apt:
             raise KinobuError(E_APT, f"apt-get {args[0]} failed",
                               "the log says why; running Kinobu again goes on from here") from e
 
-    def install(self, names: list[str], deb: Path | None = None) -> None:
-        """Install packages, or the one of a .deb file. The new ones are written down before APT starts (a run
+    def install(self, names: list[str], deb: Path | None = None, lean: bool = False) -> None:
+        """Install packages, or the one of a .deb file (lean: without what they recommend). The new ones are written down before APT starts (a run
         cut halfway must know them) and taken off when they did not get installed."""
         new = [name for name in names if not self.installed(name)]
         for name in new:
             self.ledger.record("apt", name, user=False, program=catalogue.program_of(name) or self.ledger.program)
         self.ledger.save()
         try:
-            self.get("install", *([str(deb)] if deb else names))
+            self.get("install", *(["--no-install-recommends"] if lean else []), *([str(deb)] if deb else names))
         finally:
             for name in new:
                 item = self.ledger.find("apt", name)
@@ -184,6 +184,11 @@ class Apt:
         if not self.installed(package):
             return ""
         return self.proc.out(["dpkg-query", "-W", "-f=${Version}", package]).strip()
+
+    def left_version(self, package: str) -> str:
+        """The version of a package that was taken out but keeps its settings, "" for any other."""
+        state, _, version = self.proc.out(["dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", package]).partition(" ")
+        return version.strip() if state == "config-files" else ""
 
     def candidate(self, package: str) -> bool:
         """True when the repositories have a version of the package to install."""

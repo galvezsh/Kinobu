@@ -1,6 +1,7 @@
 """A fresh Ubuntu 26.04 desktop simulated on the FakeSystem: commands change and report state the way the
 real ones do, so whole runs (install, update, user) can be checked end to end, twice."""
 
+import bz2
 import io
 import json
 import shutil
@@ -8,7 +9,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-from kinobu import catalogue
+from kinobu import catalogue, face
 from kinobu.blocks import apps, desktop, look, remove, shell
 from kinobu.check import Hardware
 from kinobu.engine.step import INSTALL
@@ -16,6 +17,13 @@ from tests.unit.fake import HOME, Machine
 
 WEATHER = "<(uint32 2, <('Madrid', 'LEMD', true, [(0.71, -0.06)], [(0.70, -0.06)])>)>"
 HANDY_DEB = "https://github.com/cjpais/Handy/releases/download/v0.10.3/Handy_0.10.3_amd64.deb"
+HOWDY = {   # a little of what Howdy's .deb holds
+    "DEBIAN/control": "Package: howdy\n", "DEBIAN/conffiles": "/etc/howdy/config.ini\n", "DEBIAN/md5sums": "",
+    "DEBIAN/preinst": "", "DEBIAN/postinst": "pip install", "DEBIAN/prerm": "",
+    "etc/howdy/config.ini": "suppress_unknown = false\ntimeout = 4\nworkaround = off\ndevice_path = none\n",
+    "etc/howdy/dlib-data/install.sh": "wget", "etc/howdy/dlib-data/Readme.md": "", "usr/bin/howdy": "#!/bin/sh\n",
+    "usr/share/pam-configs/howdy": "Default: yes\n", "lib/security/howdy/compare.py": "", "lib/security/howdy/pam_howdy.so": "",
+}
 INSTALLERS = {"claude.ai": "claude", "ollama.com": "ollama", "astral.sh": "uv"}
 
 
@@ -94,6 +102,9 @@ class World:
         net.data[f"https://github.com/ryanoasis/nerd-fonts/releases/download/{shell.NERD_FONT_VERSION}/"
                  f"{shell.NERD_FONT_ARCHIVE}.tar.xz"] = tar_bytes(
             {"UbuntuSansMonoNerdFontMono-Regular.ttf": b"ttf", "README.md": b"readme"}, "w:xz")
+        net.data[face.DLIB_URL[0]] = tar_bytes({f"{face.DLIB}/setup.py": b""})
+        for name in face.MODEL_FILES:
+            net.data[f"{face.MODELS}{name}.bz2"] = bz2.compress(b"model")
         for uuid in desktop.EGO_EXTENSIONS:
             net.json[f"https://extensions.gnome.org/extension-info/?uuid={uuid}&shell_version=50"] = {
                 "download_url": f"/download-extension/{uuid}.shell-extension.zip"}
@@ -185,6 +196,17 @@ class World:
             self.home(".local/bin").mkdir(parents=True, exist_ok=True)
             self.home(".local/bin", name).write_text("#!/bin/sh\n")
             return (0, "")
+        if cmd == "dpkg-deb" and ("-R" in rest or "-b" in rest):
+            return self.dpkg_deb(rest)
+        if cmd == "python3" and "pip" in rest:
+            site = Path(rest[rest.index("--target") + 1])
+            (site / "dlib").mkdir(parents=True)
+            (site / "dlib/__init__.py").write_text("")
+            (site / "_dlib_pybind11.cpython-314-x86_64-linux-gnu.so").write_bytes(b"built")
+            return (0, "")
+        if cmd == "howdy" and rest[:2] == ["set", "device_path"]:
+            self.m.write("/etc/howdy/config.ini", f"device_path = {rest[2]}\n")
+            return (0, "")
         if cmd == "gcc":
             Path(rest[rest.index("-o") + 1]).write_bytes(b"built")
             return (0, "")
@@ -212,6 +234,22 @@ class World:
         if cmd == "kinobu-theme":
             return (0, "· Wallpapers download in the background\n")
         return None
+
+    def dpkg_deb(self, rest: list[str]):
+        """Howdy's package taken apart (some of its files), and Kinobu's put together."""
+        if rest[0] == "-R":
+            pkg = Path(rest[2])
+            for name, text in HOWDY.items():
+                (pkg / name).parent.mkdir(parents=True, exist_ok=True)
+                (pkg / name).write_text(text)
+            return (0, "")
+        pkg, out = Path(rest[-2]), Path(rest[-1])
+        self.built = {str(p.relative_to(pkg)): p.read_bytes() for p in pkg.rglob("*") if p.is_file()}
+        self.modes = {str(p.relative_to(pkg)): p.stat().st_mode & 0o777 for p in pkg.rglob("*")}
+        control = self.built["DEBIAN/control"].decode()
+        self.m.sys.apt.deb_versions[out.stem] = next(line[9:] for line in control.splitlines() if line.startswith("Version: "))
+        out.write_bytes(b"deb")
+        return (0, "")
 
     def systemctl(self, rest: list[str]):
         """Unit states: enable, mask, disable, is-enabled (system, --user and --global)."""

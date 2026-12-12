@@ -1,0 +1,12 @@
+#!/bin/sh
+# Asked by PAM before the camera (kinobu-face): yes only on the lock screen, where the user's desktop session is
+# already open. At the login, or with anything unexpected, no: the password is asked for as always.
+[ "$PAM_SERVICE" = gdm-password ] && [ -n "$PAM_USER" ] || exit 1
+for session in $(loginctl show-user "$PAM_USER" -p Sessions --value 2>/dev/null); do
+    class=$(loginctl show-session "$session" -p Class --value 2>/dev/null)
+    type=$(loginctl show-session "$session" -p Type --value 2>/dev/null)
+    if [ "$class" = user ]; then
+        case $type in wayland | x11) exit 0 ;; esac
+    fi
+done
+exit 1

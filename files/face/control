@@ -1,0 +1,16 @@
+Package: kinobu-face
+Version: @VERSION@
+Architecture: amd64
+Maintainer: Kinobu <https://github.com/@REPOSITORY@>
+Installed-Size: @SIZE@
+Depends: libc6, libevdev2, libgcc-s1, libinireader0, libpam0g, libpam-modules, libpam-runtime, libstdc++6, python3 (>= @PYTHON@), python3 (<< @NEXT_PYTHON@), python3-numpy, python3-opencv
+Provides: howdy
+Conflicts: howdy
+Replaces: howdy
+Section: misc
+Priority: optional
+Homepage: https://github.com/boltgolt/howdy
+Description: Face unlock for the lock screen (Howdy, repacked by Kinobu)
+ Opens the locked session by looking at an infrared camera. Built on this
+ computer from Howdy's own package, dlib and its models, without their install
+ scripts. Only the lock screen uses it: everything else asks for the password.

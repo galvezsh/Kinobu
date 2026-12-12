@@ -151,6 +151,10 @@ PROGRAMS = (
             ("playerctl", "brightnessctl", "libgio-2.0-dev-bin", "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1",
              "gir1.2-gudev-1.0", "ca-certificates", "gnupg", "ubuntu-drivers-common"), True),
 )
+# Face unlock: its package is built on the computer (face.py), with what it needs to run and to be built
+# (and python3-pip, which is the development base's)
+FACE_PACKAGES = ("python3-opencv", "python3-numpy", "libinireader0", "libevdev2", "cmake", "g++", "python3-dev",
+                 "python3-setuptools", "python3-wheel")
 # Installed by a block of their own (Handy comes from GitHub), not with the rest of the base
 ELSEWHERE = ("handy", "gir1.2-gudev-1.0", "ca-certificates", "gnupg", "ubuntu-drivers-common")
 # Browsers that can become the default one, in order of preference: (software id, launcher)
@@ -191,6 +195,8 @@ def packages_of(software_id: str) -> tuple[str, list[str]]:
             return ("apt", list(program.packages)) if program.packages else ("", [])
     if software_id == "lmstudio":
         return "apt", ["lm-studio"]
+    if software_id == "face":
+        return "apt", ["kinobu-face", *FACE_PACKAGES]
     entry = find(software_id)
     kind, _, rest = (entry.source if entry else "").partition(":")
     if kind == "apt":
@@ -207,6 +213,11 @@ def program_of(package: str) -> str:
 def program_name(program_id: str) -> str:
     """A program as a person names it ("Google Chrome"); an unknown id as it is."""
     return next((p.name for p in PROGRAMS if p.id == program_id), name(program_id))
+
+
+def only_kinobu(program_id: str) -> bool:
+    """True for what nobody uses, or renews, once Kinobu is gone."""
+    return program_id == "face" or any(p.only_kinobu for p in PROGRAMS if p.id == program_id)
 
 
 def program_desc(program_id: str) -> str:

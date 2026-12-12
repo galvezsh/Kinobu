@@ -268,10 +268,10 @@ class TestTheCommand(RemoveTest):
         self.enter = [True, False]
         self.assertEqual(self.command("remove"), cli.EXIT_CANCELLED)
         lines = self.lines()
-        self.assertEqual(set(lines["Only Kinobu uses these"]), BY_DEFAULT)
+        self.assertEqual(set(lines["Only Kinobu uses these"]), BY_DEFAULT | {"face"})
         self.assertTrue({"chrome", "claude", "java", "handy", "ollama"} <= set(lines["Programs"]))
         self.assertNotIn("They may be older than Kinobu", lines)
-        self.assertEqual({i.id for i in self.asked if i.on}, BY_DEFAULT)
+        self.assertEqual({i.id for i in self.asked if i.on}, BY_DEFAULT | {"face"})
         self.assertEqual(self.asked[-1].desc, "1 theme, 2 pictures")
         self.assertIn("ana also uses Kinobu here", self.sys.output())
         self.assertNotIn("luis", self.sys.output())

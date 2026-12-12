@@ -1,0 +1,67 @@
+"""Block "face": face unlock on the lock screen, for who has an infrared camera (specs/face/). Every step is
+optional: without it the password is as always."""
+
+from dataclasses import replace
+
+from kinobu import catalogue
+from kinobu.blocks.common import packages_step
+from kinobu.engine.step import INSTALL, RESTORE, Block, Change, Ctx, Heading, Note, Step
+from kinobu.face import PACKAGE, build, python_series, version
+
+CONFIG = "/etc/howdy/config.ini"
+AGAIN = "the password works as always; kinobu update tries again"
+
+
+def wanted(ctx: Ctx) -> bool:
+    """True when this run must leave it installed: ticked in the menu or, in an update, there already, or taken out
+    by APT because Ubuntu changed its Python."""
+    apt = ctx.sys.apt
+    if ctx.mode == INSTALL:
+        return ctx.is_chosen("face")
+    if apt.installed(PACKAGE):
+        return True
+    left = apt.left_version(PACKAGE)
+    return bool(left) and not left.endswith(f"~py{python_series()}")
+
+
+def install(ctx: Ctx) -> None:
+    """Build it and install it; the faces and the settings of an older one stay."""
+    deb = build(ctx, ctx.sys.files.temp_dir() / "face")
+    ctx.sys.apt.install([PACKAGE], deb=deb)
+
+
+def camera_set(ctx: Ctx) -> bool:
+    """True when Howdy's settings name a camera that is there."""
+    for line in ctx.sys.files.read_text(CONFIG).splitlines():
+        key, _, value = line.partition("=")
+        if key.strip() == "device_path":
+            return ctx.sys.files.exists(value.strip()) and value.strip() != "none"
+    return False
+
+
+def camera_check(ctx: Ctx) -> Change | None:
+    """There is an infrared camera and Howdy does not know it."""
+    if not ctx.sys.apt.installed(PACKAGE) or camera_set(ctx) or not ctx.sys.infrared():
+        return None
+    return Change("It uses the infrared camera of this computer")
+
+
+def steps(ctx: Ctx):
+    """The block's steps."""
+    if not ctx.sys.system_writes or ctx.mode == RESTORE or not wanted(ctx):
+        yield Note("Not chosen" if ctx.mode == INSTALL else "Nothing to do")
+        return
+    yield Heading("Face unlock on the lock screen")
+    yield replace(packages_step("face.packages", "What it needs is there", lambda c: [*catalogue.FACE_PACKAGES, "python3-pip"],
+                                lean=True), optional=True, hint=AGAIN, program="face")
+    yield Step("face.package", "Face unlock is up to date",
+               lambda c: None if c.sys.apt.version(PACKAGE) == version() else
+               Change("Face unlock built and installed (some minutes)"), install, optional=True, root=True, hint=AGAIN,
+               program="face", done="Face unlock installed: it does nothing until a face is added")
+    yield Step("face.camera", "Its camera is set", camera_check,
+               lambda c: c.sys.proc.run(["howdy", "set", "device_path", c.sys.infrared()], root=True), optional=True,
+               root=True, hint="Iris looks for it again", program="face")
+
+
+BLOCK = Block("face", "Face unlock", "Opens the locked screen by looking at it, with an infrared camera", steps,
+              update_desc="Renewed when it has changed, if you have it")

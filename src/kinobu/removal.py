@@ -45,12 +45,11 @@ def programs(ctx: Ctx) -> dict[str, list[Thing]]:
 
 def items(ctx: Ctx) -> list[cl.Item]:
     """The lines of the question: what the person may be using is not ticked, what only Kinobu uses is."""
-    only = {p.id for p in catalogue.PROGRAMS if p.only_kinobu}
     groups: dict[str, list[cl.Item]] = {"Programs": [], f"Only {NAME} uses these": [],
                                         f"They may be older than {NAME}": [], "Yours": []}
     names = list(groups)
     for program, things in programs(ctx).items():
-        group = 2 if not all(t.sure for t in things) else 1 if program in only else 0
+        group = 2 if not all(t.sure for t in things) else 1 if catalogue.only_kinobu(program) else 0
         groups[names[group]].append(cl.Item(program, catalogue.program_name(program),
                                             DESC.get(program, catalogue.program_desc(program)), group == 1))
     if ctx.kept:

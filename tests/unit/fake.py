@@ -123,8 +123,10 @@ class FakeApt(Apt):
         self.pkgs: dict[str, str] = {}
         self.missing_from_repos: set[str] = set()
         self.deb_names: dict[str, str] = {}      # a downloaded .deb's file stem → its package
+        self.deb_versions: dict[str, str] = {}   # the version of a package built on the computer
         self.automatic: set[str] = set()         # what Ubuntu or a dependency brought
         self.needs: dict[str, set[str]] = {}     # a package → the ones that cannot stay without it
+        self.left: dict[str, str] = {}           # taken out, with their settings still there
         self.unused: set[str] = set()            # what autoremove takes
 
     def lock_holder(self):
@@ -135,10 +137,10 @@ class FakeApt(Apt):
         """Record apt-get; install marks packages installed, remove/purge drops them."""
         self.proc.run(["apt-get", *args], root=True)
         if args[0] == "install":
-            for pkg in args[1:]:
+            for pkg in (a for a in args[1:] if not a.startswith("--")):
                 name = Path(pkg).stem.split("_")[0] if pkg.endswith(".deb") else pkg
                 name = self.deb_names.get(name, name)
-                self.pkgs[name] = "1.0"
+                self.pkgs[name] = self.deb_versions.get(name, "1.0")
         elif args[0] in ("remove", "purge"):
             for pkg in self.simulate(*args):
                 self.pkgs.pop(pkg, None)
@@ -170,6 +172,10 @@ class FakeApt(Apt):
     def version(self, package: str) -> str:
         """From the set."""
         return self.pkgs.get(package, "")
+
+    def left_version(self, package: str) -> str:
+        """What the test says."""
+        return self.left.get(package, "")
 
     def candidate(self, package: str) -> bool:
         """Everything but missing_from_repos."""

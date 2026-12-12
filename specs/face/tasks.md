@@ -5,7 +5,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
 - [x] T1: The camera and the menu (AC1, AC2)
   - Files: `system/camera.py`, `catalogue.py`, `menus.py`, `tests/unit/{fake,test_core}.py`
   - Check: with the answers of `ioctl` pretended: a colour camera, one greyscale, one with no formats, no permission to open it; the menu with a camera (ticked), without one (not ticked, its other text) and with `howdy` installed (not there); no terminal → it is chosen only where there is a camera.
-- [ ] T2: The package (AC6, AC11, AC12, AC13)
+- [x] T2: The package (AC6, AC11, AC12, AC13)
   - Files: `face.py`, `blocks/face.py`, `blocks/__init__.py`, `files/face/`, `tests/unit/{world,test_face}.py`
   - Check: a download with another SHA-256 stops the block with nothing installed; the folder given to `dpkg-deb -b` has none of Howdy's scripts nor its PAM profile; an update with the same version builds nothing, with another Python it builds, without the package it does nothing; without a camera it installs and `device_path` stays `none`; `kinobu remove` takes it out.
 - [ ] T3: It opens the lock screen and nothing else (AC3, AC4, AC5)

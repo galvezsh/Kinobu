@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Kinobu</vendor>
+  <action id="os.kinobu.face">
+    <description>Change the face that opens the lock screen</description>
+    <description xml:lang="es">Cambiar la cara que abre la pantalla de bloqueo</description>
+    <message>Your password is needed to change the face that opens the lock screen</message>
+    <message xml:lang="es">Hace falta tu contraseña para cambiar la cara que abre la pantalla de bloqueo</message>
+    <icon_name>os.kinobu.Iris</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@COMMAND@</annotate>
+  </action>
+</policyconfig>

@@ -74,8 +74,10 @@ def setting(id: str, key: str, value: str | Callable[[Ctx], str], title: str, do
     return Step(id, title, check, lambda ctx: ctx.sys.dconf.write(key, get(ctx)), done=done)
 
 
-def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], done: str = "") -> Step:
-    """APT packages installed (missing ones only; ones the repositories lack are a warning)."""
+def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], done: str = "",
+                  lean: bool = False) -> Step:
+    """APT packages installed (missing ones only; ones the repositories lack are a warning); lean: without the
+    ones they only recommend."""
 
     def check(ctx: Ctx) -> Change | None:
         """Missing installable packages → a change."""
@@ -88,6 +90,6 @@ def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], don
         if unavailable:
             ctx.ui.warn(f"Not available in the repositories: {' '.join(unavailable)}")
         if todo:
-            ctx.sys.apt.install(todo)
+            ctx.sys.apt.install(todo, lean=lean)
 
     return Step(id, title, check, apply, done=done or "Installed what was missing", root=True)
