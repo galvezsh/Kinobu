@@ -11,6 +11,8 @@
 
 **The agentic Ubuntu desktop.** One command that turns a fresh Ubuntu 26.04 LTS into a computer ready to work with AI: the apps, the development tools, AI agents truly integrated into the system, a voice assistant and a familiar, good-looking desktop where everything works together from the first minute.
 
+**It is not an operating system**, nor another Linux distribution: it is a customisation layer on top of Ubuntu, as Samsung's One UI is on top of Android. Underneath there is still the same Ubuntu, with its updates, its apps and its support. Kinobu sets it up, gives it its look, adds its own apps and keeps it all up to date.
+
 By **Alberto Gálvez** ([agalvezsh](https://github.com/galvezsh)) · version **0.4.0** (in development) · [AGPL-3.0-or-later](LICENSE)
 
 > [!WARNING]
@@ -43,17 +45,17 @@ The logo is a trunk seen from above: the thick outer ring is the base, the inner
 
 ## Quick start
 
-Download the latest release from [GitHub](https://github.com/galvezsh/Kinobu/releases/latest) (`kinobu-X.Y.Z.tar.gz`), unpack it and run it:
+There is no published release yet: the first one will be 1.0. Until then, download [the version in development](https://github.com/galvezsh/Kinobu/archive/refs/heads/dev.tar.gz) (`Kinobu-dev.tar.gz`), unpack it and run it:
 
 ```bash
-tar xzf kinobu-*.tar.gz
-cd kinobu-*/
+tar xzf Kinobu-dev.tar.gz
+cd Kinobu-dev/
 ./kinobu install
 ```
 
 Run it **as your normal user** (not with `sudo`), **from a terminal in the GNOME desktop**, on Ubuntu 26.04 LTS (amd64) with about 25 GB free and an internet connection. It checks the computer, lets you choose your software, tells you what it is going to do and asks before changing anything. Afterwards the `kinobu` command is installed for every user.
 
-Already on 0.3.3? It has no way to bring this version by itself: this once, run `./kinobu plan` and then `./kinobu update` from the unpacked folder. Your look, your choices and your apps are kept.
+To bring a newer version in development (also from 0.3.3), download it again and run `./kinobu plan` and then `./kinobu update` from the unpacked folder. Your look, your choices and your apps are kept. From 1.0 on, `kinobu update` will bring it by itself.
 
 | Command | What it does |
 |---|---|
@@ -75,7 +77,7 @@ They speak English, Spanish, German, French, Italian and Portuguese, following t
 | **Seasons** | Themes (GNOME's panels included), icons, cursors, fonts, wallpapers and sounds | The app grid |
 | **Ripple** | What the touchpad does when you swipe with three or four fingers, and how fast two fingers scroll | The app grid |
 | **Gate** | Approves or denies what an agent asks permission for | Opens by itself |
-| **Echo** | Tells you when an agent finishes or needs you, and warns you about a slow charger, a slow USB port or a drive unplugged without ejecting it | Works by itself; its switches, in the app grid |
+| **Echo** | Tells you when an agent finishes or needs you, and warns you about a charger that is not enough, a slow USB port or a drive unplugged without ejecting it | Works by itself; its switches, in the app grid |
 
 ## Undoing things
 

@@ -42,9 +42,10 @@ on the branch `rebuild` (merged into `dev` on 2026-12-12) and CONTEXT.md rewritt
       - [x] Run 6: the login screen's fail-safe.
 - [x] T13 The owner's bugs and wishes from daily use of 0.3.3: [../daily-use/spec.md](../daily-use/spec.md),
       to be done after T12 and before the release.
-- [ ] T14 Release checklist for the owner (the agent prepares, the owner does each step):
-      0. Decided (2026-12-12): Echo's notice of a new version, the list of what Kinobu installed and the slow
-         charger's new rule go in 0.5 (../ideas.md).
+- [ ] T14 Release checklist for the owner (the agent prepares, the owner does each step). **No release before 1.0** (the
+      author, 2026-12-12): until then the work is on `dev`, and what follows waits, with 1.0.0 for 0.4.0:
+      0. Decided (2026-12-12): the list of what Kinobu installed goes in 0.5 and Echo's notice of a new version with 1.0
+         (../ideas.md). The slow charger's notice is taken out; a charger that is not enough is still told.
       1. The release key (optional, recommended): a signing-only GPG key for releases; its
          public part exported to `files/release-key.asc` and committed. From the version that
          ships it on, every later release must carry `SHA256SUMS.asc` or updates stop.
@@ -55,7 +56,7 @@ on the branch `rebuild` (merged into `dev` on 2026-12-12) and CONTEXT.md rewritt
       5. The owner's computer goes from 0.3.3 to 0.4.0 before the release, from the checkout (`./kinobu plan`,
          `./kinobu update`); from then on `kinobu update` alone. The first update that comes from GitHub
          (0.4.0 to the next) is tried in the test VM first.
-- [ ] T15 First release after 0.4.0 (the author, 2026-12-12): once the owner's computers are on 0.4.0, take out
+- [ ] T15 After 0.4.0 (the author, 2026-12-12): once the owner's computers are on 0.4.0, take out
       everything that only serves the step from 0.3.3, with its tests:
       - `blocks/finish.py`: `OLD_SYSTEM`, `OLD_APT_HOOK`, `leftovers` and their step.
       - `blocks/context.py`: `OLD_NAMES`, `old_names`, `old_names_step`.

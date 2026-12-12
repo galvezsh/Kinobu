@@ -72,20 +72,21 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
 - [x] **I3 Notices Windows gives and Ubuntu does not**, each with its switch in Echo's new window, told
       once each time it happens. Kinobu's GNOME extension gives them (`notices.js`; the decisions, apart, in
       `rules.js`), from what GNOME and UPower already announce: no new program runs.
-      - **A slow charger**: three minutes after plugging one in, if in every reading of the last two the
-        battery goes down, or would need more than 5 hours to fill from empty. Never over 80 %: every
-        charger slows down there. UPower gives the watts on any computer; what the charger could give
-        (USB-C) is not used, many computers do not report it.
+      - **A charger that is not enough**: three minutes after plugging one in, if the battery goes down in
+        every reading of the last two (UPower, on any computer).
       - **A fast USB drive in a slow port**: it says it is USB 3 (its BOS descriptor) and works at USB 2
         speed, because of the port or the cable.
+        - Fixed (the author, 2026-12-12): a USB 2 card reader in an adapter with a USB 3 hub was told it can go faster, the
+          hub's data taken for its own (`usbDevice` in `rules.js`). Checked with that adapter: quiet now.
       - **A drive unplugged without ejecting it**, the usual way of losing files.
       - Looked at and left out: battery low, disk full, updates waiting, a program that does not answer
         (GNOME and Ubuntu already tell); a microphone in use (GNOME shows it in the bar).
       - Checked in the test VM: a USB drive ejected and pulled out, and a pretend battery
         (`tests/vm/upower.py`) with a slow, a good and a too small charger. **By hand**: a USB 3 drive in a
         USB 2 port.
-      - **A real slow charger gives no notice** (the author, 2026-12-12; a phone's): the rule's 5 hours are too
-        many, such a charger fills a laptop's battery in less. The new rule goes in the next version: [../ideas.md](../ideas.md), "For 0.5".
+      - **A slow charger is not told** (the author, 2026-12-12): it was, by how long the battery would need, and a real
+        phone charger got no notice. How fast a battery fills says nothing sure about the charger: taken out
+        ([../notices/spec.md](../notices/spec.md)).
 - [x] **F3 A real window showed behind the cube** when changing workspace, until the next login.
       - Why (Blur my Shell 78, Desktop Cube 35): Blur my Shell hides the windows behind the cube with the
         blurred wallpaper. It turns off with power saving (on purpose: kept) and on again after it, over

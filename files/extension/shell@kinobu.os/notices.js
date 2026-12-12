@@ -1,4 +1,4 @@
-// Notices other systems give and GNOME does not, the ones left on in Echo: a charger that cannot keep up,
+// Notices other systems give and GNOME does not, the ones left on in Echo: a charger that is not enough,
 // a fast USB drive in a slow port, a drive unplugged without ejecting it. Everything comes from what
 // GNOME and UPower already announce: nothing here polls, except the minutes after plugging a charger in.
 import Gio from 'gi://Gio';
@@ -7,7 +7,7 @@ import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
-import {charger, fasterPort} from './rules.js';
+import {drains, fasterPort, usbDevice} from './rules.js';
 import {Watch} from './watch.js';
 
 const SETTLE = 60;          // seconds a charger and the computer take to agree on the power
@@ -126,14 +126,12 @@ export class Notices {
             this._timer = 0;
             return GLib.SOURCE_REMOVE;
         }
-        this._readings.push({state: value('State'), percentage: value('Percentage'), watts: value('EnergyRate'),
-            energy: value('Energy'), full: value('EnergyFull')});
+        this._readings.push({state: value('State'), watts: value('EnergyRate')});
         if (this._readings.length < TIMES)
             return GLib.SOURCE_CONTINUE;
         this._timer = 0;
-        const found = charger(this._readings);
-        if (found)
-            this._tell('charger', `charger_${found.what}`, 'battery-caution-charging-symbolic', found);
+        if (drains(this._readings))
+            this._tell('charger', 'charger_drains', 'battery-caution-charging-symbolic');
         return GLib.SOURCE_REMOVE;
     }
 
@@ -174,8 +172,9 @@ export class Notices {
         if (!GLib.file_test(link, GLib.FileTest.IS_SYMLINK))
             return;
         let folder = GLib.canonicalize_filename(GLib.file_read_link(link), '/sys/class/block');
-        while (folder.startsWith('/sys/devices/') && !GLib.file_test(`${folder}/bos_descriptors`, GLib.FileTest.EXISTS))
-            folder = GLib.path_get_dirname(folder);
+        folder = usbDevice(folder, path => GLib.file_test(path, GLib.FileTest.EXISTS));
+        if (!folder)
+            return;
         const speed = parseFloat(new TextDecoder().decode(sysfs(`${folder}/speed`)));
         if (fasterPort(speed, sysfs(`${folder}/bos_descriptors`)))
             this._tell('usb', 'usb_slow', 'media-removable-symbolic', {name: drive.get_name()});

@@ -8,7 +8,8 @@ facts are in [specs/](specs/).
 
 **Kinobu** by **Alberto Gálvez**, AGPL-3.0-or-later: one command, `kinobu`, that turns a fresh
 **Ubuntu 26.04 LTS desktop (GNOME on Wayland, amd64)** into an agentic workstation, and keeps it up
-to date from its GitHub releases. Python 3 standard library only for the installer and its tools;
+to date from its GitHub releases (none before 1.0). It is a **customisation layer over Ubuntu, not an operating
+system or a distribution**: never call it one. Python 3 standard library only for the installer and its tools;
 GTK 4 + libadwaita (`gi`) only in the apps. It must stay **generic**: no dependency on specific
 hardware, on files of the author's computer or on personal data.
 

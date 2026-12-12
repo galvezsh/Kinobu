@@ -26,23 +26,20 @@ class TestRules(unittest.TestCase):
         """The result of one function."""
         script = (f"import {{{function}}} from {json.dumps(RULES.as_uri())};"
                   f"console.log(JSON.stringify({function}(...{json.dumps(args)})));")
+        return self.run_js(script)
+
+    def run_js(self, script: str):
+        """What a script prints, read as JSON."""
         done = subprocess.run(["node", "--input-type=module", "--no-warnings", "-e", script], capture_output=True,
                               text=True, check=True)
         return json.loads(done.stdout)
 
-    def reading(self, watts: float, state: int = 1, percentage: float = 40, full: float = 50):
-        """One look at the battery."""
-        return {"state": state, "percentage": percentage, "watts": watts, "energy": full * percentage / 100, "full": full}
-
-    def test_charger(self):
-        """Slow only when every reading says so, and never when the battery is nearly full."""
-        self.assertEqual(self.call("charger", [self.reading(6)] * 7), {"what": "slow", "hours": 5})
-        self.assertEqual(self.call("charger", [self.reading(9, state=2)] * 7), {"what": "drains"})
-        for readings in ([], [self.reading(45)] * 7, [self.reading(6)] * 6 + [self.reading(30)],
-                         [self.reading(6, percentage=85)] * 7, [self.reading(0)] * 7,
-                         [self.reading(0, state=4, percentage=100)] * 7, [self.reading(6, full=0)] * 7,
-                         [self.reading(9, state=2)] * 3 + [self.reading(6)] * 4):
-            self.assertIsNone(self.call("charger", readings), readings)
+    def test_drains(self):
+        """Only when every reading says that the battery goes down; a charger that fills it slowly is not told."""
+        down, up = {"state": 2, "watts": 9}, {"state": 1, "watts": 6}
+        self.assertTrue(self.call("drains", [down] * 7))
+        for readings in ([], [up] * 7, [down] * 6 + [up], [{"state": 2, "watts": 0}] * 7, [{"state": 4, "watts": 0}] * 7):
+            self.assertFalse(self.call("drains", readings), readings)
 
     def test_cover_lost(self):
         """Blur my Shell's change is put back only when it is on and nothing calls it."""
@@ -51,6 +48,16 @@ class TestRules(unittest.TestCase):
         for healthy in ([True, "new", "cube", "new"], [True, "new", "new", "old"], [True, "new", "new", None],
                         [False, None, "cube", "old"], [True, None, "cube", "old"], [None, None, "gnome", None]):
             self.assertFalse(self.call("coverLost", *healthy), healthy)
+
+    def test_usb_device(self):
+        """The disk's own device, not the hub it hangs from: a USB 2 card reader in a USB 3 hub is not told."""
+        hub = "/sys/devices/pci0/usb3/3-3"
+        disk = f"{hub}/3-3.2/3-3.2:1.0/host0/block/sda"
+        for devices, found in (([hub, f"{hub}/3-3.2"], f"{hub}/3-3.2"), ([hub], hub), ([], None)):
+            script = (f"import {{usbDevice}} from {json.dumps(RULES.as_uri())};"
+                      f"const there = {json.dumps([f'{folder}/idVendor' for folder in devices])};"
+                      f"console.log(JSON.stringify(usbDevice({json.dumps(disk)}, path => there.includes(path))));")
+            self.assertEqual(self.run_js(script), found)
 
     def test_faster_port(self):
         """A USB 3 device at USB 2 speed; not the same device in a fast port, nor a USB 2 one."""

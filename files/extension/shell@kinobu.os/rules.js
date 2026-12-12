@@ -1,25 +1,22 @@
 // The decisions of notices.js, apart from GNOME so that the tests run them (tests/unit/test_extension.py).
 
-// UPower's states of a battery
-const CHARGING = 1, DISCHARGING = 2;
-const SLOW_HOURS = 5;       // an empty battery that would need longer than this to fill
-const NEARLY_FULL = 80;     // every charger slows down at the end, and many computers stop there
+const DISCHARGING = 2;      // UPower's state of a battery
 
-// What the charger just plugged in does, from what the battery said in a row: "drains" (the battery
-// goes down although it is plugged in), "slow", or null. One good reading is enough for null: a
-// computer that was busy for a moment is not a bad charger.
-export function charger(readings) {
-    if (!readings.length)
-        return null;
-    if (readings.every(r => r.state === DISCHARGING && r.watts > 0))
-        return {what: 'drains'};
-    if (!readings.every(r => r.state === CHARGING && r.watts > 0 && r.percentage < NEARLY_FULL))
-        return null;
-    const hours = r => r.full / r.watts;
-    if (!readings.every(r => r.full > 0 && hours(r) > SLOW_HOURS))
-        return null;
-    const last = readings[readings.length - 1];
-    return {what: 'slow', hours: Math.max(1, Math.round((last.full - last.energy) / last.watts))};
+// The battery goes down although the charger is plugged in, in every reading in a row. One good reading is
+// enough for false: a computer that was busy for a moment is not a bad charger. How fast a charger fills the
+// battery says nothing sure about the charger, so a slow one is not told.
+export function drains(readings) {
+    return readings.length > 0 && readings.every(r => r.state === DISCHARGING && r.watts > 0);
+}
+
+// The folder of the USB device a disk is in, from the disk's own up; null when it is not a USB one. The first one
+// and no further: above it there may be a hub, which says that it can go faster when the disk cannot.
+export function usbDevice(folder, exists) {
+    for (; folder.startsWith('/sys/devices/'); folder = folder.slice(0, folder.lastIndexOf('/'))) {
+        if (exists(`${folder}/idVendor`))
+            return folder;
+    }
+    return null;
 }
 
 // True when a USB device says it can go faster than its port lets it: `speed` is sysfs' (Mbit/s) and

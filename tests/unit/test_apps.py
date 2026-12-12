@@ -253,7 +253,7 @@ class TestEcho(unittest.TestCase):
         self.assertEqual(set(re.findall(r"_tell\('([a-z]+)'", js)), set(echo.NOTICES))
         for language in I18N.glob("*.json"):
             texts = json.loads(language.read_text())["echo"]
-            for title in ("charger_slow", "charger_drains", "usb_slow", "unplugged"):
+            for title in ("charger_drains", "usb_slow", "unplugged"):
                 self.assertIn(title, texts, language.name)
                 self.assertIn(f"{title}_body", texts, language.name)
 
