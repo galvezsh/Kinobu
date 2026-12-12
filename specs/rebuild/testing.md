@@ -85,7 +85,11 @@ Hardware it does not have, as root in the VM: `tests/vm/touchpad.py 3:-40:0` swi
 what they are told (Echo). A USB drive is a raw image plugged in with `virsh attach-device`. To read GNOME
 Shell's own state, a drop-in of `org.gnome.Shell@.service` in the VM starts it with `--unsafe-mode`
 (`org.gnome.Shell.Eval`): never on a real computer. The idle time is set to 0 first: a locked screen turns
-the extension off.
+the extension off. Useful there: `Main.screenShield.lock(true)` and `.deactivate(false)`; power saving through
+`Main.panel.statusArea.quickSettings._powerProfiles.quickSettingsItems[0]._proxy.ActiveProfile` (over ssh it is
+not allowed); and a workspace switch held halfway for a screenshot, with `_switchWorkspaceBegin(tracker, 0)`,
+`_switchWorkspaceUpdate(tracker, 0.4)` and `_switchWorkspaceEnd(tracker, 250, 0)` of `Main.wm._workspaceAnimation`,
+where `tracker` is `{confirmSwipe() {}}`.
 Snapshots: `clean` (fresh desktop, autologin, ssh), `v033` (clean + Kinobu 0.3.3 from `dev`).
 Runs (each from its snapshot; the log copied back to the host for review):
 1. clean → `kinobu install` (default software) → reboot → `kinobu plan` shows no changes but the

@@ -56,7 +56,7 @@ Version 0.4.0 is the Python rebuild of the Bash 0.3.3 (branch `dev`, the behavio
 | `files/scroll/` | The small C library behind Ripple's scroll speed, built on the user's computer |
 | `files/` | Static files, read in place from the active version or rendered (`@NAME@` marks only in text files) |
 | `tools/` | Generators of the branding (logo, wordmark, splash frames, login background, sounds) and `release.py` |
-| `tests/` | `run` (all checks), `unit/` (fake system, whole runs), `desktop/` (real GNOME sessions) |
+| `tests/` | `run` (all checks), `unit/` (fake system, whole runs), `desktop/` (real GNOME sessions), `vm/` (the test VM) |
 | `specs/` | `rebuild/`, `themes.md` (the look's design), `facts.md`, `ideas.md` |
 
 Installed: `$PREFIX/share/kinobu/versions/<X.Y.Z>/` (a whole release, two kept) with a `current`

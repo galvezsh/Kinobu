@@ -43,6 +43,8 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
 - [x] T13 The owner's bugs and wishes from daily use of 0.3.3: [../daily-use/spec.md](../daily-use/spec.md),
       to be done after T12 and before the release.
 - [ ] T14 Release checklist for the owner (the agent prepares, the owner does each step):
+      0. To decide first: Echo's notice of a new version (who installs 0.4.0 without it never hears of the next),
+         and the list of what Kinobu installed (`kinobu remove` needs it, ../ideas.md).
       1. The release key (optional, recommended): a signing-only GPG key for releases; its
          public part exported to `files/release-key.asc` and committed. From the version that
          ships it on, every later release must carry `SHA256SUMS.asc` or updates stop.
@@ -50,8 +52,9 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
       3. Merge `rebuild` into `dev` (and `dev` into `main` when published), signed.
       4. Tag `v0.4.0` (signed), then `python3 tools/release.py [--sign]` and the
          `gh release create v0.4.0 …` line it prints, with release notes written on GitHub.
-      5. On the owner's computer (0.3.3): download the release, `./kinobu plan`, then
-         `./kinobu update`; from then on `kinobu update` alone.
+      5. The owner's computer goes from 0.3.3 to 0.4.0 before the release, from the checkout (`./kinobu plan`,
+         `./kinobu update`); from then on `kinobu update` alone. The first update that comes from GitHub
+         (0.4.0 to the next) is tried in the test VM first.
 - [ ] T15 First release after 0.4.0 (the author, 2026-12-12): once the owner's computers are on 0.4.0, take out
       everything that only serves the step from 0.3.3, with its tests:
       - `blocks/finish.py`: `OLD_SYSTEM`, `OLD_APT_HOOK`, `leftovers` and their step.
