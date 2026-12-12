@@ -48,9 +48,9 @@ class TestSelfUpdate(unittest.TestCase):
         net.data[BASE + f"kinobu-{NEW}.tar.gz"] = self.data
         self.execs = []
 
-    def switch(self):
+    def switch(self, ask=None):
         """Run maybe_switch, recording the exec instead of doing it."""
-        selfupdate.maybe_switch(self.m.ctx.ui, self.m.sys, self.m.paths, execv=lambda *a: self.execs.append(a))
+        selfupdate.maybe_switch(self.m.ctx.ui, self.m.sys, self.m.paths, execv=lambda *a: self.execs.append(a), ask=ask)
 
     def installed(self) -> Path:
         """Where the new version would be."""
@@ -62,6 +62,21 @@ class TestSelfUpdate(unittest.TestCase):
         self.assertTrue((self.installed() / "src/kinobu/__init__.py").is_file())
         self.assertEqual(self.execs[0][1][-2:], ["update", "--continued"])
         self.assertTrue(self.execs[0][1][1].endswith(f"versions/{NEW}/kinobu"))
+
+    def test_the_one_the_person_went_back_from(self):
+        """It comes only with a yes; a newer one than that comes without a question (specs/rollback/ AC7)."""
+        self.m.write(str(self.m.paths.skipped), f"{NEW}\n")
+        questions = []
+        for ask in (None, questions.append):
+            self.switch(ask)
+            self.assertEqual(self.execs, [])
+        self.assertIn(f"You went back from Kinobu {NEW}", questions[0])
+        self.assertIn("Staying with Kinobu", self.m.sys.output())
+        self.switch(lambda text: True)
+        self.assertEqual(len(self.execs), 1)
+        self.m.write(str(self.m.paths.skipped), "0.5.5\n")
+        self.switch()
+        self.assertEqual(len(self.execs), 2)
 
     def test_same_or_older_does_nothing(self):
         """No newer release: nothing downloaded, nothing run."""

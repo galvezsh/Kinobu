@@ -290,8 +290,10 @@ class Ui:
             for text in lines:
                 self.write(f"    · {text}")
 
-    def failure(self, message: str, hint: str, block: str, home: Path, again: str) -> None:
-        """Where it failed in plain words, the last log lines and how to go on."""
+    def failure(self, message: str, hint: str, block: str, home: Path, again: str,
+                back: str = "") -> None:
+        """Where it failed in plain words, the last log lines, how to go on and, after a failed update, how to go
+        back to the version before."""
         where = f" in {self.c.bold}{block}{self.c.reset}" if block else ""
         step = f" ({self.current_step})" if self.current_step else ""
         self.write(f"\r\033[K\n  {self.c.err}{self.c.bold}✖ Something failed{self.c.reset}{where}{step}")
@@ -302,7 +304,9 @@ class Ui:
             for line in self.log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-12:]:
                 self.write(f"    {self.c.dim}{strip_ansi(line)[:160]}{self.c.reset}")
             self.write(f"\n  The whole log: {tilde(self.log_path, home)}")
-        self.write(f"  To try again: {again} (it only redoes what is missing)\n")
+        self.write(f"  To try again: {again} (it only redoes what is missing)" + ("" if back else "\n"))
+        if back:
+            self.write(f"  To go back to Kinobu {back}: kinobu rollback\n")
 
 
 def strip_ansi(text: str) -> str:

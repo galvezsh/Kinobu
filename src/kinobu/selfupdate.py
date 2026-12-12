@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import tarfile
+from collections.abc import Callable
 from pathlib import Path
 
 from kinobu import NAME, REPOSITORY, VERSION
@@ -114,8 +115,9 @@ def fetch(ui: Ui, system: System, release: Release) -> Path:
     return tops[0]
 
 
-def maybe_switch(ui: Ui, system: System, paths: Paths, execv=os.execv) -> None:
-    """When a newer release exists: check it, put it in versions/X.Y.Z and run its update instead.
+def maybe_switch(ui: Ui, system: System, paths: Paths, execv=os.execv, ask: Callable[[str], bool] | None = None) -> None:
+    """When a newer release exists: check it, put it in versions/X.Y.Z and run its update instead. One the person
+    went back from (`kinobu rollback`) only comes if ask(question) says so.
     A git checkout or a downloaded copy is the version the person chose: it is never replaced."""
     if is_checkout() or installed_prefix() != paths.prefix:
         return
@@ -125,6 +127,11 @@ def maybe_switch(ui: Ui, system: System, paths: Paths, execv=os.execv) -> None:
         return
     if not release.newer():
         ui.ok(f"{NAME} {VERSION} is the latest")
+        return
+    back_from = system.files.read_text(paths.skipped).partition("\n")[0].strip()
+    if release.version == back_from and not (ask and ask(
+            f"You went back from {NAME} {back_from}. Press Enter to try it again, or Q to stay with {NAME} {VERSION}.")):
+        ui.ok(f"Staying with {NAME} {VERSION}")
         return
     ui.ok(f"{NAME} {release.version} is out (this computer has {VERSION})")
     top = fetch(ui, system, release)

@@ -264,7 +264,7 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
         raise KinobuError(E_NOT_INSTALLED, f"This computer was not set up with {NAME} yet: run kinobu install")
     if command == "update" and "--continued" not in extra:
         from kinobu import selfupdate
-        selfupdate.maybe_switch(ui, system, paths)        # execs the newer version when there is one
+        selfupdate.maybe_switch(ui, system, paths, ask=lambda text: has_tty() and wait_enter(ui, text))   # execs the newer version when there is one
 
     blocks = registry.for_mode(mode)
     ctx = Ctx(paths=paths, sys=system, ui=ui, mode=mode, plan=command == "plan", hw=hw,
@@ -423,7 +423,9 @@ def apply(ui: Ui, ctx: Ctx, blocks) -> int:
         open_list(ctx, writing=True)
         runner.run()
     except KinobuError as e:
-        ui.failure(e.message, e.hint, runner.current_block, paths.home, again_command(ctx.mode))
+        from kinobu import rollback
+        back = rollback.way_back(system, paths) if ctx.mode == UPDATE else ""
+        ui.failure(e.message, e.hint, runner.current_block, paths.home, again_command(ctx.mode), back)
         return EXIT_ERROR
     finally:
         lock.release()

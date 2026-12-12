@@ -6,7 +6,8 @@ from unittest import mock
 
 from kinobu import VERSION, cli, rollback
 from kinobu.blocks import kinobu as kinobu_block
-from kinobu.engine.step import INSTALL, RESTORE, USER_UPDATE
+from kinobu.engine.runner import Runner
+from kinobu.engine.step import INSTALL, RESTORE, UPDATE, USER_UPDATE, Block
 from kinobu.errors import KinobuError
 from tests.unit.fake import HOME
 from tests.unit.test_remove import run, state_of
@@ -74,7 +75,6 @@ class TestGoingBack(RollbackTest):
         self.w.ctx.mode = USER_UPDATE
         from kinobu import blocks
         from kinobu.adopt import open_list
-        from kinobu.engine.runner import Runner
         open_list(self.w.ctx, writing=True)
         Runner(self.w.ctx, blocks.for_mode(USER_UPDATE)).run()
         self.assertFalse(self.files.exists(f"{HOME}/.config/new"))
@@ -207,6 +207,25 @@ class TestSwitching(unittest.TestCase):
                 self.assertEqual(self.files.read_link(self.paths.current), f"versions/{VERSION}")
                 self.assertEqual(self.files.read_text(self.paths.system_version), f"{VERSION}\n")
                 self.assertEqual(self.files.read_text(self.paths.skipped), f"{NEW}\nunfinished\n")
+
+    def test_a_failure_names_it(self):
+        """A failed update says how to go back, only when there is where to (AC11)."""
+        ctx = self.w.ctx
+        ctx.mode = UPDATE
+        self.files.put(self.paths.system_version, f"{VERSION}\n")
+
+        def fail(ctx):
+            """Something goes wrong."""
+            raise KinobuError("E-TEST", "It broke")
+            yield
+
+        with mock.patch.object(Runner, "start_log"), mock.patch.object(cli, "backup_settings"):
+            self.assertEqual(cli.apply(self.sys.ui, ctx, [Block("x", "X", "", fail)]), cli.EXIT_ERROR)
+            self.assertIn(f"To go back to Kinobu {VERSION}: kinobu rollback", self.sys.output())
+            self.sys.ui.out.truncate(0)
+            self.files.remove(self.paths.versions / VERSION)
+            cli.apply(self.sys.ui, ctx, [Block("x", "X", "", fail)])
+            self.assertNotIn("kinobu rollback", self.sys.output())
 
     def test_restore_is_not_for_people(self):
         """`update --restore` only runs from the active installed version."""

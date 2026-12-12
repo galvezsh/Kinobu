@@ -10,7 +10,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
   - Files: `rollback.py`, `errors.py` (`E_NO_VERSION`), `cli.py`, `tests/unit/test_rollback.py`
   - Does: the help's line: `rollback   Go back to the Kinobu from before the last update`.
   - Check: `target` with one version, two, one older than 0.5.0, and from the older one; `switch` stopped after each of its writes and run again by the version that `current` names → the same end; Q → nothing written; `execv` called with the older launcher.
-- [ ] T3: Not again by surprise, and the failure's line (AC7, AC11)
+- [x] T3: Not again by surprise, and the failure's line (AC7, AC11)
   - Files: `selfupdate.py`, `cli.py`, `ui/term.py`, `tests/unit/{test_selfupdate,test_rollback}.py`
   - Check: the latest release is the skipped one, with Enter, with Q and without a terminal; a newer one → no question; after installing it on purpose, `data/skipped` is gone; a failed update with and without a version to go back to.
 - [ ] T4: The whole thing in the test VM
