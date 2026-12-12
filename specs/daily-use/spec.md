@@ -28,8 +28,13 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
       - Done: the cursor in use is also linked from `~/.icons` (`link_into_home`), removed with the next
         change like the other links; a person's own folders are never touched.
       - Checked: the real library in `test_x11_cursor`; VLC through XWayland in a private session at
-        100 %, 125 % and 150 %: the same size with Catppuccin, macOS and Yaru. Not checked: Spotify itself
-        (the same library), snaps.
+        100 %, 125 % and 150 %: the same size with Catppuccin, macOS and Yaru. Not checked: snaps.
+      - **Spotify is still small when it opens by itself at login** (the author, 2026-12-12; VLC is
+        right). Not the same cause: Spotify (Chromium inside) reads the cursor's size once, when it starts,
+        and at login that is before GNOME has given X11 apps the final one. Measured in a private session at
+        125 %: opened before GNOME's X11 settings, 24x24; opened after, 64x64, the same as VLC and Audacity. Closing
+        it and opening it again puts it right (confirmed by the author). For whoever opens it at login,
+        a wait in its autostart entry is enough: `Exec=sh -c "sleep 10; exec spotify"`. Kinobu does not do it by itself.
 
 ## Improvements
 - [x] **I1 An app for the touchpad's gestures: Ripple** (a new app, next to Seasons).
@@ -77,8 +82,10 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
       - Looked at and left out: battery low, disk full, updates waiting, a program that does not answer
         (GNOME and Ubuntu already tell); a microphone in use (GNOME shows it in the bar).
       - Checked in the test VM: a USB drive ejected and pulled out, and a pretend battery
-        (`tests/vm/upower.py`) with a slow, a good and a too small charger. **By hand**: a real slow
-        charger, and a USB 3 drive in a USB 2 port.
+        (`tests/vm/upower.py`) with a slow, a good and a too small charger. **By hand**: a USB 3 drive in a
+        USB 2 port.
+      - **A real slow charger gives no notice** (the author, 2026-12-12; a phone's): the rule's 5 hours are too
+        many, such a charger fills a laptop's battery in less. The new rule goes in the next version: [../ideas.md](../ideas.md), "For 0.5".
 - [x] **F3 A real window showed behind the cube** when changing workspace, until the next login.
       - Why (Blur my Shell 78, Desktop Cube 35): Blur my Shell hides the windows behind the cube with the
         blurred wallpaper. It turns off with power saving (on purpose: kept) and on again after it, over

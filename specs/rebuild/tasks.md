@@ -43,8 +43,8 @@ on the local branch `rebuild` (never pushed) and CONTEXT.md rewritten. Reference
 - [x] T13 The owner's bugs and wishes from daily use of 0.3.3: [../daily-use/spec.md](../daily-use/spec.md),
       to be done after T12 and before the release.
 - [ ] T14 Release checklist for the owner (the agent prepares, the owner does each step):
-      0. To decide first: Echo's notice of a new version (who installs 0.4.0 without it never hears of the next),
-         and the list of what Kinobu installed (`kinobu remove` needs it, ../ideas.md).
+      0. Decided (2026-12-12): Echo's notice of a new version, the list of what Kinobu installed and the slow
+         charger's new rule go in 0.5 (../ideas.md).
       1. The release key (optional, recommended): a signing-only GPG key for releases; its
          public part exported to `files/release-key.asc` and committed. From the version that
          ships it on, every later release must carry `SHA256SUMS.asc` or updates stop.
