@@ -4,7 +4,6 @@
 # to follow the theme or choose your own; and the login and logout sounds. The work is done by
 # theme.py (the kinobu-theme command).
 import os
-import subprocess
 import sys
 import threading
 
@@ -19,6 +18,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk  # noqa: E402
 from kinobu.apps import theme as engine  # noqa: E402
 from kinobu.apps import wallhaven  # noqa: E402
 from kinobu.apps.i18n import texts  # noqa: E402
+from kinobu.apps.player import Player  # noqa: E402
 
 APP_ID = "os.kinobu.Themes"
 T = texts("seasons")
@@ -1347,6 +1347,7 @@ class Window(Adw.ApplicationWindow):
         view.add_top_bar(header)
 
         self.stack = Adw.ViewStack()
+        self.player = Player()
         self.toasts = Adw.ToastOverlay(child=self.stack)
         view.set_content(self.toasts)
         view.add_bottom_bar(Adw.ViewSwitcherBar(stack=self.stack, reveal=True))
@@ -1504,13 +1505,8 @@ class Window(Adw.ApplicationWindow):
         threading.Thread(target=worker, daemon=True).start()
 
     def listen(self, path):
-        """Plays a sound once (10 s at most), stopping the one still playing."""
-        player = getattr(self, "player", None)
-        if player and player.poll() is None:
-            player.terminate()
-        if path and os.path.isfile(path):
-            self.player = subprocess.Popen(["timeout", "10", "pw-play", path],
-                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        """Plays a sound once, stopping the one still playing."""
+        self.player.play(path)
 
     def open_folder(self, _button):
         os.makedirs(engine.USER_THEMES, exist_ok=True)

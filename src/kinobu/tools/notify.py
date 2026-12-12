@@ -30,7 +30,8 @@ from kinobu.paths import ROOT, files_dir
 MIN_SECONDS = 20        # "finished" only for tasks that took at least this long
 WAIT = 45               # seconds Gate waits before the terminal decides
 APPROVALS = "dialog"    # dialog: Gate's Allow / Deny window | notify: a notification only
-SOUND = True            # a short sound with each notice (silent with Do Not Disturb)
+SOUNDS = files_dir() / "branding" / "sounds"
+ECHO = Path.home() / ".config" / "kinobu" / "echo.json"       # Echo's window writes it (apps/echo.py)
 AGENTS = {"claude": "Claude Code"}
 ERRORS = {"authentication_failed": "err_auth", "oauth_org_not_allowed": "err_org", "account_on_hold": "err_hold",
           "billing_error": "err_billing", "invalid_request": "err_request", "model_not_found": "err_model",
@@ -112,21 +113,36 @@ def quiet(argv: list[str]) -> None:
         pass
 
 
-def chime(sound_id: str) -> None:
-    """A short sound from the desktop's sound theme; silent with Do Not Disturb."""
-    if not SOUND or os.environ.get("KINOBU_NOTIFY_SOUND", "true") != "true":
-        return
+def setting(schema: str, key: str) -> str:
+    """One of GNOME's settings as text ("" when it cannot be read)."""
     try:
-        banners = subprocess.run(["gsettings", "get", "org.gnome.desktop.notifications", "show-banners"],
-                                 capture_output=True, text=True, check=False, timeout=3).stdout.strip()
+        return subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True, check=False,
+                              timeout=3).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
-        banners = ""
-    if banners == "false":
+        return ""
+
+
+def sounds_on() -> bool:
+    """Echo's switch, on unless the user turned it off."""
+    try:
+        chosen = json.loads(ECHO.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    return not (isinstance(chosen, dict) and chosen.get("agent_sounds") is False)
+
+
+def chime(event: str) -> None:
+    """The agents' own sound for what happened: finished, failed, answer or permission (tools/agent_sounds.py).
+    Silent with Do Not Disturb, with GNOME's alert sounds off or with Echo's switch off."""
+    file = SOUNDS / f"agent-{event}.oga"
+    if os.environ.get("KINOBU_NOTIFY_SOUND", "true") != "true" or not sounds_on():
         return
-    file = Path(f"/usr/share/sounds/freedesktop/stereo/{sound_id}.oga")
-    if shutil.which("canberra-gtk-play"):
-        quiet(["canberra-gtk-play", f"--id={sound_id}"])
-    elif shutil.which("pw-play") and file.is_file():
+    if "false" in (setting("org.gnome.desktop.notifications", "show-banners"),
+                   setting("org.gnome.desktop.sound", "event-sounds")):
+        return
+    if shutil.which("canberra-gtk-play"):       # at the volume of the system's sounds
+        quiet(["canberra-gtk-play", f"--file={file}"])
+    elif shutil.which("pw-play"):
         quiet(["pw-play", str(file)])
 
 
@@ -183,14 +199,14 @@ class Notifier:
         status = field(self.data, "status", "terminationReason")
         message = field(self.data, "last_assistant_message")
         if status in ("error", "aborted"):
-            chime("dialog-warning")
+            chime("failed")
             self.notify("normal", f"❌ {self.title}", f"{t('stopped')}: {status}")
             return
         tasks = self.data.get("background_tasks") or []
         running = sum(1 for task in tasks if isinstance(task, dict) and task.get("status") in ("running", "pending"))
         if running:
             message = f"{t('still_running').replace('%s', str(running))}. {message or t('finished')}"
-        chime("complete")
+        chime("finished")
         self.notify("normal", f"✅ {self.title}", short(message or t("finished")))
 
     def failed(self) -> None:
@@ -205,7 +221,7 @@ class Notifier:
         else:
             reason = field(self.data, "last_assistant_message", "error_details", "error.message", "message", "reason")
             text = t("failed") + (f": {short(reason, 160)}" if reason else "")
-        chime("dialog-warning")
+        chime("failed")
         self.notify("normal", f"❌ {self.title}", text)
 
     def waiting(self) -> None:
@@ -221,7 +237,7 @@ class Notifier:
             message = field(self.data, "message", "toolCall.args.Question", "toolCall.args.question", "description",
                             "command")
         self.done_mark.touch()
-        chime("message-new-instant")
+        chime("answer")
         self.notify("normal", f"💬 {self.title}", short(message or t("waiting")))
 
     def permission(self) -> dict | None:
@@ -233,7 +249,7 @@ class Notifier:
         tool = field(self.data, "tool_name") or "Tool"
         detail = field(self.data, "tool_input.command", "tool_input.file_path", "tool_input.url",
                        "tool_input.description")
-        chime("dialog-warning")
+        chime("permission")
         approvals = os.environ.get("KINOBU_NOTIFY_APPROVALS", APPROVALS)
         if approvals == "dialog" and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
             wait = env_int("KINOBU_NOTIFY_WAIT", WAIT)

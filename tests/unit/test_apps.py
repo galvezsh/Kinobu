@@ -249,10 +249,20 @@ class TestEcho(unittest.TestCase):
             for text in ("[]", '{"off": 3}', '{"off": ["other"]}', "{"):
                 Path(echo.CONFIG).write_text(text)
                 self.assertEqual(echo.off(), [], text)
+            echo.shellext.write(echo.CONFIG, off=["usb"], agent_sounds=False)
+            self.assertFalse(echo.agent_sounds())
+            echo.shellext.write(echo.CONFIG, off=[])            # a switch of the computer's leaves the sounds as they are
+            self.assertFalse(echo.agent_sounds())
+            os.unlink(echo.CONFIG)
+            self.assertTrue(echo.agent_sounds())
         js = (files_dir() / "extension" / echo.shellext.UUID / "notices.js").read_text()
         self.assertEqual(set(re.findall(r"_tell\('([a-z]+)'", js)), set(echo.NOTICES))
         for language in I18N.glob("*.json"):
             texts = json.loads(language.read_text())["echo"]
+            for sound in echo.SOUNDS:
+                self.assertTrue((files_dir() / "branding" / "sounds" / f"agent-{sound}.oga").is_file(), sound)
+                self.assertIn(f"sound_{sound}", texts, language.name)
+                self.assertIn(f"sound_{sound}_desc", texts, language.name)
             for title in ("charger_drains", "usb_slow", "unplugged"):
                 self.assertIn(title, texts, language.name)
                 self.assertIn(f"{title}_body", texts, language.name)

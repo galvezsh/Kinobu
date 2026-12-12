@@ -122,6 +122,36 @@ class TestNotify(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertIn("Bash: rm -rf build", self.sent[0])
 
+    def test_sounds(self):
+        """Each event has its own sound, and there are three ways of silencing them."""
+        session = {"session_id": "s4", "cwd": "/home/x/project"}
+        cases = (("done", {}, "finished"), ("done", {"status": "error"}, "failed"), ("failed", {"error": "overloaded"}, "failed"),
+                 ("waiting", {"message": "Which one?"}, "answer"), ("permission", {"tool_name": "Bash"}, "permission"))
+        echo = Path(self.dir) / "echo.json"
+        env = {"KINOBU_NOTIFY_SOUND": "true", "KINOBU_NOTIFY_MIN_SECONDS": "0", "WAYLAND_DISPLAY": "", "DISPLAY": ""}
+
+        def played(event, data, **settings):
+            """The sounds one hook plays."""
+            self.sent.clear()
+            with mock.patch.object(notify, "ECHO", echo), \
+                    mock.patch.object(notify, "setting", side_effect=lambda _s, key: settings.get(key.replace("-", "_"), "true")), \
+                    mock.patch.object(notify.shutil, "which", side_effect=lambda name: name == "canberra-gtk-play"):
+                self.hook(event, {**session, **data}, **env)
+            for mark in Path(self.dir).glob("kinobu-notify/*.done"):
+                mark.unlink()
+            self.assertEqual(sum("notice" in argv for argv in self.sent), 1, event)     # the notice itself always comes
+            return [argv[1] for argv in self.sent if argv[0] == "canberra-gtk-play"]
+
+        for event, data, sound in cases:
+            file = notify.SOUNDS / f"agent-{sound}.oga"
+            self.assertTrue(file.is_file(), file)
+            self.assertEqual(played(event, data), [f"--file={file}"], event)
+            self.assertEqual(played(event, data, show_banners="false"), [])
+            self.assertEqual(played(event, data, event_sounds="false"), [])
+        for text, heard in (('{"agent_sounds": false}', 0), ('{"off": ["usb"], "agent_sounds": true}', 1), ("[]", 1), ("{", 1)):
+            echo.write_text(text)
+            self.assertEqual(len(played("done", {})), heard, text)
+
     def test_bad_input_never_fails(self):
         """Broken JSON or an unknown event exits 0."""
         out = io.StringIO()

@@ -19,7 +19,9 @@ import math
 import os
 import random
 import struct
+import subprocess
 import sys
+import tempfile
 import wave
 
 RATE = 48000
@@ -223,6 +225,15 @@ def write(path, left, right):
                                            int(max(-1, min(1, b)) * 32767)) for a, b in zip(left, right)))
 
 
+def encode(path, left, right):
+    """Writes a sound as OGG Vorbis."""
+    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+        write(tmp.name, left, right)
+        subprocess.run(["gst-launch-1.0", "-q", "filesrc", f"location={tmp.name}", "!", "wavparse", "!",
+                        "audioconvert", "!", "vorbisenc", "quality=0.5", "!", "oggmux", "!", "filesink",
+                        f"location={path}"], check=True)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--variant", default="chord-tinkle-celesta")
@@ -231,16 +242,10 @@ def main():
     p.add_argument("--kinobu", action="store_true", help="write Kinobu's login and logout sounds")
     args = p.parse_args()
     if args.kinobu:
-        import subprocess
-        import tempfile
         out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "files", "branding", "sounds")
         os.makedirs(out, exist_ok=True)
         for name, chosen in (("login", "chord-tinkle-celesta"), ("logout", "chord-close-amen-4")):
-            with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
-                write(tmp.name, *variant(chosen))
-                subprocess.run(["gst-launch-1.0", "-q", "filesrc", f"location={tmp.name}", "!", "wavparse", "!",
-                                "audioconvert", "!", "vorbisenc", "quality=0.5", "!", "oggmux", "!", "filesink",
-                                f"location={os.path.join(out, name + '.oga')}"], check=True)
+            encode(os.path.join(out, f"{name}.oga"), *variant(chosen))
         return 0
     if args.all:
         os.makedirs(args.all, exist_ok=True)

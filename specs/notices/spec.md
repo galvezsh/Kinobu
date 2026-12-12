@@ -1,5 +1,6 @@
 # Notices — what Windows tells and Ubuntu keeps quiet about
-Status: draft (asked by the author on 2026-12-12 and their answers taken in the same day; nothing is built, no question is open).
+Status: approved (the author, 2026-12-12). The agents' sounds are built (AC10, AC12 and AC13); the notices N1 to N3 and AC11 are
+next ([plan.md](plan.md), [tasks.md](tasks.md)); no question is open.
 Goes first in 0.5, before `kinobu rollback` and `kinobu remove`.
 
 ## Goal
@@ -12,7 +13,7 @@ the data, it was seen working in the test VM or on real hardware, and it does no
 ## What there is today
 - Echo (GNOME extension, `notices.js` and `rules.js`): a charger that is not enough (the battery goes down while
   plugged in), a fast USB **drive** in a slow port, a drive unplugged without ejecting it. They make no sound.
-- The agents (`kinobu-notify`): `complete`, `dialog-warning` and `message-new-instant`, Ubuntu's own sounds.
+- The agents (`kinobu-notify`), until their own sounds came: `complete`, `dialog-warning` and `message-new-instant`, Ubuntu's own sounds.
 
 ## New notices
 | # | Notice | How it is known | Seen |
@@ -30,7 +31,7 @@ the data, it was seen working in the test VM or on real hardware, and it does no
 - AC4 (N1): No notice for a drive that asks for a password (LUKS, BitLocker), with no known format, already open, or when
   GNOME's automatic opening is off.
 - AC5 (N2): When an NVMe disk announces a critical warning, or has it when the session starts, Echo says which disk
-  and to copy the important files now. Once per disk and day, until it is gone.
+  and to copy the important files now. Once when it happens and once at each login, until it is gone.
 - AC6 (N2): Temperature alone is not told as a failing disk.
 - AC7 (N3): No notice for hubs (their slow half always says it can go faster) nor for what is fixed inside the
   computer (`removable` = `fixed`).
@@ -38,7 +39,7 @@ the data, it was seen working in the test VM or on real hardware, and it does no
 - AC9: Each notice has its switch in Echo, and one is told once each time it happens.
 
 ## Sounds
-- AC10: The agents have their own family of sounds, drawn by code like the login's (`tools/login_sound.py`), under a
+- AC10: The agents have their own family of sounds, drawn by code like the login's (`tools/agent_sounds.py`, `files/branding/sounds/agent-*.oga`), under a
   second each, for every notice they give. Wooden notes, nearly dry and all equally loud, so that they are heard from a distance, and
   the number of notes says what happened: **three quick ones up**, finished; **three quick ones down**, failed; **two**, like a
   question ("what do I do?"), waiting for an answer; **one** ("hey, listen"), permission.

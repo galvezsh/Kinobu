@@ -4,16 +4,21 @@ Open ideas and checks carried over from 0.3.3's roadmap (the roadmap file is gon
 lives in a spec's `tasks.md`, the state in `CONTEXT.md`). An idea becomes work only with a spec
 agreed with the author.
 
+## For 1.0, the first release (the author, 2026-12-12)
+
+Not to be forgotten when it is prepared, with T14 of [rebuild/tasks.md](rebuild/tasks.md).
+
+- [ ] **Echo tells when there is a new Kinobu** (the author, 2026-12-12). It needs published releases, and the first one will be 1.0. With it, `kinobu update` must tell "nothing is published yet" (GitHub answers 404) from "GitHub could not be asked": today it says the second for both.
+  - What the user sees: a notice, "Kinobu 1.1 is available" and "To install it, type kinobu update in the terminal" (a sample was shown to the author on 2026-12-12); once per version, never again for the same one. A fourth switch in Echo, on by default; off means that nothing is asked.
+  - How: GitHub is asked for the latest release at most once a day, through `selfupdate.latest()` (it warns on screen when it cannot ask: here it must stay silent). Nothing about the user or the computer is sent.
+  - To decide: what asks. A systemd user timer (daily, `Persistent=true`, with a random delay) running a small tool, with the notice given by it, is the first candidate: GNOME's extension must not go to the network. Also whether the notice has a button that opens a terminal with the update.
+  - Work: the tool and its wrapper in `run.py`, the timer in the block `own`, `NOTICES` in `echo.py`, the texts in every `files/i18n/*.json`, where the last version told is kept (`~/.local/state/kinobu/`), and README. Tests: newer, same and older version, no internet, switch off, told once.
+
 ## For 0.5 (the author, 2026-12-12)
 
 Each of these gets its own spec before any code; the notes here are where to start.
 
-- [ ] **Echo tells when there is a new Kinobu** (the author, 2026-12-12). It needs published releases and the first one will be 1.0, so it goes with it, not in 0.5. With it, `kinobu update` must tell "nothing is published yet" (GitHub answers 404) from "GitHub could not be asked": today it says the second for both.
-  - What the user sees: a notice, "Kinobu 0.5.0 is ready", with what to run (`kinobu update`); once per version, never again for the same one. A fourth switch in Echo, on by default; off means that nothing is asked.
-  - How: GitHub is asked for the latest release at most once a day, through `selfupdate.latest()` (it warns on screen when it cannot ask: here it must stay silent). Nothing about the user or the computer is sent.
-  - To decide: what asks. A systemd user timer (daily, `Persistent=true`, with a random delay) running a small tool, with the notice given by it, is the first candidate: GNOME's extension must not go to the network. Also whether the notice has a button that opens a terminal with the update.
-  - Work: the tool and its wrapper in `run.py`, the timer in the block `own`, `NOTICES` in `echo.py`, the texts in every `files/i18n/*.json`, where the last version told is kept (`~/.local/state/kinobu/`), and README. Tests: newer, same and older version, no internet, switch off, told once.
-- [ ] **The list of what Kinobu installed** (moved here with the one above; `kinobu remove` needs it, so it goes first). Today nothing tells a package Kinobu installed from one that was already there.
+- [ ] **The list of what Kinobu installed** (`kinobu remove` needs it, so it goes first). Today nothing tells a package Kinobu installed from one that was already there.
   - What is kept: for each thing a step adds, its kind (APT package, snap, vendor source and key, AI tool, extension, icon or cursor pack, file or folder), its name, the Kinobu version and the date. Only what was **not** there before: the check that runs before each `apply` already knows it.
   - Where: one file for the computer, root's, in `$PREFIX/share/kinobu/data/`, and one for each user in `~/.local/state/kinobu/`. Written right after each step, so a run cut in half leaves a true list.
   - Computers that come from 0.4.0: the list starts from the logs in `~/.local/state/kinobu/*.log`, which have every install command. What cannot be told for certain is marked so, and `kinobu remove` asks about it instead of removing it.
@@ -34,7 +39,7 @@ Each of these gets its own spec before any code; the notes here are where to sta
 
 ## Look
 
-- [ ] Possible, not required: **Kinobu's own alert and notice sounds** (a task finished, waiting, a permission, errors, other GNOME alerts), drawn by `tools/login_sound.py` in the same family as the login sound, as a sound theme that inherits Ubuntu's (Yaru) so any sound not drawn keeps Ubuntu's; chosen in the same Seasons section.
+- [ ] Possible, not required: **Kinobu's own alert sounds** for GNOME's alerts (the agents' notices have theirs, [notices/spec.md](notices/spec.md)), drawn by `tools/login_sound.py` in the same family as the login sound, as a sound theme that inherits Ubuntu's (Yaru) so any sound not drawn keeps Ubuntu's; chosen in the same Seasons section.
 
 - [ ] Later for your own themes, if they are missed: the terminal's own colours, a new palette in a theme, and the theme's own icons, cursor, fonts and wallpapers in the editor (decided on 2026-11-19 to leave them in Seasons' tabs, where they are the user's over any theme; `theme.toml` already takes them by hand).
 

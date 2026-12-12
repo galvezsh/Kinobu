@@ -1,6 +1,6 @@
-"""Echo's window: which notices about the computer Kinobu gives. It writes ~/.config/kinobu/echo.json
-({"off": [...]}); Kinobu's GNOME extension (files/extension, notices.js) follows the file and gives them.
-The agents' notices, also Echo's, come from kinobu-notify and need no window."""
+"""Echo's window: the sounds of the agents' notices and which notices about the computer Kinobu gives. It writes
+~/.config/kinobu/echo.json ({"off": [...], "agent_sounds": true}). Kinobu's GNOME extension (files/extension,
+notices.js) follows "off" and gives the computer's; kinobu-notify gives the agents' and reads "agent_sounds"."""
 
 import os
 import sys
@@ -9,14 +9,17 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GObject, Gtk  # noqa: E402
 
 from kinobu.apps import shellext  # noqa: E402
 from kinobu.apps.i18n import texts  # noqa: E402
+from kinobu.apps.player import Player  # noqa: E402
+from kinobu.paths import files_dir  # noqa: E402
 
 APP_ID = "os.kinobu.Echo"
 CONFIG = os.path.join(shellext.FOLDER, "echo.json")
 NOTICES = ("charger", "usb", "unplugged")       # the names notices.js knows
+SOUNDS = ("finished", "failed", "answer", "permission")      # files/branding/sounds/agent-*.oga
 T = texts("echo")
 
 
@@ -31,12 +34,18 @@ def off() -> list[str]:
     return [n for n in NOTICES if n in chosen] if isinstance(chosen, list) else []
 
 
+def agent_sounds() -> bool:
+    """True unless the user turned the agents' sounds off."""
+    return shellext.read(CONFIG).get("agent_sounds") is not False
+
+
 class Window(Adw.ApplicationWindow):
-    """One switch per notice."""
+    """The agents' sounds, and one switch per notice about the computer."""
 
     def __init__(self, app: Adw.Application) -> None:
         """Build the window from the file."""
-        super().__init__(application=app, title="Echo", default_width=620, default_height=520)
+        super().__init__(application=app, title="Echo", default_width=620, default_height=790)
+        self.player = Player()
         silent = off()
         self.rows: dict[str, Adw.SwitchRow] = {}
         group = Adw.PreferencesGroup(title=t("computer"))
@@ -52,6 +61,7 @@ class Window(Adw.ApplicationWindow):
             "gnome-control-center notifications", None, Gio.AppInfoCreateFlags.NONE).launch([], None))
         more.add(settings)
         page = Adw.PreferencesPage(description=t("intro"))
+        page.add(self.agents_group())
         page.add(group)
         page.add(more)
         view = Adw.ToolbarView(content=page)
@@ -59,6 +69,23 @@ class Window(Adw.ApplicationWindow):
         if not shellext.running():
             view.add_top_bar(Adw.Banner(title=t("log_out"), revealed=True))
         self.set_content(view)
+
+    def agents_group(self) -> Adw.PreferencesGroup:
+        """The switch of the agents' sounds, and each sound with Listen."""
+        group = Adw.PreferencesGroup(title=t("agents"))
+        self.sounds = Adw.SwitchRow(title=t("sounds"), subtitle=t("sounds_desc"), active=agent_sounds())
+        self.sounds.connect("notify::active", lambda row, _p: shellext.write(CONFIG, agent_sounds=row.get_active()))
+        group.add(self.sounds)
+        for name in SOUNDS:
+            row = Adw.ActionRow(title=t(f"sound_{name}"), subtitle=t(f"sound_{name}_desc"))
+            listen = Gtk.Button(icon_name="media-playback-start-symbolic", tooltip_text=t("listen"),
+                                valign=Gtk.Align.CENTER, css_classes=["flat"])
+            listen.connect("clicked", lambda _b, file: self.player.play(file),
+                           str(files_dir() / "branding" / "sounds" / f"agent-{name}.oga"))
+            row.add_suffix(listen)
+            self.sounds.bind_property("active", row, "sensitive", GObject.BindingFlags.SYNC_CREATE)
+            group.add(row)
+        return group
 
     def on_switch(self, *_args) -> None:
         """Save every switch: the extension follows the file."""

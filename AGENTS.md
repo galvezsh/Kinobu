@@ -56,7 +56,7 @@ Version 0.4.0 is the Python rebuild of the Bash 0.3.3 (commit `49cf62a`, the beh
 | `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels, Ripple's gestures, Echo's notices about the computer, the blur behind Desktop Cube kept in place), installed for every user |
 | `files/scroll/` | The small C library behind Ripple's scroll speed, built on the user's computer |
 | `files/` | Static files, read in place from the active version or rendered (`@NAME@` marks only in text files) |
-| `tools/` | Generators of the branding (logo, wordmark, splash frames, login background, sounds) and `release.py` |
+| `tools/` | Generators of the branding (logo, wordmark, splash frames, login background, the session's and the agents' sounds) and `release.py` |
 | `tests/` | `run` (all checks), `unit/` (fake system, whole runs), `desktop/` (real GNOME sessions), `vm/` (the test VM) |
 | `specs/` | `rebuild/`, `themes.md` (the look's design), `facts.md`, `ideas.md` |
 
@@ -114,6 +114,8 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   real `dconf dump /` is compared before and after. A dconf database for tests needs
   `DCONF_PROFILE=<file with user-db:kinobutest>` **and** `XDG_CONFIG_HOME`; its name has letters
   only (a dash breaks D-Bus paths and `Gio.Settings.sync()` hangs). Never `dconf reset -f /`.
+- **Never play a test sound with a volume of its own** (`canberra-gtk-play --volume`) on a real desktop: PipeWire remembers it for
+  every system sound, and they all go silent (2026-12-12). To check a sound without hearing it, use the test VM.
 - **Looking at the desktop**: `bash tests/desktop/shots.sh SCENE OUT_DIR` runs a headless GNOME
   Shell with a fake home and takes screenshots (`tests/desktop/scenes/`).
 - **A clean computer**: the test VM of testing.md §5 (Ubuntu's own ISO, autoinstall, snapshots).

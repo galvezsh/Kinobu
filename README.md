@@ -77,7 +77,7 @@ They speak English, Spanish, German, French, Italian and Portuguese, following t
 | **Seasons** | Themes (GNOME's panels included), icons, cursors, fonts, wallpapers and sounds | The app grid |
 | **Ripple** | What the touchpad does when you swipe with three or four fingers, and how fast two fingers scroll | The app grid |
 | **Gate** | Approves or denies what an agent asks permission for | Opens by itself |
-| **Echo** | Tells you when an agent finishes or needs you, and warns you about a charger that is not enough, a slow USB port or a drive unplugged without ejecting it | Works by itself; its switches, in the app grid |
+| **Echo** | Tells you when an agent finishes, fails or needs you, with sounds you can tell apart without looking (three notes, two or one), and warns you about a charger that is not enough, a slow USB port or a drive unplugged without ejecting it | Works by itself; its switches and sounds, in the app grid |
 
 ## Undoing things
 

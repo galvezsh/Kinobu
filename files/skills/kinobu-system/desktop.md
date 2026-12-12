@@ -36,7 +36,7 @@ percentage of GNOME's) needs a library in GNOME Shell, loaded by
 that file GNOME Shell starts as Ubuntu ships it.
 
 Echo's notices about the computer come from the same extension; the ones turned off are in
-`~/.config/kinobu/echo.json` (`{"off": ["charger", "usb", "unplugged"]}`).
+`~/.config/kinobu/echo.json` (`{"off": ["charger", "usb", "unplugged"]}`). They make no sound; the agents' do ([agents.md](agents.md)).
 
 User extensions live in `~/.local/share/gnome-shell/extensions/`; new ones load after logging out
 and in. The dock is Ubuntu Dock (`dash-to-dock` settings), with @APP_NAME@'s logo on its Show Apps
