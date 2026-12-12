@@ -129,6 +129,18 @@ class Paths:
         """systemd system units Kinobu adds."""
         return self.etc("/etc/systemd/system")
 
+    @property
+    def system_list(self) -> Path:
+        """What Kinobu installed for the whole computer (system/ledger.py)."""
+        return self.data / "installed.json"
+
+    def own(self, path: str | Path) -> bool:
+        """True for anything inside a folder that is only Kinobu's (it goes whole) and for its backups."""
+        path = Path(path)
+        folders = (self.system_dir, self.prefix / "lib" / APP_ID, self.config, self.user_data, self.state,
+                   self.home / ".cache" / APP_ID)
+        return any(path.is_relative_to(f) for f in folders) or path.name.endswith(f".{APP_ID}.bak")
+
     # --- the user's part ---
     @property
     def config(self) -> Path:
@@ -149,6 +161,11 @@ class Paths:
     def user_version(self) -> Path:
         """The Kinobu version this user's part is at (compared at login)."""
         return self.config / "version"
+
+    @property
+    def user_list(self) -> Path:
+        """What Kinobu installed and changed for this user (system/ledger.py)."""
+        return self.state / "installed.json"
 
     @property
     def lock(self) -> Path:

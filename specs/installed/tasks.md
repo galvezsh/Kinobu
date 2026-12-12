@@ -2,7 +2,7 @@
 
 In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.md](spec.md) and [plan.md](plan.md).
 
-- [ ] T1: The list itself (AC2, AC3, AC6, AC8, AC9)
+- [x] T1: The list itself (AC2, AC3, AC6, AC8, AC9)
   - Files: `system/ledger.py`, `paths.py`, `tests/unit/test_ledger.py` (new)
   - Does: `Item`, `merge`, `Ledger`; `Paths.system_list`, `Paths.user_list`, `Paths.own`.
   - Check: an item recorded twice keeps `was` and `version` and takes the new `now`; `merge` with the user adding and removing items between two runs of Kinobu leaves only Kinobu's in `added`; a run without system writes
