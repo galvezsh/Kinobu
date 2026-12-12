@@ -11,7 +11,7 @@ from unittest import mock
 from kinobu import catalogue, cli, menus
 from kinobu.engine.runner import Lock, Runner
 from kinobu.engine.step import UPDATE, USER, Block, Change, Heading, Note, Step
-from kinobu.errors import E_LOCK, E_TOO_OLD, E_USAGE, E_VERIFY, KinobuError
+from kinobu.errors import E_LOCK, E_NOT_INSTALLED, E_TOO_OLD, E_USAGE, E_VERIFY, KinobuError
 from kinobu.system.apt import Apt
 from kinobu.ui import checklist as cl
 from kinobu.ui.term import Ui
@@ -46,6 +46,17 @@ class TestCli(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(cli.main(["version"]), 0)
             self.assertEqual(cli.main(["help"]), 0)
+
+    def test_own_errors_are_one_line(self):
+        """A command that stops with one of Kinobu's errors says it once, plainly, and ends with code 1."""
+        error = KinobuError(E_NOT_INSTALLED, "This computer was not set up yet.", "run kinobu install")
+        out = io.StringIO()
+        with mock.patch.object(cli, "run_command", side_effect=error), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(out):
+            self.assertEqual(cli.main(["update"]), 1)
+        self.assertEqual(out.getvalue().count("This computer was not set up yet."), 1)
+        self.assertIn("run kinobu install", out.getvalue())
+        self.assertNotIn("Traceback", out.getvalue())
 
     def test_again_command_per_mode(self):
         """The error screen names the command of the mode that failed (F8)."""

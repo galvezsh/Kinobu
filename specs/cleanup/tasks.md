@@ -13,7 +13,7 @@ In order; each one leaves `bash tests/run` green. Read [spec.md](spec.md) first.
     Called in `run_command` for every command but `check`, right after `installed` is known and before the banner.
   - Check: `test_core.py`: version files `0.2.0`, `nonsense`, `0.4.0`, `0.5.0` and none, for `install`, `update`, `user`, `plan` and `check` → the error only for the first two and never for `check`;
     no command was run as root.
-- [ ] T2: Kinobu's own errors end in one line (AC7)
+- [x] T2: Kinobu's own errors end in one line (AC7)
   - Files: `cli.py`, `tests/unit/test_core.py`
   - Does: in `main`, `except KinobuError as e` around `run_command`: `ui.write(f"\n  ✖ {e.message}" + (f"\n    {e.hint}" if e.hint else "") + "\n")`, returns `EXIT_ERROR`. The same function
     prints the usage error of `parse` (exit code 2 stays). `apply()` keeps its own `ui.failure`, which shows the log.

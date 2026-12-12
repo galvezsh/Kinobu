@@ -174,6 +174,12 @@ def again_command(mode: str) -> str:
             USER_UPDATE: "kinobu user"}.get(mode, "kinobu install")
 
 
+def stopped(ui: Ui, error: KinobuError, code: int) -> int:
+    """One of Kinobu's own errors before the run starts: what happened and what to do; the exit code."""
+    ui.write(f"\n  ✖ {error.message}" + (f"\n    {error.hint}" if error.hint else "") + "\n")
+    return code
+
+
 def main(argv: list[str]) -> int:
     """Run one command; the exit code."""
     paths = Paths.from_env()
@@ -182,8 +188,7 @@ def main(argv: list[str]) -> int:
     try:
         command, extra = parse(argv)
     except KinobuError as e:
-        ui.write(f"✖ {e.message}" + (f" ({e.hint})" if e.hint else ""))
-        return EXIT_USAGE
+        return stopped(ui, e, EXIT_USAGE)
     make_ui(system, paths)
     if command == "help":
         ui.write(usage(ui))
@@ -193,6 +198,8 @@ def main(argv: list[str]) -> int:
         return EXIT_OK
     try:
         return run_command(command, extra, ui, system, paths)
+    except KinobuError as e:
+        return stopped(ui, e, EXIT_ERROR)
     except KeyboardInterrupt:
         ui.write(f"\r\033[K\n  {ui.c.warn}Stopped.{ui.c.reset} Run the same command again to finish: "
                  "it only does what is missing.\n")
