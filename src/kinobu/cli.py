@@ -5,12 +5,12 @@ import sys as _sys
 import time
 from datetime import datetime
 
-from kinobu import NAME, VERSION
+from kinobu import LAST_0_4, NAME, REPOSITORY, UPDATES_FROM, VERSION
 from kinobu import paths as paths_mod
 from kinobu.check import probe, requirements, show_hardware, verdict
 from kinobu.engine.runner import Lock, Runner
 from kinobu.engine.step import INSTALL, UPDATE, USER, USER_UPDATE, Ctx
-from kinobu.errors import E_DOWNGRADE, E_NOT_INSTALLED, E_TTY, E_USAGE, KinobuError
+from kinobu.errors import E_DOWNGRADE, E_NOT_INSTALLED, E_TOO_OLD, E_TTY, E_USAGE, KinobuError
 from kinobu.paths import Paths
 from kinobu.system import System
 from kinobu.ui import term
@@ -139,6 +139,20 @@ def version_tuple(text: str) -> tuple[int, ...]:
         return ()
 
 
+def check_not_too_old(system: System, paths: Paths) -> None:
+    """Stop on a computer whose Kinobu is older than this version can update (none at all is fine)."""
+    if not system.files.is_file(paths.system_version):
+        return
+    text = system.files.read_text(paths.system_version).strip()
+    if version_tuple(text) >= version_tuple(UPDATES_FROM):
+        return
+    found = text if version_tuple(text) else "of an unknown version"
+    raise KinobuError(E_TOO_OLD, f"This computer has {NAME} {found}, and this version can only update "
+                      f"{UPDATES_FROM} and later.",
+                      f"install {NAME} 0.4.0 first (https://github.com/{REPOSITORY}/archive/{LAST_0_4}.tar.gz: "
+                      "unpack it and run ./kinobu update in its folder), then run this again")
+
+
 def backup_settings(system: System, paths: Paths, run_id: str):
     """Save every GNOME setting before anything changes; the backup's path. The last ten are kept, and the
     first one for good: it is the desktop as it was before Kinobu."""
@@ -194,6 +208,8 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
     from kinobu.menus import choose_software, preselected, software_summary
 
     installed = system.files.is_file(paths.system_version)
+    if command != "check":
+        check_not_too_old(system, paths)
     user_has = system.files.is_file(paths.user_version)
     if command == "plan":
         target = extra[0] if extra and extra[0] in ("install", "update", "user") else (

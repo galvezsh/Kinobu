@@ -2,7 +2,7 @@
 
 In order; each one leaves `bash tests/run` green. Read [spec.md](spec.md) first. No `plan.md`: nothing new is built but AC1's check.
 
-- [ ] T1: The version is 0.5.0, and a computer older than 0.4.0 is stopped (AC1, AC2, AC3)
+- [x] T1: The version is 0.5.0, and a computer older than 0.4.0 is stopped (AC1, AC2, AC3)
   - Files: `src/kinobu/__init__.py`, `errors.py`, `cli.py`, `README.md` (the version line), `tests/unit/test_core.py`
   - Does: `VERSION = "0.5.0"`; `UPDATES_FROM = "0.4.0"  # the oldest version this one can update`; `E_TOO_OLD = "E-TOO-OLD"`;
     `LAST_0_4 = "49de3cb283fe69b7180985cc509b96b40caada03"  # the last commit of 0.4.0, which has no tag`.

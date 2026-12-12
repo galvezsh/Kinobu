@@ -11,7 +11,7 @@ from unittest import mock
 from kinobu import catalogue, cli, menus
 from kinobu.engine.runner import Lock, Runner
 from kinobu.engine.step import UPDATE, USER, Block, Change, Heading, Note, Step
-from kinobu.errors import E_LOCK, E_USAGE, E_VERIFY, KinobuError
+from kinobu.errors import E_LOCK, E_TOO_OLD, E_USAGE, E_VERIFY, KinobuError
 from kinobu.system.apt import Apt
 from kinobu.ui import checklist as cl
 from kinobu.ui.term import Ui
@@ -56,6 +56,29 @@ class TestCli(unittest.TestCase):
         """Versions compare as numbers."""
         self.assertLess(cli.version_tuple("0.3.10"), cli.version_tuple("0.4.0"))
         self.assertGreater(cli.version_tuple("0.10.0"), cli.version_tuple("0.9.9"))
+
+    def test_too_old_is_stopped(self):
+        """A Kinobu older than this version can update stops every command but check, changing nothing."""
+        class Passed(Exception):
+            """The run went past the version check."""
+
+        for text, old in (("0.2.0\n", True), ("nonsense\n", True), ("0.4.0\n", False), ("0.5.0\n", False), (None, False)):
+            for command in ("install", "update", "user", "plan", "check"):
+                with self.subTest(version=text, command=command):
+                    m = Machine()
+                    self.addCleanup(m.close)
+                    if text is not None:
+                        m.write(str(m.paths.system_version), text)
+                    with mock.patch.object(cli, "requirements", side_effect=Passed), \
+                            self.assertRaises((KinobuError, Passed)) as e:
+                        cli.run_command(command, [], m.sys.ui, m.sys, m.paths)
+                    if old and command != "check":
+                        self.assertEqual(e.exception.code, E_TOO_OLD)
+                        self.assertIn("0.2.0" if "0.2" in text else "an unknown version", e.exception.message)
+                        self.assertEqual(m.sys.output(), "")
+                    else:
+                        self.assertIsInstance(e.exception, Passed)
+                    self.assertEqual([argv for argv, root in m.sys.proc.calls if root], [])
 
 
 def block_of(*steps):
