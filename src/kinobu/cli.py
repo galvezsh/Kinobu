@@ -18,9 +18,7 @@ from kinobu.ui.term import Ui
 
 EXIT_OK, EXIT_ERROR, EXIT_USAGE, EXIT_CHECK, EXIT_CANCELLED, EXIT_INTERRUPTED = 0, 1, 2, 3, 4, 130
 COMMANDS = ("install", "update", "user", "check", "plan", "version", "help")
-ALIASES = {"-i": "install", "--install": "install", "-u": "update", "--update": "update", "--user": "user",
-           "-c": "check", "--check": "check", "-v": "version", "--version": "version", "-h": "help",
-           "--help": "help"}
+ALIASES = {"-v": "version", "--version": "version", "-h": "help", "--help": "help"}
 KEEP_BACKUPS = 10
 
 
@@ -48,12 +46,10 @@ def usage(ui: Ui) -> str:
 
 
 def parse(argv: list[str]) -> tuple[str, list[str]]:
-    """(command, extra arguments); the 0.3.3 options still work; --manual is gone."""
+    """(command, extra arguments)."""
     if not argv:
         return "help", []
     first, rest = argv[0], argv[1:]
-    if first in ("-m", "--manual"):
-        raise KinobuError(E_USAGE, "--manual is no longer there.", "kinobu plan shows what would change")
     command = ALIASES.get(first, first)
     if command not in COMMANDS:
         raise KinobuError(E_USAGE, f"Unknown command: {first}", "see kinobu help")
@@ -132,7 +128,7 @@ def confirm(ui: Ui, ctx: Ctx, blocks) -> bool:
 
 
 def version_tuple(text: str) -> tuple[int, ...]:
-    """"0.3.3" → (0, 3, 3); anything unreadable → ()."""
+    """"0.4.0" → (0, 4, 0); anything unreadable → ()."""
     try:
         return tuple(int(x) for x in text.strip().split("."))
     except ValueError:

@@ -63,8 +63,6 @@ class TestThemesOnADesktop(unittest.TestCase):
         self.has("mode-light=tokyo-night day light scheme='prefer-light'")
         self.has("has no palette 'nothing' (it has: night, storm, moon, day, light)")
         self.has("now=tokyo-night night dark")                 # kinobu-do style dark, as Willow uses it
-        self.has("dracula-moved=catppuccin alucard light")
-        self.has("old-look=nord snow-storm light file-palette=1 file-variant=0")
 
     def test_gnome_and_terminal(self):
         """Accent, icons, Ptyxis' palette, window buttons, the terminal's accents."""

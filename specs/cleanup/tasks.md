@@ -29,7 +29,7 @@ In order; each one leaves `bash tests/run` green. Read [spec.md](spec.md) first.
     - Tests: `TestVoice.test_qwen_config_and_files` (in its place, `test_config_kept`: a config with `"engine": "piper"` stays, an empty one gets `kokoro`), `TestContext.test_old_names_removed`
       and `test_own_old_names_kept`.
   - Check: `bash tests/run`; `test_install_then_again_changes_nothing` still shows 0 changes the second time.
-- [ ] T4: The old options and the old look formats go (AC5, AC6)
+- [x] T4: The old options and the old look formats go (AC5, AC6)
   - Files: `cli.py`, `apps/theme.py`, `apps/seasons.py`, `tests/unit/test_core.py`, `test_apps.py`, `test_desktop.py`, `tests/desktop/themes-apply.sh`
   - Does:
     - `cli.py`: `ALIASES = {"-v": "version", "--version": "version", "-h": "help", "--help": "help"}`; the `--manual` case goes; docstrings ("0.3.3" in `version_tuple`'s example becomes "0.4.0").

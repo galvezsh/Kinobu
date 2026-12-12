@@ -187,21 +187,9 @@ def load(theme_id):
 
 
 def normalise(theme):
-    """theme["palettes"]: {id: table}, in the file's order. Themes written before palettes (a
-    [dark] and/or a [light] table, "variants" and a terminal per variant) still work."""
+    """theme["palettes"]: {id: table}, in the file's order (empty when it has none: validate says so)."""
     palettes = theme.get("palettes")
-    if not isinstance(palettes, dict):
-        palettes = {}
-        terminal = theme.get("terminal")
-        for mode in theme.get("variants") or [m for m in MODES if m in theme]:
-            table = theme.get(mode)
-            if isinstance(table, dict):
-                table = dict(table, mode=mode)
-                if isinstance(terminal, dict):
-                    table.setdefault("terminal", terminal.get(mode) or next(iter(terminal.values()), ""))
-                elif isinstance(terminal, str):
-                    table.setdefault("terminal", terminal)
-                palettes[mode] = table
+    palettes = palettes if isinstance(palettes, dict) else {}
     theme["palettes"] = {pid: table for pid, table in palettes.items() if isinstance(table, dict)}
 
 
@@ -222,24 +210,12 @@ def palette_name(theme, pid):
     return theme["palettes"][pid].get("name", pid)
 
 
-# Factory themes that became palettes of another one: old look files land on the same colours
-MOVED = {"dracula": ("catppuccin", {"dracula": "dracula", "alucard": "alucard", "dark": "dracula",
-                                    "light": "alucard"})}
-
-
-def moved(theme_id, palette=None, mode=None):
-    """(theme, palette, mode) for a theme that moved, unless the user has their own of that id."""
-    if theme_id in MOVED and not any(os.path.isfile(os.path.join(base, theme_id, "theme.toml"))
-                                     for base in theme_dirs()):
-        new, palettes = MOVED[theme_id]
-        return new, palettes.get(palette) or palettes.get(mode) or palettes["dark"], None
-    return theme_id, palette, mode
-
-
 def resolve(theme, palette=None, mode=None, before=None):
     """The palette to apply: the one asked for; for a mode, the one in use if it has that mode,
     else its pair, else the first of that mode; with neither, the one in use (before) or the first."""
     palettes = theme["palettes"]
+    if not palettes:
+        raise ThemeError(f"{theme.get('name', theme['id'])} has no palettes")
     if palette:
         if palette not in palettes:
             raise ThemeError(f"{theme.get('name', theme['id'])} has no palette '{palette}' "
@@ -259,12 +235,15 @@ def resolve(theme, palette=None, mode=None, before=None):
 
 
 def load_all():
+    """Every theme that can be shown: one that cannot be read or has no palettes is left out."""
     themes = []
     for theme_id in theme_ids():
         try:
-            themes.append(load(theme_id))
+            theme = load(theme_id)
         except ThemeError:
-            pass
+            continue
+        if theme["palettes"]:
+            themes.append(theme)
     order = ["kinobu"]   # Kinobu's own first, then by name
     return sorted(themes, key=lambda t: (t["id"] not in order, t.get("name", t["id"]).lower()))
 
@@ -1140,7 +1119,7 @@ LOOK_HEADER = """# Your look: written by Seasons and kinobu-theme, read on every
 
 def read_look():
     look = {key: "" for key in LOOK_KEYS}
-    look["wallpapers"], look["mode"], look["panels"] = [], "", ""
+    look["wallpapers"], look["panels"] = [], ""
     look.update({key: "" for key in SOUND_KEYS.values()})
     try:
         with open(LOOK_FILE, "rb") as f:
@@ -1150,8 +1129,6 @@ def read_look():
     for key in LOOK_KEYS:
         if isinstance(data.get(key), str):
             look[key] = data[key]
-    # Before palettes the file held a variant (dark or light): the mode to look for
-    look["mode"] = data["variant"] if data.get("variant") in MODES and not look["palette"] else ""
     if isinstance(data.get("wallpapers"), list):
         look["wallpapers"] = [w if isinstance(w, str) else "" for w in data["wallpapers"]]
     for key in (*SOUND_KEYS.values(), "panels"):
@@ -1177,9 +1154,9 @@ def write_look(look):
 
 
 def current():
-    """(theme id, palette id or None, mode of the file before palettes or None)."""
+    """(theme id, palette id), None for what was not chosen."""
     look = read_look()
-    return (look["theme"] or None), (look["palette"] or None), (look["mode"] or None)
+    return (look["theme"] or None), (look["palette"] or None)
 
 
 def workspaces():
@@ -1220,7 +1197,7 @@ def own_wallpapers(look):
     """The four wallpapers as the user's own: theirs, else the theme's, else the desktop's now."""
     try:
         theme = load(look["theme"])
-        pid = resolve(theme, look["palette"] or None, look["mode"] or None)
+        pid = resolve(theme, look["palette"] or None)
         walls = effective(look, theme, pid)["wallpapers"]
     except (ThemeError, KeyError):
         walls = [""] * WALL_SLOTS
@@ -1247,7 +1224,7 @@ def pick(**changes):
     write_look(look)
     if not look["theme"]:
         raise ThemeError("No theme applied yet: choose one first")
-    return apply(look["theme"], look["palette"] or None, mode=look["mode"] or None, quiet=True)
+    return apply(look["theme"], look["palette"] or None, quiet=True)
 
 
 # --- Session sounds ----------------------------------------------------------------------------
@@ -1327,17 +1304,14 @@ def apply(theme_id, palette=None, mode=None, quiet=False):
     """Applies a theme in one of its palettes (or the one of a mode) with the user's picks on top.
     Returns notes for the user (what could not be used and why); quiet leaves out what the user
     already knows (a theme without wallpapers)."""
-    theme_id, palette, mode = moved(theme_id, palette, mode)
     theme = load(theme_id)
     problems = validate(theme)
     if problems:
         raise ThemeError(f"{theme_id}: " + "; ".join(problems))
     look = read_look()
     before = look["palette"] if look["theme"] == theme_id else None
-    if look["theme"] == theme_id and not before and not palette and not mode:
-        mode = look["mode"] or None   # a file from before palettes: keep its mode
     chosen = resolve(theme, palette, mode, before)
-    look["theme"], look["palette"], look["mode"] = theme_id, chosen, ""
+    look["theme"], look["palette"] = theme_id, chosen
     notes = []
     if not all(look["wallpapers"][i] if i < len(look["wallpapers"]) else "" for i in range(WALL_SLOTS)):
         notes += fetch_wallpapers(theme, mode_of(theme, chosen))   # the theme's are used somewhere
@@ -1467,7 +1441,7 @@ def main(argv):
     p = sub.add_parser("set", help="apply a theme")
     p.add_argument("theme")
     p.add_argument("--palette", help="one of its palettes (kinobu-theme list)")
-    p.add_argument("--mode", "--variant", dest="mode", choices=MODES,
+    p.add_argument("--mode", choices=MODES,
                    help="its palette for this mode (the one in use, or its pair)")
     p = sub.add_parser("validate", help="check themes (all when none is named)")
     p.add_argument("--strict", action="store_true", help="also fail on contrast below Kinobu's bar")
@@ -1505,7 +1479,7 @@ def main(argv):
 
     try:
         if args.command == "list":
-            active, palette, _ = current()
+            active, palette = current()
             for t in load_all():
                 mark = "●" if t["id"] == active else " "
                 own = " (yours)" if t["own"] else ""
@@ -1513,7 +1487,7 @@ def main(argv):
                                   for p in t["palettes"])
                 print(f"{mark} {t['id']:<14} {t.get('name', t['id'])}{own} · {names}")
         elif args.command == "current":
-            active, palette, mode = current()
+            (active, palette), mode = current(), None
             if active and palette:
                 try:
                     mode = mode_of(load(active), palette)
@@ -1522,7 +1496,7 @@ def main(argv):
             print(f"{active} {palette or '-'} {mode or '-'}" if active else "none")
         elif args.command in ("set", "refresh"):
             if args.command == "refresh":
-                theme_id, palette, mode = current()
+                (theme_id, palette), mode = current(), None
                 if not theme_id:
                     print("No theme applied yet")
                     return 0
@@ -1530,7 +1504,7 @@ def main(argv):
                 theme_id, palette, mode = args.theme, args.palette, args.mode
             for note in apply(theme_id, palette, mode):
                 print(f"· {note}")
-            theme_id, palette, _ = current()
+            theme_id, palette = current()
             theme = load(theme_id)
             print(f"✔ {theme.get('name', theme_id)} ({palette_name(theme, palette)}) applied. "
                   "Open apps take it when they open again.")

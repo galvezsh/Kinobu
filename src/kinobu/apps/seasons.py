@@ -1387,18 +1387,11 @@ class Window(Adw.ApplicationWindow):
         interface = engine.settings("org.gnome.desktop.interface")
         state["system_interface_font"] = interface.get_string("font-name") if interface else "Ubuntu Sans 11"
         state["system_monospace_font"] = interface.get_string("monospace-font-name") if interface else "Ubuntu Sans Mono 13"
-        if look["theme"]:   # a theme that became palettes of another one
-            look["theme"], look["palette"], mode = engine.moved(look["theme"], look["palette"], look["mode"])
-            look["mode"] = mode or ""
-            state["theme"], state["palette"] = look["theme"], look["palette"]
         try:
-            theme = engine.load(look["theme"]) if look["theme"] else engine.load("kinobu")
-        except engine.ThemeError:
+            theme = engine.load(look["theme"] or "kinobu")
+            palette = engine.resolve(theme, None, None, look["palette"])
+        except engine.ThemeError:   # it is gone, or its file is not right
             theme = engine.load_all()[0]
-        try:
-            palette = engine.resolve(theme, None, look["mode"] or None,
-                                     look["palette"] if theme["id"] == look["theme"] else None)
-        except engine.ThemeError:
             palette = engine.resolve(theme)
         state["theme_obj"], state["palette"] = theme, palette
         state["mode"] = mode = engine.mode_of(theme, palette)

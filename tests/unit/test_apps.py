@@ -377,11 +377,6 @@ class TestWillow(unittest.TestCase):
         self.assertEqual(willow.linked("Ver https://a.b/c?x=1&y=2. <b>"),
                          'Ver <a href="https://a.b/c?x=1&amp;y=2">https://a.b/c?x=1&amp;y=2</a>. &lt;b&gt;')
 
-    def test_no_qwen(self):
-        """Qwen3-TTS is gone: Kokoro and Piper only."""
-        from kinobu.apps import willow
-        self.assertEqual(set(willow.ENGINES), {"kokoro", "piper"})
-
 
 class FakeSpeaker:
     """Willow's voice without sound: what it was asked to say, until the test ends it."""
@@ -603,13 +598,13 @@ class TestLaunch(unittest.TestCase):
         self.addCleanup(shutil.rmtree, root)
         paths = mock.Mock(system_version=root / "sys", user_version=root / "user",
                           command=lambda n: Path("/usr/local/bin") / n)
-        (root / "sys").write_text("0.4.0\n")
-        (root / "user").write_text("0.4.0\n")
+        (root / "sys").write_text("0.5.0\n")
+        (root / "user").write_text("0.5.0\n")
         with mock.patch.object(launch.Paths, "installed", return_value=paths), \
                 mock.patch.object(launch, "terminal", return_value=0) as terminal:
             launch.main(["user-setup"])
             terminal.assert_not_called()
-            (root / "user").write_text("0.3.3\n")
+            (root / "user").write_text("0.4.0\n")
             launch.main(["user-setup"])
             terminal.assert_called_once_with("/usr/local/bin/kinobu", "user")
 
@@ -633,11 +628,6 @@ class TestTexts(unittest.TestCase):
         for file in I18N.glob("*.json"):
             data = json.loads(file.read_text(), object_pairs_hook=pairs)
             self.assertEqual(set(data.get("seasons", {})), english, file.name)
-
-    def test_no_qwen_texts(self):
-        """Qwen3-TTS's texts are gone."""
-        for file in I18N.glob("*.json"):
-            self.assertNotIn("tier_qwen", file.read_text())
 
 
 if __name__ == "__main__":

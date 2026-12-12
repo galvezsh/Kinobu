@@ -21,25 +21,19 @@ from tests.unit.fake import Machine
 class TestCli(unittest.TestCase):
     """Parsing the command line."""
 
-    def test_commands_and_legacy_options(self):
-        """Every command and the 0.3.3 options."""
+    def test_commands(self):
+        """Every command, and the four options people try for the version and the help."""
         self.assertEqual(cli.parse([]), ("help", []))
-        for option, command in (("--install", "install"), ("-u", "update"), ("--user", "user"),
-                                ("-c", "check"), ("--version", "version"), ("plan", "plan")):
+        for option, command in (("-v", "version"), ("--version", "version"), ("-h", "help"), ("--help", "help"),
+                                ("plan", "plan")):
             self.assertEqual(cli.parse([option])[0], command)
-
-    def test_manual_is_gone(self):
-        """--manual says it is gone and points to plan."""
-        with self.assertRaises(KinobuError) as e:
-            cli.parse(["--manual"])
-        self.assertEqual(e.exception.code, E_USAGE)
-        self.assertIn("plan", e.exception.hint)
 
     def test_unknown(self):
         """Unknown commands and options are usage errors."""
-        for argv in (["--yes"], ["install", "--yes"]):
-            with self.assertRaises(KinobuError):
+        for argv in (["--yes"], ["--install"], ["-u"], ["--manual"], ["install", "--yes"]):
+            with self.assertRaises(KinobuError) as e:
                 cli.parse(argv)
+            self.assertEqual(e.exception.code, E_USAGE)
 
     def test_version_and_help_exit_zero(self):
         """version and help print and succeed."""
@@ -230,7 +224,7 @@ class TestFiles(unittest.TestCase):
         self.assertTrue(self.f.block(path, "# >>>", "# <<<", "two"))
         self.assertEqual(self.m.real(path).read_text(), "mine\n# >>>\ntwo\n# <<<\n")
         self.assertTrue(self.m.real(path + ".kinobu.bak").exists())
-        # Lines the user wrote after the block stay after it (0.3.3 moved the block to the end)
+        # Lines the user wrote after the block stay after it (an older version moved the block to the end)
         self.m.write(path, "mine\n# >>>\nold\n# <<<\n\nexport LATER=1\n")
         self.assertFalse(self.f.block(path, "# >>>", "# <<<", "old"))
         self.assertTrue(self.f.block(path, "# >>>", "# <<<", "new"))

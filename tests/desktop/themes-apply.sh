@@ -28,16 +28,6 @@ export KINOBU_PREFIX="$HOME/prefix"
 mkdir -p "$KINOBU_PREFIX/bin" && printf '#!/bin/sh\nexec python3 -I -X utf8 %s/src/kinobu/run.py theme "$@"\n' "$PWD" >"$KINOBU_PREFIX/bin/kinobu-theme"
 chmod +x "$KINOBU_PREFIX/bin/kinobu-theme"
 echo "do-style=$(python3 -I -X utf8 src/kinobu/run.py "do" style dark) now=$(k current)"
-# A look file from before palettes (a variant): the update keeps the mode
-printf 'theme = "nord"\nvariant = "light"\n' >"$XDG_CONFIG_HOME/kinobu/look.toml"
-k refresh >/dev/null
-printf 'theme = "dracula"\nvariant = "light"\n' >"$XDG_CONFIG_HOME/kinobu/look-dracula.toml"
-cp "$XDG_CONFIG_HOME/kinobu/look.toml" "$XDG_CONFIG_HOME/kinobu/look-kept.toml"
-mv "$XDG_CONFIG_HOME/kinobu/look-dracula.toml" "$XDG_CONFIG_HOME/kinobu/look.toml"
-k refresh >/dev/null
-echo "dracula-moved=$(k current)"
-mv "$XDG_CONFIG_HOME/kinobu/look-kept.toml" "$XDG_CONFIG_HOME/kinobu/look.toml"
-echo "old-look=$(k current) file-palette=$(grep -c '^palette = "snow-storm"' "$XDG_CONFIG_HOME/kinobu/look.toml") file-variant=$(grep -c '^variant' "$XDG_CONFIG_HOME/kinobu/look.toml")"
 # A theme whose icon pack is not installed anywhere falls back to Yaru
 mkdir -p "$XDG_CONFIG_HOME/kinobu/themes/missing-pack"
 sed 's/^icons = .*/icons = "NoSuchIconPack"/' files/themes/macos/theme.toml >"$XDG_CONFIG_HOME/kinobu/themes/missing-pack/theme.toml"
