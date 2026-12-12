@@ -15,9 +15,8 @@ How to imitate the hardware in the test VM: the author's `drafts/notices/README.
   - Like: `_watchCharger`.
   - Check: unit tests for `[]`, `["temperature"]`, `["degraded"]`, `["temperature", "spare"]`; in the VM, QEMU's `nvme` with
     `smart_critical_warning` 4 → one notice within 10 minutes, and one after logging in again.
-- [ ] T3: Any fast USB device in a slow port (N3: AC7, AC8, AC9)
-  - Files: `rules.js`, `notices.js`, `blocks/apps.py`, `files/i18n/*.json`, `tests/vm/fakeusb.py` and `tests/vm/attachusb.py` (from `drafts/notices/`, tidied up until ruff
-    accepts them), `test_extension.py`, `specs/rebuild/testing.md`
+- [x] T3: Any fast USB device in a slow port (N3: AC7, AC8, AC9)
+  - Files: `rules.js`, `notices.js`, `blocks/apps.py`, `files/i18n/*.json`, `tests/vm/fakeusb.py` and `tests/vm/attachusb.py`, `test_extension.py`, `specs/rebuild/testing.md`
   - Does: `slowUsb({speed, bos, class, removable}) → boolean`; `_watchUsb()`; `_slowPort` and `usbDevice` go away with `drive-connected`.
   - Check: unit tests with a hub, a fixed device, a USB 2 one and a USB 3 one at 480 and at 5000; in the VM, the pretend
     device → one notice, the same plugged in again → another, a hub → none; **by hand**, the author's adapter → none.

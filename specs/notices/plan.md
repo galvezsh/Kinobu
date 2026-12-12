@@ -37,7 +37,8 @@ Only what is left to build: N1, N2, N3 and AC11 of [spec.md](spec.md). The agent
 - **N3**: `GUdev.Client` on `usb`, imported inside a `try`: without the package only this notice is missing. On `add` of a
   `usb_device`, wait 5 s (a USB 3 device may show up at USB 2 speed first) and look again: still there, `bDeviceClass` not
   `09` (hub) nor `11` (Billboard), `removable` not `fixed`, and `fasterPort(speed, bos)` with its own `bos_descriptors`. Told once
-  for each device and port in a session: waking the computer up announces them all again.
+  for each device and port until it is away for 10 seconds: waking the computer up announces them all again. Its name is
+  sysfs' `manufacturer` and `product` (`usbName`).
 
 ## Texts (English and Spanish; the other four languages from these)
 | Key in `echo` | English | Spanish |

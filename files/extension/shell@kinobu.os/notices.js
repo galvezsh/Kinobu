@@ -1,23 +1,34 @@
 // Notices other systems give and GNOME does not, the ones left on in Echo: a charger that is not enough,
-// a disk that is failing, a fast USB drive in a slow port, a drive unplugged without ejecting it. Everything comes
-// from what GNOME, UPower and UDisks already announce: nothing here polls, except the minutes after plugging a charger in.
+// a disk that is failing, a fast USB device in a slow port, a drive unplugged without ejecting it. Everything comes
+// from what GNOME, UPower, UDisks and udev already announce: nothing here polls, except the minutes after plugging a charger in.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
-import {diskFailing, drains, fasterPort, usbDevice} from './rules.js';
+import {diskFailing, drains, slowUsb, usbName} from './rules.js';
 import {Watch} from './watch.js';
+
+// Ubuntu's package gir1.2-gudev-1.0: without it only the notice of the USB devices is missing
+let GUdev = null;
+try {
+    GUdev = (await import('gi://GUdev')).default;
+} catch (e) {
+    console.warn(`Kinobu: GUdev: ${e.message}`);
+}
 
 const SETTLE = 60;          // seconds a charger and the computer take to agree on the power
 const EVERY = 20, TIMES = 7;
+const USB_SETTLE = 5;       // seconds: a USB 3 device may show up at USB 2 speed first
+const USB_GONE = 10;        // seconds without it to call it unplugged: waking the computer up takes them all away and back
 const UPOWER = 'org.freedesktop.UPower';
 const UDISKS = 'org.freedesktop.UDisks2';
 
 // What was already told. GNOME turns the extension off with the screen locked and on again after it, and makes
 // Notices anew: these live until the session ends
 const toldDisks = new Set();
+const toldUsb = new Map();      // the folder of the USB device (its port) → which device it was
 
 // The texts of Kinobu's apps, in the desktop's language over English
 function texts(folder) {
@@ -32,7 +43,7 @@ function texts(folder) {
     return out;
 }
 
-// "" when it is not there
+// The bytes of a file of sysfs, none when it is not there
 function sysfs(path) {
     try {
         return GLib.file_get_contents(path)[1];
@@ -41,14 +52,18 @@ function sysfs(path) {
     }
 }
 
+const sysfsText = path => new TextDecoder().decode(sysfs(path)).trim();
+
 export class Notices {
     constructor(extension) {
         this._texts = texts(`${extension.path}/../../../kinobu/current/files/i18n`);
         this._off = new Set();
         this._watch = new Watch([GLib.get_user_config_dir(), 'kinobu', 'echo.json'], file => this._read(file));
         this._cancel = new Gio.Cancellable();
+        this._timers = new Set();
         this._watchCharger();
         this._watchDisks();
+        this._watchUsb();
         this._watchDrives();
     }
 
@@ -57,10 +72,22 @@ export class Notices {
         this._stopReading();
         this._upower?.disconnect(this._upowerId);
         this._cancel.cancel();
+        this._timers.forEach(id => GLib.source_remove(id));
+        this._usb?.disconnect(this._usbId);
         Gio.DBus.system.signal_unsubscribe(this._disksId);
         this._volumes.disconnectObject(this);
         this._unread.forEach((_notice, disk) => toldDisks.delete(disk));    // nobody read it: told again after the lock
         this._source?.destroy();
+    }
+
+    // Calls back once, unless the notices are gone by then
+    _later(seconds, act) {
+        const id = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, seconds, () => {
+            this._timers.delete(id);
+            act();
+            return GLib.SOURCE_REMOVE;
+        });
+        this._timers.add(id);
     }
 
     _read(file) {
@@ -195,6 +222,40 @@ export class Notices {
         notice.connect('destroy', () => this._unread.delete(disk));
     }
 
+    // --- USB devices ---
+    _watchUsb() {
+        this._forgetUsb();
+        if (!GUdev)
+            return;
+        this._usb = new GUdev.Client({subsystems: ['usb']});
+        this._usbId = this._usb.connect('uevent', (_client, action, device) => {
+            if (device.get_devtype() !== 'usb_device')
+                return;
+            if (action === 'add')
+                this._later(USB_SETTLE, () => this._slowPort(device.get_sysfs_path()));
+            else if (action === 'remove')
+                this._later(USB_GONE, () => this._forgetUsb());
+        });
+    }
+
+    _forgetUsb() {
+        for (const folder of toldUsb.keys()) {
+            if (!GLib.file_test(folder, GLib.FileTest.EXISTS))
+                toldUsb.delete(folder);
+        }
+    }
+
+    _slowPort(folder) {
+        const read = name => sysfsText(`${folder}/${name}`);
+        const device = ['idVendor', 'idProduct', 'serial'].map(read).join(':');
+        if (toldUsb.get(folder) === device || !slowUsb({speed: parseFloat(read('speed')), class: read('bDeviceClass'),
+            removable: read('removable'), bos: sysfs(`${folder}/bos_descriptors`)}))
+            return;
+        const name = usbName(read('manufacturer'), read('product')) || 'USB';
+        if (this._tell('usb', 'usb_slow', 'media-removable-symbolic', {name}))
+            toldUsb.set(folder, device);
+    }
+
     // --- USB drives ---
     _watchDrives() {
         this._ejecting = new Set();
@@ -210,8 +271,7 @@ export class Notices {
         this._volumes.connectObject(
             'mount-added', (_monitor, mount) => known(mount),
             'mount-pre-unmount', (_monitor, mount) => this._ejecting.add(mount.get_root().get_uri()),
-            'mount-removed', (_monitor, mount) => this._gone(mount),
-            'drive-connected', (_monitor, drive) => this._slowPort(drive), this);
+            'mount-removed', (_monitor, mount) => this._gone(mount), this);
     }
 
     // Unplugged while in use: its device went away before its folder did
@@ -221,22 +281,5 @@ export class Notices {
         this._devices.delete(folder);
         if (!this._ejecting.delete(folder) && device && !GLib.file_test(device, GLib.FileTest.EXISTS))
             this._tell('unplugged', 'unplugged', 'drive-removable-media-symbolic', {name: mount.get_name()});
-    }
-
-    _slowPort(drive) {
-        const device = drive.get_identifier('unix-device')?.split('/').pop();
-        if (!device)
-            return;
-        // /sys/class/block/sdb is a link into the USB device's own folder, some levels up
-        const link = `/sys/class/block/${device}`;
-        if (!GLib.file_test(link, GLib.FileTest.IS_SYMLINK))
-            return;
-        let folder = GLib.canonicalize_filename(GLib.file_read_link(link), '/sys/class/block');
-        folder = usbDevice(folder, path => GLib.file_test(path, GLib.FileTest.EXISTS));
-        if (!folder)
-            return;
-        const speed = parseFloat(new TextDecoder().decode(sysfs(`${folder}/speed`)));
-        if (fasterPort(speed, sysfs(`${folder}/bos_descriptors`)))
-            this._tell('usb', 'usb_slow', 'media-removable-symbolic', {name: drive.get_name()});
     }
 }

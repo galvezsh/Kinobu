@@ -82,7 +82,8 @@ session environment over `ssh -tt`, answered by `tests/vm/answer.py`: Enter at q
 menus, the password at sudo's prompt; the output kept in `last-run.log`), `shot FILE.png`.
 Hardware it does not have, as root in the VM: `tests/vm/touchpad.py 3:-40:0` swipes on a touchpad made with
 `/dev/uinput` (Ripple); `tests/vm/upower.py`, with `upower.service` masked, is a battery and a charger that say
-what they are told (Echo). A USB drive is a raw image plugged in with `virsh attach-device`. To read GNOME
+what they are told (Echo); `tests/vm/fakeusb.py fast|usb2|hub|billboard`, left running, is a USB device that
+`tests/vm/attachusb.py` plugs in (after `modprobe vhci_hcd`; Echo's slow port). A USB drive is a raw image plugged in with `virsh attach-device`. To read GNOME
 Shell's own state, a drop-in of `org.gnome.Shell@.service` in the VM starts it with `--unsafe-mode`
 (`org.gnome.Shell.Eval`): never on a real computer. The idle time is set to 0 first: a locked screen turns
 the extension off. Useful there: `Main.screenShield.lock(true)` and `.deactivate(false)`; power saving through

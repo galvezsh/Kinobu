@@ -15,16 +15,6 @@ export function diskFailing(warnings) {
     return warnings.some(w => ['spare', 'degraded', 'readonly', 'volatile_mem', 'pmr_readonly'].includes(w));
 }
 
-// The folder of the USB device a disk is in, from the disk's own up; null when it is not a USB one. The first one
-// and no further: above it there may be a hub, which says that it can go faster when the disk cannot.
-export function usbDevice(folder, exists) {
-    for (; folder.startsWith('/sys/devices/'); folder = folder.slice(0, folder.lastIndexOf('/'))) {
-        if (exists(`${folder}/idVendor`))
-            return folder;
-    }
-    return null;
-}
-
 // True when a USB device says it can go faster than its port lets it: `speed` is sysfs' (Mbit/s) and
 // `bos` its Binary Object Store, where a USB 3 device keeps a SuperSpeed capability (type 3 or 10)
 export function fasterPort(speed, bos) {
@@ -37,6 +27,18 @@ export function fasterPort(speed, bos) {
             break;
     }
     return false;
+}
+
+// A USB device plugged into a port that holds it back, told from its own data in sysfs. Not a hub (class 09: its
+// slow half always says that it can go faster), nor a USB-C adapter's description of itself (11, Billboard), nor
+// what is fixed inside the computer.
+export function slowUsb({speed, bos, class: kind, removable}) {
+    return !['09', '11'].includes(kind) && removable !== 'fixed' && fasterPort(speed, bos);
+}
+
+// What to call a USB device: its maker and its product, without saying the maker twice
+export function usbName(maker, product) {
+    return product.toLowerCase().startsWith(maker.toLowerCase()) ? product : `${maker} ${product}`.trim();
 }
 
 // Blur my Shell is on, but its change to the workspace switch is neither the one in use nor the one

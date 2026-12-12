@@ -26,10 +26,6 @@ class TestRules(unittest.TestCase):
         """The result of one function."""
         script = (f"import {{{function}}} from {json.dumps(RULES.as_uri())};"
                   f"console.log(JSON.stringify({function}(...{json.dumps(args)})));")
-        return self.run_js(script)
-
-    def run_js(self, script: str):
-        """What a script prints, read as JSON."""
         done = subprocess.run(["node", "--input-type=module", "--no-warnings", "-e", script], capture_output=True,
                               text=True, check=True)
         return json.loads(done.stdout)
@@ -56,15 +52,21 @@ class TestRules(unittest.TestCase):
                         [False, None, "cube", "old"], [True, None, "cube", "old"], [None, None, "gnome", None]):
             self.assertFalse(self.call("coverLost", *healthy), healthy)
 
-    def test_usb_device(self):
-        """The disk's own device, not the hub it hangs from: a USB 2 card reader in a USB 3 hub is not told."""
-        hub = "/sys/devices/pci0/usb3/3-3"
-        disk = f"{hub}/3-3.2/3-3.2:1.0/host0/block/sda"
-        for devices, found in (([hub, f"{hub}/3-3.2"], f"{hub}/3-3.2"), ([hub], hub), ([], None)):
-            script = (f"import {{usbDevice}} from {json.dumps(RULES.as_uri())};"
-                      f"const there = {json.dumps([f'{folder}/idVendor' for folder in devices])};"
-                      f"console.log(JSON.stringify(usbDevice({json.dumps(disk)}, path => there.includes(path))));")
-            self.assertEqual(self.run_js(script), found)
+    def test_slow_usb(self):
+        """Any USB 3 device at USB 2 speed, but a hub, a USB-C adapter's billboard or what is inside the computer."""
+        device = {"speed": 480, "bos": bos(USB3), "class": "00", "removable": "removable"}
+        for slow in ({}, {"removable": "unknown"}, {"class": "ef"}):
+            self.assertTrue(self.call("slowUsb", device | slow), slow)
+        for fine in ({"class": "09"}, {"class": "11"}, {"removable": "fixed"}, {"speed": 5000}, {"bos": bos(USB2)},
+                     {"speed": None, "bos": [], "class": "", "removable": ""}):      # the last one: unplugged already
+            self.assertFalse(self.call("slowUsb", device | fine), fine)
+
+    def test_usb_name(self):
+        """The maker once, and whatever of the two there is."""
+        for maker, product, name in (("Realtek", "USB 10/100/1000 LAN", "Realtek USB 10/100/1000 LAN"),
+                                     ("SanDisk", "Sandisk Ultra", "Sandisk Ultra"), ("", "Camera", "Camera"),
+                                     ("Generic", "", "Generic"), ("", "", "")):
+            self.assertEqual(self.call("usbName", maker, product), name)
 
     def test_faster_port(self):
         """A USB 3 device at USB 2 speed; not the same device in a fast port, nor a USB 2 one."""
