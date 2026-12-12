@@ -12,6 +12,10 @@ from kinobu.system.proc import Proc
 LOCKS = ("/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock", "/var/lib/apt/lists/lock",
          "/var/cache/apt/archives/lock")
 WAIT_LIMIT = 3600
+# What a desktop cannot lose: no removal of Kinobu's may take one of these
+PROTECTED = ("ubuntu-desktop-minimal", "ubuntu-desktop", "ubuntu-minimal", "ubuntu-standard", "ubuntu-session", "gdm3",
+             "gnome-shell", "gnome-session", "gnome-control-center", "nautilus", "network-manager", "snapd", "sudo",
+             "systemd", "python3", "linux-generic")
 APT_GET = ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "-y", "-q", "-o", "DPkg::Lock::Timeout=600",
            "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
 
@@ -95,14 +99,47 @@ class Apt:
                 if item is not None and not self.installed(name):
                     self.ledger.drop(item)
 
+    def simulate(self, *args: str) -> set[str]:
+        """The packages an apt-get action would take out (nothing is done, no password)."""
+        out = self.proc.out(["apt-get", "-s", *args], env={"LC_ALL": "C"})
+        return {line.split()[1] for line in out.splitlines() if line.startswith(("Remv ", "Purg "))}
+
+    def beyond(self, names: list[str]) -> set[str]:
+        """What purging these packages would also take and nobody asked for: packages the person installed, and
+        what the desktop cannot lose."""
+        asked = self.manual()
+        return {p for p in self.simulate("purge", *names) if p in PROTECTED or (p not in names and p in asked)}
+
     def remove(self, names: list[str], purge: bool = False) -> dict[str, str]:
-        """Take packages out; they and the ones that went with them are written down. The ones that had to
-        stay, and why."""
+        """Take packages out, but never one whose removal takes something nobody asked for. What stayed, with
+        the package that would have gone too. Ubuntu's own that go are written down, with the ones that went with
+        them; Kinobu's leave the list."""
+        stayed: dict[str, str] = {}
+        go = [name for name in names if self.installed(name)]
+        while go and (more := self.beyond(go)):
+            alone = {name: sorted(found) for name in go if (found := self.beyond([name]))}
+            stayed.update({name: found[0] for name, found in alone.items()} or {go[-1]: sorted(more)[0]})
+            go = [name for name in go if name not in stayed]
+        if not go:
+            return stayed
         before = self.all_installed()
-        self.get("purge" if purge else "remove", *names)
-        for name in sorted(before - self.all_installed()):
-            self.ledger.record("gone", name, user=False)
-        return {}
+        self.get("purge" if purge else "remove", *go)
+        items = {item.name: item for item in self.ledger.items("apt")}
+        lost = before - self.all_installed()
+        for name in sorted(lost):
+            if name in items:
+                self.ledger.drop(items[name])
+            elif not set(go) <= set(items):
+                self.ledger.record("gone", name, user=False)
+        return stayed
+
+    def autoremove(self) -> None:
+        """Take out what nothing needs any more, and APT's downloads; never when the desktop would go."""
+        if danger := self.simulate("autoremove", "--purge") & set(PROTECTED):
+            self.proc.ui.warn(f"The packages nothing needs were left alone: {sorted(danger)[0]} would have gone too")
+        else:
+            self.get("autoremove", "--purge")
+        self.get("clean")
 
     def interrupted(self) -> bool:
         """True when dpkg was cut halfway: its journal has entries, or packages are half done."""

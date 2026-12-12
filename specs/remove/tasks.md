@@ -2,7 +2,7 @@
 
 In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.md](spec.md) and [plan.md](plan.md). The list ([../installed/](../installed/tasks.md)) must be done.
 
-- [ ] T1: APT never takes more than it is asked (AC10)
+- [x] T1: APT never takes more than it is asked (AC10)
   - Files: `system/apt.py`, `blocks/apps.py` (`remove_unneeded`, `cleanup`), `tests/unit/{fake,test_core}.py`
   - Does: plan.md "APT". `FakeApt` gets `needs: dict[str, set[str]]` (package → what goes with it) and `manual: set[str]`.
   - Check: `yelp` with `ubuntu-desktop-minimal` depending on it stays, with the reason; `geary` with only automatic ones goes; two packages that only together take a third; an `autoremove` that would take `gdm3` is not run.

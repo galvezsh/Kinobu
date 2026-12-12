@@ -392,5 +392,61 @@ class TestAptRepair(unittest.TestCase):
             self.assertTrue(calls[2].endswith("full-upgrade"), cut)
 
 
+class TestAptRemove(unittest.TestCase):
+    """No package goes if it takes something nobody asked for (specs/remove/ AC10)."""
+
+    def setUp(self):
+        """Some packages, the way Ubuntu has them."""
+        self.m = Machine()
+        self.addCleanup(self.m.close)
+        self.apt = self.m.sys.apt
+        self.m.sys.ledger.open(self.m.paths, "0.5.0", writing=True)
+        self.apt.pkgs = dict.fromkeys(("yelp", "ubuntu-desktop-minimal", "geary", "libgeary", "a", "b", "mine", "gdm3"), "1")
+        self.apt.automatic = {"yelp", "libgeary", "gdm3"}
+
+    def test_the_desktop_stays(self):
+        """What the desktop needs stays, with the reason, and the rest goes."""
+        self.apt.needs = {"yelp": {"ubuntu-desktop-minimal"}, "geary": {"libgeary"}}
+        self.assertEqual(self.apt.remove(["yelp", "geary", "not-there"], purge=True), {"yelp": "ubuntu-desktop-minimal"})
+        self.assertEqual(set(self.apt.pkgs), {"yelp", "ubuntu-desktop-minimal", "a", "b", "mine", "gdm3"})
+        self.assertEqual(self.m.sys.proc.ran("apt-get"), [["apt-get", "purge", "geary"]])
+
+    def test_only_together(self):
+        """Two packages that only together take a third: the last one stays."""
+        self.apt.needs = {"a+b": {"mine"}}
+        self.assertEqual(self.apt.remove(["a", "b"]), {"b": "mine"})
+        self.assertNotIn("a", self.apt.pkgs)
+        self.assertIn("mine", self.apt.pkgs)
+
+    def test_protected_even_when_named(self):
+        """Nobody can ask for the desktop itself."""
+        self.assertEqual(self.apt.remove(["gdm3"]), {"gdm3": "gdm3"})
+        self.assertEqual(self.m.sys.proc.ran("apt-get"), [])
+
+    def test_kinobus_are_not_taken_out_of_ubuntu(self):
+        """A package of Kinobu's leaves the list; Ubuntu's are written down."""
+        self.m.sys.ledger.record("apt", "geary", user=False)
+        self.apt.needs = {"geary": {"libgeary"}}
+        self.apt.remove(["geary"])
+        self.assertEqual(self.m.sys.ledger.items(), [])
+        self.apt.remove(["a"])
+        self.assertEqual([(i.kind, i.name) for i in self.m.sys.ledger.items()], [("gone", "a")])
+
+    def test_autoremove(self):
+        """It is not run when it would take the desktop: a warning."""
+        self.apt.unused = {"libgeary"}
+        self.apt.autoremove()
+        self.assertNotIn("libgeary", self.apt.pkgs)
+        self.apt.unused = {"gdm3", "mine"}
+        self.apt.autoremove()
+        self.assertIn("mine", self.apt.pkgs)
+        self.assertEqual(len(self.m.sys.ui.report.warnings), 1)
+
+    def test_simulation_is_read(self):
+        """The names are read from apt-get's own lines."""
+        self.m.sys.proc.on("apt-get", "-s", out="Reading…\nRemv geary [1]\nPurg yelp [2] [x ]\nInst b (1)\n")
+        self.assertEqual(Apt(self.m.sys.proc, self.m.sys.files, self.m.sys.net).simulate("purge", "geary"), {"geary", "yelp"})
+
+
 if __name__ == "__main__":
     unittest.main()

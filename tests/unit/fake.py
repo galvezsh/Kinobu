@@ -124,6 +124,8 @@ class FakeApt(Apt):
         self.missing_from_repos: set[str] = set()
         self.deb_names: dict[str, str] = {}      # a downloaded .deb's file stem → its package
         self.automatic: set[str] = set()         # what Ubuntu or a dependency brought
+        self.needs: dict[str, set[str]] = {}     # a package → the ones that cannot stay without it
+        self.unused: set[str] = set()            # what autoremove takes
 
     def lock_holder(self):
         """Nobody holds apt."""
@@ -138,8 +140,20 @@ class FakeApt(Apt):
                 name = self.deb_names.get(name, name)
                 self.pkgs[name] = "1.0"
         elif args[0] in ("remove", "purge"):
-            for pkg in args[1:]:
+            for pkg in self.simulate(*args):
                 self.pkgs.pop(pkg, None)
+        elif args[0] == "autoremove":
+            for pkg in self.simulate(*args):
+                self.pkgs.pop(pkg, None)
+
+    def simulate(self, *args: str) -> set[str]:
+        """The packages named and, from `needs`, the ones that go with them; a group "a+b" needs both."""
+        if args[0] == "autoremove":
+            return self.unused & set(self.pkgs)
+        out = set(args[1:])
+        while more := {p for key, ps in self.needs.items() if set(key.split("+")) <= out for p in ps} - out:
+            out |= more
+        return out & set(self.pkgs)
 
     def installed(self, package: str) -> bool:
         """From the set."""

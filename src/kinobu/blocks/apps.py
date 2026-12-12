@@ -279,22 +279,9 @@ def graal_step() -> Step:
 
 # --- cleanup and the browser ---
 def unneeded(c: Ctx) -> list[str]:
-    """The packages to purge that are installed; a configured sssd is kept."""
+    """The packages to purge that are installed and nothing the person has needs; a configured sssd is kept."""
     return [p for p in APT_PURGE_UNUSED if c.sys.apt.installed(p)
-            and not (p == "sssd" and c.sys.files.exists("/etc/sssd/sssd.conf"))]
-
-
-def remove_unneeded(c: Ctx) -> None:
-    """Purge what a desktop does not need."""
-    purge = unneeded(c)
-    if purge:
-        c.sys.apt.remove(purge, purge=True)
-
-
-def cleanup(c: Ctx) -> None:
-    """autoremove and clean."""
-    c.sys.apt.get("autoremove", "--purge")
-    c.sys.apt.get("clean")
+            and not (p == "sssd" and c.sys.files.exists("/etc/sssd/sssd.conf")) and not c.sys.apt.beyond([p])]
 
 
 def browser_steps(ctx: Ctx):
@@ -356,9 +343,9 @@ def steps(ctx: Ctx):
     yield Heading("Removing what a desktop does not need")
     yield Step("apps.remove", "Nothing to remove",
                lambda c: Change("Removed: " + " ".join(unneeded(c))) if unneeded(c) else None,
-               remove_unneeded, root=True)
-    yield Step("apps.autoremove", "Unused packages removed", lambda c: Change("Unused packages removed"), cleanup,
-               always=True, root=True)
+               lambda c: c.sys.apt.remove(unneeded(c), purge=True), root=True)
+    yield Step("apps.autoremove", "Unused packages removed", lambda c: Change("Unused packages removed"),
+               lambda c: c.sys.apt.autoremove(), always=True, root=True)
     yield from browser_steps(ctx)
 
 
@@ -377,8 +364,8 @@ def update_steps(ctx: Ctx):
         yield Heading(f"Java (GraalVM JDK {GRAAL_VERSION})")
         yield graal_step()
     yield Heading("Cleaning up")
-    yield Step("apps.autoremove", "Unused packages removed", lambda c: Change("Unused packages removed"), cleanup,
-               always=True, root=True)
+    yield Step("apps.autoremove", "Unused packages removed", lambda c: Change("Unused packages removed"),
+               lambda c: c.sys.apt.autoremove(), always=True, root=True)
 
 
 BLOCK = Block("apps", "Applications", "The apps you choose, the development base and a system upgrade", steps,
