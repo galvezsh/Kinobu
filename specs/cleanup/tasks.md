@@ -56,6 +56,6 @@ In order; each one leaves `bash tests/run` green. Read [spec.md](spec.md) first.
     - `README.md`: the warning (a version in development), "also from 0.3.3" → "a Kinobu older than 0.4.0 goes to 0.4.0 first"; `AGENTS.md` §1: 0.4.0's paragraph says where the design is, without the rebuild's story.
     - T15 of `rebuild/tasks.md`: `[x]`, "done in ../cleanup/".
   - Check: AC5's `grep`.
-- [ ] T7: The whole step, in the test VM (AC1, AC4)
+- [x] T7: The whole step, in the test VM (AC1, AC4)
   - Does: from the snapshot `v040`: `vm.sh push`, `vm.sh session 'kinobu/kinobu update'`, then `kinobu plan`. Then, in the VM, `echo 0.2.0 | sudo tee /usr/local/share/kinobu/version` and `kinobu update`.
   - Check: no warnings; `plan` says "Everything is up to date"; `kinobu-theme current` is the same before and after; the last run ends with AC1's text and code 1.

@@ -1,5 +1,5 @@
 # Clean-up — Kinobu without the step from 0.3.3
-Status: approved (2026-12-12). The work, in order: [tasks.md](tasks.md). It replaces T15 of
+Status: **built** (2026-12-12). The work, in order: [tasks.md](tasks.md). It replaces T15 of
 [../rebuild/tasks.md](../rebuild/tasks.md).
 
 ## Goal
