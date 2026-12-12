@@ -61,7 +61,8 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
       calendar, and the quick settings, which were plain grey. Design and why it is safe: "GNOME's panels"
       in [themes.md](../themes.md) §2. On by default, with a switch in Seasons (Themes).
       - Checked in a private session: dark and light themes, the quick settings' dark-style button, and
-        off (`tests/desktop/scenes/panels.sh`); the text's contrast in every palette (`TestShellCss`).
+        off (`tests/desktop/scenes/panels.sh`); the text's contrast in every palette (`TestShellCss`). In
+        the test VM with the whole desktop, where Blur my Shell covered part of the colours: fixed.
 - [x] **I3 Notices Windows gives and Ubuntu does not**, each with its switch in Echo's new window, told
       once each time it happens. Kinobu's GNOME extension gives them (`notices.js`; the decisions, apart, in
       `rules.js`), from what GNOME and UPower already announce: no new program runs.

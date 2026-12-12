@@ -118,6 +118,7 @@ SHEET = """
 .popup-menu-item { background-color: transparent; }
 .message .warning { color: #c7162b; }
 #panel .panel-button, .login-dialog .button { color: rgba(255, 255, 255, 0.5); }
+.calendar .calendar-day, .icon-button.flat { background-color: #36363a; color: white; }
 """
 
 
@@ -137,8 +138,20 @@ class TestShellCss(unittest.TestCase):
         self.assertIn("rgba(0, 0, 0, 0.2)", message["box-shadow"])                           # a shadow is a shadow
         self.assertEqual(dict(done[".button.default"]), {"color": "#000000", "background-color": "#A7C080"})
         self.assertEqual(done[".popup-menu-item"], [("background-color", "transparent")])
+        self.assertEqual(dict(done[".calendar .calendar-day, .icon-button.flat"])["background-color"], "transparent")
         self.assertEqual(done[".message .warning"], [("color", "#c7162b")])
         self.assertEqual(done["#panel .panel-button"], [("color", "rgba(224, 232, 240, 0.5)")])   # not the login's
+
+    def test_blur_keeps_the_theme(self):
+        """Blur my Shell is told to keep the theme's buttons while the panels take the theme's colours."""
+        popup = mock.Mock()
+        with mock.patch.object(theme, "extension_settings", return_value=popup):
+            theme.blur_keeps_theme(True)
+            popup.set_boolean.assert_called_once_with("preserve-shell-theme", True)
+            theme.blur_keeps_theme(False)
+            popup.reset.assert_called_once_with("preserve-shell-theme")
+        with mock.patch.object(theme, "extension_settings", return_value=None):
+            theme.blur_keeps_theme(True)                                        # not installed: nothing to do
 
     def test_unknown_sheet(self):
         """A style sheet it does not know gives nothing: GNOME's look stays whole."""

@@ -103,11 +103,13 @@ def recolour(css: str, colours: dict[str, str]) -> str:
             return f"rgba({r}, {g}, {b}, {alpha:g})" if alpha < 1 else f"#{r:02x}{g:02x}{b:02x}"
         return LITERAL.sub(theirs, value)
 
-    def lines(pairs: list[tuple[str, str]], bar: bool, on_accent: bool) -> list[str]:
-        """The declarations of one rule; text on the accent takes the colour that reads on it."""
+    def lines(pairs: list[tuple[str, str]], bar: bool, on_accent: bool, flat: bool) -> list[str]:
+        """The declarations of one rule; text on the accent takes the colour that reads on it, and a flat
+        button, the same colour as its panel, is see-through (the panel may be glass)."""
         done = []
         for name, value in pairs:
-            value = themed(value, bar)
+            see_through = flat and LITERAL.fullmatch(value) and channels(value) == surface
+            value = "transparent" if see_through else themed(value, bar)
             if name == "color" and on_accent:
                 value = colours["accent_fg"] + (" !important" if "!important" in value else "")
             value = value.replace("-st-accent-fg-color", colours["accent_fg"])
@@ -121,8 +123,9 @@ def recolour(css: str, colours: dict[str, str]) -> str:
         if not ours or not kept:
             continue
         on_accent = any(n.startswith("background") and "-st-accent-color" in v and "st-mix" not in v for n, v in kept)
+        flat = any(".flat" in s for s in ours)
         for bar in (True, False):
             parts = [p for p in ours if ("#panel" in p) == bar]
             if parts:
-                out.append(",\n".join(parts) + " {\n" + "\n".join(lines(kept, bar, on_accent)) + "\n}")
+                out.append(",\n".join(parts) + " {\n" + "\n".join(lines(kept, bar, on_accent, flat)) + "\n}")
     return "\n".join(out)

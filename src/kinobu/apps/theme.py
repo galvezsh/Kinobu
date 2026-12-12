@@ -373,6 +373,7 @@ def shell_css(theme, pid, mode):
         return ""
     r, g, b = (round(v * 255) for v in rgb(colours["background"]))
     colours["panel"] = f"rgba({r}, {g}, {b}, 0.78)"
+    colours["surface"] = f"rgba({r}, {g}, {b}, {0.8 if mode == 'dark' else 0.9})"
     colours["accent_text"] = readable(colours["accent"], colours["background"], colours["foreground"])
     r, g, b = (round(v * 255) for v in rgb(colours["accent"]))
     colours["accent_soft"] = f"rgba({r}, {g}, {b}, 0.35)"
@@ -393,6 +394,18 @@ def write_shell_css(theme, pid, wanted):
             write_if_changed(path, css)
         elif os.path.exists(path):
             os.unlink(path)
+    blur_keeps_theme(wanted)
+
+
+def blur_keeps_theme(wanted):
+    """Blur my Shell paints the panels' buttons its own grey unless it is told to keep the theme's; the blur
+    stays. Its own default comes back when the panels do not take the theme's colours."""
+    popup = extension_settings(*BLUR_EXTENSION)
+    if popup and popup.props.settings_schema.has_key("preserve-shell-theme"):
+        if wanted:
+            popup.set_boolean("preserve-shell-theme", True)
+        else:
+            popup.reset("preserve-shell-theme")
 
 
 # --- Applying ---------------------------------------------------------------------------------
@@ -554,6 +567,7 @@ def settings(schema):
     return Gio.Settings.new(schema)
 
 
+BLUR_EXTENSION = ("blur-my-shell@aunetx", "org.gnome.shell.extensions.blur-my-shell.popup")
 WALLPAPERS_EXTENSION = ("workspace-wallpapers@jonathan.aljl.eu", "org.gnome.shell.extensions.workspace-wallpapers")
 
 

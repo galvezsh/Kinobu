@@ -19,3 +19,18 @@
 .message .message-header .message-source-title {
   color: @accent_text@;
 }
+/* With Blur my Shell the panels are glass: the theme's background, thin enough to see the blur */
+#uiGroup.bms-popup-surface-dark .quick-settings,
+#uiGroup.bms-popup-surface-dark .popup-menu-content,
+#uiGroup.bms-popup-surface-dark .popup-sub-menu,
+#uiGroup.bms-popup-surface-dark .notification-banner,
+#uiGroup.bms-popup-surface-dark .modal-dialog,
+#uiGroup.bms-popup-surface-dark .run-dialog,
+#uiGroup.bms-popup-surface-light .quick-settings,
+#uiGroup.bms-popup-surface-light .popup-menu-content,
+#uiGroup.bms-popup-surface-light .popup-sub-menu,
+#uiGroup.bms-popup-surface-light .notification-banner,
+#uiGroup.bms-popup-surface-light .modal-dialog,
+#uiGroup.bms-popup-surface-light .run-dialog {
+  background-color: @surface@ !important;
+}
