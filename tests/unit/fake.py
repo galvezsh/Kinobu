@@ -233,9 +233,14 @@ class FakeSystem(System):
         self.files = Files(self.proc, root, system_writes)
         self.ledger = self.files.ledger
         self.home = Path(HOME)
+        self.camera = ""
         self.net = FakeNet(self.files)
         self.apt = FakeApt(self.proc, self.files, self.net)
         self.dconf = FakeDconf(self.proc, self.ledger)
+
+    def infrared(self) -> str:
+        """The camera the test says."""
+        return self.camera
 
     def output(self) -> str:
         """Everything printed so far."""

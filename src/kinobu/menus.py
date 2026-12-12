@@ -12,6 +12,8 @@ def offered(ctx: Ctx, entry: Software) -> bool:
     password), it installs in the user's own folder, which only the coding agents do."""
     if not ctx.planned(catalogue.block_of(entry.id)):
         return False
+    if entry.id == "face" and ctx.sys.apt.installed("howdy"):        # the person's own: not touched
+        return False
     return not ctx.user_mode or entry.id in catalogue.AGENT_TOOLS
 
 
@@ -22,7 +24,14 @@ def menus_offered(ctx: Ctx) -> list[str]:
 
 def preselected(ctx: Ctx) -> set[str]:
     """The preselected software that this run offers (also what is taken without a terminal)."""
-    return {e.id for e in catalogue.software() if e.on and offered(ctx, e)}
+    return {e.id for e in catalogue.software() if offered(ctx, e) and (e.on or (e.id == "face" and ctx.sys.infrared()))}
+
+
+def description(ctx: Ctx, entry: Software) -> str:
+    """What a software is for; face unlock without its camera says so."""
+    if entry.id == "face" and not ctx.sys.infrared():
+        return "needs an infrared camera, like Windows Hello's: none found"
+    return entry.desc
 
 
 def items(ctx: Ctx, menu: str, picked: set[str]) -> list[cl.Item]:
@@ -40,7 +49,7 @@ def items(ctx: Ctx, menu: str, picked: set[str]) -> list[cl.Item]:
         if heading:
             out.append(cl.Item("-", heading))
             heading = ""
-        out.append(cl.Item(entry.id, entry.name, entry.desc, entry.id in picked))
+        out.append(cl.Item(entry.id, entry.name, description(ctx, entry), entry.id in picked))
     return out
 
 

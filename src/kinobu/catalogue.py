@@ -109,6 +109,8 @@ CATALOGUE: tuple[Software | Section, ...] = (
     W("extra", "libreoffice", "LibreOffice", "Writer, Calc, Impress",
       source="apt:libreoffice libreoffice-gnome libreoffice-style-yaru"),
     W("extra", "onlyoffice", "OnlyOffice", "suite that looks like Microsoft Office", source="snap:onlyoffice-desktopeditors"),
+    S("extra", "This computer"),
+    W("extra", "face", "Face unlock", "open the locked screen by looking at it"),
 )
 AI_TOOLS = ("claude", "ollama", "lmstudio")   # installed by the ai block; the rest by apps
 AGENT_TOOLS = ("claude",)                     # coding agents, in the order they become the default one
@@ -173,7 +175,7 @@ def name(software_id: str) -> str:
 
 def block_of(software_id: str) -> str:
     """The block that installs a software id."""
-    return "ai" if software_id in AI_TOOLS else "apps"
+    return "face" if software_id == "face" else "ai" if software_id in AI_TOOLS else "apps"
 
 
 def base_packages() -> list[str]:

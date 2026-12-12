@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from kinobu import catalogue
+from kinobu.system import camera
 from kinobu.system.apt import Apt
 from kinobu.system.dconf import Dconf
 from kinobu.system.files import Files
@@ -28,6 +29,10 @@ class System:
         self.net = Net(self.proc, self.files)
         self.apt = Apt(self.proc, self.files, self.net)
         self.dconf = Dconf(self.proc, self.ledger)
+
+    def infrared(self) -> str:
+        """The path of the infrared camera, "" without one."""
+        return camera.infrared()
 
     @property
     def system_writes(self) -> bool:

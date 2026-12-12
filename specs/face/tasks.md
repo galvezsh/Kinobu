@@ -2,7 +2,7 @@
 
 In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.md](spec.md) and [plan.md](plan.md). [../installed/](../installed/tasks.md) and [../remove/](../remove/tasks.md) must be done.
 
-- [ ] T1: The camera and the menu (AC1, AC2)
+- [x] T1: The camera and the menu (AC1, AC2)
   - Files: `system/camera.py`, `catalogue.py`, `menus.py`, `tests/unit/{fake,test_core}.py`
   - Check: with the answers of `ioctl` pretended: a colour camera, one greyscale, one with no formats, no permission to open it; the menu with a camera (ticked), without one (not ticked, its other text) and with `howdy` installed (not there); no terminal → it is chosen only where there is a camera.
 - [ ] T2: The package (AC6, AC11, AC12, AC13)

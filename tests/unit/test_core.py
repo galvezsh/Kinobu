@@ -1,8 +1,10 @@
 """The skeleton: command line, engine, files, menus."""
 
 import contextlib
+import errno
 import io
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +14,7 @@ from kinobu import catalogue, cli, menus
 from kinobu.engine.runner import Lock, Runner
 from kinobu.engine.step import UPDATE, USER, Block, Change, Heading, Note, Step
 from kinobu.errors import E_LOCK, E_NOT_INSTALLED, E_TOO_OLD, E_USAGE, E_VERIFY, KinobuError
+from kinobu.system import camera
 from kinobu.system.apt import Apt
 from kinobu.ui import checklist as cl
 from kinobu.ui.term import Ui
@@ -307,6 +310,22 @@ class TestMenus(unittest.TestCase):
                                          has_tty=lambda: True)
         self.assertIsNone(quit_all)
 
+    def test_face_unlock(self):
+        """Offered always, ticked only with an infrared camera; not where Howdy is the person's own (specs/face/)."""
+        self.m.ctx.blocks = ("apps", "ai", "face")
+
+        def line() -> cl.Item | None:
+            """Its line in the menu."""
+            return next((i for i in menus.items(self.m.ctx, "extra", menus.preselected(self.m.ctx)) if i.id == "face"), None)
+
+        self.assertEqual((line().on, line().desc), (False, "needs an infrared camera, like Windows Hello's: none found"))
+        self.assertNotIn("face", menus.choose_software(self.m.sys.ui, self.m.ctx, has_tty=lambda: False))
+        self.m.sys.camera = "/dev/v4l/by-path/x"
+        self.assertEqual((line().on, line().desc), (True, "open the locked screen by looking at it"))
+        self.assertIn("face", menus.choose_software(self.m.sys.ui, self.m.ctx, has_tty=lambda: False))
+        self.m.sys.apt.pkgs["howdy"] = "3.0.2"
+        self.assertIsNone(line())
+
     def test_checklist_keys(self):
         """The checklist itself: arrows, space, all, enter."""
         ui = Ui(out=io.StringIO(), tty=False)
@@ -322,6 +341,66 @@ class TestMenus(unittest.TestCase):
         for s in catalogue.software():
             self.assertTrue(s.source == "" or s.source.split(":")[0] in ("apt", "snap", "deb"), s.id)
 
+
+
+class TestCamera(unittest.TestCase):
+    """Which camera is infrared, with pretended answers of the kernel (specs/face/ AC2)."""
+
+    def setUp(self):
+        """Cameras as files, and their names that do not change."""
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        for folder in ("sys", "dev", "path"):
+            (root / folder).mkdir()
+        for name, value in (("SYSFS", root / "sys"), ("DEV", root / "dev"), ("BY_PATH", root / "path")):
+            patch = mock.patch.object(camera, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        patch = mock.patch.object(camera.fcntl, "ioctl", self.ioctl)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.root, self.cameras = root, {}
+
+    def add(self, name: str, formats: tuple[bytes, ...], captures: bool = True) -> None:
+        """A camera that offers these formats."""
+        (self.root / "sys" / name).mkdir()
+        (self.root / "dev" / name).write_text(name)
+        for bus in ("usb", "usbv2"):
+            (self.root / "path" / f"pci-{bus}-{name}").symlink_to(self.root / "dev" / name)
+        self.cameras[name] = (formats, captures)
+
+    def ioctl(self, fd: int, request: int, data: bytearray) -> int:
+        """The kernel's answer."""
+        formats, captures = self.cameras[os.pread(fd, 20, 0).decode()]
+        if request == camera.VIDIOC_QUERYCAP:
+            data[camera.DEVICE_CAPS:camera.DEVICE_CAPS + 4] = int(captures).to_bytes(4, "little")
+            return 0
+        index = int.from_bytes(data[:4], "little")
+        if index >= len(formats):
+            raise OSError(errno.EINVAL, "no more")
+        data[camera.PIXEL_FORMAT:camera.PIXEL_FORMAT + 4] = formats[index]
+        return 0
+
+    def test_only_the_grey_one(self):
+        """A colour camera, its second device and one that does not answer are not it."""
+        self.add("video0", (b"MJPG", b"YUYV"))
+        self.add("video1", (b"GREY",), captures=False)
+        self.add("video3", (b"GREY", b"YUYV"))
+        self.add("video4", ())
+        self.assertEqual(camera.infrared(), "")
+        self.add("video2", (b"GREY", b"Y10 "))
+        self.assertEqual(camera.infrared(), f"{self.root}/path/pci-usb-video2")
+
+    def test_no_permission(self):
+        """A camera that cannot be opened is as if it were not there."""
+        self.add("video0", (b"GREY",))
+        with mock.patch.object(camera.os, "open", side_effect=PermissionError):
+            self.assertEqual(camera.infrared(), "")
+
+    def test_the_sizes(self):
+        """The requests carry the size of the kernel's structures."""
+        self.assertEqual(camera.VIDIOC_QUERYCAP >> 16 & 0x3FFF, camera.CAPABILITY_SIZE)
+        self.assertEqual(camera.VIDIOC_ENUM_FMT >> 16 & 0x3FFF, camera.FORMAT_SIZE)
 
 
 class TestPrograms(unittest.TestCase):
