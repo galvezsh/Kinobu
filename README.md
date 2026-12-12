@@ -81,7 +81,7 @@ They speak English, Spanish, German, French, Italian and Portuguese, following t
 
 | To undo | Do |
 |---|---|
-| All GNOME settings | `dconf load / < ~/.local/state/kinobu/dconf-<date>.ini`, then log out and in |
+| All GNOME settings | `dconf load / < ~/.local/state/kinobu/dconf-<date>.ini`, then log out and in. The oldest of those files, never deleted, is from before Kinobu |
 | Shell changes | Remove the `kinobu` block from `~/.bashrc` (a backup is in `~/.bashrc.kinobu.bak`) and `rm -rf ~/.oh-my-bash` |
 | App colours | Remove the `kinobu` block from `~/.config/gtk-4.0/gtk.css` and `~/.config/gtk-3.0/gtk.css` |
 | Agent context and notifications | Remove the `kinobu` links, block and hook entries in `~/.claude/` |

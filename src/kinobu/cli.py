@@ -140,14 +140,15 @@ def version_tuple(text: str) -> tuple[int, ...]:
 
 
 def backup_settings(system: System, paths: Paths, run_id: str):
-    """Save every GNOME setting before anything changes; keep the last ten. The backup's path."""
+    """Save every GNOME setting before anything changes; the backup's path. The last ten are kept, and the
+    first one for good: it is the desktop as it was before Kinobu."""
     if system.proc.which("dconf") is None:
         return None
     paths.state.mkdir(parents=True, exist_ok=True)
     backup = paths.state / f"dconf-{run_id}.ini"
     backup.write_text(system.dconf.dump("/"), encoding="utf-8")
     old = sorted(paths.state.glob("dconf-*.ini"))
-    for extra in old[:-KEEP_BACKUPS]:
+    for extra in old[1:-KEEP_BACKUPS]:
         extra.unlink(missing_ok=True)
     system.ui.ok("Your GNOME settings were saved first")
     return backup

@@ -121,7 +121,7 @@ in user modes with one note.
 6. Lock (AC5): `fcntl.flock` on `/run/lock/kinobu.lock` (system runs) or
    `~/.local/state/kinobu/run.lock` (user runs); held until exit.
 7. Log + temp dir; downgrade guard against `SYSTEM_DIR/version` (F7); sudo session when
-   system writes; dconf backup (keep 10); bootstrap (`curl ca-certificates gnupg` when missing; jq is no longer needed); Kinobu itself.
+   system writes; dconf backup (the first for good, and the last 10); bootstrap (`curl ca-certificates gnupg` when missing; jq is no longer needed); Kinobu itself.
 8. Blocks in order. 9. finish (app grid, welcome tour, versions, next steps). 10. Summary.
 
 Exit codes: 0 ok, 1 error, 2 usage, 3 check failed, 4 cancelled, 130 interrupted.

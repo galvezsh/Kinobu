@@ -3,6 +3,7 @@
 import contextlib
 import io
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -145,6 +146,23 @@ class TestEngine(unittest.TestCase):
         with self.assertRaises(KinobuError) as e:
             second.acquire()
         self.assertEqual(e.exception.code, E_LOCK)
+
+
+class TestSettingsBackup(unittest.TestCase):
+    """The copy of GNOME's settings every run starts with."""
+
+    def test_first_kept_for_good(self):
+        """After many runs the first copy is still there, as it was, with the last ten."""
+        m = Machine()
+        self.addCleanup(m.close)
+        with tempfile.TemporaryDirectory() as folder:
+            paths = mock.Mock(state=Path(folder))
+            m.sys.proc.which = lambda _name: "/usr/bin/dconf"
+            for run in range(1, 26):
+                m.sys.dconf.dump = lambda _path, run=run: f"run {run}"
+                cli.backup_settings(m.sys, paths, f"202612{run:02}-120000")
+            kept = sorted(Path(folder).glob("dconf-*.ini"))
+            self.assertEqual([f.read_text() for f in kept], ["run 1", *(f"run {n}" for n in range(16, 26))])
 
 
 class TestFiles(unittest.TestCase):
