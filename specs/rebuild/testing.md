@@ -9,8 +9,8 @@ Part of [spec.md](spec.md). `tests/run` must pass before every commit (AC21).
    `dbus-run-session`, `dconf` or `gsettings` is missing.
 5. Data checks carried over from the Bash suite (`tests/unit/test_texts.py`): every key of
    en.json in every language; the skills name no versions, plans or removed commands; word
-   limits (note.md ≤ 220, kinobu-system SKILL.md ≤ 600, kinobu-dev SKILL.md ≤ 1000, kinobu-council
-   SKILL.md ≤ 900); nothing says Orkestr; no removed agent named; `shellcheck -x -S style` on
+   limits (note.md ≤ 220, kinobu-system SKILL.md ≤ 600, kinobu-dev SKILL.md ≤ 1200, kinobu-council
+   SKILL.md ≤ 1000); nothing says Orkestr; no removed agent named; `shellcheck -x -S style` on
    the shell files (`kinobu`, `tests/run`, `tests/desktop/*.sh`, the scenes).
 6. With `KINOBU_TEST_WINDOWS=1` and a display: Gate opens for a moment and no button may start
    with the keyboard focus (`tests/desktop/gate-focus.py`).

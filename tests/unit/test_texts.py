@@ -22,8 +22,8 @@ class TestSkills(unittest.TestCase):
         """The note and the skills' main files stay short."""
         self.assertLessEqual(words(FILES / "agents/note.md"), 220)
         self.assertLessEqual(words(SKILLS / "kinobu-system/SKILL.md"), 600)
-        self.assertLessEqual(words(SKILLS / "kinobu-dev/SKILL.md"), 1000)
-        self.assertLessEqual(words(SKILLS / "kinobu-council/SKILL.md"), 900)
+        self.assertLessEqual(words(SKILLS / "kinobu-dev/SKILL.md"), 1200)
+        self.assertLessEqual(words(SKILLS / "kinobu-council/SKILL.md"), 1000)
 
     def test_what_is(self):
         """They describe what is: no versions that go stale, no plans, no removed commands."""

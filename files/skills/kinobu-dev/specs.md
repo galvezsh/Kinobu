@@ -28,12 +28,15 @@ afternoon in the code. Claude Code's commands (another agent: its nearest equiva
 | Stage | Setup |
 |---|---|
 | Spec, plan, tasks, and the review at the end | `/model opus`, then `/effort xhigh` |
-| Building the tasks | `/model opus`, then `/effort medium`; or `/model sonnet`, then `/effort xhigh` |
+| Building the tasks | `/model opus`, then `/effort medium`; or `/model sonnet`, then `/effort high` |
+| Building a task marked `[high]` | `/model opus`, then `/effort high` |
 
 - It is advice for a new app or a large feature, never a condition: one line before writing the
   spec and one when it is ready to build. You cannot change your own model: the user types the
   commands. If they would rather not, go on with what there is and do not bring it up again.
-- Never `max`: it costs much more and gives little.
+- The whole build at `high` is a good choice too when the user has usage to spare, or leaves it
+  working alone and some task is marked. Not at `xhigh`: it costs more and tends to add what the
+  spec does not ask for. Never `max`: it costs much more and gives little.
 - Give both commands each time, in that order: each model remembers its last effort.
 - Only the effort changes and the conversation is short: go on in it. The model changes or the
   conversation is long: a new one, because a change of model reads all of it again. Once
@@ -87,6 +90,10 @@ dependency and why, the risks, and "Versions and docs" (below). Decisions that l
 A task is done in one go, leaves the program working, names the criteria it meets and how it is
 checked. Its tests come with it, not at the end. No decision is left for whoever builds it.
 
+`[high]`, at the end of its first line, goes only on a task where a mistake is costly or hard to see: security and permissions,
+what runs as root, data that can be lost, money, things that happen at the same time. The rest
+carry no mark. Put the marked ones together when the order allows it.
+
 ## Ready to build?
 
 Before asking for the user's yes, read the files as if you had not been in the conversation:
@@ -96,9 +103,12 @@ Before asking for the user's yes, read the files as if you had not been in the c
 - Every name, path, command, format and API it relies on was checked live or in its official docs.
 - The files agree with each other: the same names, no task against a decision.
 
-For a new app or a large feature, also give the folder, and nothing else, to a subagent that does not
-know the conversation: "list every question you would need answered, and every contradiction, before
-building this". Its questions are the holes: close them.
+For a new app or a large feature, ask the user one question before their yes, and wait for the
+answer: do they want another agent, which has not seen the conversation, to look for holes in the
+spec (recommended), the `@APP_ID@-council` skill to debate whether it is a good idea, both or
+neither? Never skip the question, and start neither without a yes. For the holes, give a subagent
+the folder and nothing else: "list every question you would need answered, and every contradiction,
+before building this". Its questions are the holes: close them.
 
 ## Versions and docs
 
@@ -122,16 +132,8 @@ Before planning code against a language, library or framework, bring what you kn
    and pass "Ready to build?". For a new app, the architecture goes into `AGENTS.md`.
 2. **Agree.** Tell the user in their language and plain words what the app will and will not do,
    and wait for their yes: `Status: approved`. Commit it.
-3. **Build.** One task at a time. Read only the spec, that task and the files it names, and do what
-   they say: nothing beyond the spec. Run its check, tick it, and commit when a group of tasks
-   works. `CONTEXT.md` names the active spec and the next task.
-4. **Stop** when the spec is silent, reality contradicts it, or a task fails its check twice: never
-   improvise around a hole. Write in `CONTEXT.md` what was tried and what is missing, suggest the
-   thinking setup if a lighter one is building, and change the spec (asking the user if it changes
-   what they agreed), then the tasks, then the code.
-5. **Review.** With every task ticked, read the whole change (`git diff <the approved commit>`)
-   against each criterion and decision, with the thinking setup for a large feature. What is missing
-   or wrong becomes a task. Then `Status: done`, and tell the user what was and was not checked.
+3. **Build, stop at a hole, review.** Those rules are in [SKILL.md](SKILL.md), "Building an approved
+   spec": whoever builds has that file loaded, and not this one.
 
 ## Apps with an AI model inside
 

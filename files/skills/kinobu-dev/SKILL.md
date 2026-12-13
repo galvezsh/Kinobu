@@ -21,8 +21,7 @@ exactly that.
 
 - A small fix or a one-file script: list the acceptance criteria in the conversation, get a yes.
 - A feature or a new app: a spec in `specs/<feature>/` first. Read [specs.md](specs.md) before
-  writing one. Before the user approves a large one, offer in one line to pass it through the
-  `@APP_ID@-council` skill.
+  writing one.
 - The spec leaves no decision to whoever builds it. That lets a large job be thought out with the
   strongest model and built with a lighter setup, which saves the user's tokens: suggest it in one
   line, never insist ([specs.md](specs.md), "Which model for what").
@@ -32,6 +31,24 @@ exactly that.
   only what is open, and follow their own way of working.
 - What is agreed or learned goes into the project's files (the spec, its tasks, `CONTEXT.md`,
   `AGENTS.md`), never only into the chat: a new conversation must carry on from them alone.
+
+### Building an approved spec
+
+For every conversation that builds, above all one that did not write the spec:
+
+1. **One task at a time.** Read only the spec, that task and the files it names, and do what they
+   say, nothing beyond. Run its check, tick it, and commit when a group of tasks works.
+   `CONTEXT.md` names the active spec and the next task.
+2. **A task marked `[high]`** deserves more effort: before it, tell the user in one line to type
+   `/effort high`, and after the last one, that they can go back. Nobody answers: go on.
+3. **Stop** when the spec is silent, reality contradicts it, or a task fails its check twice: never
+   improvise around a hole. Write in `CONTEXT.md` what was tried and what is missing, suggest
+   `/model opus` and `/effort xhigh`, and change the spec (asking the user if it changes what they
+   agreed), then the tasks, then the code.
+4. **Review.** Every task ticked is not the end. For a large feature, first suggest `/model opus` and
+   `/effort xhigh` (nobody answers: review with what there is, and say so). Read the whole change
+   (`git diff <the approved commit>`) against each criterion and decision; what is missing or wrong
+   becomes a task. Then `Status: done`, and tell the user what was and was not checked.
 
 ## 2. Git checkpoints
 
