@@ -91,6 +91,7 @@ The model works out the date, with these rules in the text of the tool; the code
 ## Why it is silent: what it says (AC6)
 No network · no Claude Code · not signed in · the plan is spent (and when it starts again) · the tools did not start · Claude does not answer, or fails (servers, a model that is gone, a key without credit) · the microphone or Handy is missing · there is no voice (it writes, and says it once) ·
 it did not understand (nothing written down: "I did not hear you", once, and it listens again). 20 s with no event of Claude Code, with no card up and no tool at work, count as "does not answer".
+Without a network, or with one that does not answer, its voice starts all the same, with what is on the computer: that there is no internet is also said aloud.
 An answer that ends without a word: "Done." if something was done in that turn, and if not, that there was no answer.
 With no microphone or no Handy, it says so when it would begin to listen (opened, the key, unplugged while it listens) and waits for the key; what is typed still counts, and a card waits for a click. "I did not hear you" is not said again until it has understood something. Without its voice, the line under the state says it, once.
 The microphone that goes away by itself (PipeWire started again) is opened again, and what was being said is thrown away, never sent in part.

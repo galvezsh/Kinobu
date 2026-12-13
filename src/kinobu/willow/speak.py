@@ -27,6 +27,8 @@ UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
 TTS_ENV = [UV, "run", "-q", "--no-project", "--python", "3.12", "--with", "kokoro-onnx==0.6.1",
            "--with", "piper-tts==1.8.0", "--with", "soundfile", "python",
            str(Path(__file__).parents[1] / "apps" / "tts_worker.py"), MODELS]
+# With what uv already has: every ten minutes it asks the network again, and one that does not answer takes 45 s to fail
+TTS_HERE = [*TTS_ENV[:2], "--offline", *TTS_ENV[2:]]
 
 
 def sample(engine: str, voice: str) -> str | None:
@@ -67,7 +69,7 @@ class Speaker:
         self.pending, self.turn, self.lock = 0, 0, threading.Lock()
         self.sounding: int | None = None       # the turn of the sentence that sounds now
         self.worker = self.player = None
-        self.failed = False
+        self.failed = self.closed = False
         threading.Thread(target=self.synth_loop, daemon=True).start()
         threading.Thread(target=self.play_loop, daemon=True).start()
 
@@ -97,9 +99,20 @@ class Speaker:
             GLib.idle_add(self.on_idle)
 
     def request(self, req: dict) -> dict:
-        """The worker's answer to one request; it is started if it is not there."""
-        if not (self.worker and self.worker.poll() is None):
-            self.worker = subprocess.Popen(TTS_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        """The worker's answer to one request; it is started if it is not there, without the network if it can be."""
+        if self.worker and self.worker.poll() is None:
+            return self.answer(req)
+        try:
+            return self.answer(req, TTS_HERE)
+        except OSError:                        # uv has not got all of it
+            if self.closed:
+                raise
+            return self.answer(req, TTS_ENV)
+
+    def answer(self, req: dict, start: list[str] | None = None) -> dict:
+        """What the worker says to it; `start`: another one, begun like this."""
+        if start:
+            self.worker = subprocess.Popen(start, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                            stderr=subprocess.DEVNULL, text=True, bufsize=1)
         self.worker.stdin.write(json.dumps(req) + "\n")
         self.worker.stdin.flush()
@@ -150,7 +163,7 @@ class Speaker:
                 if self.sounding is None:      # stopped while it began
                     self.player.terminate()
                 self.player.wait()
-            except (OSError, wave.Error):
+            except (OSError, ValueError, EOFError, wave.Error):      # a sound that is not whole: the next one
                 pass
             with self.lock:
                 turn, self.sounding = self.sounding, None
@@ -175,6 +188,7 @@ class Speaker:
 
     def close(self) -> None:
         """Silence, and the worker ends."""
+        self.closed = True
         self.stop()
         if self.worker and self.worker.poll() is None:
             self.worker.terminate()
