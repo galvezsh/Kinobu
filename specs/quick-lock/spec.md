@@ -1,5 +1,5 @@
 # Locking and unlocking without the wait (0.5.1)
-Status: **approved** (the author, 2026-12-13). The unlock (T1) is built; the rest is not. Small: the tasks are here.
+Status: **built** and tried in the test VM (2026-12-13; approved by the author the same day). T6 is the author's. Small: the tasks are here.
 
 ## Goal
 Super+L and the password answer at once, close to a plain Ubuntu, without taking out anything the person uses.
@@ -44,6 +44,6 @@ As built, 24 of each in one session, the change on and off in turns: the lock fr
 - [x] T1: The unlock works out the look once (`restyle.js`), commit `45c7205`
 - [x] T2: The lock, the same (AC1 to AC4). Tried against 0.5.0: 60 locks and unlocks, at once, every 50 ms to 2 s, with the password, as in a suspend, and what happens while it is locked
 - [x] T3: User Themes and the two searches (AC5 to AC7)
-- [ ] T4: The login: whether the same can be done while the extensions start (1.1 s at most to win). Only looked into; it goes in if it passes AC2 and AC3
-- [ ] T5: Version 0.5.1: an update from 0.5.0 and a `kinobu rollback` to it, in the VM
+- [x] T4: The login: tried and **left out**. With the changes of look held while the extensions start it takes the same (7 logins of each, 2.0 s until they are on and 3.1 to 3.2 s until the icons of the desktop, either way)
+- [x] T5: Version 0.5.1 in the VM: an update from 0.5.0, `kinobu rollback` to it and the update again; another install; a fresh install (0.6 s the lock, 0.8 s the unlock) and `kinobu remove` after it (the lists as they were); face unlock opens as before
 - [ ] T6 (the author's): how long a lock and an unlock take on their laptop
