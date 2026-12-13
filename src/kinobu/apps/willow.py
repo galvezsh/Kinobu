@@ -2,7 +2,8 @@
 # low effort by default, or more from its settings) whose only tools are Willow's own (kinobu/willow/: the desk asks
 # before what cannot be undone or goes out) and speaks the answer sentence by sentence (tts_worker.py: Kokoro or Piper).
 # The talk is here, apart from its window (willow_capsule.py), which only draws it. Closed, what was under way ends by
-# itself and is told in a notice; the talk is forgotten five minutes later, and with it this process.
+# itself and is told in a notice, as with the screen locked; the talk is forgotten five minutes later, and with it this
+# process.
 # The microphone follows the system's mute (Super+Alt+K); with the sound muted it answers in text.
 # Settings (engine, voice, listening mode, power, an optional manner) live in ~/.config/kinobu/voice.json.
 # kinobu-launch voice opens it (Super+Shift+Space).
@@ -14,9 +15,11 @@ import signal
 import subprocess
 import sys
 import tempfile
+import textwrap
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 import gi
 
@@ -27,6 +30,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 from kinobu.apps import willow_settings  # noqa: E402
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
 from kinobu.apps.willow_cards import WAIT, Gate  # noqa: E402
+from kinobu.tools import notify  # noqa: E402
 from kinobu.willow import claude, computer, projects, settings, settings_tools, shell, states, tools, web  # noqa: E402
 from kinobu.willow.claude import Talk  # noqa: E402
 from kinobu.willow.desk import Card, Deed, Desk, Work, meant  # noqa: E402
@@ -38,13 +42,20 @@ from kinobu.willow.speak import Speaker, prepare, unspoken  # noqa: E402
 from kinobu.willow.tools import DO, Plan  # noqa: E402
 
 APP_ID = "os.kinobu.Voice"
+NOTICES = ("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications")
 KEEP = 300                                     # seconds that a closed talk waits to be opened again
+TOLD = 400                                     # characters of a notice
 GOODBYE = 0.8                                  # seconds between its last word and its window going
 SENTENCE = re.compile(r"(.+?[.!?…:;])(\s+|$)", re.S)
 # All that Willow can do, and what its window says while it looks
 TOOLS = (*settings_tools.TOOLS, *computer.TOOLS, *projects.TOOLS, *web.TOOLS, *tools.TOOLS)
 LOOKING = {"web_ask": "using_web", "computer": "using_computer", "screen": "looking", "guide": "looking",
            "key_find": "looking"}
+
+
+def told() -> Path:
+    """Where the number of its last notice is kept."""
+    return notify.marks() / "willow.id"
 
 
 def now() -> float:
@@ -67,8 +78,9 @@ class Conversation(GObject.Object):
         "over": (GObject.SignalFlags.RUN_FIRST, None, ()),         # nothing is left of it: the process can end
     }
 
-    def __init__(self, tell: Callable[[str], object]):
-        """Closed, with nothing said. `tell`: the notice for what ends when nobody is looking."""
+    def __init__(self, tell: Callable[[str, str], object]):
+        """Closed, with nothing said. `tell`: what happens when it is not in sight, "finished" or "failed" with its
+        words, or "permission" without them, for Gate has them."""
         super().__init__()
         self.tell = tell
         self.config = settings.load()
@@ -88,7 +100,7 @@ class Conversation(GObject.Object):
         self.away = False                      # locked, or asleep: it neither hears nor speaks
         self.hushed = False                    # the rest of this answer is not said
         self.leaving = False                   # it has said goodbye
-        self.unseen = False                    # closed before its answer, or something was done since: to be told
+        self.unseen = False                    # out of sight before its answer, or something was done since: to be told
         self.stale = False                     # its settings changed: another talk as soon as this turn ends
         self.held = False                      # it does not close by itself (the settings are open)
         self.fresh = True                      # nothing said in this talk yet
@@ -161,11 +173,15 @@ class Conversation(GObject.Object):
             return title, t("type")
         return title, t("sub_first" if self.fresh and self.state == "listening" else f"sub_{self.state}")
 
+    def in_sight(self) -> bool:
+        """True while somebody can see it: its window is there, and the screen is not locked."""
+        return self.open_now and not self.away
+
     def refresh(self) -> None:
         """Looks again at what is going on, and whoever draws it is told if it changed."""
         if not self.folder:                    # it ended
             return
-        if not self.open_now and self.work(changes=True):
+        if not self.in_sight() and self.work(changes=True):
             self.unseen = True
         if self.asked and not self.asked.place:
             self.put_up()
@@ -250,7 +266,7 @@ class Conversation(GObject.Object):
 
     def close(self) -> None:
         """Its window goes, with the sound and the microphone. What was under way ends by itself (D29)."""
-        self.unseen = self.under_way() and self.state != "speaking"
+        self.unseen = self.untold()
         if self.state == "asking":
             self.settle("no")
         self.open_now = False
@@ -260,6 +276,10 @@ class Conversation(GObject.Object):
         if self.awaiting:                      # it was half said
             self.awaiting = self.writing = self.unseen = False
         self.quiet()
+
+    def untold(self) -> bool:
+        """Whether its end has to be told, going out of sight now: not what was already being heard."""
+        return self.under_way() and self.state != "speaking"
 
     def send(self) -> None:
         """What was said so far goes, with no silence after it."""
@@ -303,7 +323,9 @@ class Conversation(GObject.Object):
 
     def leave_alone(self, away: bool) -> None:
         """Locked or asleep: deaf and mute at once, and what waited for a yes is not done. Back, the microphone waits
-        for the key."""
+        for the key. What is under way ends, and is told as if it was closed."""
+        if self.open_now and away != self.away:
+            self.unseen = away and self.untold()
         self.away, self.listening, self.card_ear = away, False, False
         if away:
             self.quiet()
@@ -579,6 +601,7 @@ class Conversation(GObject.Object):
             self.settle("nobody")
         elif not self.open_now:
             card.place = "gate"
+            self.tell("permission", "")
             threading.Thread(target=lambda: card.give(self.gate.ask(card.plan, lambda: card.over() or card.place != "gate")),
                              daemon=True).start()
         elif not self.speaker.busy():
@@ -713,8 +736,8 @@ class Conversation(GObject.Object):
             self.note = t("sound_off")
         else:
             self.look_voice()
-        if not self.open_now and self.unseen and self.answer.strip():
-            self.tell(self.answer.strip())
+        if not self.in_sight() and self.unseen and self.answer.strip():
+            self.tell("failed" if why else "finished", self.answer.strip())
         self.unseen = False
 
     def look_voice(self) -> None:
@@ -805,7 +828,7 @@ class Willow(Adw.Application):
             self.talk.connect("over", lambda _talk: self.quit())
         if self.talk.open_now:
             self.capsule.come()             # it may be behind
-        self.withdraw_notification("turn")     # it is seen now
+        self.seen()
         self.talk.happens("key")
 
     def do_shutdown(self) -> None:
@@ -830,11 +853,20 @@ class Willow(Adw.Application):
             self.uninhibit(self.awake)
             self.awake = 0
 
-    def notice(self, text: str) -> None:
-        """What ended with its window closed. A click on it opens Willow."""
-        notice = Gio.Notification.new(t("app"))
-        notice.set_body(text)
-        self.send_notification("turn", notice)
+    def notice(self, event: str, text: str) -> None:
+        """What happened with Willow out of sight: the agents' sound for it and, if it has words, a notice like
+        theirs. A click on it brings Willow, also when this process has ended."""
+        threading.Thread(target=notify.chime, args=(event,), daemon=True).start()    # it asks GNOME first
+        if text:
+            notify.notice(t("app"), "normal", f"{'❌' if event == 'failed' else '✅'} {t('app')}",
+                          textwrap.shorten(text, TOLD, placeholder="…"), told(), APP_ID, APP_ID)
+
+    def seen(self) -> None:
+        """Willow is in front of the person: its notice goes."""
+        if number := notify.take_away(told()):
+            self.get_dbus_connection().call(*NOTICES, "CloseNotification", GLib.Variant("(u)", (number,)), None,
+                                            Gio.DBusCallFlags.NONE, -1, None, None)
+        told().unlink(missing_ok=True)
 
 
 def main(argv=None):

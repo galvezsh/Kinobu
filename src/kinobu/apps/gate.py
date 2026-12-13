@@ -1,9 +1,10 @@
 # Kinobu approval window. Written by Kinobu: rewritten on every run.
-# kinobu-notify opens it when Claude Code asks for a permission. It prints "allow" or
-# "deny"; closing it, Esc, "In terminal" or the countdown print nothing, so the agent's own
+# kinobu-notify opens it when Claude Code asks for a permission, and Willow for its questions while its own window is not
+# in sight. It prints "allow" or "deny"; closing it, Esc, "In terminal" or the countdown print nothing, so the agent's own
 # prompt in the terminal decides. "In terminal" also brings that terminal to the front. Every text comes translated from kinobu-notify.
 import argparse
 import sys
+from pathlib import Path
 
 import gi
 
@@ -33,7 +34,11 @@ def parse(argv=None):
         p.add_argument("--" + name, default="")
     p.add_argument("--timeout", type=int, default=45)
     p.add_argument("--terminal-app", default="")   # the agent's terminal (app id), for "In terminal"
-    return p.parse_args(argv)
+    p.add_argument("--detail-file", default="")    # a long detail, or one that the command line must not show
+    args = p.parse_args(argv)
+    if args.detail_file:                           # if it cannot be read, no window: a yes must be to the whole of it
+        args.detail = Path(args.detail_file).read_text(encoding="utf-8")
+    return args
 
 
 # Terminals that are GApplications: activated over D-Bus (as Echo's notices do)

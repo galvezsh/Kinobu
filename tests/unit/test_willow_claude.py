@@ -478,11 +478,15 @@ class TestGate(unittest.TestCase):
         """What the desk is told, with a Gate that does this."""
         with tempfile.TemporaryDirectory() as folder:
             script = Path(folder) / "run.py"
-            script.write_text(f"import sys, time, json, pathlib\npathlib.Path({folder!r}, 'argv').write_text(json.dumps(sys.argv))\n{body}\n")
-            with mock.patch.object(willow_cards, "RUN", script):
+            script.write_text(f"import sys, time, json, os, pathlib\npathlib.Path({folder!r}, 'argv').write_text(json.dumps(sys.argv))\n"
+                              "path = next(one[14:] for one in sys.argv if one.startswith('--detail-file='))\n"
+                              f"pathlib.Path({folder!r}, 'list').write_text(oct(os.stat(path).st_mode)[-3:] + open(path).read())\n{body}\n")
+            with mock.patch.object(willow_cards, "RUN", script), mock.patch.object(willow_cards, "folder", lambda: Path(folder)):
                 plan = plan or Plan(lambda _choice: Done("x"), "¿Abro esto?", ("uno", "--dos"), ASK)
                 answer = (gate or willow_cards.Gate()).ask(plan, gone or (lambda: False))
             self.argv = json.loads((Path(folder) / "argv").read_text()) if (Path(folder) / "argv").exists() else []
+            self.list = (Path(folder) / "list").read_text() if self.argv else ""
+            self.assertEqual(list(Path(folder).glob("*.list")), [])       # it goes with the window
             return answer
 
     def test_answers(self):
@@ -491,14 +495,29 @@ class TestGate(unittest.TestCase):
             self.assertEqual(self.ask(f"print({printed!r})"), answer)
         self.assertEqual(self.argv[1:3], ["gate", "--timeout=120"])
         self.assertIn("--tool=¿Abro esto?", self.argv)
-        self.assertIn("--detail=uno\n--dos", self.argv)
+        self.assertEqual(self.list, "600uno\n--dos")        # only the person can read it
+        self.assertNotIn("--dos", " ".join(self.argv))
 
     def test_gate_takes_them(self):
-        """The real one reads those arguments, and has no button for a terminal."""
+        """The real one reads those arguments, and has no button for a terminal. Without its list there is no window."""
         from kinobu.apps import gate
         self.ask("print('allow')")
-        args = gate.parse(self.argv[2:])
+        with tempfile.NamedTemporaryFile("w", suffix=".list") as file:
+            file.write("uno\n--dos")
+            file.flush()
+            args = gate.parse([*self.argv[2:], f"--detail-file={file.name}"])
         self.assertEqual((args.tool, args.detail, args.timeout, args.terminal), ("¿Abro esto?", "uno\n--dos", 120, ""))
+        with self.assertRaises(OSError):
+            gate.parse(self.argv[2:])
+
+    def test_a_long_list(self):
+        """Each thing is in it, in a line of its own, however many they are."""
+        lines = tuple(f"{'foto' * 60} {number}.jpg\tde\t{number}" for number in range(3000))
+        plan = Plan(lambda _choice: Done("x"), "¿Los muevo?", (*lines, "una\ny otra", "rara \udcff"), ASK)
+        self.assertEqual(self.ask("print('allow')", plan), "yes")
+        got = self.list[3:].split("\n")
+        self.assertEqual(len(got), 3002)
+        self.assertEqual((got[2999], got[3000]), (f"{'foto' * 60} 2999.jpg  de  2999", "una y otra"))
 
     def test_gone(self):
         """It is asked elsewhere, or by nobody any more: the window goes at once, with no answer. Willow ends: nobody's."""

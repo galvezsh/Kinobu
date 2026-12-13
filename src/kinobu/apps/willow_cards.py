@@ -3,8 +3,10 @@ sight, the question is Gate, a window in a process apart (specs/willow/states.md
 
 import subprocess
 import sys
+import tempfile
 import threading
 from collections.abc import Callable
+from pathlib import Path
 
 import gi
 
@@ -12,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
-from kinobu.willow.server import RUN  # noqa: E402
+from kinobu.willow.server import RUN, folder  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.tools import Plan  # noqa: E402
 
@@ -20,6 +22,16 @@ WAIT = 120                                     # seconds from when it is in sigh
 READY = 800                                    # ms before a button of a question answers
 LONGEST = 300                                  # px of a list: nine lines; from the tenth on it is scrolled
 ANSWERS = {"allow": "yes", "deny": "no"}
+
+
+def listed(lines: tuple[str, ...]) -> str:
+    """A file with the whole list, one per line, that only the person can read: a command line has a limit, and
+    everybody on the computer sees it."""
+    number, path = tempfile.mkstemp(dir=folder(), suffix=".list")      # 0600
+    with open(number, "w", encoding="utf-8", errors="replace") as file:
+        # a name with a line break would pass for two
+        file.write("\n".join("  ".join(" ".join(part.splitlines()) for part in one.split("\t")) for one in lines))
+    return path
 
 
 class Gate:
@@ -31,8 +43,19 @@ class Gate:
 
     def ask(self, plan: Plan, gone: Callable[[], bool]) -> str:
         """Puts it up and waits. Out of time, or with no window: "nobody". "" when `gone` says that it is not asked here any more."""
-        texts = {"agent": t("app"), "question": t("card_asks"), "tool": plan.say, "detail": "\n".join(plan.lines),
-                 "title": t("app"), "allow": t("card_yes"), "deny": t("card_no"), "countdown": t("card_countdown")}
+        try:
+            whole = listed(plan.lines)
+        except OSError:
+            return "nobody"
+        try:
+            return self.show(plan.say, whole, gone)
+        finally:
+            Path(whole).unlink(missing_ok=True)
+
+    def show(self, question: str, whole: str, gone: Callable[[], bool]) -> str:
+        """The window, with the list that is in the file `whole`."""
+        texts = {"agent": t("app"), "question": t("card_asks"), "tool": question, "detail-file": whole, "title": t("app"),
+                 "allow": t("card_yes"), "deny": t("card_no"), "countdown": t("card_countdown")}
         argv = [sys.executable, "-I", "-X", "utf8", str(RUN), "gate", f"--timeout={WAIT}",
                 *(f"--{name}={text}" for name, text in texts.items())]      # "=": a text may begin with a dash
         with self.lock:

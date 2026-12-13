@@ -35,6 +35,7 @@ Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+
 
 ## Closing (D29)
 - The window goes. The turn under way ends by itself: what it does is told in a notice (K3), and if it has to ask, in Gate. A card that was up is a no.
+- **Locked or asleep it is the same** (T7): what was under way ends and is told, with its sound and its notice, unless they are back before it ends. What was already being heard is not told.
 - With nothing under way, or when that ends, the process stays 5 minutes without window, sound or microphone. Opened again in that time, **the same talk goes on, with its undos**. After that, or after "goodbye" or "New talk", the next one starts empty.
 - With `keep_talks` off it is the same: nothing is written on the disk.
 

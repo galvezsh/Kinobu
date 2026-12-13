@@ -55,10 +55,11 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Check: with a recording made by Kokoro, the pieces and the whole as in facts.md; `[author]` AC4 timed with ten orders: over it, the figure is written here and the author says
   - A lone "sí" or "no" is written well in the author's voice (theirs, 2026-12-13). **AC4 is not met: that is T24b** (the author: it goes on like this until the app is whole, and 0.6 does not end with it so slow)
     AC4 as measured (facts.md, "From the end of a sentence to the voice"): ten orders without a tool, 3.3 to 6.0 s, 3.6 in the middle, against 2.5; with a tool of the computer, 4.2 to 5.9 s, 4.4 in the middle, against 4
-- [ ] T7: Gate, the sounds and the notices (AC13, K1 to K3)
+- [x] T7: Gate, the sounds and the notices (AC13, K1 to K3)
   - Files: `apps/gate.py`, `tools/notify.py`, `apps/willow.py`
   - Does: `--detail-file`, (120 s for Willow's own, and no "In terminal" button without its text, are there since T3a); `chime` and `notify` called by Willow when it is not in sight and not speaking. Locked is not in sight either: today what ends then is only written in the capsule, which closes 60 s later (T5c)
   - Check: a level 3 tool with the window hidden → Gate and no card; with it in sight → the card and no Gate; 300 files are all in Gate's list; the sound and the notice come when a long task ends with the window hidden, none while Willow speaks, none with Echo's switch off
+  - Seen in the VM, 2026-12-13. "None with Echo's switch off" is the sound: the notice always comes, as the agents'. **For T8b**: Gate has only a yes and a no, and a card with `choices` ("Only this one", "All") needs a button each there too; today, in Gate, nobody can say yes to it
 
 ## 2. Time
 - [ ] T8a `[high]`: the calendar, read and written (AC20, AC22, D22)

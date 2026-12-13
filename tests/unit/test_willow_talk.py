@@ -1,6 +1,7 @@
 """Willow's talk apart from its window: every cell of the table of specs/willow/states.md, closing, and a turn."""
 
 import json
+import tempfile
 import threading
 import time
 import unittest
@@ -84,6 +85,31 @@ class TestWindow(unittest.TestCase):
         app.door.esc.assert_called_with(False)                  # its settings are open: Esc closes them
 
 
+    def test_notice(self):
+        """The agents' sound and a notice like theirs; Gate's, only the sound. Its click and the key take it away."""
+        app = mock.Mock()
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict("os.environ", XDG_RUNTIME_DIR=folder), \
+                mock.patch.object(willow.threading, "Thread", lambda target, args, daemon: mock.Mock(start=lambda: target(*args))), \
+                mock.patch.object(willow.notify, "chime") as chime, mock.patch.object(willow.notify, "quiet") as sent:
+            willow.Willow.notice(app, "permission", "")
+            sent.assert_not_called()
+            willow.Willow.seen(app)            # there is none
+            app.get_dbus_connection.assert_not_called()
+            for event, mark in (("finished", "✅"), ("failed", "❌")):
+                willow.Willow.notice(app, event, "Hecho.\n" + "y " * 500)
+                argv = sent.call_args[0][0]
+                self.assertIn(f"--summary={mark} {willow.t('app')}", argv)
+                self.assertIn("--terminal=os.kinobu.Voice", argv)
+                body = next(one for one in argv if one.startswith("--body="))
+                self.assertTrue(body.startswith("--body=Hecho. y y") and body.endswith("…") and len(body) < 420)
+            self.assertEqual([call[0][0] for call in chime.call_args_list], ["permission", "finished", "failed"])
+            willow.told().write_text("12\n")
+            willow.Willow.seen(app)
+            called = app.get_dbus_connection().call.call_args[0]
+            self.assertEqual((called[3], called[4].unpack()), ("CloseNotification", (12,)))
+            self.assertFalse(willow.told().exists())
+
+
 class Ear:
     """The microphone, as the test says."""
 
@@ -153,7 +179,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         """All of it pretended. The texts are their names."""
         self.clock, self.muted, self.heard_as, self.notices = 1000.0, {"SOURCE": False, "SINK": False}, "¿Qué hora es?", []
-        self.handy = True
+        self.sounds, self.handy = [], True
         self.config = {"engine": "kokoro", "voice": "ef_dora", "continuous": True, "mode": "automatic", "idle_close": 60}
         self.agents, self.over, self.shown = [], [], []
         for name, value in (("now", lambda: self.clock), ("Listener", Ear), ("Speaker", Voice), ("Calls", mock.Mock()),
@@ -171,7 +197,7 @@ class Base(unittest.TestCase):
         self.patch(claude, "program", lambda: "/usr/bin/claude")
         self.patch(claude, "sentence", lambda reason, until=0: f"No: {reason}. {until}.")
         self.timers, self.threads = [], []
-        self.talk = willow.Conversation(self.notices.append)
+        self.talk = willow.Conversation(lambda event, text: (self.sounds.append(event), text and self.notices.append(text)))
         self.addCleanup(self.talk.end)
         self.talk.connect("over", lambda _talk: self.over.append(True))
         for name in ("heard", "said"):
@@ -397,7 +423,7 @@ class TestClosing(Base):
         self.assertNotIn("end", talk.timers)
         self.says("text", "Hecho. ")
         self.says("done")
-        self.assertEqual((self.notices, talk.speaker.said), (["Hecho."], []))
+        self.assertEqual((self.notices, self.sounds, talk.speaker.said), (["Hecho."], ["finished"], []))
         self.assertIn("end", talk.timers)
         self.assertEqual(self.over, [])
 
@@ -408,7 +434,7 @@ class TestClosing(Base):
         self.threads.pop()()
         talk.agent.send.assert_called_once_with("¿Qué hora es?")
         self.says("failed", "network")
-        self.assertEqual(self.notices, ["No: network. 0."])
+        self.assertEqual((self.notices, self.sounds), (["No: network. 0."], ["failed"]))
         talk.happens("key")
         talk.ear.talking = True
         talk.happens("key")
@@ -470,6 +496,41 @@ class TestClosing(Base):
         self.says("done")
         self.quiet()
         self.assertEqual((self.notices, talk.speaker.said, talk.state), ([], ["Hecho."], "listening"))
+        self.assertEqual(self.sounds, [])      # it is said aloud
+
+    def test_locked(self):
+        """Nobody sees it either: what ends then is told, once, and not if they are back before that."""
+        for back, notices in ((False, ["Hecho."]), (True, [])):
+            with self.subTest(back=back):
+                talk = self.be("thinking")
+                talk.leave_alone(True)
+                if back:
+                    talk.leave_alone(False)
+                self.says("text", "Hecho. ")
+                self.says("done")
+                self.assertEqual((self.notices, self.sounds), (notices, ["finished"] * len(notices)))
+                talk.leave_alone(False)
+                self.quiet()
+                talk.happens("close")
+                self.assertEqual(self.notices, notices)
+            self.doCleanups()
+            self.setUp()
+
+    def test_locked_and_not_told(self):
+        """What was being heard when it was locked, and what was closed before that and still works."""
+        talk = self.be("speaking")
+        talk.leave_alone(True)
+        self.says("done")
+        self.assertEqual(self.notices, [])
+        self.doCleanups()
+        self.setUp()
+        talk = self.be("thinking")
+        talk.happens("close")
+        talk.leave_alone(True)
+        talk.leave_alone(False)
+        self.says("text", "Hecho.")
+        self.says("done")
+        self.assertEqual(self.notices, ["Hecho."])
 
     def test_goodbye(self):
         """It closes when its last words have been said, and nothing is kept; not if the turn failed, nor if they go on."""
@@ -709,7 +770,7 @@ class TestCard(Called):
         talk.happens("close")
         call = self.starts()
         self.until(lambda: self.threads)
-        self.assertEqual((talk.state, talk.speaker.said), ("closed", []))
+        self.assertEqual((talk.state, talk.speaker.said, self.sounds), ("closed", [], ["permission"]))
         talk.gate.ask = lambda plan, gone: (plan.say, gone())[0] and "yes"
         self.threads.pop()()
         call.join(5)

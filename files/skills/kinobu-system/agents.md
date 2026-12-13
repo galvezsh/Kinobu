@@ -41,6 +41,7 @@ answer; one: permission), silent with Do Not Disturb, with GNOME's alert sounds 
 (`@LAUNCHER@ notices`; `"agent_sounds": false` in `~/.config/kinobu/echo.json`). After a compaction, Claude Code is told to reread the project's CONTEXT.md. Permission requests open Gate (Allow, In
 terminal, Deny); no answer leaves the decision to the terminal, and one given there closes Gate. A question or a plan
 of the agent's is a notice, answered in the terminal. The notifier is `@NOTIFIER@`.
+Willow has the same sounds and notices for what ends with its window closed or the screen locked, and Gate for its questions then.
 To notify the user yourself (once per event, in their language, no personal data):
 
 ```bash
