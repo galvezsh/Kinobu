@@ -39,11 +39,15 @@ and never the conversation, then a chair who weighs them by evidence and says wh
   context and constraints, what is known (with numbers), what is at stake. No opinion of yours
   and no leaning: it must read the same to whoever wants a yes or a no.
 - If the question is too vague to brief, ask the user one question, then go on.
+- If this conversation already leans to one side, say so in one line before starting and offer a
+  clean one: `/clear`, then the question in neutral words, ready to paste. The user chooses.
 
 ## 2. The advisors
 
-Start them all at once, in one message, as subagents (Claude Code: the Agent tool, general
-purpose, model `sonnet`). Each gets its angle, the brief and the rules below, nothing else.
+Start them all at once, in one message, as subagents (Claude Code: the Agent tool, type `Explore`,
+model `sonnet`). Every agent of the council is of that type: the others also receive the project's
+`CLAUDE.md` and `CONTEXT.md`, with what is already decided. Each gets its angle, the brief and the
+rules below, nothing else.
 
 - **For**: the strongest honest case for it, and what would make it work even better than hoped.
 - **Against**: assume it has a fatal flaw and find it: what fails, what it costs that nobody
@@ -58,8 +62,9 @@ purpose, model `sonnet`). Each gets its angle, the brief and the rules below, no
 Rules for every advisor, written into its prompt:
 
 - Lean fully into your angle and do not balance: the others cover the rest.
-- Check at most two facts that decide something (the project's files, an official page with
-  WebFetch). Mark each claim `[checked]` or `[assumed]`; never make up numbers.
+- Check at most two facts that decide something (the project's code, an official page with
+  WebFetch), never in `CONTEXT.md`, `AGENTS.md` or `specs/`: they say what was decided. Mark each
+  claim `[checked]` or `[assumed]`; never make up numbers.
 - 150 to 250 words, no preamble.
 
 ## 3. The review (thorough only)
