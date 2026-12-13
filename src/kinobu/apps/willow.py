@@ -106,6 +106,7 @@ class Conversation(GObject.Object):
         self.fresh = True                      # nothing said in this talk yet
         self.words: Sentence | None = None     # what is being said, or written down
         self.sentence = ""                     # the one that was answered last
+        self.kept = ""                         # said while something was being undone: it goes when that ends
         self.unheard = False                   # it has said that it understood nothing
         self.voiceless = False                 # it has said that its voice does not start
         self.answer, self.spoken, self.note = "", 0, ""
@@ -186,6 +187,10 @@ class Conversation(GObject.Object):
         if self.asked and not self.asked.place:
             self.put_up()
         self.look_done()
+        if self.kept and not self.asked and not self.work(changes=True):
+            text, self.kept = self.kept, ""
+            self.order(text)                   # which looks again
+            return
         self.state = self.moment()
         if self.state in states.REST:
             if self.stale:
@@ -205,7 +210,7 @@ class Conversation(GObject.Object):
 
     def under_way(self) -> bool:
         """True while something has to end."""
-        return bool(self.writing or self.answering or self.asked or self.work(changes=True))
+        return bool(self.writing or self.kept or self.answering or self.asked or self.work(changes=True))
 
     def hears(self) -> bool:
         """True while somebody can speak to it: at rest, or to answer its card once the question has been said whole."""
@@ -484,7 +489,9 @@ class Conversation(GObject.Object):
             self.on_answer(text or "")
         elif text:
             self.words = None
-            self.order(text)
+            if not self.order(text):
+                self.kept = text
+                self.refresh()
         else:
             self.unsaid()
             if text is None:

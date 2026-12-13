@@ -59,6 +59,7 @@ Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+
 
 **What was done** (T5c): the last thing of this turn that has an undo has its card, with its button, until the next order. Undone, it says so in the same place; if it changed since, it says that nothing was touched, and it is still in the list. The model is told with the next order.
 A thing with no undo has no card, and leaves the one there is.
+What was said just before its button is pressed is not lost: it waits until that has been put back, and then it goes.
 
 ## When Willow speaks and when it does not
 - For Claude Code's cards: the sound (K2) first, then the voice. With a card up there is no notice of GNOME besides (Cards, 6). **Silent, only the card**, with Do Not Disturb on, or while another app is recording from the microphone (a call; the level meters of Settings do not count).

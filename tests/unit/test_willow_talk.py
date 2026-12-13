@@ -847,6 +847,21 @@ class TestUndo(Called):
         talk.order("Otra")
         talk.agent.send.assert_called_with("Otra")
 
+    def test_said_meanwhile(self):
+        """What is written down while the button is still putting something back waits for it, and then goes; closed too."""
+        for closes in (False, True):
+            talk = self.be("writing")
+            undoing = self.works(DO, "undo")
+            self.threads.pop()()
+            self.assertEqual((talk.state, talk.agent.send.called, talk.under_way()), ("doing", False, True))
+            if closes:
+                talk.happens("close")
+            self.ends(undoing)
+            talk.agent.send.assert_called_once_with(self.heard_as)
+            self.assertEqual((talk.state, talk.sentence, talk.kept), ("closed" if closes else "thinking", self.heard_as, ""))
+            self.doCleanups()
+            self.setUp()
+
     def test_changed_since(self):
         """It is said, and it is still in the list; a fault of ours is said too."""
         for error, came in ((Refused("It changed."), "not_undone"), (OSError(), "undo_failed")):
