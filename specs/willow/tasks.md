@@ -12,7 +12,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `willow/{tools,desk,server}.py`, `tests/unit/{pretend_claude,test_willow_desk}.py`; `run.py` (`willow-server`)
   - Does: `Tool`, `Done`, `Refused`, `Plan`, `Desk.call(name, args, cancelled)`, the socket with its word, the MCP messages of facts.md, the two marks, the list of undos, with two tools: `undo` and `goodbye`. The card is a function given to the desk: `ask(plan, cancelled) -> str`, "yes", "no", "else" or "nobody"
   - Check: no level 3 tool runs without a "yes", nor one cancelled before it began; a wrong word, an unknown name and inputs that do not fit are refused; a plan cannot lower the level of its tool; two level 3 calls at once are asked one after the other; the server answers `cancelled` while a call waits
-- [ ] T4a: `do.py` and Ripple give back what they did (AC24)
+- [x] T4a: `do.py` and Ripple give back what they did (AC24)
   - Files: `tools/do.py`, `apps/ripple_settings.py`, `apps/ripple.py`, `tests/unit/test_tools.py`
   - Does: each function of `do.py` returns its text and the value of before, and `main` prints it; `gestures`, `save` and `set_scroll_speed` move to `ripple_settings.py`, with no GTK
   - Check: `kinobu-do` prints the same as before (`TestDo`); Ripple's tests pass unchanged

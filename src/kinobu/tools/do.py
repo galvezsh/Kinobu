@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from kinobu.paths import ROOT, Paths
@@ -17,6 +19,13 @@ PANELS = ("applications background bluetooth color display keyboard mouse multit
           "online-accounts power printers privacy search sharing sound system ubuntu universal-access wacom "
           "wellbeing").split()
 SEASONS_PAGES = ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds")
+# What each switch says when it is on and when it is off, and the command that says it
+SWITCHES = {
+    "night-light": ("true", "false", "gsettings", "get", "org.gnome.settings-daemon.plugins.color", "night-light-enabled"),
+    "dnd": ("false", "true", "gsettings", "get", "org.gnome.desktop.notifications", "show-banners"),
+    "wifi": ("enabled", "disabled", "nmcli", "radio", "wifi"),
+    "bluetooth": ("Powered: yes", "Powered: no", "bluetoothctl", "show"),
+}
 SINK, SOURCE = "@DEFAULT_AUDIO_SINK@", "@DEFAULT_AUDIO_SOURCE@"
 USAGE = """kinobu-do volume up|down|mute|unmute|0-150    the speakers
 kinobu-do mic mute|unmute                     the microphone
@@ -38,9 +47,13 @@ class Fail(Exception):
     """An action that cannot be done: its reason is printed as "Error: …"."""
 
 
-def say(text: str) -> None:
-    """A line of the answer."""
-    print(text, flush=True)
+@dataclass(frozen=True)
+class Did:
+    """What an action did: what it says, and the action that puts back the value of before ("volume", "45"),
+    empty when there is none or it is not known."""
+
+    text: str
+    before: tuple[str, ...] = ()
 
 
 def out(*argv: str) -> str:
@@ -99,8 +112,9 @@ def volume_text() -> str:
     return level + (" (muted)" if "MUTED" in raw else "")
 
 
-def volume(arg: str) -> None:
+def volume(arg: str) -> Did:
     """The speakers' volume."""
+    before = now("mute" if arg in ("mute", "unmute") else "volume")
     if arg == "up":
         ok("wpctl", "set-volume", "-l", "1.5", SINK, "10%+")
     elif arg == "down":
@@ -110,7 +124,39 @@ def volume(arg: str) -> None:
     else:
         level = number(arg, 0, 150, "up, down, mute, unmute or 0-150")
         ok("wpctl", "set-volume", "-l", "1.5", SINK, f"{level / 100:.2f}")
-    say(f"Volume: {volume_text()}")
+    return Did(f"Volume: {volume_text()}", before)
+
+
+def mic(arg: str) -> Did:
+    """The microphone, muted or not."""
+    if arg not in ("mute", "unmute"):
+        raise Fail("mic mute or mic unmute")
+    before = now("mic")
+    ok("wpctl", "set-mute", SOURCE, "1" if arg == "mute" else "0")
+    return Did("Microphone muted." if arg == "mute" else "Microphone on.", before)
+
+
+def now(what: str) -> tuple[str, ...]:
+    """The value that something has now, as the action that would set it: volume, mute, mic, brightness,
+    night-light, dnd, theme, wifi or bluetooth. Empty when it cannot be read."""
+    if what == "volume":
+        level = re.match(r"([0-9]+)%", volume_text())
+        return (what, str(min(int(level[1]), 150))) if level else ()
+    if what in ("mute", "mic"):
+        raw = out("wpctl", "get-volume", SINK if what == "mute" else SOURCE)
+        return ("volume" if what == "mute" else what, "mute" if "MUTED" in raw else "unmute") if raw else ()
+    if what == "brightness":
+        level = re.fullmatch(r"([0-9]+)%", brightness_text())
+        return (what, str(max(int(level[1]), 1))) if level else ()
+    if what == "theme":
+        fields = out(theme_cmd(), "current").split()
+        if len(fields) > 1 and fields[1] != "-":
+            return (what, fields[0], "--palette", fields[1])     # some palettes are called "dark" or "light"
+        scheme = out("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")
+        return ("style", "dark" if "dark" in scheme else "light") if scheme else ()
+    on, off, *command = SWITCHES[what]
+    found = re.search(rf"\b({on}|{off})\b", out(*command))
+    return (what, "on" if found[1] == on else "off") if found else ()
 
 
 def has_backlight() -> bool:
@@ -124,41 +170,88 @@ def brightness_text() -> str:
     return fields[3] if len(fields) > 3 else "?"
 
 
-def brightness(arg: str) -> None:
+def brightness(arg: str) -> Did:
     """The screen's brightness."""
     need("brightnessctl")
     if not has_backlight():
         raise Fail("this screen has no brightness control (on a desktop, use the monitor's buttons)")
+    before = now("brightness")
     if arg in ("up", "down"):
         ok("brightnessctl", "-q", "-c", "backlight", "set", "10%+" if arg == "up" else "10%-")
     else:
         ok("brightnessctl", "-q", "-c", "backlight", "set", f"{number(arg, 1, 100, 'up, down or 1-100')}%")
-    say(f"Brightness: {brightness_text()}")
+    return Did(f"Brightness: {brightness_text()}", before)
 
 
-def style(arg: str) -> None:
+def night_light(arg: str) -> Did:
+    """Warmer colours at night."""
+    value, before = "true" if on_off(arg) else "false", now("night-light")
+    ok("gsettings", "set", "org.gnome.settings-daemon.plugins.color", "night-light-enabled", value)
+    return Did(f"Night light {arg}.", before)
+
+
+def dnd(arg: str) -> Did:
+    """Do Not Disturb: no notification banners."""
+    value, before = "false" if on_off(arg) else "true", now("dnd")
+    ok("gsettings", "set", "org.gnome.desktop.notifications", "show-banners", value)
+    return Did(f"Do Not Disturb {arg}.", before)
+
+
+def wifi(arg: str) -> Did:
+    """The Wi-Fi radio. It says nothing when it did not answer."""
+    value, before = "on" if on_off(arg) else "off", now("wifi")
+    return Did(f"Wi-Fi {arg}.", before) if ok("nmcli", "radio", "wifi", value) else Did("")
+
+
+def bluetooth(arg: str) -> Did:
+    """The Bluetooth adapter."""
+    value, before = "on" if on_off(arg) else "off", now("bluetooth")
+    if not ok("bluetoothctl", "power", value):
+        raise Fail("no Bluetooth adapter answered")
+    return Did(f"Bluetooth {arg}.", before)
+
+
+def style(arg: str) -> Did:
     """Dark or light: the theme's palette for it, or GNOME's colour scheme."""
     if arg not in ("dark", "light"):
         raise Fail("say dark or light")
-    current = (out(theme_cmd(), "current").split() or [""])[0]
+    current, before = (out(theme_cmd(), "current").split() or [""])[0], now("theme")
     if current and current != "none" and ok(theme_cmd(), "set", current, "--mode", arg):
-        say(f"Now {arg} ({' '.join(out(theme_cmd(), 'current').split()[:2])}). Open apps change when they open again.")
-        return
+        return Did(f"Now {arg} ({' '.join(out(theme_cmd(), 'current').split()[:2])}). "
+                   "Open apps change when they open again.", before)
     ok("gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-dark" if arg == "dark" else "prefer-light")
-    say(f"Now {arg}.")
+    return Did(f"Now {arg}.", before)
 
 
-def theme(args: list[str]) -> None:
+def theme(args: list[str]) -> Did:
     """Change the theme (and its palette or mode)."""
     if not args:
         raise Fail("theme ID [PALETTE|dark|light] (kinobu-do themes lists them)")
-    extra = [] if len(args) < 2 else ["--mode", args[1]] if args[1] in ("dark", "light") else ["--palette", args[1]]
+    extra = args[1:3] if args[1:2] == ["--palette"] else [] if len(args) < 2 else ["--mode", args[1]] if args[1] in ("dark", "light") else ["--palette", args[1]]
+    before = now("theme")
     done = subprocess.run([theme_cmd(), "set", args[0], *extra], capture_output=True, text=True, check=False)
-    for line in (done.stdout + done.stderr).strip().splitlines()[-3:]:
-        say(line)
+    return Did("\n".join((done.stdout + done.stderr).strip().splitlines()[-3:]), () if done.returncode else before)
 
 
-def media(arg: str) -> None:
+def seasons(page: str) -> Did:
+    """Opens Seasons, on one of its pages."""
+    if page and page not in SEASONS_PAGES:
+        raise Fail("icons, cursors, fonts, wallpapers or sounds")
+    background(str(Paths.installed().command("kinobu-launch")), "themes", *([page] if page else []))
+    return Did("Seasons is open.")
+
+
+def settings(page: str) -> Did:
+    """Opens a page of Settings, or lists them."""
+    if page in ("", "list"):
+        return Did("Pages: " + " ".join(PANELS))
+    if page not in PANELS:
+        raise Fail("unknown page (kinobu-do settings list)")
+    background("gnome-control-center", page)
+    return Did(f"Settings is open on {page}.")
+
+
+def media(arg: str) -> Did:
     """Music and video players (MPRIS)."""
     need("playerctl")
     actions = {"play": "play", "pause": "pause", "toggle": "play-pause", "next": "next", "previous": "previous",
@@ -169,7 +262,7 @@ def media(arg: str) -> None:
         raise Fail("no music or video player is open")
     time.sleep(0.3)
     state = out("playerctl", "status") or "Stopped"
-    say(f"{state}: {out('playerctl', 'metadata', '--format', '{{artist}} - {{title}}')}")
+    return Did(f"{state}: {out('playerctl', 'metadata', '--format', '{{artist}} - {{title}}')}")
 
 
 def one_line(text: str, limit: int = 200) -> str:
@@ -177,22 +270,25 @@ def one_line(text: str, limit: int = 200) -> str:
     return " ".join(text.split())[:limit]
 
 
-def remind(args: list[str]) -> None:
-    """A notification in N minutes (a transient user timer), or the list, or cancel them all."""
+def reminders() -> Did:
+    """The reminders that are waiting, one per line."""
+    lines = []
+    for unit in re.findall(r"kinobu-remind-\S+\.timer", out("systemctl", "--user", "list-timers", "kinobu-remind-*",
+                                                           "--no-legend")):
+        text = out("systemctl", "--user", "show", "-p", "Description", "--value",
+                   unit.removesuffix(".timer") + ".service").removeprefix("Reminder: ")
+        lines.append(f"{text} — {out('systemctl', '--user', 'show', '-p', 'NextElapseUSecRealtime', '--value', unit)}")
+    return Did("\n".join(lines) or "No reminders.")
+
+
+def remind(args: list[str]) -> Did:
+    """A notification in N minutes (a transient user timer), or the list, or cancel them all (or the one named)."""
     if args[:1] == ["list"]:
-        timers = re.findall(r"kinobu-remind-\S+\.timer", out("systemctl", "--user", "list-timers", "kinobu-remind-*",
-                                                              "--no-legend"))
-        if not timers:
-            say("No reminders.")
-        for unit in timers:
-            text = out("systemctl", "--user", "show", "-p", "Description", "--value",
-                       unit.removesuffix(".timer") + ".service").removeprefix("Reminder: ")
-            say(f"{text} — {out('systemctl', '--user', 'show', '-p', 'NextElapseUSecRealtime', '--value', unit)}")
-        return
+        return reminders()
     if args[:1] == ["cancel"]:
-        ok("systemctl", "--user", "stop", "kinobu-remind-*.timer")
-        say("Reminders cancelled.")
-        return
+        one = args[1] if len(args) > 1 and re.fullmatch(r"kinobu-remind-[0-9]+", args[1]) else ""
+        ok("systemctl", "--user", "stop", f"{one or 'kinobu-remind-*'}.timer")
+        return Did("Reminder cancelled." if one else "Reminders cancelled.")
     minutes = number(args[0] if args else "", 1, 999, "remind MINUTES TEXT (1-999 minutes)")
     text = one_line(" ".join(args[1:]))
     if not text:
@@ -200,15 +296,16 @@ def remind(args: list[str]) -> None:
     title = "Recordatorio" if os.environ.get("LANG", "").startswith("es") else "Reminder"
     script = ('notify-send -a Willow -i os.kinobu.Voice -u critical "$1" "$2"; '
               "canberra-gtk-play --id=alarm-clock-elapsed >/dev/null 2>&1")
+    unit = f"kinobu-remind-{time.time_ns()}"
     if not ok("systemd-run", "--user", "--quiet", "--collect", f"--on-active={minutes}m",
-              f"--unit=kinobu-remind-{time.time_ns()}", f"--description=Reminder: {text}",
+              f"--unit={unit}", f"--description=Reminder: {text}",
               "/bin/sh", "-c", script, "_", title, text):
         raise Fail("the reminder could not be set")
-    say(f"Reminder in {minutes} minutes: {text}")
+    return Did(f"Reminder in {minutes} minutes: {text}", ("remind", "cancel", unit))
 
 
-def screenshot() -> None:
-    """The screen through the screenshot portal (GNOME asks the user once and remembers)."""
+def screenshot() -> Did:
+    """The screen's picture (the text is its path) through the screenshot portal (GNOME asks the user once and remembers)."""
     cache = Path.home() / ".cache" / "kinobu" / "willow"
     cache.mkdir(parents=True, exist_ok=True)
     cache.chmod(0o700)
@@ -218,93 +315,54 @@ def screenshot() -> None:
                            str(file)], capture_output=True, text=True, check=False)
     if not file.is_file() or not file.stat().st_size:
         raise Fail((done.stdout + done.stderr).strip().removeprefix("Error: ") or "no screenshot")
-    say(str(file))
+    return Did(str(file))
 
 
-def status() -> None:
+def status() -> Did:
     """What the computer is set to now."""
-    say(f"Volume: {volume_text()}")
-    say(f"Microphone: {'muted' if 'MUTED' in out('wpctl', 'get-volume', SOURCE) else 'on'}")
+    lines = []
+    lines.append(f"Volume: {volume_text()}")
+    lines.append(f"Microphone: {'muted' if 'MUTED' in out('wpctl', 'get-volume', SOURCE) else 'on'}")
     if has_backlight():
-        say(f"Brightness: {brightness_text()}")
-    say(f"Mode: {out('gsettings', 'get', 'org.gnome.desktop.interface', 'color-scheme').strip(chr(39))}")
-    say(f"Theme: {out(theme_cmd(), 'current') or 'none'}")
-    say(f"Night light: {out('gsettings', 'get', 'org.gnome.settings-daemon.plugins.color', 'night-light-enabled')}")
+        lines.append(f"Brightness: {brightness_text()}")
+    lines.append(f"Mode: {out('gsettings', 'get', 'org.gnome.desktop.interface', 'color-scheme').strip(chr(39))}")
+    lines.append(f"Theme: {out(theme_cmd(), 'current') or 'none'}")
+    lines.append(f"Night light: {out('gsettings', 'get', 'org.gnome.settings-daemon.plugins.color', 'night-light-enabled')}")
     banners = out("gsettings", "get", "org.gnome.desktop.notifications", "show-banners")
-    say(f"Do Not Disturb: {'on' if banners == 'false' else 'off'}")
-    say(f"Wi-Fi: {out('nmcli', 'radio', 'wifi')}")
+    lines.append(f"Do Not Disturb: {'on' if banners == 'false' else 'off'}")
+    lines.append(f"Wi-Fi: {out('nmcli', 'radio', 'wifi')}")
     powered = re.search(r"Powered:\s*(\S+)", out("bluetoothctl", "show"))
-    say(f"Bluetooth: {powered.group(1) if powered else ''}")
+    lines.append(f"Bluetooth: {powered.group(1) if powered else ''}")
+    return Did("\n".join(lines))
 
 
-def act(action: str, args: list[str]) -> int:
-    """Do one action."""
-    first = args[0] if args else ""
-    if action == "volume":
-        volume(first)
-    elif action == "mic":
-        if first not in ("mute", "unmute"):
-            raise Fail("mic mute or mic unmute")
-        ok("wpctl", "set-mute", SOURCE, "1" if first == "mute" else "0")
-        say("Microphone muted." if first == "mute" else "Microphone on.")
-    elif action == "brightness":
-        brightness(first)
-    elif action == "night-light":
-        ok("gsettings", "set", "org.gnome.settings-daemon.plugins.color", "night-light-enabled",
-           "true" if on_off(first) else "false")
-        say(f"Night light {first}.")
-    elif action == "dnd":
-        ok("gsettings", "set", "org.gnome.desktop.notifications", "show-banners", "false" if on_off(first) else "true")
-        say(f"Do Not Disturb {first}.")
-    elif action == "style":
-        style(first)
-    elif action == "theme":
-        theme(args)
-    elif action == "themes":
-        say(out(theme_cmd(), "list"))
-    elif action == "seasons":
-        if first and first not in SEASONS_PAGES:
-            raise Fail("icons, cursors, fonts, wallpapers or sounds")
-        background(str(Paths.installed().command("kinobu-launch")), "themes", *([first] if first else []))
-        say("Seasons is open.")
-    elif action == "media":
-        media(first)
-    elif action == "settings":
-        if first in ("", "list"):
-            say("Pages: " + " ".join(PANELS))
-            return 0
-        if first not in PANELS:
-            raise Fail("unknown page (kinobu-do settings list)")
-        background("gnome-control-center", first)
-        say(f"Settings is open on {first}.")
-    elif action == "wifi":
-        if ok("nmcli", "radio", "wifi", "on" if on_off(first) else "off"):
-            say(f"Wi-Fi {first}.")
-    elif action == "bluetooth":
-        if not ok("bluetoothctl", "power", "on" if on_off(first) else "off"):
-            raise Fail("no Bluetooth adapter answered")
-        say(f"Bluetooth {first}.")
-    elif action == "remind":
-        remind(args)
-    elif action == "screenshot":
-        screenshot()
-    elif action == "status":
-        status()
-    elif action in ("help", "-h", "--help"):
-        say(USAGE)
-    else:
-        say(USAGE)
-        return 1
-    return 0
+def of_first(do: Callable[[str], Did]) -> Callable[[list[str]], Did]:
+    """An action that takes one argument ("" when it is missing), as one that takes them all."""
+    return lambda args: do(args[0] if args else "")
+
+
+ACTIONS: dict[str, Callable[[list[str]], Did]] = {
+    "volume": of_first(volume), "mic": of_first(mic), "brightness": of_first(brightness),
+    "night-light": of_first(night_light), "dnd": of_first(dnd), "style": of_first(style), "theme": theme,
+    "themes": lambda _args: Did(out(theme_cmd(), "list")), "seasons": of_first(seasons), "media": of_first(media),
+    "settings": of_first(settings), "wifi": of_first(wifi), "bluetooth": of_first(bluetooth), "remind": remind,
+    "screenshot": lambda _args: screenshot(), "status": lambda _args: status(),
+}
 
 
 def main(argv: list[str]) -> int:
-    """Run the action named by the first argument."""
+    """Do the action named by the first argument, and print what it says."""
+    action = argv[0] if argv else "help"
+    if action not in ACTIONS:
+        print(USAGE)
+        return 0 if action in ("help", "-h", "--help") else 1
     try:
-        return act(argv[0] if argv else "help", argv[1:])
+        text, code = ACTIONS[action](argv[1:]).text, 0
     except Fail as error:
-        say(f"Error: {error}")
-        return 1
+        text, code = f"Error: {error}", 1
+    if text:
+        print(text, flush=True)
+    return code
 
 
 if __name__ == "__main__":

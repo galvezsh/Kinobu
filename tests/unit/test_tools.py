@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from kinobu.tools import boot_splash, login_screen, notify
+from kinobu.tools import boot_splash, do, login_screen, notify
 
 
 class TestLoginScreen(unittest.TestCase):
@@ -69,6 +69,67 @@ class TestBootSplash(unittest.TestCase):
         self.assertTrue((out / "kinobu.plymouth").is_file())
         self.assertTrue((out / "throbber-0001.png").is_file())
         self.assertEqual(len(boot_splash.stamp()), 65)
+
+
+class TestDoBefore(unittest.TestCase):
+    """What each action of kinobu-do gives back: the action that undoes it."""
+
+    SAYS = {"get-volume @DEFAULT_AUDIO_SINK@": "Volume: 0.45 [MUTED]", "get-volume @DEFAULT_AUDIO_SOURCE@": "Volume: 1.00",
+            "-l -c backlight": "Device 'x' of class 'backlight'", "backlight -m": "x,backlight,30,60%,50",
+            "kinobu-theme current": "gruvbox dark dark", "color-scheme": "'default'", "night-light-enabled": "false",
+            "show-banners": "false", "radio wifi": "enabled", "bluetoothctl show": "Powered: no"}
+
+    def did(self, *argv, says=None, works=True):
+        """What an action did, with the commands pretended."""
+        says = self.SAYS if says is None else says
+        found = lambda *cmd: next((v for k, v in says.items() if k in " ".join(cmd)), "")  # noqa: E731
+        with mock.patch.object(do, "ok", return_value=works) as ok, mock.patch.object(do, "out", side_effect=found), \
+                mock.patch.object(do, "background"), mock.patch.object(do, "need"), \
+                mock.patch.object(do.shutil, "which", return_value="/usr/bin/x"), mock.patch.object(do.time, "sleep"), \
+                mock.patch.object(do.subprocess, "run") as self.run_:
+            self.run_.return_value = mock.Mock(stdout="done", stderr="", returncode=0 if works else 1)
+            did = do.ACTIONS[argv[0]](list(argv[1:]))
+        self.ran = [call.args for call in ok.call_args_list]
+        return did
+
+    def test_before(self):
+        """Each one gives the value that there was, as the action that sets it."""
+        theme = ("theme", "gruvbox", "--palette", "dark")
+        for argv, before in ((("volume", "up"), ("volume", "45")), (("volume", "unmute"), ("volume", "mute")),
+                             (("mic", "mute"), ("mic", "unmute")), (("brightness", "20"), ("brightness", "60")),
+                             (("night-light", "on"), ("night-light", "off")), (("dnd", "off"), ("dnd", "on")),
+                             (("wifi", "off"), ("wifi", "on")), (("bluetooth", "on"), ("bluetooth", "off")),
+                             (("style", "light"), theme), (("theme", "nord"), theme)):
+            self.assertEqual(self.did(*argv).before, before, argv)
+            self.assertTrue(self.did(*before).text, before)        # and it is an action that is taken
+
+    def test_without_a_theme(self):
+        """Dark or light is GNOME's own then."""
+        self.assertEqual(self.did("style", "dark", says={**self.SAYS, "kinobu-theme current": "none"}).before, ("style", "light"))
+
+    def test_exact_palette(self):
+        """A palette called like a mode is put back as the palette that it is."""
+        self.did("theme", "gruvbox", "--palette", "dark")
+        self.assertEqual(self.run_.call_args.args[0][1:], ["set", "gruvbox", "--palette", "dark"])
+        self.did("theme", "gruvbox", "dark")
+        self.assertEqual(self.run_.call_args.args[0][1:], ["set", "gruvbox", "--mode", "dark"])
+
+    def test_not_known(self):
+        """Nothing to put back when it cannot be read, when nothing was done, or when there is no way."""
+        for argv in (("volume", "40"), ("volume", "mute"), ("mic", "mute"), ("dnd", "on"), ("wifi", "off"), ("style", "dark")):
+            self.assertEqual(self.did(*argv, says={}).before, (), argv)
+        self.assertEqual(self.did("theme", "none-such", works=False).before, ())
+        self.assertEqual(self.did("wifi", "off", works=False), do.Did(""))
+        for argv in (("media", "next"), ("settings", "sound"), ("seasons",), ("status",)):
+            self.assertEqual(self.did(*argv).before, (), argv)
+
+    def test_one_reminder(self):
+        """Undoing a reminder takes that one, and nothing but a reminder's name is taken."""
+        before = self.did("remind", "5", "tea").before
+        self.did(*before)
+        self.assertEqual(self.ran, [("systemctl", "--user", "stop", f"{before[2]}.timer")])
+        self.did("remind", "cancel", "pipewire")
+        self.assertEqual(self.ran, [("systemctl", "--user", "stop", "kinobu-remind-*.timer")])
 
 
 class TestNotify(unittest.TestCase):

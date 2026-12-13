@@ -217,7 +217,7 @@ class TestRipple(unittest.TestCase):
 
     def setUp(self):
         """Its file in a temp folder."""
-        from kinobu.apps import ripple
+        from kinobu.apps import ripple_settings as ripple
         self.ripple = ripple
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)

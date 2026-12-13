@@ -1,4 +1,4 @@
-// What a gesture can do. The names are the ones in ripple.json and in the app's list (apps/ripple.py).
+// What a gesture can do. The names are the ones in ripple.json and in the app's list (apps/ripple_settings.py).
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';

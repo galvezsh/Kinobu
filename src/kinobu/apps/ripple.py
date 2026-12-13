@@ -6,8 +6,6 @@ The scroll speed, which GNOME has no setting for, is a small library in GNOME Sh
 loaded at the next login, only for a user who chooses a speed, and then follows ~/.config/kinobu/scroll-speed."""
 
 import glob
-import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -19,42 +17,27 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from kinobu.apps import shellext  # noqa: E402
 from kinobu.apps.i18n import texts  # noqa: E402
-from kinobu.paths import Paths  # noqa: E402
+from kinobu.apps.ripple_settings import (  # noqa: E402
+    FASTEST,
+    FINGERS,
+    GNOME,
+    LIBRARY,
+    SLOWEST,
+    USUAL,
+    WAYS,
+    gestures,
+    save,
+    scroll_speed,
+    set_scroll_speed,
+)
 
 APP_ID = "os.kinobu.Ripple"
-CONFIG = os.path.join(shellext.FOLDER, "ripple.json")
-LIBRARY = Paths.installed().prefix / "lib/kinobu/libkinobu-scroll.so"
-SPEED = Path(shellext.FOLDER) / "scroll-speed"          # a percentage of GNOME's
-DROP_IN = Path.home() / ".config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf"
-SLOWEST, USUAL, FASTEST = 25, 100, 200                  # the library takes nothing outside
-FINGERS = (3, 4)
-GNOME = "gnome"                     # GNOME's own gesture: its slot is left out of the file
-PAIRS = ("windows", "tracks", "nothing")
-ACTIONS = ("overview", "apps", "desktop", "maximise", "minimise", "close", "notifications", "quick-settings",
-           "screenshot", "lock", "play", "terminal", "browser", "agent", "willow", "nothing")
-# What each way offers. Up is already the overview in GNOME, and down does nothing there
-WAYS = {"sides": (GNOME, *PAIRS),
-        "up": (GNOME, *(a for a in ACTIONS if a != "overview")),
-        "down": (GNOME, *(a for a in ACTIONS if a != "nothing"))}
 T = texts("ripple")
 
 
 def t(key: str) -> str:
     """A text in the desktop's language."""
     return T.get(key, key)
-
-
-def gestures() -> dict[str, str]:
-    """The user's choices that are valid: slot ("3-up") → action."""
-    chosen = shellext.read(CONFIG).get("gestures")
-    chosen = chosen if isinstance(chosen, dict) else {}
-    return {f"{n}-{way}": chosen[f"{n}-{way}"] for n in FINGERS for way, offered in WAYS.items()
-            if chosen.get(f"{n}-{way}") in offered[1:]}
-
-
-def save(choices: dict[str, str]) -> None:
-    """Write the choices; GNOME's own are left out."""
-    shellext.write(CONFIG, gestures={slot: action for slot, action in choices.items() if action != GNOME})
 
 
 def has_touchpad() -> bool:
@@ -67,37 +50,6 @@ def has_touchpad() -> bool:
         except OSError:
             continue
     return False
-
-
-def scroll_speed() -> int:
-    """The speed chosen, GNOME's when there is none."""
-    try:
-        chosen = int(SPEED.read_text())
-    except (OSError, ValueError):
-        return USUAL
-    return chosen if SLOWEST <= chosen <= FASTEST else USUAL
-
-
-def set_scroll_speed(percent: int) -> None:
-    """Write the speed, and have GNOME Shell load the library from the next login on; at GNOME's own speed
-    neither of them is left."""
-    if percent == USUAL:
-        SPEED.unlink(missing_ok=True)
-    else:
-        SPEED.parent.mkdir(parents=True, exist_ok=True)
-        new = SPEED.with_suffix(".new")
-        new.write_text(f"{percent}\n")
-        new.replace(SPEED)
-    wanted = f"# Kinobu: the scroll speed chosen in Ripple\n[Service]\nEnvironment=LD_PRELOAD={LIBRARY}\n"
-    now = DROP_IN.read_text() if DROP_IN.is_file() else ""
-    if now == (wanted if percent != USUAL else ""):
-        return
-    if percent == USUAL:
-        DROP_IN.unlink()
-    else:
-        DROP_IN.parent.mkdir(parents=True, exist_ok=True)
-        DROP_IN.write_text(wanted)
-    subprocess.run(["systemctl", "--user", "daemon-reload"], check=False, capture_output=True)
 
 
 def scroll_works() -> bool:

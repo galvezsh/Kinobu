@@ -10,7 +10,7 @@ from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
 
 OWN_EXTENSION = "shell@kinobu.os"          # files/extension: the panels' colours, the gestures, the notices
-SCROLL_LIBRARY = "libkinobu-scroll.so"     # files/scroll; its name is also in apps/ripple.py
+SCROLL_LIBRARY = "libkinobu-scroll.so"     # files/scroll; its name is also in apps/ripple_settings.py
 USER_THEMES = "user-theme@gnome-shell-extensions.gcampax.github.com"
 USER_THEME = "/org/gnome/shell/extensions/user-theme/name"     # the theme chosen in it
 ENABLED, DISABLED = "/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions"
