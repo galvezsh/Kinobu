@@ -126,12 +126,22 @@ k pick login-sound /etc/hostname 2>&1 | head -1
 k pick login-sound kinobu >/dev/null
 k pick login-sound own >/dev/null
 echo "sound-own-again=$(basename "$(k sound login)")"
-# Willow's tools, from a thread as in a talk: done, and the whole desktop as it was with their undos
+# Willow's tools, from a thread as in a talk: done, and the whole desktop as it was with their undos, with what was
+# chosen in GNOME's own Settings and not in Seasons (the accent, the fonts, the cursor, the buttons, each wallpaper)
 desktop_now() { dconf dump / | cksum; cksum <"$XDG_CONFIG_HOME/kinobu/look.toml"; cksum <"$XDG_CONFIG_HOME/gtk-4.0/kinobu.css"; }
 k set tokyo-night --palette storm >/dev/null
 gsettings set org.gnome.desktop.notifications show-banners true      # written, as their undo leaves them
 gsettings set org.gnome.settings-daemon.plugins.color night-light-enabled false
+gsettings set org.gnome.desktop.interface accent-color pink
+gsettings set org.gnome.desktop.interface font-name 'Ubuntu Sans 15'
+gsettings reset org.gnome.desktop.interface monospace-font-name
+gsettings set org.gnome.desktop.interface cursor-theme Adwaita
+gsettings set org.gnome.desktop.wm.preferences button-layout 'close:'
+gsettings set org.gnome.desktop.background picture-uri "file://$HOME/Pictures/mine.png"
+gsettings set org.gnome.desktop.background picture-uri-dark "file://$HOME/Pictures/mine-dark.png"
+gsettings set "$(profile)" palette mine
 before=$(desktop_now)
+dconf dump / >"$HOME/before.ini"
 python3 -I -X utf8 - "$HOME/Pictures/a.png" <<'PYTHON'
 import sys
 import threading
@@ -162,6 +172,7 @@ for _ in range(7):
     print("willow undo", call("undo"))
 PYTHON
 echo "willow-undone=$([[ $(desktop_now) == "$before" ]] && echo yes || echo no)"
+diff "$HOME/before.ini" <(dconf dump /)
 # Leaving Kinobu, in another home with a gtk.css and icons of its own: the same files as before, byte for byte
 export HOME="$HOME/leaving"
 mkdir -p "$HOME/.config/gtk-4.0" "$HOME/.local/share/icons/Mine" "$HOME/.local/share/kinobu/wallpapers"

@@ -7,7 +7,9 @@ import re
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+from gi.repository import Gio
 
 from kinobu.apps import ripple_settings as ripple
 from kinobu.apps import theme as engine
@@ -25,6 +27,14 @@ PICTURES = (".jpg", ".jpeg", ".png", ".webp", ".avif", ".jxl", ".heic", ".svg")
 BACKGROUNDS = Path("/usr/share/backgrounds")
 POWER_MODES = ("power-saver", "balanced", "performance")
 LOOKING = threading.RLock()                    # one change of the look at a time: each takes seconds
+# What a theme writes in GNOME, and the person may have chosen in GNOME's own Settings instead of in Seasons
+WORN = (("org.gnome.desktop.interface", ("color-scheme", "accent-color", "gtk-theme", "icon-theme", "cursor-theme", "font-name",
+                                         "document-font-name", "monospace-font-name")),
+        ("org.gnome.desktop.wm.preferences", ("button-layout",)), ("org.gnome.Ptyxis", ("interface-style",)))
+PICTURE = (("org.gnome.desktop.background", ("picture-uri", "picture-uri-dark")),
+           ("org.gnome.desktop.screensaver", ("picture-uri",)))      # without a wallpaper for each workspace
+PROFILE = ("org.gnome.Ptyxis.Profile", "/org/gnome/Ptyxis/Profiles/{}/")
+FOLLOWS = ("gtk-theme", "icon-theme")          # GNOME itself may change these after the rest
 
 
 def same(now: Callable[[], object], after: object) -> None:
@@ -88,35 +98,63 @@ def brightness(value: str) -> Plan:
 
 
 # --- The look (Seasons) ----------------------------------------------------------------------------
-def look() -> tuple[dict, str]:
-    """What the person chose, and whether it is dark now (GNOME's own switch changes it too)."""
-    return engine.read_look(), do.out("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")
+def worn() -> list[tuple[Any, str, Any]]:
+    """What GNOME has of the look: where, its key, and the value that somebody gave it (None: GNOME's own)."""
+    places = [(engine.settings(schema), keys) for schema, keys in WORN]
+    if not engine.extension_settings(*engine.WALLPAPERS_EXTENSION):
+        places += [(engine.settings(schema), keys) for schema, keys in PICTURE]
+    if terminal := engine.settings(WORN[-1][0]):
+        places += [(Gio.Settings.new_with_path(PROFILE[0], PROFILE[1].format(one)), ("palette",))
+                   for one in terminal.get_strv("profile-uuids")]
+    return [(place, key, place.get_user_value(key)) for place, keys in places if place
+            for key in keys if place.props.settings_schema.has_key(key)]
 
 
-def dress(change: Callable[[], list[str]], text: str, wallpapers: list[str] | None = None) -> Done:
-    """Changes the look, and can put back the whole of it as it was; `wallpapers`, those that were on the
-    screen, when they were not the look's."""
+def wear(values: list[tuple[Any, str, Any]]) -> None:
+    """What `worn` gave, as it was."""
+    for place, key, value in values:
+        if value is None:
+            place.reset(key)
+        elif not (key == "icon-theme" and "-kinobu-" in value.get_string()):     # made by the theme, with its folders
+            place.set_value(key, value)
+            if key == "cursor-theme":
+                engine.default_cursor(value.get_string())
+    Gio.Settings.sync()
+
+
+def look() -> tuple[dict, list[str], list[str]]:
+    """What the person chose in Seasons, and what there is in GNOME, which its own Settings change too."""
+    there = [f"{key} {value and value.print_(True)}" for _place, key, value in worn() if key not in FOLLOWS]
+    return engine.read_look(), there, engine.current_wallpapers()[:1]
+
+
+def dress(change: Callable[[], list[str]], text: str) -> Done:
+    """Changes the look, and can put back the whole of it as it was, with what was chosen in GNOME's own Settings."""
     with LOOKING:
-        before = engine.read_look()
+        before, wore = engine.read_look(), worn()
+        try:
+            wallpapers = seen_wallpapers(before) if before["theme"] else None
+        except engine.ThemeError:              # that theme is gone
+            wallpapers = None
         try:
             notes = change()
         except engine.ThemeError as error:
             engine.write_look(before)
             raise Refused(f"{error}. Nothing was changed.") from error
         after = look()
-    if wallpapers:
-        before["wallpapers"] = wallpapers
 
     def undo() -> str:
         """The look of before, whole."""
         with LOOKING:
             same(look, after)
-            engine.write_look(before)
+            engine.write_look({**before, "wallpapers": wallpapers} if wallpapers else before)
             try:
                 engine.apply(before["theme"], before["palette"] or None, quiet=True)
             except engine.ThemeError as error:     # that theme is gone
                 engine.write_look(after[0])
                 raise Refused(f"{error}. Nothing was touched.") from error
+            engine.write_look(before)          # what is of GNOME's Settings stays out of it
+            wear(wore)
         return "The look is as it was before."
     return Done(" ".join([text, "Open apps change when they open again.", *notes]), undo if before["theme"] else None)
 
@@ -202,14 +240,8 @@ def wallpaper(value: str) -> Plan:
     dressed()
     path = "" if value == "theme" else picture(value)
 
-    def run(_choice: str) -> Done:
-        """With what was on the screen, to put it back."""
-        try:
-            seen = seen_wallpapers(dressed())
-        except engine.ThemeError as error:
-            raise Refused(f"{error}. Nothing was done.") from error
-        return dress(lambda: engine.pick(wallpaper_everywhere=path), "The wallpaper is changed.", seen)
-    return Plan(run, f"{t('set_wallpaper')}: {Path(path).name if path else t('is_theme')}")
+    return Plan(lambda _choice: dress(lambda: engine.pick(wallpaper_everywhere=path), "The wallpaper is changed."),
+                f"{t('set_wallpaper')}: {Path(path).name if path else t('is_theme')}")
 
 
 def icons(value: str) -> Plan:

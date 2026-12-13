@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from gi.repository import GLib
+
 from kinobu.apps import ripple_settings as ripple
 from kinobu.apps import theme as engine
 from kinobu.paths import files_dir
@@ -260,6 +262,35 @@ class TestSetting(Base):
             self.assertIn("no touchpad", self.refused("setting", name=name, value=value))
 
 
+class Gnome:
+    """GNOME's settings of one schema, with what somebody chose in them."""
+
+    def __init__(self, values):
+        """`values` is shared by all that read the same schema."""
+        self.values, self.props = values, mock.Mock()
+        self.props.settings_schema.has_key = lambda key: key != "accent-color"          # an old GNOME has not got it
+
+    def get_string(self, key):
+        """With GNOME's own when nobody chose."""
+        return self.values.get(key, "Ubuntu Sans 12")
+
+    def get_strv(self, _key):
+        """No terminal profiles."""
+        return []
+
+    def get_user_value(self, key):
+        """None: nobody chose."""
+        return GLib.Variant("s", self.values[key]) if key in self.values else None
+
+    def set_value(self, key, value):
+        """Chosen."""
+        self.values[key] = value.get_string()
+
+    def reset(self, key):
+        """Nobody's again."""
+        self.values.pop(key, None)
+
+
 class TestLook(Base):
     """Theme, style, wallpaper, icons and font: the engine of Seasons, which here only writes its file."""
 
@@ -275,7 +306,11 @@ class TestLook(Base):
         self.patch(engine, "current_wallpapers", lambda: list(self.walls))
         self.patch(engine, "icon_families", lambda: [("Yaru", "Yaru"), ("kora", "Kora icons")])
         self.patch(engine, "font_families", lambda: {"Inter", "Ubuntu Sans"})
-        self.patch(engine, "settings", lambda _schema: mock.Mock(get_string=lambda _key: "Ubuntu Sans 12"))
+        self.gnome = {}
+        self.patch(engine, "settings", lambda schema: Gnome(self.gnome.setdefault(schema, {})))
+        self.patch(engine, "extension_settings", lambda *_: None)
+        self.patch(engine, "default_cursor", mock.Mock())
+        self.patch(settings_tools.Gio.Settings, "sync", mock.Mock())
         self.patch(settings_tools.Path, "home", lambda: self.home)
         self.walls, self.applied = [], 0
         engine.write_look({**engine.read_look(), "theme": "gruvbox", "palette": "dark"})
@@ -287,7 +322,11 @@ class TestLook(Base):
         look, theme = engine.read_look(), engine.load(theme_id)
         before = look["palette"] if look["theme"] == theme_id else None
         look["theme"], look["palette"] = theme_id, engine.resolve(theme, palette, mode, before)
-        self.computer.now["scheme"] = f"'prefer-{engine.mode_of(theme, look['palette'])}'"
+        self.gnome["org.gnome.desktop.interface"].update({
+            "color-scheme": f"prefer-{engine.mode_of(theme, look['palette'])}", "font-name": look["interface_font"] or "Inter 11",
+            "cursor-theme": "Yaru", "icon-theme": "Papirus-kinobu-blue"})
+        self.gnome["org.gnome.desktop.wm.preferences"]["button-layout"] = "close:"
+        self.worn_walls = engine.effective(look, theme, look["palette"])["wallpapers"]
         engine.write_look(look)
         self.applied += 1
         return []
@@ -347,14 +386,33 @@ class TestLook(Base):
         photo.touch()
         other.touch()
         self.walls[0] = str(other)
-        self.call("setting", name="wallpaper", value=str(photo))
-        self.call("undo")
-        self.assertEqual(engine.read_look()["wallpapers"], self.walls)
+        for name, value in (("wallpaper", str(photo)), ("theme", "nord")):
+            self.call("setting", name=name, value=value)
+            self.assertNotEqual(self.worn_walls, self.walls)
+            self.call("undo")
+            self.assertEqual((self.worn_walls, engine.read_look()), (self.walls, self.before))
+
+    def test_chosen_in_gnome_settings(self):
+        """The font, the cursor and the buttons of GNOME's own Settings come back, and what nobody had chosen is nobody's.
+        Chosen there after it, nothing is put back."""
+        desktop = self.gnome.setdefault("org.gnome.desktop.interface", {})
+        desktop.update({"font-name": "Inter 15", "cursor-theme": "Mine", "icon-theme": "Papirus-kinobu-red"})
+        for name, value in (("style", "light"), ("theme", "nord"), ("icons", "kora"), ("font", "Inter 9")):
+            self.call("setting", name=name, value=value)
+            self.assertNotEqual(desktop["font-name"], "Inter 15")
+            self.assertIn("as it was", self.call("undo"))
+            self.assertEqual(desktop, {"font-name": "Inter 15", "cursor-theme": "Mine", "icon-theme": "Papirus-kinobu-blue"})
+            self.assertEqual(self.gnome["org.gnome.desktop.wm.preferences"], {})
+            engine.default_cursor.assert_called_with("Mine")
+        self.call("setting", name="theme", value="nord")
+        desktop["font-name"] = "Inter 20"
+        self.assertEqual(self.call("undo"), settings_tools.CHANGED)
+        self.assertEqual(desktop["font-name"], "Inter 20")
 
     def test_changed_since(self):
         """Another theme chosen in Seasons, or dark from GNOME's own switch: nothing is put back."""
         self.call("setting", name="icons", value="kora")
-        self.computer.now["scheme"] = "'prefer-light'"
+        self.gnome["org.gnome.desktop.interface"]["color-scheme"] = "prefer-light"
         self.assertEqual(self.call("undo"), settings_tools.CHANGED)
         self.assertEqual(engine.read_look()["icons"], "kora")
 
