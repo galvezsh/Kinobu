@@ -26,6 +26,12 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
   `CONTEXT.md` (git-ignored) and the specs point there. Never put an e-mail address or other
   personal data in a request, a `User-Agent`, a test or a log.
 - They sign commits themselves (GPG): commit only when asked, never push.
+- **Two branches** (the author, 2026-12-13): `dev`, the main one, has the small versions (0.5.2, 0.5.3…); `willow` has 0.6, the new Willow,
+  in a folder of its own beside this one (`git worktree`, `../Kinobu-willow`). Each folder stays in its branch, with its own `CONTEXT.md`.
+  - **Nothing of Willow is changed in `dev`** (`apps/willow*`, `willow/`, `blocks/voice.py`, `tts_worker.py`, its texts): it goes in `willow`. A serious
+    fault of today's Willow is the exception, and then it is also looked at in `willow`, whose code is another.
+  - **Each version that is finished in `dev` is merged into `willow`** (`git merge dev`, there), never left for the end; its `VERSION` stays 0.6.0. What
+    clashes keeps what both want, and `bash tests/run` is green before the commit. Nothing goes from `willow` to `dev` until 0.6 is finished: then, one merge.
 - **Never run `kinobu install`, `kinobu update`, `kinobu user`, `kinobu remove`, `kinobu rollback` or a block against the author's
   computer.** `kinobu check` and `kinobu plan` only read and are safe there. Use the tests (§6).
 - Verify facts (URLs, formats, paths) against official sources; record them in

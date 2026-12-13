@@ -18,7 +18,8 @@ Not to be forgotten when it is prepared, with T14 of [rebuild/tasks.md](rebuild/
 
 Built: [cleanup/](cleanup/spec.md), [screen-lock/](screen-lock/spec.md), [installed/](installed/spec.md) (`kinobu list`), [remove/](remove/spec.md), [rollback/](rollback/spec.md) and [face/](face/spec.md) (face unlock).
 
-## For 0.6 (the author, 2026-12-12): the next work
+## For 0.6 (the author, 2026-12-12): being built in the branch `willow`
+Its spec is there, in `specs/willow/`, and so is the state of these points (AGENTS.md §2, "Two branches").
 
 The big step of Willow: much more able, and with the possibility of running the AI on the computer itself (a local model, also under "Later"). With its own spec before any code.
 
