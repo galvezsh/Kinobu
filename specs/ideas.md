@@ -24,6 +24,14 @@ The big step of Willow: much more able. Running the AI on the computer itself wa
 
 - [ ] **Willow with more responsibility over the computer.** Today its talk runs on Haiku at low effort (`POWERS` in `willow.py`; Sonnet at medium with "strong") and the only thing that changes the computer is `kinobu-do`, a short list of small actions. The author finds that it does little. What it may do alone, what waits for a yes and what it never does: in the spec.
 
+## After 0.6 (the author, 2026-12-13)
+
+- [ ] **One sound, when the computer starts** (asked for and looked into on 2026-12-13; the author leaves it for when Willow is done). The goodbye sound goes: it is heard only when logging out. The welcome one plays on the login screen the first time it appears after turning the computer on, as Windows does, not at each login.
+  - It can be done with no new permission: tried in the test VM, [facts.md](facts.md), "A sound on the login screen". A user unit with `ConditionGroup=gdm` and a mark in `/run`.
+  - Proposed, to be confirmed before the spec: silent when the computer was left muted (read from `/var/lib/alsa/asound.state`); with automatic login it plays on entering, once per start too; cut short by a very quick login, left so. One sound for the whole computer, as the login screen cannot read a person's home: Seasons keeps one card (on or off, Kinobu's or a file, Listen) and changing it asks for the password (`pkexec`, as Iris does).
+  - Work: the block `branding`, `sound` in `tools/launch.py`, a small root tool for Seasons, `SoundGroup` in `seasons.py`, `theme.py` (the two keys of `look.toml`), the texts in every language, the skill, README, `adopt.py` and `undo.py`. An update takes out the goodbye's unit and the old autostart entry. `kinobu rollback` must be able to read what it leaves.
+  - To try by ear, on real computers: the speakers, HDMI (the first three seconds may be lost, as at login) and Bluetooth.
+
 ## Look
 
 - [ ] Possible, not required: **Kinobu's own alert sounds** for GNOME's alerts (the agents' notices have theirs, [notices/spec.md](notices/spec.md)), drawn by `tools/login_sound.py` in the same family as the login sound, as a sound theme that inherits Ubuntu's (Yaru) so any sound not drawn keeps Ubuntu's; chosen in the same Seasons section.
