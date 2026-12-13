@@ -1,11 +1,13 @@
-"""The decisions of Kinobu's GNOME extension (rules.js), run with node when it is installed."""
+"""The decisions of Kinobu's GNOME extension (rules.js), run with node when it is installed, and Willow's side of its door."""
 
 import json
 import shutil
 import subprocess
 import unittest
+from unittest import mock
 
 from kinobu.paths import files_dir
+from kinobu.willow import shell, states
 
 RULES = files_dir() / "extension" / "shell@kinobu.os" / "rules.js"
 # What lsusb calls the Binary Object Store: a USB 3 stick, a USB 2 one with power saving only
@@ -84,3 +86,77 @@ class TestRules(unittest.TestCase):
         for broken in ([], [5], bos("05 0f 16 00 02 00 10"), bos("05 0f 16 00 02 07")):
             self.assertFalse(self.call("fasterPort", 480, broken), broken)
         self.assertFalse(self.call("fasterPort", None, bos(USB3)))
+
+    def test_dock_room(self):
+        """Only a dock at the bottom that hides: one that stays is out of the work area already."""
+        hides = {"position": "BOTTOM", "fixed": False, "icons": 48}
+        self.assertEqual(self.call("dockRoom", hides), 88)
+        for none in ({"fixed": True}, {"position": "LEFT"}):
+            self.assertEqual(self.call("dockRoom", hides | none), 0)
+        self.assertEqual(self.call("dockRoom", {}), 0)                           # no dock at all
+
+    def test_capsule_place(self):
+        """At the bottom, in the middle, over the dock whichever it is, on the screen asked for."""
+        screen = {"x": 1920, "y": 0, "width": 1600, "height": 900}
+        area, size = screen | {"y": 32, "height": 868}, {"width": 620, "height": 70}
+        self.assertEqual(self.call("capsulePlace", area, screen, size, 0), [2410, 818])
+        self.assertEqual(self.call("capsulePlace", area, screen, size, 88), [2410, 730])
+        fixed = area | {"height": 788}
+        self.assertEqual(self.call("capsulePlace", fixed, screen, size, 0), [2410, 738])
+        self.assertEqual(self.call("capsulePlace", area, screen, size | {"height": 2000}, 0)[1], 32)   # its top is seen
+
+
+class TestDoor(unittest.TestCase):
+    """The calls of Willow to the extension, with a bus that only writes them down."""
+
+    def setUp(self):
+        """The door as it comes when Willow starts."""
+        self.bus, self.escaped = mock.Mock(), mock.Mock()
+        with mock.patch.object(shell.Gio, "bus_watch_name_on_connection") as watch:
+            self.door = shell.Door(self.bus, self.escaped)
+        _bus, _name, _flags, self.came, self.went = watch.call_args.args
+        self.pressed = self.bus.signal_subscribe.call_args.args[-1]
+
+    def asked(self):
+        """What it was asked since the last time."""
+        calls = [(c.args[3], c.args[4].unpack()[0]) for c in self.bus.call.call_args_list]
+        self.bus.call.reset_mock()
+        return calls
+
+    def test_without_the_extension(self):
+        """Nothing is asked, and nothing breaks."""
+        self.door.esc(True)
+        self.door.focus(True)
+        self.assertEqual(self.asked(), [])
+
+    def test_esc(self):
+        """Asked once for each change; asked again after an unlock, if it is still wanted."""
+        self.came()
+        self.door.esc(False)
+        self.door.esc(True)
+        self.door.esc(True)
+        self.assertEqual(self.asked(), [("Esc", True)])
+        self.went()
+        self.came()
+        self.assertEqual(self.asked(), [("Esc", True)])
+        self.door.esc(False)
+        self.went()
+        self.came()
+        self.assertEqual(self.asked(), [("Esc", False)])
+
+    def test_escaped(self):
+        """One that was on its way when Esc was given back is of nobody."""
+        self.came()
+        self.door.esc(True)
+        self.pressed()
+        self.escaped.assert_called_once()
+        self.door.esc(False)
+        self.pressed()
+        self.escaped.assert_called_once()
+
+    def test_moments(self):
+        """Esc is Willow's only where it does something, and never while the window in front can need it."""
+        for moment in states.TAKES_ESC:
+            self.assertNotEqual(states.next(moment, "esc"), states.Step("", moment))
+        for moment in ("closed", "paused", "muted", "thinking", "speaking", "doing", "their_question", "their_end"):
+            self.assertNotIn(moment, states.TAKES_ESC)

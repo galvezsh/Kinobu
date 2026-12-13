@@ -53,3 +53,17 @@ export function usbName(maker, product) {
 export function coverLost(blurOn, blurSwitch, inUse, calledByCube) {
     return Boolean(blurOn && blurSwitch) && inUse !== blurSwitch && calledByCube !== blurSwitch;
 }
+
+// --- Willow's capsule ---
+const MARGIN = 12, ICONS = 40;      // px over what is under it, and what Ubuntu's dock has around its icons
+
+// The room at the bottom that Ubuntu's dock takes when it comes out: one that stays is already out of the work area
+export function dockRoom({position, fixed, icons}) {
+    return position === 'BOTTOM' && !fixed ? icons + ICONS : 0;
+}
+
+// Where it goes: at the bottom of the work area, in the middle, over the dock that hides. Never above the top
+export function capsulePlace(area, monitor, size, dock) {
+    const bottom = Math.min(area.y + area.height, monitor.y + monitor.height - dock) - MARGIN;
+    return [area.x + Math.floor((area.width - size.width) / 2), Math.max(area.y, bottom - size.height)];
+}

@@ -62,6 +62,24 @@ class TestTable(unittest.TestCase):
                     self.assertTrue(callable(getattr(willow.Conversation, step.do)))
 
 
+class TestWindow(unittest.TestCase):
+    """What the process does with each moment, whoever draws it."""
+
+    def test_esc_and_the_window(self):
+        """Esc is asked for only where it is Willow's, and given back when it closes; its window comes and goes."""
+        app, talk = mock.Mock(awake=0), mock.Mock(held=False)
+        for state, take in (("listening", True), ("thinking", False), ("speaking", False), ("asking", True), ("paused", False),
+                            ("closed", False)):
+            app.capsule.get_visible.return_value = state != "listening"
+            willow.Willow.on_state(app, talk, state)
+            app.door.esc.assert_called_with(take)
+        app.capsule.come.assert_called_once()
+        app.capsule.set_visible.assert_called_once_with(False)
+        talk.held = True
+        willow.Willow.on_state(app, talk, "listening")
+        app.door.esc.assert_called_with(False)                  # its settings are open: Esc closes them
+
+
 class Ear:
     """The microphone, as the test says."""
 

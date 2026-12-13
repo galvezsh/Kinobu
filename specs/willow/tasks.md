@@ -41,7 +41,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `apps/{willow,willow_capsule,willow_cards,willow_settings}.py`, `willow/{states,hear,desk}.py`, `tests/unit/test_willow_talk.py`, `tests/desktop/{willow_scene.py,scenes/willow.sh}`
   - Does: `Conversation`, with the first table of states.md in one place (`next(state, event)`), and "Closing"; pictures 1, 2 and 13, as an ordinary window. Today's settings stay reachable from it until T18b; the screen kept on while it talks
   - Check: every cell of the table, with no GTK; closed with a tool at work → it ends and tells; opened again at 4 and at 6 minutes; `shots.sh` with the scenes, light and dark, next to the pictures
-- [ ] T5b `[high]`: the capsule in its place, without the keyboard (AC1)
+- [x] T5b `[high]`: the capsule in its place, without the keyboard (AC1)
   - Files: `files/extension/shell@kinobu.os/{capsule,door,extension}.js`, `willow/shell.py`, `apps/willow_capsule.py`, `tests/unit/test_extension.py`
   - Does: `capsule.js` as in facts.md ("A small window above the rest"); the door begun, with `Focus`, `Esc` and who it answers to; Esc taken only at the moments of states.md
   - Check: in the VM, the window in front keeps the keyboard; Esc reaches it (a `cat -v` in a terminal) when Willow is closed, thinking or speaking, and not while it listens; a card that came by itself, with someone typing in the terminal: not a key is lost; Willow killed while it has Esc → given back; after a lock and an unlock too; `tests/vm/lock.sh` as before. **If Esc cannot be taken cleanly, it is not**: the capsule has a button for it, and the author is told

@@ -56,7 +56,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash`, `kinobu-face` |
 | `src/kinobu/run.py` | What the `$PREFIX/bin` wrappers run: `run.py <tool or app> ARGS` |
 | `src/kinobu/selfupdate.py` | `kinobu update`: the latest GitHub release, checked, unpacked, handed the run |
-| `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels, Ripple's gestures, Echo's notices about the computer, the blur behind Desktop Cube kept in place, a quicker lock and unlock), installed for every user |
+| `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels, Ripple's gestures, Echo's notices about the computer, the blur behind Desktop Cube kept in place, a quicker lock and unlock, Willow's capsule in its place and its door to GNOME), installed for every user |
 | `files/scroll/` | The small C library behind Ripple's scroll speed, built on the user's computer |
 | `files/` | Static files, read in place from the active version or rendered (`@NAME@` marks only in text files) |
 | `tools/` | Generators of the branding (logo, wordmark, splash frames, login background, the session's and the agents' sounds) and `release.py` |

@@ -96,6 +96,6 @@ def show(talk: "Conversation") -> None:
     manner.connect("apply", manner_changed)
     dialog = Adw.PreferencesDialog(title=t("settings").rstrip("…"), content_width=540)
     dialog.add(page)
-    dialog.connect("closed", lambda *_: setattr(talk, "held", False))
-    talk.held = True
+    dialog.connect("closed", lambda *_: talk.hold(False))
+    talk.hold(True)
     dialog.present(None)

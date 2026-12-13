@@ -27,7 +27,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 from kinobu.apps import willow_settings  # noqa: E402
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
 from kinobu.apps.willow_cards import Gate  # noqa: E402
-from kinobu.willow import claude, computer, projects, settings, settings_tools, states, tools, web  # noqa: E402
+from kinobu.willow import claude, computer, projects, settings, settings_tools, shell, states, tools, web  # noqa: E402
 from kinobu.willow.claude import Talk  # noqa: E402
 from kinobu.willow.desk import Desk, Work  # noqa: E402
 from kinobu.willow.hear import Listener, muted, remove, transcribe  # noqa: E402
@@ -496,6 +496,11 @@ class Conversation(GObject.Object):
             self.speaker.say(t("sample"), self.config["engine"], self.config["voice"])
             self.refresh()
 
+    def hold(self, on: bool) -> None:
+        """Its settings are open, or no longer: meanwhile it does not close by itself, and Esc is theirs."""
+        self.held = on
+        self.emit("state", self.state)
+
     def renew(self) -> None:
         """Its power or its manner changed: another talk, once this turn ends."""
         self.stale = True
@@ -509,7 +514,7 @@ class Willow(Adw.Application):
         """Nothing open."""
         super().__init__(application_id=APP_ID)
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self.quit)
-        self.talk, self.capsule, self.awake = None, None, 0
+        self.talk, self.capsule, self.door, self.awake = None, None, None, 0
 
     def do_activate(self) -> None:
         """The key: the first time, and each time after."""
@@ -517,6 +522,7 @@ class Willow(Adw.Application):
             self.hold()                        # closed, it stays a while
             self.talk = Conversation(self.notice)
             self.capsule = Capsule(self, self.talk, lambda: willow_settings.show(self.talk))
+            self.door = shell.Door(self.get_dbus_connection(), lambda: self.talk.happens("esc"))
             self.talk.connect("state", self.on_state)
             self.talk.connect("over", lambda _talk: self.quit())
         if self.talk.open_now:
@@ -528,14 +534,16 @@ class Willow(Adw.Application):
         """The session ends, or it is told to."""
         if self.talk:
             self.talk.end()
+            self.door.close()
         Adw.Application.do_shutdown(self)
 
-    def on_state(self, _talk: Conversation, state: str) -> None:
+    def on_state(self, talk: Conversation, state: str) -> None:
         """Its window comes and goes with it, and the screen does not go off while they talk."""
         if state == "closed":
             self.capsule.set_visible(False)
         elif not self.capsule.get_visible():
             self.capsule.come()
+        self.door.esc(state in states.TAKES_ESC and not talk.held)
         awake = state not in ("closed", "paused", "muted")
         if awake and not self.awake:
             self.awake = self.inhibit(self.capsule, Gtk.ApplicationInhibitFlags.IDLE, t("app"))

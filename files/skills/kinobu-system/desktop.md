@@ -41,6 +41,9 @@ percentage of GNOME's) needs a library in GNOME Shell, loaded by
 `~/.config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf` from the next login on; without
 that file GNOME Shell starts as Ubuntu ships it.
 
+Willow's window stays at the bottom, over the others, through the same extension: the window in front keeps the keyboard, and Esc
+is Willow's only while it listens or asks. Without the extension it is an ordinary window.
+
 Echo's notices about the computer come from the same extension; the ones turned off are in
 `~/.config/kinobu/echo.json` (`{"off": ["charger", "disk", "usb", "unplugged", "windows"]}`). They sound like Ubuntu's alerts; the
 agents' have their own sounds ([agents.md](agents.md)). `disk` is the health of NVMe disks (UDisks' `SmartCriticalWarning`; see it

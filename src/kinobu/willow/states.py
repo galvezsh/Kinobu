@@ -14,6 +14,9 @@ class Step:
 
 
 REST = ("listening", "paused", "muted")        # nothing under way: with nobody speaking, it closes by itself
+# Esc is Willow's here whatever window has the keyboard; at any other moment, of the window in front. Never at a card of
+# Claude Code that came by itself
+TAKES_ESC = ("listening", "asking", "dictating", "dictated")
 CLOSE = Step("close", "closed")
 STOP = {"key": Step("stop", "listening"), "esc": Step("stop", "paused"), "close": CLOSE}
 
