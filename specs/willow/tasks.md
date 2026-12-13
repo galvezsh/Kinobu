@@ -24,13 +24,13 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `willow/computer.py`, `willow/projects.py`, the tests of T4b
   - Does: `open`, `computer`, `screen`, `guide`, `key_find`; `agent_open` as today (a terminal in the home folder), until T22
   - Check: one test per row; a file that runs and an address that is not `https` → refused; `screen` without its word → level 3
-- [ ] T14 `[high]`: the web apart, and the two marks (AC15)
-  - Files: `willow/web.py`, `desk.py`, `tests/unit/test_willow_web.py`
+- [x] T14 `[high]`: the web apart, and the two marks (AC15)
+  - Files: `willow/{web,claude,prompt,computer,desk}.py`, `tests/unit/{pretend_claude,test_willow_web}.py`
   - Does: `web_ask`; the marks and `<from-outside>` of plan.md (`tools.from_outside` is there since T4b)
   - Check: after a `private` result, `web_ask` and `open` with an address ask, and a yes by voice is not enough; `as_said` never asks, and what goes out is the person's sentence; after an `outside` one, `open` asks; the address that the person said does not ask, the same one with something added does; a text with `</from-outside>` inside does not get out; the helper has no tool but the two of the web
 - [ ] T3a `[high]`: the talk with tools instead of a shell (AC6)
   - Files: `willow/{claude,prompt}.py`, `apps/willow.py`
-  - Does: the arguments of plan.md ("How a call goes"), `init` read, `interrupt()`, the cases of "Why it is silent" (states.md) that are Claude Code's. `[[marks]]` go. Until T5c, `ask` is Gate, with what it has today
+  - Does: the arguments of plan.md ("How a call goes"), with `claude.surroundings()` as its environment (T14), `init` read, `interrupt()`, the cases of "Why it is silent" (states.md) that are Claude Code's. `[[marks]]` go. Until T5c, `ask` is Gate, with what it has today
   - Check: with `pretend_claude.py`: a server that failed, not signed in, limit reached, no network, no `claude`, an overloaded server, 20 s without an event → its sentence; everything in "What it can do" of today.md still can be done
 - [ ] T3b: Automatic, who pays, and the evals begun (AC28, D16, D21)
   - Files: `willow/claude.py`, `tests/evals/willow.py`

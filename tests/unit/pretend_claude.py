@@ -1,11 +1,41 @@
-"""Claude Code as Willow sees it, without the real one: what it says to an MCP server, message by message."""
+"""Claude Code as Willow sees it, without the real one: what it says to an MCP server, and a `claude` that plays what it is given."""
 
 import json
 import os
 import queue
 import subprocess
+import sys
 import threading
 from pathlib import Path
+
+PROGRAM = """#!{python}
+import json, os, sys
+here = os.path.dirname(os.path.abspath(__file__))
+heard = [sys.stdin.readline()]
+for step in json.load(open(here + "/plays.json")):
+    print(step if isinstance(step, str) else json.dumps(step), flush=True)
+    if not isinstance(step, str) and step.get("type") == "control_request":
+        heard.append(sys.stdin.readline())
+json.dump({{"args": sys.argv[1:], "env": dict(os.environ), "cwd": os.getcwd(), "heard": [json.loads(one) for one in heard if one]}},
+          open(here + "/seen.json", "w"))
+print(json.dumps(LAST), flush=True)
+"""
+
+
+class Claude:
+    """A `claude` in a folder, that says what it is told to and writes down how it was started and what it heard."""
+
+    def __init__(self, folder: Path, *plays: dict | str, last: dict | None = None):
+        """`plays`: its messages, or lines as they are; after a request it waits for its answer. `last`: how it ends."""
+        self.folder, self.path = folder, folder / "claude"
+        (folder / "plays.json").write_text(json.dumps(plays))
+        last = last or {"type": "result", "is_error": False, "result": "Done."}
+        self.path.write_text(PROGRAM.format(python=sys.executable).replace("LAST", f"json.loads({json.dumps(last)!r})"))
+        self.path.chmod(0o755)
+
+    def seen(self) -> dict:
+        """Its `args`, `env`, `cwd` and what it `heard`."""
+        return json.loads((self.folder / "seen.json").read_text())
 
 
 class Mcp:

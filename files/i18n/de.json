@@ -337,6 +337,8 @@
     "ask_bluetooth_off": "Bluetooth ausschalten? Kopfhörer, Mäuse und Tastaturen, die es nutzen, werden getrennt.",
     "ask_screen": "Deinen Bildschirm ansehen?",
     "ask_agent": "Das an {agent} übergeben?",
+    "ask_web": "Das im Internet suchen?",
+    "ask_page": "Diese Seite von {site} öffnen?",
     "screen_words": "bildschirm bildschirmfoto siehst sehen sieh schau schauen ansehen fenster"
   },
   "ripple": {

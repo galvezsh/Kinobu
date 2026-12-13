@@ -149,6 +149,8 @@
     "ask_bluetooth_off": "Turn off Bluetooth? Headphones, mice and keyboards that use it will disconnect.",
     "ask_screen": "Look at your screen?",
     "ask_agent": "Give this to {agent}?",
+    "ask_web": "Look this up on the internet?",
+    "ask_page": "Open this page, from {site}?",
     "screen_words": "screen screenshot see look looking watching window"
   },
   "notify": {

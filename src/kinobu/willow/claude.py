@@ -10,6 +10,7 @@ from gi.repository import GLib
 
 from kinobu.willow import prompt, settings
 from kinobu.willow.prompt import SKILL_DIR
+from kinobu.willow.server import folder, unpacked
 from kinobu.willow.settings import agent_path
 
 # Read-only commands the assistant may run on its own to answer about this computer. Anything
@@ -36,6 +37,66 @@ READ_FILES = [f"Read(/{SKILL_DIR}/**)", f"Read(/{SCREEN_DIR}/**)"]
 LOOKING = ["WebSearch", "WebFetch"] + [f"Bash({c}:*)" for c in READ_ONLY] + READ_FILES
 # Willow itself may also open things and take kinobu-do's safe actions; background jobs only look
 ALLOWED = LOOKING + [f"Bash({c}:*)" for c in OPENERS] + ["Bash(kinobu-do:*)"]
+
+LONGEST_WAIT = 90                              # seconds for a question on its own
+
+
+def surroundings() -> dict[str, str]:
+    """The environment of Willow's own processes. A key there would be charged without a word, plan or not; and an
+    "@" before a path, in the words that go, would put that file in front of the model with no tool at all."""
+    keys = () if settings.load()["pay"] == "key" else ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+    return {**{name: value for name, value in os.environ.items() if name not in keys},
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1"}
+
+
+def ask_once(system: str, text: str, tools: tuple[str, ...], model: str,
+             may: Callable[[str, dict], bool], saw: Callable[[object], None]) -> str | None:
+    """One question to a process of its own, that has those tools and no others. `may(tool, inputs)` decides on
+    each call before it is done; `saw(result)` gets what it gave. None when there is no answer."""
+    path = agent_path()
+    if not path or os.path.basename(path) != "claude":
+        return None
+    args = [path, "-p", "--model", model, "--effort", "low", "--input-format", "stream-json",
+            "--output-format", "stream-json", "--verbose", "--permission-prompt-tool", "stdio",
+            "--system-prompt", system, "--tools", ",".join(tools), "--strict-mcp-config",
+            "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence"]
+    try:
+        with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              text=True, bufsize=1, cwd=folder(), env=surroundings()) as proc:
+            clock = threading.Timer(LONGEST_WAIT, proc.kill)
+            clock.start()
+            try:
+                return answered(proc, text, tools, may, saw)
+            finally:
+                clock.cancel()
+                proc.kill()
+    except OSError:
+        return None
+
+
+def answered(proc: subprocess.Popen, text: str, tools: tuple[str, ...], may: Callable[[str, dict], bool],
+             saw: Callable[[object], None]) -> str | None:
+    """Sends the question and follows its messages to the answer."""
+    def send(message: dict) -> None:
+        """A line for it."""
+        proc.stdin.write(json.dumps(message) + "\n")
+        proc.stdin.flush()
+    send({"type": "user", "message": {"role": "user", "content": text}})
+    for line in proc.stdout:
+        event = unpacked(line.encode())
+        kind, asked = event.get("type"), event.get("request") or {}
+        if kind == "control_request" and asked.get("subtype") == "can_use_tool":
+            name, inputs = asked.get("tool_name"), asked.get("input") or {}
+            yes = name in tools and may(name, inputs)
+            send({"type": "control_response", "response": {
+                "subtype": "success", "request_id": event.get("request_id"),
+                "response": {"behavior": "allow", "updatedInput": inputs} if yes else
+                            {"behavior": "deny", "message": "Not allowed: only what a search found, or what you were given."}}})
+        elif kind == "user":
+            saw(event.get("tool_use_result"))
+        elif kind == "result":
+            return None if event.get("is_error") else (event.get("result") or "").strip() or None
+    return None
 
 
 class Talk:

@@ -8,7 +8,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
-from urllib.parse import urlsplit
 
 import gi
 
@@ -20,6 +19,7 @@ from kinobu.tools import do  # noqa: E402
 from kinobu.willow.files import reachable  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, from_outside, has_word, plain, takes  # noqa: E402
+from kinobu.willow.web import said, site  # noqa: E402
 
 if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
@@ -44,21 +44,18 @@ def launch(uri: str) -> None:
         raise Refused(f"It could not be opened: {error.message}") from error
 
 
-def address(what: str) -> Plan:
-    """A page. Only `https`, and whole: nothing that hides where it goes."""
-    try:
-        parts = urlsplit(what)
-        good = parts.scheme == "https" and parts.hostname and parts.username is None and parts.port in (None, 443)
-    except ValueError:
-        good = False
-    if not good or re.search(r"[\s\\<>\"\x00-\x1f\x7f]", what):
-        raise Refused("Only a whole https:// address can be opened. Nothing was done.")
+def address(desk: "Desk", what: str) -> Plan:
+    """A page. An address can carry words out: once the talk has read something, one that the person did not say
+    asks first, and for a click if what was read is the person's own."""
+    host = site(what)
+    asks = (desk.private or desk.outside) and not said(desk.sentence, what)
 
     def run(_choice: str) -> Done:
         """In the person's browser."""
         launch(what)
         return Done("It is open in the browser.")
-    return Plan(run, f"{t('did_open')}: {parts.hostname}", (what,))
+    return Plan(run, t("ask_page").format(site=host) if asks else f"{t('did_open')}: {host}", (what,),
+                level=ASK if asks else None, voice_yes=False if desk.private else None)
 
 
 def runs(path: Path) -> bool:
@@ -141,11 +138,11 @@ def opened(command: str, name: str) -> Done:
     return Done(f"{name} is open.")
 
 
-def open_(_desk: "Desk", what: str) -> Plan:
+def open_(desk: "Desk", what: str) -> Plan:
     """Says by itself which of the four it is."""
     what = what.strip()
     if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", what):
-        return address(what)
+        return address(desk, what)
     if what.startswith(("/", "~")):
         return place(what)
     return place(folder) if (folder := own_folder(what)) else app(what)

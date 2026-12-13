@@ -127,9 +127,11 @@ class Desk:
         if cancelled.is_set():
             return Done(CANCELLED)
         done = plan.run(choice)
-        self.private |= done.private
-        self.outside |= done.outside
-        if plan.level >= DO and tool.name != "undo":
+        if done.private:                       # not `|=`: two at once could lose one
+            self.private = True
+        if done.outside:
+            self.outside = True
+        if tool.level >= DO and tool.name != "undo":   # a look that had to ask is still not a thing done
             self.deeds.append(Deed(tool.name, plan.say, done.undo))
         return done
 

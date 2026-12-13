@@ -337,6 +337,8 @@
     "ask_bluetooth_off": "Couper le Bluetooth ? Les casques, souris et claviers qui l’utilisent seront déconnectés.",
     "ask_screen": "Regarder votre écran ?",
     "ask_agent": "Confier ceci à {agent} ?",
+    "ask_web": "Chercher ceci sur Internet ?",
+    "ask_page": "Ouvrir cette page, de {site} ?",
     "screen_words": "écran capture vois voir voyez regarde regarder regardez fenêtre"
   },
   "ripple": {

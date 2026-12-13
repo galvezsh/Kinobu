@@ -337,6 +337,8 @@
     "ask_bluetooth_off": "Desligar o Bluetooth? Os auscultadores, ratos e teclados que o usam vão desligar-se.",
     "ask_screen": "Vejo o teu ecrã?",
     "ask_agent": "Entrego isto a {agent}?",
+    "ask_web": "Procuro isto na internet?",
+    "ask_page": "Abro esta página, de {site}?",
     "screen_words": "ecrã tela captura vês ver vê olha olhar janela"
   },
   "ripple": {

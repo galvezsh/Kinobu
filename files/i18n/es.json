@@ -149,6 +149,8 @@
     "ask_bluetooth_off": "¿Apago el Bluetooth? Se desconectarán los auriculares, ratones y teclados que lo usen.",
     "ask_screen": "¿Miro tu pantalla?",
     "ask_agent": "¿Le encargo esto a {agent}?",
+    "ask_web": "¿Busco esto en internet?",
+    "ask_page": "¿Abro esta página, de {site}?",
     "screen_words": "pantalla captura ves ver viendo mira mirar míralo mírala ventana"
   },
   "notify": {

@@ -337,6 +337,8 @@
     "ask_bluetooth_off": "Spengo il Bluetooth? Cuffie, mouse e tastiere che lo usano si scollegheranno.",
     "ask_screen": "Guardo il tuo schermo?",
     "ask_agent": "Affido questo a {agent}?",
+    "ask_web": "Cerco questo su internet?",
+    "ask_page": "Apro questa pagina, di {site}?",
     "screen_words": "schermo schermata vedi vedere guarda guardare finestra"
   },
   "ripple": {
