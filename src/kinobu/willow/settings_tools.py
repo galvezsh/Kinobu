@@ -383,7 +383,7 @@ def music(_desk: "Desk", do: str) -> Plan:
     def run(_choice: str) -> Done:
         """And what plays now."""
         return Done(from_outside("player", did("media", "status" if do == "what" else do).text), outside=True)
-    return Plan(run, t(f"did_{do}"))
+    return Plan(run, t(f"did_{do}"), only_looks=do == "what")
 
 
 def setting(_desk: "Desk", name: str, value: str) -> Plan:

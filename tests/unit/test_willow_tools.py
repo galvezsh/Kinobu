@@ -163,6 +163,11 @@ class TestSound(Base):
         text = self.call("music", do="next")
         self.assertEqual((text.count("from-outside"), self.desk.outside, self.desk.private), (2, True, False))
         self.assertIn("cannot be undone", self.call("undo"))
+        self.desk.deeds.clear()
+        self.call("sound", what="mute")
+        self.call("music", do="what")          # it only looks: what was done before it can still be undone
+        self.assertNotIn("cannot", self.call("undo"))
+        self.assertFalse(self.computer.now["mute"])
         self.patch(do, "ok", lambda *_argv: False)
         self.assertIn("no music", self.refused("music", do="play"))
 

@@ -191,7 +191,7 @@ class Desk:
             self.private = True
         if done.outside:
             self.outside = True
-        if tool.level >= DO and tool.name != "undo":   # a look that had to ask is still not a thing done
+        if tool.level >= DO and tool.name != "undo" and not plan.only_looks:     # nor a look that had to ask
             self.deeds.append(Deed(tool.name, plan.what or plan.say, done.undo))
             self.changed()
         return done
