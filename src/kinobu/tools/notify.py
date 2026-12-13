@@ -13,11 +13,13 @@ Usage: kinobu-notify <agent> <start|done|failed|waiting|permission|compacted>   
               it, and it is answered in the terminal
   compacted   the conversation was just compacted: tells the agent (stdout) to read the project's
               CONTEXT.md again and bring it up to date
+Willow (apps/willow.py) uses its sounds and its notices (`chime`, `notice`) for what ends while nobody is looking.
 One notice per turn and session: a new one replaces the last, and "waiting" after a "finished" is
 skipped. Privacy: only the agent's name, the project folder, the tool, the command and the agent's own
 text are shown. Nothing is logged or sent anywhere, and fields such as user_email are never read.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -150,6 +152,38 @@ def chime(event: str) -> None:
         quiet(["pw-play", str(file)])
 
 
+def marks() -> Path:
+    """The folder of what is remembered while the session lasts."""
+    path = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "kinobu-notify"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def take_away(id_file: Path) -> int:
+    """The last notice with this file goes. GNOME lets only the program that gave a notice close it or put another in
+    its place, so that program is told to (apps/notice.py); once it has ended anybody can: its number, or 0."""
+    try:
+        number, pid = [int(one) for one in [*id_file.read_text().split(), "0"][:2]]
+    except (OSError, ValueError):              # no notice
+        return 0
+    try:
+        command = Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace").split("\0")
+    except OSError:                            # its program ended
+        return number
+    if f"--id-file={id_file}" not in command:  # the number is another program's now
+        return number
+    with contextlib.suppress(OSError):
+        os.kill(pid, signal.SIGTERM)
+    return 0
+
+
+def notice(name: str, urgency: str, summary: str, body: str, id_file: Path, brings: str, icon: str = "") -> None:
+    """A notice that replaces the last one with the same `id_file`; a click brings that app ("": none)."""
+    level = {"low": 0, "critical": 2}.get(urgency, 1)
+    quiet([*app("notice"), f"--app-name={name}", f"--summary={summary}", f"--body={body}", f"--urgency={level}",
+           f"--replace-id={take_away(id_file)}", f"--id-file={id_file}", f"--terminal={brings}", *([f"--icon={icon}"] if icon else [])])
+
+
 def app(name: str) -> list[str]:
     """The command of one of Kinobu's windows (run.py of this version)."""
     return [sys.executable, "-I", "-X", "utf8", str(ROOT / "src" / "kinobu" / "run.py"), name]
@@ -204,22 +238,13 @@ class Notifier:
         folder = str(data.get("cwd") or "").rstrip("/")
         self.project = folder.rsplit("/", 1)[-1] if folder else ""
         self.title = self.project or self.name
-        state = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "kinobu-notify"
-        state.mkdir(parents=True, exist_ok=True)
         session = re.sub(r"[^A-Za-z0-9_-]", "", str(data.get("session_id") or "")) or "default"
-        self.mark = state / f"{agent}-{session}"
+        self.mark = marks() / f"{agent}-{session}"
         self.done_mark = self.mark.with_name(self.mark.name + ".done")
 
     def notify(self, urgency: str, summary: str, body: str) -> None:
         """A notice that replaces this session's last one; a click brings back the terminal."""
-        id_file = self.mark.with_name(self.mark.name + ".id")
-        try:
-            last = int(id_file.read_text().strip())
-        except (OSError, ValueError):
-            last = 0
-        level = {"low": 0, "critical": 2}.get(urgency, 1)
-        quiet([*app("notice"), "--app-name", self.name, "--summary", summary, "--body", body, "--urgency", str(level),
-               "--replace-id", str(last), "--id-file", str(id_file), "--terminal", terminal_app()])
+        notice(self.name, urgency, summary, body, self.mark.with_name(self.mark.name + ".id"), terminal_app())
 
     def start(self) -> None:
         """A new turn: remember when, and allow a new "finished"."""

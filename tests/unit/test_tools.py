@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -166,13 +167,13 @@ class TestNotify(unittest.TestCase):
         self.hook("done", {**data, "last_assistant_message": "**Done** all"}, KINOBU_NOTIFY_MIN_SECONDS="0")
         self.assertEqual(len(self.sent), 1)
         argv = self.sent[0]
-        self.assertIn("✅ project", argv)
-        self.assertIn("Done all", argv)
+        self.assertIn("--summary=✅ project", argv)
+        self.assertIn("--body=Done all", argv)
 
     def test_rate_limit_said_plainly(self):
         """A usage limit is said in the desktop language."""
         self.hook("failed", {"session_id": "s2", "error": "rate_limit"})
-        self.assertIn(notify.t("limit"), self.sent[0])
+        self.assertIn(f"--body={notify.t('limit')}", self.sent[0])
 
     def test_compacted_reminds_context(self):
         """After a compaction the agent is told to read CONTEXT.md again."""
@@ -184,7 +185,7 @@ class TestNotify(unittest.TestCase):
         out = self.hook("permission", {"session_id": "s3", "tool_name": "Bash",
                                        "tool_input": {"command": "rm -rf build"}}, **env)
         self.assertEqual(out, "")
-        self.assertIn("Bash: rm -rf build", self.sent[0])
+        self.assertIn("--body=Bash: rm -rf build", self.sent[0])
 
     def test_questions_and_plans_are_not_permissions(self):
         """A question or a plan of the agent's opens no Gate, whose "Allow" would not answer it: a notice says it."""
@@ -194,9 +195,9 @@ class TestNotify(unittest.TestCase):
             for tool_input, said in (({"questions": [{"question": "Which color?"}]}, "Which color?"), ({}, notify.t("idle")),
                                      ({"questions": "?"}, notify.t("idle")), (None, notify.t("idle"))):
                 self.assertEqual(self.hook("permission", {**question, "tool_input": tool_input}, **env), "")
-                self.assertIn(said, self.sent[-1])
+                self.assertIn(f"--body={said}", self.sent[-1])
             self.hook("permission", {**question, "tool_name": "ExitPlanMode", "tool_input": {"plan": "1. Look"}}, **env)
-            self.assertIn(notify.t("plan"), self.sent[-1])
+            self.assertIn(f"--body={notify.t('plan')}", self.sent[-1])
 
     def test_gate(self):
         """Gate's answer is the one given; a yes in the terminal closes it, and a session that says nothing does not."""
@@ -254,6 +255,40 @@ class TestNotify(unittest.TestCase):
         for text, heard in (('{"agent_sounds": false}', 0), ('{"off": ["usb"], "agent_sounds": true}', 1), ("[]", 1), ("{", 1)):
             echo.write_text(text)
             self.assertEqual(len(played("done", {})), heard, text)
+
+    def test_notice(self):
+        """One that replaces the last: what it says may begin with a dash, and an app may have its own picture."""
+        from kinobu.apps import notice
+        number = Path(self.dir) / "willow.id"
+        for written, last in (("", "0"), ("?", "0"), ("7\n", "7")):
+            number.write_text(written)
+            notify.notice("Willow", "normal", "✅ Willow", "--no", number, "os.kinobu.Voice", "os.kinobu.Voice")
+            self.assertIn(f"--replace-id={last}", self.sent[-1])
+        bus = mock.Mock()
+        bus.call_sync.side_effect = [notice.GLib.Error("not yours"), mock.Mock(unpack=lambda: (9,))]
+        with mock.patch.object(notice.Gio, "bus_get_sync", return_value=bus), mock.patch.object(notice.GLib, "MainLoop"), \
+                mock.patch.object(notice.GLib, "timeout_add_seconds"), mock.patch.object(notice.GLib, "unix_signal_add"):
+            notice.main(self.sent[-1][6:])
+        self.assertEqual(number.read_text(), f"9 {os.getpid()}\n")
+        name, last, icon, title, body, actions, hints, _wait = bus.call_sync.call_args[0][4].unpack()
+        self.assertEqual((name, last, icon, title, body, actions), ("Willow", 0, "os.kinobu.Voice", "✅ Willow", "--no", ["default", ""]))
+        self.assertEqual(hints["image-path"], "os.kinobu.Voice")
+
+    def test_take_away(self):
+        """The program that gave the last notice is told to close it, and no other; once it has ended, its number is free."""
+        file = Path(self.dir) / "a.id"
+        self.assertEqual(notify.take_away(file), 0)
+        for argument, told in ((f"--id-file={file}", True), ("--id-file=/other", False)):
+            with subprocess.Popen([sys.executable, "-c", "import sys; print(flush=True); sys.stdin.read()", argument], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE) as program:
+                program.stdout.readline()
+                file.write_text(f"7 {program.pid}\n")
+                self.assertEqual(notify.take_away(file), 0 if told else 7)
+                if told:
+                    self.assertEqual(program.wait(5), -signal.SIGTERM)
+            self.assertEqual(notify.take_away(file), 7)
+        file.write_text("7\n")                 # of a Kinobu before 0.6
+        self.assertEqual(notify.take_away(file), 7)
 
     def test_bad_input_never_fails(self):
         """Broken JSON or an unknown event exits 0."""

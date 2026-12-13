@@ -1,10 +1,13 @@
-# Echo, Kinobu's agent notices: kinobu-notify runs it in the background for every notice. It sends the notification itself
-# over D-Bus, so the header shows the agent's name with a small terminal icon (notify-send
-# cannot set that icon), and waits for a click to bring back the terminal the agent runs in.
-# It ends when the notice is clicked or closed, or after four hours.
+# Echo, Kinobu's agent notices: kinobu-notify runs it in the background for every notice, and Willow for its own. It
+# sends the notification itself over D-Bus, so the header shows the agent's name with a small terminal icon (notify-send
+# cannot set that icon), and waits for a click to bring back the terminal the agent runs in (or Willow).
+# It ends when the notice is clicked or closed, or after four hours; told to end (SIGTERM: another notice comes in its
+# place, or it was seen), it takes its notice away, which GNOME lets nobody else do.
 # Not tied to an app on purpose: GNOME removes an app's notices as soon as their sender leaves
 # the bus, and only notices without an app survive notify-send-style senders.
 import argparse
+import os
+import signal
 
 from gi.repository import Gio, GLib
 
@@ -21,25 +24,37 @@ def main(argv=None):
     p.add_argument("--urgency", type=int, default=1)
     p.add_argument("--replace-id", type=int, default=0)
     p.add_argument("--id-file", default="")
-    p.add_argument("--terminal", default="")
+    p.add_argument("--terminal", default="")       # the app that a click brings
+    p.add_argument("--icon", default=ICON)
     args = p.parse_args(argv)
 
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-    hints = {"urgency": GLib.Variant("y", args.urgency), "image-path": GLib.Variant("s", ICON)}
+    loop = GLib.MainLoop()
+    ended = []                                 # told to end, perhaps before the notice has its number
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: ended.append(True) or loop.quit())
+    hints = {"urgency": GLib.Variant("y", args.urgency), "image-path": GLib.Variant("s", args.icon)}
     actions = ["default", ""] if args.terminal else []
-    reply = bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
-                          "org.freedesktop.Notifications", "Notify",
-                          GLib.Variant("(susssasa{sv}i)", (args.app_name, args.replace_id, ICON,
-                                                           args.summary, args.body, actions, hints, -1)),
-                          GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, -1, None)
+
+    def give(instead_of):
+        """Put it up, in the place of another or not."""
+        return bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                             "org.freedesktop.Notifications", "Notify",
+                             GLib.Variant("(susssasa{sv}i)", (args.app_name, instead_of, args.icon,
+                                                              args.summary, args.body, actions, hints, -1)),
+                             GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, -1, None)
+    try:
+        reply = give(args.replace_id)
+    except GLib.Error:                         # that one is of a program that is still there: besides it, never lost
+        if not args.replace_id:
+            raise
+        reply = give(0)
     nid = reply.unpack()[0]
     if args.id_file:
         with open(args.id_file, "w") as f:
-            f.write(f"{nid}\n")
+            f.write(f"{nid} {os.getpid()}\n")
     if not args.terminal:
         return 0
 
-    loop = GLib.MainLoop()
     token = {"value": ""}
 
 
@@ -80,6 +95,12 @@ def main(argv=None):
                          "/org/freedesktop/Notifications", None, Gio.DBusSignalFlags.NONE, on_signal)
     GLib.timeout_add_seconds(4 * 3600, loop.quit)
     loop.run()
+    if ended:
+        try:
+            bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
+                          "CloseNotification", GLib.Variant("(u)", (nid,)), None, Gio.DBusCallFlags.NONE, 5000, None)
+        except GLib.Error:                     # it was closed meanwhile
+            pass
     return 0
 
 

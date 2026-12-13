@@ -1,7 +1,8 @@
 # Notices — how
 
 Only what is left to build: N1, N2, N3 and AC11 of [spec.md](spec.md). The agents' sounds are done (`tools/agent_sounds.py`,
-`chime()` in `tools/notify.py`, Echo's window).
+`chime()` in `tools/notify.py`, Echo's window). A new notice of a session takes the last one away through the program that
+gave it (`take_away`; why, in facts.md).
 
 ## Pieces
 | Piece | What changes |
