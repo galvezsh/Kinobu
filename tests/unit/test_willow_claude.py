@@ -473,14 +473,14 @@ class TestPrompt(Base):
 class TestGate(unittest.TestCase):
     """Willow's question in Gate, with a Gate that is a script."""
 
-    def ask(self, body, plan=None, cancelled=None, gate=None):
+    def ask(self, body, plan=None, gone=None, gate=None):
         """What the desk is told, with a Gate that does this."""
         with tempfile.TemporaryDirectory() as folder:
             script = Path(folder) / "run.py"
             script.write_text(f"import sys, time, json, pathlib\npathlib.Path({folder!r}, 'argv').write_text(json.dumps(sys.argv))\n{body}\n")
             with mock.patch.object(willow_cards, "RUN", script):
                 plan = plan or Plan(lambda _choice: Done("x"), "¿Abro esto?", ("uno", "--dos"), ASK)
-                answer = (gate or willow_cards.Gate()).ask(plan, cancelled or threading.Event())
+                answer = (gate or willow_cards.Gate()).ask(plan, gone or (lambda: False))
             self.argv = json.loads((Path(folder) / "argv").read_text()) if (Path(folder) / "argv").exists() else []
             return answer
 
@@ -500,11 +500,11 @@ class TestGate(unittest.TestCase):
         self.assertEqual((args.tool, args.detail, args.timeout, args.terminal), ("¿Abro esto?", "uno\n--dos", 120, ""))
 
     def test_gone(self):
-        """The turn was interrupted, or Willow closed: the window goes at once, and it is not a yes."""
+        """It is asked elsewhere, or by nobody any more: the window goes at once, with no answer. Willow ends: nobody's."""
         cancelled = threading.Event()
         threading.Timer(0.3, cancelled.set).start()
         start = time.monotonic()
-        self.assertEqual(self.ask("time.sleep(30)\nprint('allow')", cancelled=cancelled), "nobody")
+        self.assertEqual(self.ask("time.sleep(30)\nprint('allow')", gone=cancelled.is_set), "")
         gate = willow_cards.Gate()
         threading.Timer(0.3, gate.close).start()
         self.assertEqual(self.ask("time.sleep(30)\nprint('allow')", gate=gate), "nobody")

@@ -24,9 +24,14 @@ SCENES = {
     "event": ("listening", "Apúntame una revisión con Marta el jueves a las diez", "Apuntado para este jueves a las diez.",
               lambda: willow_cards.result("Revisión con Marta", "Jueves, de 10:00 a 10:30 · te aviso 15 minutos antes", print, ("dic", "17"))),
     "question": ("asking", "Ordena las fotos de Descargas por fecha", "Son 48 fotos en tres carpetas, por mes. ¿Las muevo?",
-                 lambda: willow_cards.question("Mover 48 fotos dentro de Descargas", PHOTOS, "Sí, muévelas", print)),
+                 lambda: willow_cards.Question("Mover 48 fotos dentro de Descargas", PHOTOS, "Sí, muévelas", print)),
     "list": ("asking", "Tira las fotos movidas", "Son 14. ¿Las tiro?",
-             lambda: willow_cards.question("Tirar 14 fotos a la papelera", tuple(f"IMG_{n}.jpg" for n in range(14)), "Sí", print)),
+             lambda: willow_cards.Question("Tirar 14 fotos a la papelera", tuple(f"IMG_{n}.jpg" for n in range(14)), "Sí", print)),
+    "page": ("asking", "Busca esa empresa de la factura", "¿Busco esto en internet?",
+             lambda: willow_cards.Question("Buscar en internet", ("qué opinan los clientes de Suministros Eléctricos del Sur de la subida de la "
+                                           "tarifa nocturna de octubre", "https://ejemplo.com/" + "0123456789abcdef" * 8), "Sí", print, False, False)),
+    "undone": ("listening", "Baja el brillo a la mitad", "Hecho, al cincuenta por ciento.",
+               lambda: willow_cards.result("Brillo: 50 %", t("undone"), None)),
     "muted": ("muted", "Baja el brillo a la mitad", "Hecho, al cincuenta por ciento.", None),
     "first": ("listening", "", "", None),
     "thinking": ("thinking", "¿Qué tiempo hará mañana en la sierra si salgo temprano?", "", None),
@@ -38,7 +43,8 @@ SCENES = {
 class Pretend(GObject.Object):
     """A talk that stays in one moment."""
 
-    __gsignals__ = {name: (GObject.SignalFlags.RUN_FIRST, None, (str,)) for name in ("heard", "said", "state")}
+    __gsignals__ = {name: (GObject.SignalFlags.RUN_FIRST, None, kinds) for name, kinds in (
+        ("heard", (str,)), ("said", (str,)), ("state", (str,)), ("card", (object,)), ("did", (object, str)))}
 
     def __init__(self, app, state, fresh):
         """In this moment."""

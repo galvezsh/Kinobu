@@ -357,7 +357,15 @@
     "say_it": "oder sag es: „ja“ · „nein“",
     "sub_writing": "Super Umschalt Leertaste, damit ich aufhöre",
     "sub_thinking": "Super Umschalt Leertaste, damit ich aufhöre",
-    "sub_looking": "Super Umschalt Leertaste, damit ich aufhöre"
+    "sub_looking": "Super Umschalt Leertaste, damit ich aufhöre",
+    "what_screen": "Den Bildschirm ansehen",
+    "what_web": "Im Internet suchen",
+    "click_yes": "Dafür musst du den Knopf drücken.",
+    "undone": "Rückgängig gemacht",
+    "not_undone": "Nicht rückgängig gemacht: Es hat sich seitdem geändert oder geht nicht mehr. Ich habe nichts angerührt.",
+    "undo_failed": "Ich konnte es nicht ganz rückgängig machen. Sieh es dir an.",
+    "yes_words": "ja, ja ja, ja bitte, ja klar, klar, na klar, natürlich, ja natürlich, in Ordnung, einverstanden, ok, okay, ja ok, ja okay, mach das, ja mach das, mach es, ja mach es, nur zu",
+    "no_words": "nein, nein nein, nee, nein danke, jetzt nicht, noch nicht, lieber nicht, nein lieber nicht, mach das nicht, mach es nicht, stopp, halt, abbrechen, lass es, nein lass es, lass das, auf keinen Fall, natürlich nicht"
   },
   "ripple": {
     "subtitle": "Touchpad-Gesten",

@@ -45,9 +45,9 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `files/extension/shell@kinobu.os/{capsule,door,extension}.js`, `willow/shell.py`, `apps/willow_capsule.py`, `tests/unit/test_extension.py`
   - Does: `capsule.js` as in facts.md ("A small window above the rest"); the door begun, with `Focus`, `Esc` and who it answers to; Esc taken only at the moments of states.md
   - Check: in the VM, the window in front keeps the keyboard; Esc reaches it (a `cat -v` in a terminal) when Willow is closed, thinking or speaking, and not while it listens; a card that came by itself, with someone typing in the terminal: not a key is lost; Willow killed while it has Esc → given back; after a lock and an unlock too; `tests/vm/lock.sh` as before. **If Esc cannot be taken cleanly, it is not**: the capsule has a button for it, and the author is told
-- [ ] T5c `[high]`: the cards (AC9, AC10, AC11, AC12)
+- [x] T5c `[high]`: the cards (AC9, AC10, AC11, AC12)
   - Files: `apps/{willow_cards,willow_capsule,willow}.py`, the tests of T5a
-  - Does: picture 12; the queue of states.md ("Cards"); the question spoken by the code; the yes and no lists; Undo; the locked screen and going to sleep
+  - Does: the queue of states.md ("Cards"); the question spoken by the code; the yes and no lists; Undo; the locked screen and going to sleep
   - Check: "sí", "sí, pero mañana", "no", "noche", a cough; a yes begun before the question ended → not taken; two cards at once; locked with a card up → no; undo of something with no undo → nothing touched
 - [ ] T6: quicker, and seen as it is said (AC3, AC4, AC5)
   - Files: `willow/hear.py`, `apps/willow_capsule.py`, `tests/unit/test_willow_hear.py`
@@ -55,7 +55,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Check: with a recording made by Kokoro, the pieces and the whole as in facts.md; `[author]` AC4 timed with ten orders: over it, the figure is written here and the author says
 - [ ] T7: Gate, the sounds and the notices (AC13, K1 to K3)
   - Files: `apps/gate.py`, `tools/notify.py`, `apps/willow.py`
-  - Does: `--detail-file`, (120 s for Willow's own, and no "In terminal" button without its text, are there since T3a); `chime` and `notify` called by Willow when it is not in sight and not speaking
+  - Does: `--detail-file`, (120 s for Willow's own, and no "In terminal" button without its text, are there since T3a); `chime` and `notify` called by Willow when it is not in sight and not speaking. Locked is not in sight either: today what ends then is only written in the capsule, which closes 60 s later (T5c)
   - Check: a level 3 tool with the window hidden → Gate and no card; with it in sight → the card and no Gate; 300 files are all in Gate's list; the sound and the notice come when a long task ends with the window hidden, none while Willow speaks, none with Echo's switch off
 
 ## 2. Time
@@ -113,7 +113,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Check: edited by hand → read in the next talk; "acuérdate de que mi médica es la doctora Vega" → kept, with no card; something of a page, or without one of the words → the card with the exact line; the line 101 → refused, and said
 - [ ] T18b: the menu, Settings and what it can be asked (AC41, D17)
   - Files: `apps/{willow,willow_settings}.py`
-  - Does: the menu; a page with the settings of AC41 (from today's `show_settings`); "What you can ask me"
+  - Does: picture 12, the menu; a page with the settings of AC41 (from today's `show_settings`); "What you can ask me"
   - Check: each one changed in the middle of a talk → the talk goes on; a computer with no plan or no key has no "who pays"; a scene, `[author]` before the code if it is not among the pictures
 
 ## 5. The voice of Claude Code

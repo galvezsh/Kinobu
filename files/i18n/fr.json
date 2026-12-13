@@ -357,7 +357,15 @@
     "say_it": "ou dis-le : « oui » · « non »",
     "sub_writing": "Super Maj Espace, pour que j'arrête",
     "sub_thinking": "Super Maj Espace, pour que j'arrête",
-    "sub_looking": "Super Maj Espace, pour que j'arrête"
+    "sub_looking": "Super Maj Espace, pour que j'arrête",
+    "what_screen": "Regarder l'écran",
+    "what_web": "Chercher sur Internet",
+    "click_yes": "Pour cela, j'ai besoin que tu appuies sur le bouton.",
+    "undone": "Annulé",
+    "not_undone": "Je ne l'ai pas annulé : cela a changé depuis, ou ce n'est plus possible. Je n'ai rien touché.",
+    "undo_failed": "Je n'ai pas pu l'annuler entièrement. Jettes-y un œil.",
+    "yes_words": "oui, oui oui, oui s'il te plaît, oui s'il vous plaît, oui bien sûr, bien sûr, d'accord, oui d'accord, ok, okay, oui ok, vas-y, oui vas-y, allez-y, fais-le, oui fais-le",
+    "no_words": "non, non non, non merci, pas maintenant, pas encore, plutôt pas, ne le fais pas, non ne le fais pas, arrête, stop, annule, laisse, laisse tomber, non laisse tomber, surtout pas, bien sûr que non"
   },
   "ripple": {
     "subtitle": "Gestes du pavé tactile",

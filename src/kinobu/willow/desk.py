@@ -1,16 +1,21 @@
 """The desk: the only way to a tool. It decides if it asks first, keeps what can be undone and what was read."""
 
+import re
 import threading
 import traceback
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
-from kinobu.willow.tools import ADMIN, ASK, DO, Done, Plan, Refused, Tool, misfit
+from kinobu.willow.settings import t
+from kinobu.willow.tools import ADMIN, ASK, DO, Done, Plan, Refused, Tool, misfit, plain
 
 # What the model is told when a thing was not done
-NO = "The person said no. It was not done. Do not try it another way."
-ELSE = "The person said something else instead. It was not done."
+NO = ("The person said no, so it was not done: that was their choice, and nothing failed. Do not try it another way, and "
+      "do not say that you could not.")
+# With only "they said something else", it said sorry for not having done what nobody wanted any more (facts.md)
+ELSE = ("It was not done, and that is right: the person changed their mind and said something else, which comes next. "
+        "Answer only that.")
 NOBODY = "Nobody answered. It was not done."
 CANCELLED = "It was cancelled before it began. Nothing was done."
 ANSWERS = {"no": NO, "else": ELSE, "nobody": NOBODY}
@@ -19,13 +24,54 @@ ANSWERS = {"no": NO, "else": ELSE, "nobody": NOBODY}
 # place) or "nobody". It takes the card away when the event is set
 Ask = Callable[[Plan, threading.Event], str]
 
+# What somebody lets out without saying anything, as Handy writes it down
+NOISES = frozenset("m mm mmm mhm hm hmm ah eh uh uhm um oh ejem ahem".split())
+
+
+def meant(sentence: str) -> str:
+    """What a sentence is to the card in sight: "yes" or "no" only if the whole of it is one of those of the
+    language (i18n: `yes_words`, `no_words`); "" if it has no words; if not, "else"."""
+    if all(plain(word) in NOISES for word in re.findall(r"\w+", sentence)):
+        return ""
+    for answer in ("no", "yes"):
+        if plain(sentence) in {plain(one) for one in t(f"{answer}_words").split(",")}:
+            return answer
+    return "else"
+
+
+class Card:
+    """A question that waits for its answer: the desk's thread waits, and the window's gives it."""
+
+    def __init__(self, plan: Plan, cancelled: threading.Event):
+        """Nobody has seen it yet."""
+        self.plan, self.cancelled = plan, cancelled
+        self.place = ""                        # where it is in sight: "here" (Willow's window) or "gate"
+        self.lock, self.given, self.answer = threading.Lock(), threading.Event(), ""
+
+    def give(self, answer: str) -> None:
+        """Its answer. Only the first one counts."""
+        with self.lock:
+            if answer and not self.answer:
+                self.answer = answer
+                self.given.set()
+
+    def over(self) -> bool:
+        """True when nobody waits for it any more."""
+        return self.given.is_set() or self.cancelled.is_set()
+
+    def wait(self) -> str:
+        """Until it is answered, or cancelled: then nobody did."""
+        while not self.over():
+            self.given.wait(0.2)
+        return self.answer or "nobody"
+
 
 @dataclass(frozen=True, eq=False)
 class Deed:
     """One thing done in this talk, and how to put it back, if there is a way."""
 
     name: str
-    say: str
+    say: str                                   # what it is, for the person
     undo: Callable[[], str] | None
 
 
@@ -139,21 +185,39 @@ class Desk:
         """Does the plan; from here on it is not stopped halfway. The marks stay before the text goes."""
         if cancelled.is_set():
             return Done(CANCELLED)
-        work = Work(tool.name, tool.level, plan.say if plan.level < ASK else "", cancelled)
-        self.working.append(work)
-        self.changed()
-        try:
+        with self.doing(Work(tool.name, tool.level, plan.what or (plan.say if plan.level < ASK else ""), cancelled)):
             done = plan.run(choice)
-        finally:
-            self.working.remove(work)
-            self.changed()
         if done.private:                       # not `|=`: two at once could lose one
             self.private = True
         if done.outside:
             self.outside = True
         if tool.level >= DO and tool.name != "undo":   # a look that had to ask is still not a thing done
-            self.deeds.append(Deed(tool.name, plan.say, done.undo))
+            self.deeds.append(Deed(tool.name, plan.what or plan.say, done.undo))
+            self.changed()
         return done
+
+    @contextmanager
+    def doing(self, work: Work) -> Iterator[None]:
+        """It is being done meanwhile, and whoever draws it knows."""
+        self.working.append(work)
+        self.changed()
+        try:
+            yield
+        finally:
+            self.working.remove(work)
+            self.changed()
+
+    def take_back(self, deed: Deed) -> str:
+        """`undo`, from the button of that thing. What came of it: the name of its text."""
+        with self.doing(Work("undo", DO, deed.say, threading.Event())):
+            try:
+                self.undo(deed)
+                return "undone"
+            except Refused:
+                return "not_undone"
+            except Exception:                  # as in `answer`: never silent
+                traceback.print_exc()
+                return "undo_failed"
 
     def undo(self, deed: Deed | None = None) -> str:
         """Puts back one thing done, the last one by default, and says it. `Refused`: nothing was touched."""

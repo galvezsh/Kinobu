@@ -60,7 +60,9 @@ and tells it in a notice; the talk is kept five minutes and then forgotten. It r
 of its settings, hooks, skills or memory). It has no shell and no files: only its own tools, which look
 at the computer, the screen and these guides, ask the web, open apps, pages and folders, change the
 sound, the music and the settings, set reminders, undo, and open the agent in a terminal for real work.
-What is delicate asks first, in Gate. When it cannot answer it says why (no network, not signed in,
+What is delicate asks first, on a card of its window with exactly what will be done (in Gate while that window is
+closed): yes or no by voice, with a click, or Enter after a click on it; what goes out after reading something private, only with a click. With no answer in 120 s, locked or asleep, it is not done.
+What it has just done shows its Undo button, if it has one. When it cannot answer it says why (no network, not signed in,
 the plan spent…). It keeps nothing about the user. Settings: `~/.config/kinobu/voice.json` (`mode`:
 automatic, which is quick and passes what needs thought to a stronger model by itself, quick, balanced, deep, or custom with `custom`: `model` and `effort`; `pay`: plan or key, for who has both; `persona`) or its settings (the button with three dots). Voices and models: `~/.local/share/kinobu/voice/`. If it
 stays silent, check the voice engine in its settings and the sound mute.

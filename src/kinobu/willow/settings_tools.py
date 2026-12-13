@@ -72,8 +72,9 @@ def switch(what: str, name: str) -> Callable[[str], Plan]:
         if value not in ("on", "off"):
             raise Refused(f"{name}: on or off.")
         asks = what in ("wifi", "bluetooth") and value == "off"
+        named = f"{t(f'set_{name}')}: {worded(value)}"
         return Plan(lambda _choice: by_do(what, what, value), level=ASK if asks else None,
-                    say=t(f"ask_{what}_off") if asks else f"{t(f'set_{name}')}: {worded(value)}")
+                    say=t(f"ask_{what}_off") if asks else named, what=named, can_undo=True)
     return prepare
 
 

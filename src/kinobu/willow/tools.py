@@ -46,6 +46,8 @@ class Plan:
     level: int | None = None                   # only to raise the tool's
     voice_yes: bool | None = None              # False: a yes by voice is not enough
     choices: tuple[str, ...] = ()              # in place of the yes: one of these, with a click
+    what: str = ""                             # the thing itself in a few words, when `say` is a question
+    can_undo: bool = False                     # what asks first says on its card that it can be put back
 
 
 @dataclass(frozen=True)

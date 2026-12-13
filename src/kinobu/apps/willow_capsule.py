@@ -11,12 +11,15 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gsk, Gtk, Pango  # noqa: E402
 
+from kinobu.apps.willow_cards import Question, result  # noqa: E402
 from kinobu.apps.willow_orb import Sphere  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.speak import URL  # noqa: E402
 
 if TYPE_CHECKING:
     from kinobu.apps.willow import Conversation
+    from kinobu.willow.desk import Deed
+    from kinobu.willow.tools import Plan
 
 WIDTH = 620
 CSS = """
@@ -110,6 +113,7 @@ class Capsule(Adw.ApplicationWindow):
         self.long = Gtk.ScrolledWindow(child=self.said, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
                                        max_content_height=270)
         self.card = Adw.Bin(margin_top=14, visible=False)
+        self.plan, self.done = None, (None, "")   # what it has: the question, or else what was done
         self.above = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["kinobu-answer"], visible=False)
         for part in (self.heard, self.long, self.card):
             self.above.append(part)
@@ -148,10 +152,15 @@ class Capsule(Adw.ApplicationWindow):
         keys.set_im_context(self.letters)
         keys.connect("key-pressed", self.on_key)
         self.add_controller(keys)
+        touch = Gtk.GestureClick(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        touch.connect("pressed", lambda *_: GLib.idle_add(self.on_touch))   # after what was clicked takes the keyboard
+        self.add_controller(touch)
         self.connect("close-request", lambda *_: talk.happens("close") or True)
         self.add_tick_callback(self.on_frame)
         talk.connect("heard", self.on_heard)
         talk.connect("said", self.on_said)
+        talk.connect("card", self.on_card)
+        talk.connect("did", self.on_did)
         talk.connect("state", self.on_state)
 
     def come(self) -> None:
@@ -164,7 +173,6 @@ class Capsule(Adw.ApplicationWindow):
         """What the person said; with nothing said, only the lower part."""
         self.heard.set_label(t("quoted").format(text=text))
         self.above.set_visible(bool(text))
-        self.show_card(None)
 
     def on_said(self, _talk: "Conversation", text: str) -> None:
         """The answer so far. It may come with nothing said before: why it cannot answer."""
@@ -195,8 +203,30 @@ class Capsule(Adw.ApplicationWindow):
         else:
             self.mic.remove_css_class("kinobu-muted")
 
+    def on_card(self, _talk: "Conversation", plan: "Plan | None") -> None:
+        """Its question, or no longer."""
+        self.plan = plan
+        self.draw_card()
+
+    def on_did(self, _talk: "Conversation", deed: "Deed | None", came: str) -> None:
+        """The last thing done, with its undo; or what came of it."""
+        self.done = deed, came
+        self.draw_card()
+
+    def draw_card(self) -> None:
+        """The question goes before anything that was done."""
+        plan, (deed, came) = self.plan, self.done
+        if plan:
+            self.show_card(Question(plan.what or plan.say, plan.lines, t("card_yes"), self.talk.choose, plan.can_undo,
+                                    plan.voice_yes, plan.choices))
+        elif deed:
+            self.show_card(result(deed.say, t(came) if came else "", None if came else self.talk.take_back))
+        else:
+            self.show_card(None)
+
     def show_card(self, card: Gtk.Widget | None) -> None:
         """One card at a time, or none."""
+        self.set_focus(None)                   # no button of it has the keyboard by itself
         self.card.set_child(card)
         self.card.set_visible(card is not None)
 
@@ -208,7 +238,7 @@ class Capsule(Adw.ApplicationWindow):
 
     # ---- the keyboard, when the capsule has it -----------------------------------------------
     def on_key(self, _keys: Gtk.EventControllerKey, keyval: int, _code: int, mods: Gdk.ModifierType) -> bool:
-        """Esc, and Ctrl+M for the microphone."""
+        """Esc, Ctrl+M for the microphone, and Tab, which goes first to the card's yes."""
         if keyval == Gdk.KEY_Escape:
             if self.middle.get_visible_child() is self.entry:
                 self.stop_typing()
@@ -216,9 +246,19 @@ class Capsule(Adw.ApplicationWindow):
                 self.talk.happens("esc")
         elif keyval in (Gdk.KEY_m, Gdk.KEY_M) and mods & Gdk.ModifierType.CONTROL_MASK:
             self.talk.mute(not self.talk.mic_muted)
+        elif keyval == Gdk.KEY_Tab and self.get_focus() is None and isinstance(self.card.get_child(), Question):
+            self.on_touch()
         else:
             return False
         return True
+
+    def on_touch(self) -> bool:
+        """Clicked with a question up: from now on Enter is its yes, and it is seen. A button keeps its own."""
+        card = self.card.get_child()
+        if isinstance(card, Question) and not isinstance(self.get_focus(), Gtk.Button):
+            card.first.grab_focus()
+            self.set_focus_visible(True)
+        return False
 
     def on_letter(self, _letters: Gtk.IMContext, text: str) -> None:
         """The first letter of something that is typed and not said: the entry comes with it."""

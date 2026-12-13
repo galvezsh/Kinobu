@@ -1,5 +1,5 @@
-"""Willow's cards: a thing done with its undo, and a question with its exact list. They are drawn here, and put up
-from T5c on (specs/willow/tasks.md): until then each question is Gate, a window in a process apart."""
+"""Willow's cards: a thing done with its undo, and a question with its exact list. While Willow's window is not in
+sight, the question is Gate, a window in a process apart (specs/willow/states.md, "Cards")."""
 
 import subprocess
 import sys
@@ -10,32 +10,32 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
 from kinobu.willow.server import RUN  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.tools import Plan  # noqa: E402
 
-WAIT = 120                                     # seconds; then, nobody answered
+WAIT = 120                                     # seconds from when it is in sight; then, nobody answered
+READY = 800                                    # ms before a button of a question answers
 LONGEST = 300                                  # px of a list: nine lines; from the tenth on it is scrolled
 ANSWERS = {"allow": "yes", "deny": "no"}
 
 
 class Gate:
-    """The desk's `ask`: it comes from any thread, one card at a time."""
+    """The question in a window of its own: it comes from any thread, one at a time."""
 
     def __init__(self):
         """No card up."""
-        self.lock, self.window, self.closed, self.refused = threading.Lock(), None, False, False
+        self.lock, self.window, self.closed = threading.Lock(), None, False
 
-    def ask(self, plan: Plan, cancelled: threading.Event) -> str:
-        """Puts it up and waits. Closed, out of time or cancelled: "nobody"."""
+    def ask(self, plan: Plan, gone: Callable[[], bool]) -> str:
+        """Puts it up and waits. Out of time, or with no window: "nobody". "" when `gone` says that it is not asked here any more."""
         texts = {"agent": t("app"), "question": t("card_asks"), "tool": plan.say, "detail": "\n".join(plan.lines),
                  "title": t("app"), "allow": t("card_yes"), "deny": t("card_no"), "countdown": t("card_countdown")}
         argv = [sys.executable, "-I", "-X", "utf8", str(RUN), "gate", f"--timeout={WAIT}",
                 *(f"--{name}={text}" for name, text in texts.items())]      # "=": a text may begin with a dash
         with self.lock:
-            self.refused = False
             if self.closed:
                 return "nobody"
             try:
@@ -43,38 +43,27 @@ class Gate:
             except OSError:
                 return "nobody"
         try:
-            while not cancelled.is_set():
+            while not gone():
                 try:
-                    answer = ANSWERS.get(window.communicate(timeout=0.2)[0].strip(), "nobody")
-                    return "no" if self.refused else answer
+                    return ANSWERS.get(window.communicate(timeout=0.2)[0].strip(), "nobody")
                 except subprocess.TimeoutExpired:
                     continue
-            return "nobody"
+            return ""
         finally:
             if window.poll() is None:
                 window.terminate()
                 window.wait()
 
-    def refuse(self) -> None:
-        """Esc, or Willow's window closed: the card that is up is a no. The next one is asked."""
-        with self.lock:
-            self.refused = True
-            self.end()
-
-    def end(self) -> None:
-        """The card goes."""
-        if self.window and self.window.poll() is None:
-            self.window.terminate()
-
     def close(self) -> None:
-        """Willow goes, and at once its card with it: what was up is a no, and so is what comes."""
+        """Willow goes, and at once its card with it."""
         with self.lock:
             self.closed = True
-            self.end()
+            if self.window and self.window.poll() is None:
+                self.window.terminate()
 
 
-def result(title: str, detail: str, undo: Callable[[], object], day: tuple[str, str] | None = None) -> Gtk.Widget:
-    """A thing done, with its undo. `day`: the month and the day, if it is of a date."""
+def result(title: str, detail: str, undo: Callable[[], object] | None, day: tuple[str, str] | None = None) -> Gtk.Widget:
+    """A thing done, with its undo if it still has one. `day`: the month and the day, if it is of a date."""
     card = Gtk.Box(spacing=10, css_classes=["card", "kinobu-card"])
     if day:
         date = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, width_request=34)
@@ -87,9 +76,10 @@ def result(title: str, detail: str, undo: Callable[[], object], day: tuple[str, 
     if detail:
         words.append(Gtk.Label(label=detail, xalign=0, wrap=True, css_classes=["dim-label", "kinobu-detail"]))
     card.append(words)
-    back = Gtk.Button(child=Adw.ButtonContent(icon_name="edit-undo-symbolic", label=t("undo_it")), valign=Gtk.Align.CENTER)
-    back.connect("clicked", lambda *_: undo())
-    card.append(back)
+    if undo:
+        back = Gtk.Button(child=Adw.ButtonContent(icon_name="edit-undo-symbolic", label=t("undo_it")), valign=Gtk.Align.CENTER)
+        back.connect("clicked", lambda button: (button.set_sensitive(False), undo()))   # once
+        card.append(back)
     return card
 
 
@@ -99,8 +89,8 @@ def line(text: str) -> Gtk.Widget:
     what, _tab, many = rest.partition("\t")
     row = Gtk.Box(spacing=10, css_classes=["kinobu-line"])
     row.append(Gtk.Image(icon_name="folder-symbolic" if what else "text-x-generic-symbolic", css_classes=["accent"]))
-    label = Gtk.Label(label=name, xalign=0, hexpand=not what, ellipsize=Pango.EllipsizeMode.MIDDLE, tooltip_text=name)
-    row.append(label)
+    label = Gtk.Label(label=name, xalign=0, hexpand=not what, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR)
+    row.append(label)                          # whole: an address or a question that goes out is what the yes is for
     if what:
         label.add_css_class("kinobu-name")
         label.set_width_chars(10)
@@ -110,31 +100,45 @@ def line(text: str) -> Gtk.Widget:
     return row
 
 
-def question(title: str, lines: tuple[str, ...], yes: str, answer: Callable[[str], object], undone: bool = True,
-             by_voice: bool = True) -> Gtk.Widget:
-    """What is about to be done, whole, and its yes and no. `undone`: it can be put back."""
-    top = Gtk.Box(spacing=10, css_classes=["kinobu-top"])
-    top.append(Gtk.Image(icon_name="security-high-symbolic", pixel_size=18, css_classes=["warning"]))
-    top.append(Gtk.Label(label=title, xalign=0, hexpand=True, wrap=True, css_classes=["kinobu-name"]))
-    if undone:
-        top.append(Gtk.Label(label=t("can_undo"), css_classes=["dim-label", "kinobu-sub"]))
-    rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    for one in lines:
-        rows.append(line(one))
-    card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card"], overflow=Gtk.Overflow.HIDDEN)
-    card.append(top)
-    card.append(Gtk.ScrolledWindow(child=rows, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
-                                   max_content_height=LONGEST, visible=bool(lines)))
-    go = Gtk.Button(child=Adw.ButtonContent(icon_name="object-select-symbolic", label=yes), css_classes=["suggested-action"])
-    no = Gtk.Button(label=t("card_no"))
-    go.connect("clicked", lambda *_: answer("yes"))
-    no.connect("clicked", lambda *_: answer("no"))
-    buttons = Gtk.Box(spacing=10)
-    buttons.append(go)
-    buttons.append(no)
-    if by_voice:
-        buttons.append(Gtk.Label(label=t("say_it"), xalign=1, hexpand=True, css_classes=["dim-label", "kinobu-sub"]))
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-    box.append(card)
-    box.append(buttons)
-    return box
+class Question(Gtk.Box):
+    """What is about to be done, whole, and its yes and no."""
+
+    def __init__(self, title: str, lines: tuple[str, ...], yes: str, answer: Callable[[str], object], undone: bool = True,
+                 by_voice: bool = True, choices: tuple[str, ...] = ()):
+        """`undone`: it can be put back. `choices`: a button each, in place of the yes."""
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        self.answer, self.ready = answer, False
+        # A click or a key that was already on its way when it came answers nothing (as in Gate)
+        GLib.timeout_add(READY, self.hear)
+        top = Gtk.Box(spacing=10, css_classes=["kinobu-top"])
+        top.append(Gtk.Image(icon_name="security-high-symbolic", pixel_size=18, css_classes=["warning"]))
+        top.append(Gtk.Label(label=title, xalign=0, hexpand=True, wrap=True, css_classes=["kinobu-name"]))
+        if undone:
+            top.append(Gtk.Label(label=t("can_undo"), css_classes=["dim-label", "kinobu-sub"]))
+        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        for one in lines:
+            rows.append(line(one))
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card"], overflow=Gtk.Overflow.HIDDEN)
+        card.append(top)
+        card.append(Gtk.ScrolledWindow(child=rows, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
+                                       max_content_height=LONGEST, visible=bool(lines)))
+        buttons = Gtk.Box(spacing=10)
+        if choices:
+            yeses = [Gtk.Button(label=t(choice)) for choice in choices]
+        else:
+            yeses = [Gtk.Button(child=Adw.ButtonContent(icon_name="object-select-symbolic", label=yes))]
+            yeses[0].add_css_class("suggested-action")
+        self.first = yeses[0]
+        no = Gtk.Button(label=t("card_no"))
+        for button, means in zip((*yeses, no), (*(choices or ("yes",)), "no"), strict=True):
+            button.connect("clicked", lambda _button, means=means: self.ready and self.answer(means))
+            buttons.append(button)
+        if by_voice:
+            buttons.append(Gtk.Label(label=t("say_it"), xalign=1, hexpand=True, css_classes=["dim-label", "kinobu-sub"]))
+        self.append(card)
+        self.append(buttons)
+
+    def hear(self) -> bool:
+        """From now on its buttons answer."""
+        self.ready = True
+        return False

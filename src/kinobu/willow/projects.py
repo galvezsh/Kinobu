@@ -40,9 +40,10 @@ def agent_open(desk: "Desk", words: str = "") -> Plan:
             do.background("gnome-terminal", "--", "bash", "-lc", shell)
         return Done(f"{agent_name()} is open in a terminal" + (", at work on it." if first else ", with nothing said to it: "
                     "the person tells it there." if words else "."))
+    named = f"{t('did_open')}: {agent_name()}"
     if first:
-        return Plan(run, t("ask_agent").format(agent=agent_name()), (first,), level=ASK, voice_yes=False)
-    return Plan(run, f"{t('did_open')}: {agent_name()}")
+        return Plan(run, t("ask_agent").format(agent=agent_name()), (first,), level=ASK, voice_yes=False, what=named)
+    return Plan(run, named)
 
 
 TOOLS = (

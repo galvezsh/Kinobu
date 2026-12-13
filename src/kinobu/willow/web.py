@@ -126,7 +126,7 @@ def web_ask(desk: "Desk", as_said: bool = False, question: str = "", address: st
             raise Refused("The web did not answer: the network may be down. Say so, and make nothing up.")
         return Done(from_outside("web", answer if len(answer) <= LONGEST else f"{answer[:LONGEST]}…"), outside=True)
     return Plan(run, t("ask_web"), tuple(filter(None, (text, address))), level=ASK if asks else None,
-                voice_yes=False if desk.private else None)
+                voice_yes=False if desk.private else None, what=t("what_web"))
 
 
 TOOLS = (

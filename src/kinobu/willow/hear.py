@@ -51,6 +51,7 @@ class Listener(threading.Thread):
     """Reads the microphone (16 kHz mono) and cuts it into utterances: speech that rises above
     the room's noise and ends after a short silence, or when it is told to send it."""
     FRAME = 480                                               # 30 ms
+    TAIL, STILL, OVER = 5, 3, 30                              # frames: see `listen`
 
     def __init__(self, on_utterance: Callable[[str | None], object], folder: str):
         """on_utterance gets each recording's path, in the window's thread; None if it was sent with nothing in it."""
@@ -61,12 +62,15 @@ class Listener(threading.Thread):
         self.mode = "off"           # "on"; "send": what there is goes now, with no silence after it
         self.batch = 0              # another one each time that what was being said is thrown away
         self.talking = False        # somebody is speaking, or what they said is on its way to the window
+        self.after = False          # it hears only what begins once it is open
 
-    def listen(self, on: bool) -> None:
-        """Opens or closes its ears. What was half said is thrown away when they close, unless it is being sent."""
+    def listen(self, on: bool, after: bool = False) -> None:
+        """Opens or closes its ears. What was half said is thrown away when they close, unless it is being sent.
+        `after`: what was already being said when they open is not heard until its end (0.9 s of silence). The last
+        of Willow's own voice, 0.15 s, is not somebody speaking."""
         with self.lock:
             if on:
-                self.mode = "on"
+                self.mode, self.after = "on", after
             elif self.mode == "on":                           # if not, it is being sent, or on its way
                 self.forget("off")
 
@@ -99,6 +103,7 @@ class Listener(threading.Thread):
         if not self.running:                                  # stopped while it started
             self.proc.terminate()
         floor, voiced, quiet, speech, before, batch = 200.0, 0, 0, None, [], self.batch
+        opened, loud, still = False, 0, 0                     # since its ears opened: what sounded, and the silence after it
         while self.running:
             chunk = self.proc.stdout.read(self.FRAME * 2)
             if not chunk:
@@ -109,8 +114,14 @@ class Listener(threading.Thread):
             self.level = min(rms / 3000, 1.0) if mode == "on" else 0.0
             if mode == "off" or batch != self.batch:
                 speech, voiced, quiet, before, batch = None, 0, 0, [], self.batch
+                opened, loud, still = False, 0, 0
                 continue
             start = max(floor * 3.0, 350)
+            if self.after and not opened:
+                loud, still = (loud + 1, 0) if rms > start else (loud, still + 1)
+                opened = still >= (self.STILL if loud <= self.TAIL else self.OVER)
+                if mode != "send":
+                    continue
             if speech is None:
                 if rms < start:
                     floor = floor * 0.97 + rms * 0.03           # learn the room's noise

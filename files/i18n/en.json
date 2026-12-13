@@ -169,7 +169,15 @@
     "say_it": "or say it: “yes” · “no”",
     "sub_writing": "Super Shift Space to make me stop",
     "sub_thinking": "Super Shift Space to make me stop",
-    "sub_looking": "Super Shift Space to make me stop"
+    "sub_looking": "Super Shift Space to make me stop",
+    "what_screen": "Look at the screen",
+    "what_web": "Search the web",
+    "click_yes": "For this I need you to press the button.",
+    "undone": "Undone",
+    "not_undone": "Not undone: it has changed since, or it can no longer be. I touched nothing.",
+    "undo_failed": "I could not undo it whole. Take a look at it.",
+    "yes_words": "yes, yes yes, yes please, yes sure, yep, yeah, sure, of course, ok, okay, yes ok, yes okay, go ahead, yes go ahead, do it, yes do it",
+    "no_words": "no, no no, nope, no thanks, no thank you, not now, not yet, better not, don't, do not, don't do it, no don't, no don't do it, stop, cancel, cancel it, leave it, no leave it, never mind, no way"
   },
   "notify": {
     "approval": "approval",

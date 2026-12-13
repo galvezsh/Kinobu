@@ -169,7 +169,15 @@
     "say_it": "o dilo: «sí» · «no»",
     "sub_writing": "Super Shift Espacio, para que lo deje",
     "sub_thinking": "Super Shift Espacio, para que lo deje",
-    "sub_looking": "Super Shift Espacio, para que lo deje"
+    "sub_looking": "Super Shift Espacio, para que lo deje",
+    "what_screen": "Mirar la pantalla",
+    "what_web": "Buscar en internet",
+    "click_yes": "Para esto necesito que pulses el botón.",
+    "undone": "Deshecho",
+    "not_undone": "No lo he deshecho: ha cambiado desde entonces, o ya no se puede. No he tocado nada.",
+    "undo_failed": "No he podido deshacerlo del todo. Échale un vistazo.",
+    "yes_words": "sí, sí sí, sí por favor, sí claro, claro, claro que sí, por supuesto, vale, sí vale, de acuerdo, sí de acuerdo, adelante, sí adelante, hazlo, sí hazlo, ok, okay, sí ok",
+    "no_words": "no, no no, no gracias, no por favor, mejor no, no mejor no, ahora no, todavía no, no lo hagas, no no lo hagas, para, déjalo, no déjalo, cancela, cancélalo, no cancélalo, de ninguna manera, ni hablar, claro que no, nada"
   },
   "notify": {
     "approval": "aprobación",

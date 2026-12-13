@@ -27,6 +27,10 @@ Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+
 - While it listens, dictates, speaks or has a card of its own, the screen does not go off by itself (talking moves no mouse). A card of Claude Code that nobody looks at does not stop it: the computer must lock.
 - The capsule closes after 60 s with nobody speaking; never with a card up, a tool at work or a dictation.
 
+- **With a card up** (T5c): the key while the question is being said does not cut it: it listens when it ends. With `continuous` off, or after an Esc that quieted it, the card waits for the key or a click. With the sound off or no voice, the question is only written, and it listens at once.
+  The capsule clicked, or Tab, leaves the keyboard on the yes, and it is seen; a click or a key in its first 0.8 s answers nothing, as in Gate. While something said to it is being written down, a click or Esc goes first.
+- **Whether they began after the question**: if somebody was already speaking when the microphone opens, nothing is heard until 0.9 s of silence; sound of 0.15 s or less is the end of Willow's own voice.
+
 ## Closing (D29)
 - The window goes. The turn under way ends by itself: what it does is told in a notice (K3), and if it has to ask, in Gate. A card that was up is a no.
 - With nothing under way, or when that ends, the process stays 5 minutes without window, sound or microphone. Opened again in that time, **the same talk goes on, with its undos**. After that, or after "goodbye" or "New talk", the next one starts empty.
@@ -34,10 +38,11 @@ Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+
 
 ## Cards: one queue for all
 1. One card at a time. Willow's own go first; then those of Claude Code, in the order they came.
-2. A new card never takes the place of the one that is up, nor comes while the person is speaking or dictating, nor while Willow speaks.
+2. A new card never takes the place of the one that is up, nor comes while the person is speaking or dictating, nor while Willow speaks: the sentence that sounds ends, the rest is dropped (4), and it comes.
 3. A spoken answer is only for the card in sight, and only if the person began to speak after its question was spoken whole.
 4. The question is spoken by the code, from the action ("Move 48 files to Photos?"), never by the model; what the model still had to say is dropped.
 5. Two calls of level 3 at once are asked one after the other. A no to the first leaves the second to be asked; a new order is a no to both.
+   A question that is in Gate comes to the capsule if this is opened, with its 120 s again; closed with one in sight, it is a no.
 6. A card of Claude Code that goes without having been looked after (its time ended, locked, Do Not Disturb) **leaves its notice in GNOME's list**, without a sound, as today: who was away finds it.
 
 | Card | How long |
@@ -49,9 +54,12 @@ Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+
 
 **In sight** is: the capsule is on the screen, or the large window is the active one.
 
+**What was done** (T5c): the last thing of this turn that has an undo has its card, with its button, until the next order. Undone, it says so in the same place; if it changed since, it says that nothing was touched, and it is still in the list. The model is told with the next order.
+A thing with no undo has no card, and leaves the one there is.
+
 ## When Willow speaks and when it does not
 - For Claude Code's cards: the sound (K2) first, then the voice. With a card up there is no notice of GNOME besides (Cards, 6). **Silent, only the card**, with Do Not Disturb on, or while another app is recording from the microphone (a call; the level meters of Settings do not count).
-- **Locked, the screen off, or going to sleep**: it stops listening and speaking at once; its own card is a no; a dictation is kept, not sent; the cards of Claude Code wait without a sound (their hook goes on counting). Nothing is said aloud while it is locked. Back: the cards left are shown, and only said from then on. After a suspend, the first order looks whether `claude` is alive, and if not starts it again with the last words.
+- **Locked, the screen off, or going to sleep**: it stops listening and speaking at once; its own card is a no; a dictation is kept, not sent; the cards of Claude Code wait without a sound (their hook goes on counting). Nothing is said aloud while it is locked. Back: the cards left are shown, and only said from then on. A question that comes meanwhile is a no at once, in Gate too, and the microphone waits for the key when they are back. After a suspend, the first order looks whether `claude` is alive, and if not starts it again with the last words.
 
 ## An answer by voice to Claude Code's question
 1. It names one option by its number or order ("la segunda", "la dos": `ordinals` of each language), or has the whole text of one option and of no other: that one is answered.

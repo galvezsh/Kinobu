@@ -357,7 +357,15 @@
     "say_it": "o dillo: «sì» · «no»",
     "sub_writing": "Super Maiusc Spazio, per farmi smettere",
     "sub_thinking": "Super Maiusc Spazio, per farmi smettere",
-    "sub_looking": "Super Maiusc Spazio, per farmi smettere"
+    "sub_looking": "Super Maiusc Spazio, per farmi smettere",
+    "what_screen": "Guardare lo schermo",
+    "what_web": "Cercare su internet",
+    "click_yes": "Per questo ho bisogno che tu prema il pulsante.",
+    "undone": "Annullato",
+    "not_undone": "Non l'ho annullato: è cambiato da allora, o non si può più. Non ho toccato nulla.",
+    "undo_failed": "Non l'ho annullato del tutto: dacci un'occhiata.",
+    "yes_words": "sì, sì sì, sì per favore, sì grazie, sì certo, certo, certo che sì, va bene, sì va bene, d'accordo, sì d'accordo, ok, okay, sì ok, procedi, sì procedi, fallo, sì fallo",
+    "no_words": "no, no no, no grazie, non ora, non adesso, non ancora, meglio di no, no meglio di no, non farlo, no non farlo, fermo, ferma, fermati, annulla, lascia stare, no lascia stare, lascia perdere, assolutamente no, certo che no"
   },
   "ripple": {
     "subtitle": "Gesti del touchpad",

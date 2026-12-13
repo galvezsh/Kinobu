@@ -1,5 +1,5 @@
-"""The door of Kinobu's GNOME extension (files/extension/shell@kinobu.os/door.js): what only GNOME can do for Willow.
-It is not there without the extension, nor with the screen locked."""
+"""What Willow asks of GNOME and hears from it. The door of Kinobu's extension (files/extension/shell@kinobu.os/door.js) is
+what only GNOME can do for Willow: it is not there without the extension, nor with the screen locked."""
 
 from collections.abc import Callable
 
@@ -50,3 +50,37 @@ class Door:
         self.esc(False)
         Gio.bus_unwatch_name(self.watch)
         self.bus.signal_unsubscribe(self.heard)
+
+
+class Presence:
+    """Whether somebody can be there: not with the screen locked or off, nor with the computer going to sleep."""
+
+    SAVER, LOGIN = "org.gnome.ScreenSaver", "org.freedesktop.login1"
+
+    def __init__(self, bus: Gio.DBusConnection, changed: Callable[[bool], object]):
+        """`changed` gets True when nobody can be there, and False when they are back."""
+        self.changed, self.away = changed, {"locked": False, "asleep": False}
+        self.heard = [(bus, self.hear(bus, self.SAVER, self.SAVER, "/org/gnome/ScreenSaver", "ActiveChanged", "locked"))]
+        try:
+            system = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+        except GLib.Error:                     # it is locked before it sleeps anyway
+            return
+        self.heard.append((system, self.hear(system, self.LOGIN, f"{self.LOGIN}.Manager", "/org/freedesktop/login1",
+                                             "PrepareForSleep", "asleep")))
+
+    def hear(self, bus: Gio.DBusConnection, name: str, interface: str, path: str, signal: str, why: str) -> int:
+        """One of the two signals: true when it begins and false when it ends."""
+        return bus.signal_subscribe(name, interface, signal, path, None, Gio.DBusSignalFlags.NONE,
+                                    lambda *got: self.tell(why, got[5].unpack()[0]))
+
+    def tell(self, why: str, on: bool) -> None:
+        """One of the two begins or ends; told only when it changes something."""
+        before = any(self.away.values())
+        self.away[why] = on
+        if any(self.away.values()) != before:
+            self.changed(not before)
+
+    def close(self) -> None:
+        """Nothing more is heard."""
+        for bus, number in self.heard:
+            bus.signal_unsubscribe(number)

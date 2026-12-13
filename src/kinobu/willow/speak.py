@@ -65,6 +65,7 @@ class Speaker:
         self.folder, self.on_play, self.on_idle = folder, on_play, on_idle
         self.texts, self.wavs = queue.Queue(), queue.Queue()
         self.pending, self.turn, self.lock = 0, 0, threading.Lock()
+        self.sounding: int | None = None       # the turn of the sentence that sounds now
         self.worker = self.player = None
         self.failed = False
         threading.Thread(target=self.synth_loop, daemon=True).start()
@@ -138,22 +139,38 @@ class Speaker:
         """Sound into the speakers, on its own thread."""
         while True:
             path, turn = self.wavs.get()
-            if turn == self.turn:
-                try:
-                    GLib.idle_add(self.on_play, envelope(path)[0])
-                    self.player = subprocess.Popen(["pw-play", path])
-                    self.player.wait()
-                except (OSError, wave.Error):
-                    pass
-            self.done_one(turn)
+            with self.lock:
+                if turn != self.turn:
+                    continue
+                self.sounding = turn
+            try:
+                GLib.idle_add(self.on_play, envelope(path)[0])
+                self.player = subprocess.Popen(["pw-play", path])
+                if self.sounding is None:      # stopped while it began
+                    self.player.terminate()
+                self.player.wait()
+            except (OSError, wave.Error):
+                pass
+            with self.lock:
+                turn, self.sounding = self.sounding, None
+            if turn is not None:
+                self.done_one(turn)
 
     def stop(self) -> None:
         """Silence at once: nothing of this turn is said any more."""
         with self.lock:
             self.turn += 1
-            self.pending = 0
+            self.pending, self.sounding = 0, None
         if self.player and self.player.poll() is None:
             self.player.terminate()
+
+    def trim(self) -> None:
+        """The sentence that sounds ends; those after it are not said."""
+        with self.lock:
+            self.turn += 1
+            self.pending = 0
+            if self.sounding is not None:
+                self.pending, self.sounding = 1, self.turn
 
     def close(self) -> None:
         """Silence, and the worker ends."""

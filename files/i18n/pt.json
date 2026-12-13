@@ -357,7 +357,15 @@
     "say_it": "ou di-lo: «sim» · «não»",
     "sub_writing": "Super Shift Espaço, para eu parar",
     "sub_thinking": "Super Shift Espaço, para eu parar",
-    "sub_looking": "Super Shift Espaço, para eu parar"
+    "sub_looking": "Super Shift Espaço, para eu parar",
+    "what_screen": "Ver o ecrã",
+    "what_web": "Procurar na internet",
+    "click_yes": "Para isto preciso que carregues no botão.",
+    "undone": "Desfeito",
+    "not_undone": "Não o desfiz: mudou desde então, ou já não é possível. Não toquei em nada.",
+    "undo_failed": "Não consegui desfazê-lo por completo. Dá uma vista de olhos.",
+    "yes_words": "sim, sim sim, sim por favor, sim claro, claro, claro que sim, está bem, sim está bem, de acordo, ok, okay, sim ok, avança, sim avança, força, faz isso, sim faz isso",
+    "no_words": "não, não não, não obrigado, não obrigada, agora não, ainda não, melhor não, é melhor não, não faças, não faças isso, não não faças isso, para, cancela, deixa, deixa estar, não deixa estar, de maneira nenhuma, claro que não"
   },
   "ripple": {
     "subtitle": "Gestos do painel tátil",
