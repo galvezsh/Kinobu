@@ -31,7 +31,7 @@ Each with a throwaway script or the test VM, never with the microphone or a soun
 | F4 | **Answered, 2026-12-13: yes** (facts.md, "A small window above the rest"), with two screens and two scales. To decide: what it does when a dock that hides comes out over it | The look |
 | F5 | The least an MCP server over stdio must answer to the installed Claude Code | The tools |
 | F6 | **Answered, 2026-12-13: there is something better than pasting.** GNOME itself writes the text in the window in front, without the clipboard and without `ydotool`. Pasting stays for where that does not reach (VS Code is still to be tried, on a real computer). For V6: the terminal and its tab are found by the name of the session | A2, V6 |
-| F7 | `localsearch`: what Ubuntu indexes as it comes (folders, contents, PDF), and how it is asked | B1 |
+| F7 | **Answered, 2026-12-13** (facts.md, "GNOME's own index"). Text and PDF by what they say, in 0.01 s; Word and LibreOffice only by name: Willow opens those few itself (they are a zip with XML, standard library). No project with git is in it | B1 |
 | F8 | Writing down pause by pause: several `handy -f` in a row or at once, and how much worse short pieces are than the whole | Spec, F2 |
 | F9 | What a minute of Talk costs with the tools in place, against today; and what going on with a past talk of twenty turns costs | D4, D13 |
 | F9b | Automatic: with a list of easy and hard questions, how often the quick model passes on what it should and what it should not, and how much longer the answer takes when it does | Spec, "Automatic" |
