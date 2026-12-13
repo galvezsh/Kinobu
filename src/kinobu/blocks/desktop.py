@@ -16,10 +16,12 @@ EGO_EXTENSIONS = (                  # downloaded from extensions.gnome.org
 )
 SYSTEM_EXTENSIONS = (               # shipped with Ubuntu / gnome-shell-extensions
     "ubuntu-dock@ubuntu.com", "ding@rastersoft.com", "tiling-assistant@ubuntu.com",
-    "ubuntu-appindicators@ubuntu.com", "snapd-search-provider@canonical.com", "snapd-prompting@canonical.com",
-    "web-search-provider@ubuntu.com", "apps-menu@gnome-shell-extensions.gcampax.github.com",
+    "ubuntu-appindicators@ubuntu.com", "snapd-prompting@canonical.com",
+    "apps-menu@gnome-shell-extensions.gcampax.github.com",
     "places-menu@gnome-shell-extensions.gcampax.github.com", "drive-menu@gnome-shell-extensions.gcampax.github.com",
-    "user-theme@gnome-shell-extensions.gcampax.github.com",
+)
+OFF_EXTENSIONS = (                  # Ubuntu's, on by themselves: the app grid is for what the computer has
+    "web-search-provider@ubuntu.com", "snapd-search-provider@canonical.com",
 )
 IDLE_DELAY = 300                    # seconds before the screen turns off (AC and battery)
 SLEEP_ON_AC = 1800                  # seconds before suspending on AC power
@@ -117,12 +119,12 @@ def extension_step(uuid: str) -> Step:
 
 
 def merged_extensions(c: Ctx) -> tuple[list[str], list[str]]:
-    """Kinobu's extensions enabled next to the user's own; theirs stay as they are."""
+    """Kinobu's extensions enabled next to the user's own and OFF_EXTENSIONS turned off; theirs stay as they are."""
     ours = [*SYSTEM_EXTENSIONS, *EGO_EXTENSIONS]
     enabled = from_gvariant(c.sys.dconf.read("/org/gnome/shell/enabled-extensions"))
-    enabled += [e for e in ours if e not in enabled]
+    enabled = [e for e in enabled if e not in OFF_EXTENSIONS] + [e for e in ours if e not in enabled]
     disabled = [e for e in from_gvariant(c.sys.dconf.read("/org/gnome/shell/disabled-extensions")) if e not in ours]
-    return enabled, disabled
+    return enabled, disabled + [e for e in OFF_EXTENSIONS if e not in disabled]
 
 
 def extensions_step() -> Step:

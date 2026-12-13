@@ -95,6 +95,23 @@ class TestWholeRuns(unittest.TestCase):
         run(self.w, UPDATE)
         self.assertEqual(from_gvariant(dconf.read(own.ENABLED)), others)
 
+    def test_extensions_that_are_not_used(self):
+        """Ubuntu's two searches off with an install, left alone by an update; User Themes off only without a theme."""
+        dconf = self.w.ctx.sys.dconf
+        enabled = [*from_gvariant(dconf.read(own.ENABLED)), own.USER_THEMES]
+        dconf.write(own.ENABLED, to_gvariant([*enabled, desktop.OFF_EXTENSIONS[0]]))
+        dconf.write(own.USER_THEME, "'Orchis'")
+        run(self.w)
+        now = from_gvariant(dconf.read(own.ENABLED))
+        self.assertIn(own.USER_THEMES, now)
+        self.assertEqual(set(now) & set(desktop.OFF_EXTENSIONS), set())
+        self.assertEqual(from_gvariant(dconf.read(own.DISABLED)), list(desktop.OFF_EXTENSIONS))
+        dconf.write(own.DISABLED, "@as []")
+        dconf.write(own.USER_THEME, "''")
+        run(self.w, UPDATE)
+        self.assertEqual(from_gvariant(dconf.read(own.ENABLED)), [e for e in now if e != own.USER_THEMES])
+        self.assertEqual(from_gvariant(dconf.read(own.DISABLED)), [])
+
     def test_user_run_touches_only_home(self):
         """kinobu user: no root command, no file outside the home folder."""
         run(self.w)

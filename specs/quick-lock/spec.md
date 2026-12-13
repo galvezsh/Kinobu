@@ -17,6 +17,8 @@ Super+L and the password answer at once, close to a plain Ubuntu, without taking
 
 So the number of extensions is not the problem: how many times the look is worked out is. Login: Kinobu's extensions add 1.1 s to it.
 
+As built, 24 of each in one session, the change on and off in turns: the lock from 1.6 to 0.6 s, the unlock from 1.9 to 0.9 s.
+
 ## Acceptance criteria
 - AC1: In the VM a lock takes 0.8 s or less and an unlock 1 s or less, with everything Kinobu installs turned on.
 - AC2: Nothing looks different: the lock screen and the desktop after it are the same as in 0.5.0 (screenshots), and the stylesheets are in the same order.
@@ -41,7 +43,7 @@ So the number of extensions is not the problem: how many times the look is worke
 ## Tasks
 - [x] T1: The unlock works out the look once (`restyle.js`), commit `45c7205`
 - [x] T2: The lock, the same (AC1 to AC4). Tried against 0.5.0: 60 locks and unlocks, at once, every 50 ms to 2 s, with the password, as in a suspend, and what happens while it is locked
-- [ ] T3: User Themes and the two searches (AC5 to AC7)
+- [x] T3: User Themes and the two searches (AC5 to AC7)
 - [ ] T4: The login: whether the same can be done while the extensions start (1.1 s at most to win). Only looked into; it goes in if it passes AC2 and AC3
 - [ ] T5: Version 0.5.1: an update from 0.5.0 and a `kinobu rollback` to it, in the VM
 - [ ] T6 (the author's): how long a lock and an unlock take on their laptop

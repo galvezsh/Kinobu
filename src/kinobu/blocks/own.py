@@ -11,6 +11,8 @@ from kinobu.system.dconf import from_gvariant, to_gvariant
 
 OWN_EXTENSION = "shell@kinobu.os"          # files/extension: the panels' colours, the gestures, the notices
 SCROLL_LIBRARY = "libkinobu-scroll.so"     # files/scroll; its name is also in apps/ripple.py
+USER_THEMES = "user-theme@gnome-shell-extensions.gcampax.github.com"
+USER_THEME = "/org/gnome/shell/extensions/user-theme/name"     # the theme chosen in it
 ENABLED, DISABLED = "/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions"
 
 
@@ -81,12 +83,29 @@ def enable_step() -> Step:
     return Step("own.enabled", "Kinobu's GNOME extension is on", check, apply)
 
 
+def user_themes_step() -> Step:
+    """User Themes off when no theme is chosen in it: Kinobu turned it on up to 0.5.0 without using it, and it
+    works out the whole look again at each lock and unlock. For updates; out once every computer has passed 0.5.1."""
+    def check(c: Ctx) -> Change | None:
+        """On, and with nothing to do → a change."""
+        idle = c.sys.dconf.read(USER_THEME) in ("", "''")
+        return Change("a quicker lock and unlock") if idle and USER_THEMES in from_gvariant(c.sys.dconf.read(ENABLED)) else None
+
+    def apply(c: Ctx) -> None:
+        """Out of the list; the others stay."""
+        left = [e for e in from_gvariant(c.sys.dconf.read(ENABLED)) if e != USER_THEMES]
+        c.sys.dconf.write(ENABLED, to_gvariant(left) if left else "@as []")
+
+    return Step("own.user-themes", "Nothing slows down the lock screen", check, apply)
+
+
 def steps(ctx: Ctx):
     """The block's steps."""
     # Tells the extension when a USB device is plugged in (Echo). Here and not in "apps": updates must bring it too
     yield packages_step("own.gudev", "Echo can see the USB devices", lambda c: ["gir1.2-gudev-1.0"])
     yield own_extension_step(ctx)
     yield enable_step()
+    yield user_themes_step()
     yield scroll_step(ctx)
     launcher = ctx.paths.command("kinobu-launch")
     for name in ("Ripple", "Echo"):

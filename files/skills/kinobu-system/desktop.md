@@ -20,6 +20,9 @@ The look (accent, icons, cursor, fonts, wallpapers) comes from a theme: change i
 - Screen lock: the screen that turns off by itself comes back without a password
   (`org.gnome.desktop.screensaver lock-enabled` false); a suspend (`ubuntu-lock-on-suspend` true) and
   Super+L always lock. To lock the idle screen too: `lock-enabled` true.
+- GNOME turns the extensions off at each lock and on again at each unlock; @APP_NAME@'s extension keeps that
+  quick. Ubuntu's two searches in the app grid, the web and the Snap shop, are off: to have one again,
+  `gnome-extensions enable web-search-provider@ubuntu.com` (or `snapd-search-provider@canonical.com`).
 - Clock: 24 h with weekday and date. Weather: the location set in GNOME Weather
   (`org.gnome.shell.weather locations`).
 

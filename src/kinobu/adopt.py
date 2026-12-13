@@ -250,7 +250,8 @@ def first_settings(ctx: Ctx) -> dict[str, str]:
 def kinobus(key: str, item: str) -> bool:
     """True for an item Kinobu puts in (or takes out of) a list it shares with the user."""
     if key.endswith("-extensions"):
-        return item in (*desktop.SYSTEM_EXTENSIONS, *desktop.EGO_EXTENSIONS, own.OWN_EXTENSION)
+        return item in (*desktop.SYSTEM_EXTENSIONS, *desktop.EGO_EXTENSIONS, *desktop.OFF_EXTENSIONS, own.OWN_EXTENSION,
+                        own.USER_THEMES)
     if key.endswith("/custom-keybindings"):
         return f"/{APP_ID}-" in item
     return item in [folder[0] for folder in desktop.APP_FOLDERS]

@@ -221,10 +221,12 @@ def restore(ctx: Ctx, key: str, was: str | None) -> None:
 
 def undo_shared(ctx: Ctx, item: Item) -> None:
     """A list shared with the person: Kinobu's items leave it and the ones it took out come back, in their
-    place at the end. With the extensions that stay, only Kinobu's own goes."""
+    place at the end. With the extensions that stay, only Kinobu's own goes, and Ubuntu's are as Ubuntu has them."""
     added, taken = item.data.get("added", []), item.data.get("taken", [])
     if item.name in desktop.EXTENSION_KEYS and "extensions" not in ctx.chosen:
-        added, taken = [i for i in added if i == own.OWN_EXTENSION], []
+        ubuntus = (*desktop.OFF_EXTENSIONS, own.USER_THEMES)
+        added = [i for i in added if i == own.OWN_EXTENSION or (i in ubuntus and item.name == own.DISABLED)]
+        taken = [i for i in taken if i in ubuntus]
     now = from_gvariant(ctx.sys.dconf.read(item.name))
     left = [i for i in now if i not in added]
     left += [i for i in taken if i not in left]

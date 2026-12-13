@@ -4,7 +4,7 @@ import json
 import unittest
 
 from kinobu import undo
-from kinobu.blocks import desktop
+from kinobu.blocks import desktop, own
 from kinobu.engine.step import REMOVE, REMOVE_USER
 from kinobu.errors import KinobuError
 from kinobu.system.ledger import Item
@@ -186,6 +186,15 @@ class TestSettings(UndoTest):
         self.dconf.write(ENABLED, "['caffeine', 'shell@kinobu.os']")
         self.back()
         self.assertEqual(self.dconf.db, {switch: "false", ENABLED: "['caffeine']"})
+
+    def test_ubuntus_extensions_come_back(self):
+        """The ones Kinobu turned off are on again, also when the extensions stay."""
+        off, themes = desktop.OFF_EXTENSIONS, own.USER_THEMES
+        self.dconf.db = {ENABLED: f"['mine', '{themes}']"}
+        self.dconf.write(ENABLED, "['mine', 'caffeine', 'shell@kinobu.os']")
+        self.dconf.write(own.DISABLED, f"['{off[0]}', '{off[1]}']")
+        self.back()
+        self.assertEqual(self.dconf.db, {ENABLED: f"['mine', 'caffeine', '{themes}']"})
 
     def test_folder_of_the_app_grid(self):
         """The Settings folder goes when Kinobu added it, not when it was the person's."""
