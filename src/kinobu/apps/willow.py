@@ -44,6 +44,7 @@ from kinobu.willow.tools import DO, Plan  # noqa: E402
 APP_ID = "os.kinobu.Voice"
 NOTICES = ("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications")
 KEEP = 300                                     # seconds that a closed talk waits to be opened again
+MISSES = 3                                     # looks, each 0.5 s, with no microphone before it is said: PipeWire may be back
 TOLD = 400                                     # characters of a notice
 GOODBYE = 0.8                                  # seconds between its last word and its window going
 SENTENCE = re.compile(r"(.+?[.!?…:;])(\s+|$)", re.S)
@@ -113,7 +114,7 @@ class Conversation(GObject.Object):
         self.answer, self.spoken, self.note = "", 0, ""
         self.mic_muted, self.sound_muted = False, False
         self.looks, self.looking = 0, False    # how many times `look` has been; whether `look_apart` is on its way
-        self.losses = 0                        # how many times in a row the microphone went away by itself
+        self.misses = 0                        # how many looks in a row found no microphone, or it went away by itself
         self.deaf = ""                         # why it cannot hear: "no_microphone" or "no_handy"
         self.env, self.env_start, self.last = [], 0.0, now()
         self.timers: dict[str, int] = {}
@@ -256,6 +257,7 @@ class Conversation(GObject.Object):
         self.listen()
         if self.asked:                         # it was in Gate
             self.asked.place = ""
+        self.misses = MISSES                   # with none when it opens, it is said at once
         self.look()
         self.later("look", 0.5, self.look_apart, again=True)
 
@@ -426,17 +428,18 @@ class Conversation(GObject.Object):
     def looked(self, mic: bool | None, sound_muted: bool) -> None:
         """What the system has muted or has not got, and whether nobody is there any more."""
         self.sound_muted = sound_muted
-        deaf, self.losses = self.deaf, self.losses + 1 if self.ear.lost else 0
-        if self.losses:                        # unplugged, or PipeWire started again: another one, and what was being
+        deaf, lost = self.deaf, self.ear.lost
+        self.misses = self.misses + 1 if lost or mic is None else 0
+        if lost:                               # unplugged, or PipeWire started again: another one, and what was being
             self.ear.stop()                    # said is begun again, never sent in part
             self.listen()
-            if self.awaiting:
+            if self.awaiting or not self.writing:      # if not, it is whole and Handy has it
                 self.awaiting = self.writing = False
-            self.unsaid()
-        self.deaf = "no_handy" if not installed() else "no_microphone" if mic is None or self.losses > 1 else ""
+                self.unsaid()
+        self.deaf = "no_handy" if not installed() else "no_microphone" if self.misses > MISSES else ""
         if self.deaf != deaf and self.state == "listening":
             self.try_to_hear()
-        if self.deaf != deaf or self.losses:
+        if self.deaf != deaf or lost:
             self.refresh()
         mic = bool(mic)
         if mic != self.mic_muted:

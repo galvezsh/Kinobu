@@ -95,4 +95,4 @@ it did not understand (nothing written down: "I did not hear you", once, and it 
 Without a network, or with one that does not answer, its voice starts all the same, with what is on the computer: that there is no internet is also said aloud.
 An answer that ends without a word: "Done." if something was done in that turn, and if not, that there was no answer.
 With no microphone or no Handy, it says so when it would begin to listen (opened, the key, unplugged while it listens) and waits for the key; what is typed still counts, and a card waits for a click. "I did not hear you" is not said again until it has understood something. Without its voice, the line under the state says it, once.
-The microphone that goes away by itself (PipeWire started again) is opened again, and what was being said is thrown away, never sent in part.
+The microphone that goes away by itself (PipeWire started again) is opened again, and what was being said is thrown away, never sent in part; a sentence that was already whole goes on. That there is none is said after 2 s without it, or at once when it opens.
