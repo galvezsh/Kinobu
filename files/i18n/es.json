@@ -139,6 +139,7 @@
     "form": "Necesita que le des un dato",
     "link": "Necesita que abras un enlace",
     "agent_input": "Un agente en segundo plano necesita tu respuesta",
+    "plan": "Tiene un plan listo: míralo en la terminal",
     "still_running": "Quedan %s tareas en marcha en segundo plano",
     "gate_wait": "Esperando tu respuesta en Gate…"
   },

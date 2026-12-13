@@ -24,6 +24,7 @@
     "form": "Es braucht eine Angabe von dir",
     "link": "Du sollst einen Link öffnen",
     "agent_input": "Ein Agent im Hintergrund braucht deine Antwort",
+    "plan": "Ein Plan ist fertig: sieh ihn dir im Terminal an",
     "still_running": "Im Hintergrund laufen noch %s Aufgaben",
     "gate_wait": "Warte auf deine Antwort in Gate…"
   },

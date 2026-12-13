@@ -24,6 +24,7 @@
     "form": "Ha bisogno di un dato da te",
     "link": "Ha bisogno che tu apra un link",
     "agent_input": "Un agente in background aspetta la tua risposta",
+    "plan": "Ha un piano pronto: guardalo nel terminale",
     "still_running": "Ci sono ancora %s attività in background",
     "gate_wait": "In attesa della tua risposta in Gate…"
   },

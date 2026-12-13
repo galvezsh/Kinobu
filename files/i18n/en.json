@@ -139,6 +139,7 @@
     "form": "It needs some information from you",
     "link": "It needs you to open a link",
     "agent_input": "A background agent needs your answer",
+    "plan": "Has a plan ready: look at it in the terminal",
     "still_running": "%s tasks are still running in the background",
     "gate_wait": "Waiting for your answer in Gate…"
   },

@@ -24,6 +24,7 @@
     "form": "Precisa de um dado teu",
     "link": "Precisa que abras uma ligação",
     "agent_input": "Um agente em segundo plano precisa da tua resposta",
+    "plan": "Tem um plano pronto: vê-o no terminal",
     "still_running": "Ainda há %s tarefas em segundo plano",
     "gate_wait": "À espera da tua resposta no Gate…"
   },
