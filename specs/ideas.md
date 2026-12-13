@@ -18,7 +18,7 @@ Not to be forgotten when it is prepared, with T14 of [rebuild/tasks.md](rebuild/
 
 Built: [cleanup/](cleanup/spec.md), [screen-lock/](screen-lock/spec.md), [installed/](installed/spec.md) (`kinobu list`), [remove/](remove/spec.md), [rollback/](rollback/spec.md) and [face/](face/spec.md) (face unlock).
 
-## For 0.6 (the author, 2026-12-12): the next work
+## For 0.6 (the author, 2026-12-12): being built in the branch `willow`
 
 The big step of Willow: much more able. Running the AI on the computer itself was left out on 2026-12-13 (D9 of its spec). Since 2026-12-13 it is Talk first ([willow/](willow/spec.md), with what Willow does today in [willow/today.md](willow/today.md)); the window to develop by voice is on hold, not cancelled ([willow/work.md](willow/work.md), and why in [willow/debate.md](willow/debate.md)).
 

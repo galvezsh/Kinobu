@@ -287,7 +287,7 @@ class TestNotify(unittest.TestCase):
                 if told:
                     self.assertEqual(program.wait(5), -signal.SIGTERM)
             self.assertEqual(notify.take_away(file), 7)
-        file.write_text("7\n")                 # of a Kinobu before 0.6
+        file.write_text("7\n")                 # of a Kinobu before 0.5.2
         self.assertEqual(notify.take_away(file), 7)
 
     def test_bad_input_never_fails(self):
