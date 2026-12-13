@@ -24,6 +24,8 @@ Each with a throwaway script or the test VM, never with the microphone or a soun
 | F13 | Pasting with `ydotool` in a normal app and in a terminal (Ctrl+V and Ctrl+Shift+V), and giving the clipboard back | A2 |
 | F14 | What a minute of Talk costs with the tools in place, against today | D4 |
 | F15 | The least an MCP server over stdio must answer to the installed Claude Code | The tools |
+| F16 | Listing past works, those of the terminal too. The SDK has `listSessions()`, which is not in the command; the files are in `~/.claude/projects/` but their format is internal. Our own list for what Willow starts, and how little of those files is enough for the rest (folder, date, title), failing in silence if they change | W13 |
+| F17 | Changing the model halfway reads the whole conversation again: what it costs in a long one, and when to say so | W14 |
 
 ## What the plan must decide
 - The modules that `willow.py` becomes, and how the window stays alive when it is closed with work going on.
@@ -35,5 +37,6 @@ Each with a throwaway script or the test VM, never with the microphone or a soun
 - `voice.json`: new keys; "power" keeps its meaning for an older version (`kinobu rollback`, AGENTS.md §4).
 - The memory file and the undo list: where, their shape, how they are emptied, and what `kinobu remove` does with them.
 - The new package in the block, the list (`installed.json`) and the removal; the texts in six languages; `agents.md` of the skill, README, AGENTS.md.
+- The three profiles of Work: which model and effort each one is (start from `kinobu-dev`'s table), and what happens when Claude Code no longer offers that model.
 - What stays of `kinobu-do`, for scripts and for who used it.
 - How it is tested: the fake agent that sends recorded messages, the real one with a small model, the evals, the VM.

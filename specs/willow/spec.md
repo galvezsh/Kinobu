@@ -42,6 +42,8 @@ summing them up. A click, or saying "Willow" first, goes back to Talk while the 
 | W10 | **"Open in terminal"** goes on with the same session there, at any moment; and back. |
 | W11 | **The project** is found by its name among the person's folders with git or a `CLAUDE.md`; in doubt, it asks. A new one asks where. |
 | W12 | **What is spent** of the person's plan is in sight. |
+| W13 | **Going back to a work.** A list of the past works by project, with their title, date and how they ended, the ones done in a terminal too; by voice, "go on with yesterday's work on the shop". The conversation is picked up where it was. If it is no longer there (Claude Code deletes them after 30 days), or the person prefers to start clean, a new one begins by reading the project's own files (`CONTEXT.md`, the spec, the next task). |
+| W14 | **Model and effort**, in sight and changed at any moment, by voice ("think harder") or with a click, without losing the conversation. Three ready profiles, Think, Build and Light, and the exact choice behind them; it starts with what the person has in Claude Code. The models on offer are the ones Claude Code says, never a list of ours. Willow may suggest a change (a hard task, the final review); it never raises it by itself. |
 
 ## Talk: what it could do
 ### A. The desktop
@@ -142,6 +144,7 @@ The author, 2026-12-13:
 
 - D11: The microphone in Work is closed until one key opens it, and the same key sends (W1). Not always open, because it would hear other talks and the noise of the room; not sent by silence, because noise
   would keep it open and a pause to think would send half an idea.
+- D12: Going back to past works (W13) and changing model and effort halfway (W14), both asked for by the author.
 
 ## Open questions
 None about the design. Those that come up while writing the criteria and the plan are asked to the author, never guessed.
