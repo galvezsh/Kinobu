@@ -14,6 +14,8 @@ from collections.abc import Callable
 
 from gi.repository import GLib
 
+from kinobu.tools.do import A_MICROPHONE
+
 MICROPHONE, SPEAKERS = "@DEFAULT_AUDIO_SOURCE@", "@DEFAULT_AUDIO_SINK@"     # the system's, for wpctl
 
 
@@ -34,7 +36,7 @@ def microphone() -> bool | None:
     """True when it is muted, False when it is not, None when there is none. PipeWire then gives what sounds in the
     speakers in its place, and that is never the person."""
     about = wpctl("inspect", MICROPHONE)
-    if about is not None and not re.search(r'media\.class = "Audio/(Source|Duplex)', about):
+    if about is not None and not re.search(A_MICROPHONE, about):
         return None
     return muted(MICROPHONE)
 

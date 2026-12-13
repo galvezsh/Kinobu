@@ -167,6 +167,7 @@ def look(title: str, command: str, keep: str = "", most: int = 40) -> Look:
 
 KINOBU = "@kinobu"                             # the installed command, put in when it runs
 HEAT = "@heat"                                 # read by us: its files are not the same on every computer
+MICROPHONE = "@microphone"                     # and this too: with none, wpctl says the volume of the speakers
 TOPICS: dict[str, tuple[Look, ...]] = {
     "summary": (look("System", "cat /etc/os-release", "^PRETTY_NAME"), look("Kernel", "uname -r"), look("On for", "uptime -p"),
                 look("Processor", "lscpu", "^(Model name|CPU\\(s\\))"), look("Memory", "free -h"),
@@ -179,7 +180,7 @@ TOPICS: dict[str, tuple[Look, ...]] = {
     "network": (look("Internet", "nmcli networking connectivity check"), look("Radios", "nmcli radio all"),
                 look("Devices", "nmcli -t -f TYPE,STATE device"), look("Wi-Fi signal", "nmcli -t -f IN-USE,SIGNAL,RATE device wifi list --rescan no", "^\\*"),
                 look("Names are found", "getent ahosts ubuntu.com", "", 2), look("Answers", "ping -c 2 -W 2 1.1.1.1", "packets|rtt")),
-    "sound": (look("Volume", "wpctl get-volume @DEFAULT_AUDIO_SINK@"), look("Microphone", "wpctl get-volume @DEFAULT_AUDIO_SOURCE@"),
+    "sound": (look("Volume", "wpctl get-volume @DEFAULT_AUDIO_SINK@"), look("Microphone", MICROPHONE),
               look("Devices", "wpctl status", "", 60),
               look("Services", "systemctl --user is-active pipewire pipewire-pulse wireplumber")),
     "graphics": (look("Cards and drivers", "lspci -k -d ::0300"), look("More cards", "lspci -k -d ::0302"), look("Others", "lspci -k -d ::0380"),
@@ -212,8 +213,8 @@ def heat() -> str:
 
 def looked(one: Look) -> str:
     """What a command says, "" if it is not here, fails or takes too long."""
-    if one.argv == (HEAT,):
-        return heat()
+    if one.argv in ((HEAT,), (MICROPHONE,)):
+        return heat() if one.argv == (HEAT,) else do.microphone_text()
     argv = [str(Paths.installed().command("kinobu")) if part == KINOBU else part for part in one.argv]
     try:
         text = subprocess.run(argv, capture_output=True, text=True, errors="replace", check=False, timeout=20,

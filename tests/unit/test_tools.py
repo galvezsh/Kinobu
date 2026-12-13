@@ -78,7 +78,8 @@ class TestDoBefore(unittest.TestCase):
     SAYS = {"get-volume @DEFAULT_AUDIO_SINK@": "Volume: 0.45 [MUTED]", "get-volume @DEFAULT_AUDIO_SOURCE@": "Volume: 1.00",
             "-l -c backlight": "Device 'x' of class 'backlight'", "backlight -m": "x,backlight,30,60%,50",
             "kinobu-theme current": "gruvbox dark dark", "color-scheme": "'default'", "night-light-enabled": "false",
-            "show-banners": "false", "radio wifi": "enabled", "bluetoothctl show": "Powered: no"}
+            "show-banners": "false", "radio wifi": "enabled", "bluetoothctl show": "Powered: no",
+            "inspect @DEFAULT_AUDIO_SOURCE@": '  * media.class = "Audio/Source"'}
 
     def did(self, *argv, says=None, works=True):
         """What an action did, with the commands pretended."""
@@ -118,7 +119,7 @@ class TestDoBefore(unittest.TestCase):
 
     def test_not_known(self):
         """Nothing to put back when it cannot be read, when nothing was done, or when there is no way."""
-        for argv in (("volume", "40"), ("volume", "mute"), ("mic", "mute"), ("dnd", "on"), ("wifi", "off"), ("style", "dark")):
+        for argv in (("volume", "40"), ("volume", "mute"), ("dnd", "on"), ("wifi", "off"), ("style", "dark")):
             self.assertEqual(self.did(*argv, says={}).before, (), argv)
         self.assertEqual(self.did("theme", "none-such", works=False).before, ())
         self.assertEqual(self.did("wifi", "off", works=False), do.Did(""))
@@ -136,6 +137,15 @@ class TestDoBefore(unittest.TestCase):
                 do.bluetooth("on")
             self.assertIn("Bluetooth: not available", do.status().text)
             self.assertNotIn("bluetoothctl", [call.args[0] for call in (*out.call_args_list, *ok.call_args_list)])
+
+    def test_no_microphone(self):
+        """With none, PipeWire gives the speakers in its place: they are not muted, nor told as a microphone."""
+        speakers = {**self.SAYS, "inspect @DEFAULT_AUDIO_SOURCE@": '  * media.class = "Audio/Sink"'}
+        for says in (speakers, {}):
+            with mock.patch.object(do.subprocess, "run"), self.assertRaises(do.Fail):
+                self.did("mic", "mute", says=says)
+            self.assertIn("Microphone: none", self.did("status", says=says).text)
+        self.assertIn("Microphone: on", self.did("status").text)
 
     def test_one_reminder(self):
         """Undoing a reminder takes that one, and nothing but a reminder's name is taken."""

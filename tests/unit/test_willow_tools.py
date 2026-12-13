@@ -33,7 +33,7 @@ class Computer:
         if argv[:2] == ("wpctl", "get-volume"):
             muted = now["mute" if argv[2] == do.SINK else "mic"]
             return f"Volume: {now['volume']:.2f}" + (" [MUTED]" if muted else "")
-        for part, said in (("-l -c backlight", "Device 'x' of class 'backlight'"), ("backlight -m", f"x,backlight,1,{now['light']}%,9"),
+        for part, said in (("wpctl inspect", 'media.class = "Audio/Source"'), ("-l -c backlight", "Device 'x' of class 'backlight'"), ("backlight -m", f"x,backlight,1,{now['light']}%,9"),
                            ("kinobu-theme current", "none"), ("night-light", now["night"]), ("show-banners", now["banners"]),
                            ("color-scheme", now["scheme"]), ("radio wifi", now["wifi"]), ("bluetoothctl", f"Powered: {now['blue']}"),
                            ("powerprofilesctl", now["power"]), ("playerctl status", "Playing"), ("metadata", self.song)):
@@ -132,6 +132,15 @@ class TestSound(Base):
         for value in ("", "151", "-3", "loud"):
             self.assertIn("0 to 150", self.refused("sound", what="volume", value=value))
         self.assertIn("one of", self.refused("sound", what="explode"))
+
+    def test_no_microphone(self):
+        """The speakers, which PipeWire gives in its place, are left alone, and it is told that there is none."""
+        out = self.computer.out
+        self.patch(do, "out", lambda *argv: 'media.class = "Audio/Sink"' if argv[1] == "inspect" else out(*argv))
+        self.assertIn("no microphone", self.refused("sound", what="mute_microphone"))
+        self.assertFalse(self.computer.now["mic"])
+        with mock.patch.object(computer.subprocess, "run", return_value=mock.Mock(stdout="")):
+            self.assertIn("Microphone:\nnone", self.call("computer", topic="sound"))
 
     def test_changed_since(self):
         """Nothing is put back over what the person did later."""
@@ -487,7 +496,7 @@ class TestComputer(Base):
         for error in (FileNotFoundError(), computer.subprocess.TimeoutExpired("x", 1)):
             with mock.patch.object(computer.subprocess, "run", side_effect=error):
                 self.assertIn("nothing to tell", self.call("computer", topic="errors"))
-                self.assertIn("could not be read", self.call("computer", topic="sound"))
+                self.assertIn("could not be read", self.call("computer", topic="graphics"))
 
     def test_screen(self):
         """Without a word of the screen it asks; the picture goes, small, and its file does not stay."""

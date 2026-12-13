@@ -27,6 +27,7 @@ SWITCHES = {
     "bluetooth": ("Powered: yes", "Powered: no", "bluetoothctl", "show"),
 }
 SINK, SOURCE = "@DEFAULT_AUDIO_SINK@", "@DEFAULT_AUDIO_SOURCE@"
+A_MICROPHONE = r'media\.class = "Audio/(Source|Duplex)'     # in what `wpctl inspect` says of one
 LONGEST = 10                                   # seconds for a command: some wait for ever for what is not there
 USAGE = """kinobu-do volume up|down|mute|unmute|0-150    the speakers
 kinobu-do mic mute|unmute                     the microphone
@@ -128,10 +129,22 @@ def volume(arg: str) -> Did:
     return Did(f"Volume: {volume_text()}", before)
 
 
+def has_microphone() -> bool:
+    """False with none: PipeWire then gives the speakers in its place, and muting it would mute them."""
+    return re.search(A_MICROPHONE, out("wpctl", "inspect", SOURCE)) is not None
+
+
+def microphone_text() -> str:
+    """"on", "muted" or "none"."""
+    return "none" if not has_microphone() else "muted" if "MUTED" in out("wpctl", "get-volume", SOURCE) else "on"
+
+
 def mic(arg: str) -> Did:
     """The microphone, muted or not."""
     if arg not in ("mute", "unmute"):
         raise Fail("mic mute or mic unmute")
+    if not has_microphone():
+        raise Fail("this computer has no microphone connected")
     before = now("mic")
     ok("wpctl", "set-mute", SOURCE, "1" if arg == "mute" else "0")
     return Did("Microphone muted." if arg == "mute" else "Microphone on.", before)
@@ -331,7 +344,7 @@ def status() -> Did:
     """What the computer is set to now."""
     lines = []
     lines.append(f"Volume: {volume_text()}")
-    lines.append(f"Microphone: {'muted' if 'MUTED' in out('wpctl', 'get-volume', SOURCE) else 'on'}")
+    lines.append(f"Microphone: {microphone_text()}")
     if has_backlight():
         lines.append(f"Brightness: {brightness_text()}")
     lines.append(f"Mode: {out('gsettings', 'get', 'org.gnome.desktop.interface', 'color-scheme').strip(chr(39))}")
