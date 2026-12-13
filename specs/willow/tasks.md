@@ -16,7 +16,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `tools/do.py`, `apps/ripple_settings.py`, `apps/ripple.py`, `tests/unit/test_tools.py`
   - Does: each function of `do.py` returns its text and the value of before, and `main` prints it; `gestures`, `save` and `set_scroll_speed` move to `ripple_settings.py`, with no GTK
   - Check: `kinobu-do` prints the same as before (`TestDo`); Ripple's tests pass unchanged
-- [ ] T4b: sound, music and settings (AC24, K4)
+- [x] T4b: sound, music and settings (AC24, K4)
   - Files: `willow/settings_tools.py`, `tests/unit/test_willow_tools.py`
   - Does: `sound`, `music`, `setting`, `settings_open`, each with its undo; `remind` with `minutes` only, as `do.py` does it today, until T8a
   - Check: one test per row of the table: its level, its undo, what it refuses
@@ -26,7 +26,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Check: one test per row; a file that runs and an address that is not `https` → refused; `screen` without its word → level 3
 - [ ] T14 `[high]`: the web apart, and the two marks (AC15)
   - Files: `willow/web.py`, `desk.py`, `tests/unit/test_willow_web.py`
-  - Does: `web_ask`; the marks and `<from-outside>` of plan.md
+  - Does: `web_ask`; the marks and `<from-outside>` of plan.md (`tools.from_outside` is there since T4b)
   - Check: after a `private` result, `web_ask` and `open` with an address ask, and a yes by voice is not enough; `as_said` never asks, and what goes out is the person's sentence; after an `outside` one, `open` asks; the address that the person said does not ask, the same one with something added does; a text with `</from-outside>` inside does not get out; the helper has no tool but the two of the web
 - [ ] T3a `[high]`: the talk with tools instead of a shell (AC6)
   - Files: `willow/{claude,prompt}.py`, `apps/willow.py`

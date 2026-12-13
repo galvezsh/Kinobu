@@ -126,6 +126,11 @@ class TestThemesOnADesktop(unittest.TestCase):
         self.has("not a sound Kinobu can play")
         self.has("sound-own-again=bell.ogg")
 
+    def test_willow(self):
+        """Willow's settings are seen by GNOME, and undone one by one they leave everything as it was."""
+        self.has("willow-did gruvbox dark 'Ubuntu Sans 13' ('dnd', 'on')")
+        self.has("willow-undone=yes")
+
     def test_leaving(self):
         """`kinobu-theme remove` leaves the files that were there before; `own` names only the user's."""
         self.has("leaving-something-there=yes")

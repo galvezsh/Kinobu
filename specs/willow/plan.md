@@ -70,8 +70,8 @@ Level as in spec.md. "Voice": whether a yes by voice is enough. Every row has it
 | `calendar_change` | `id`, `do`: move, rename, cancel; `start`, `title`, `which`: this, all, unknown | 3 | yes | The text of before written back | `agenda.py`; guests → `Refused`; `unknown` in a repeated one → the card has both (`choices`), and then no yes by voice |
 | `remind` | `text`, `when` or `minutes` | 2 | | Deleted | With `minutes`, or for today: this computer's calendar, 5 min long, notice at its time. From tomorrow on: as `calendar_add` |
 | `sound` | `what`: volume, mute, unmute, mute_microphone, unmute_microphone; `value` | 2 | | The level of before | `do.py` |
-| `music` | `do`: play, pause, next, previous, what | 2 | | None | `do.py` |
-| `setting` | `name`: brightness, night_light, do_not_disturb, style, theme, wallpaper, icons, font, power_mode, scroll_speed, gesture, wifi, bluetooth; `value` | 2; wifi and bluetooth off, 3 | yes | The value of before | `do.py`, `theme.py`, Ripple's `save` |
+| `music` | `do`: play, pause, next, previous, what | 2, `outside` (a title may be that of any page) | | None | `do.py` |
+| `setting` | `name`: brightness, night_light, do_not_disturb, style, theme, wallpaper, icons, font, power_mode, scroll_speed, gesture, wifi, bluetooth; `value` | 2; wifi and bluetooth off, 3 | yes | The value of before | `do.py`, `theme.py`, Ripple's `save`. The look is undone whole (`look.toml`, applied again), and only on top of a theme. `wallpaper`: a picture's path that is not hidden, on all the workspaces; `wallpaper`, `icons`, `font`: `theme` goes back to the theme's. `gesture`: `3-up apps` |
 | `settings_open` | `page`: of Settings or of Seasons | 2 | | None | `do.py` `PANELS`, `SEASONS_PAGES` |
 | `computer` | `topic`: summary, disk, memory, battery, network, sound, graphics, updates, errors, processes, kinobu | 1; errors and processes, private | | | `computer.py`: a fixed list of commands per topic, none with words of the model |
 | `repair` | `name`: sound, bluetooth, network, printing, packages | sound 3, the rest 4 | no | None | `computer.py` `REPAIRS`: the commands below, and no others |

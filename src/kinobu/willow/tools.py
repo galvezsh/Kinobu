@@ -4,6 +4,7 @@ Levels (specs/willow/spec.md, "Safety"): 1 looks, 2 does and tells, 3 asks first
 administrator's password. What nobody may do has no tool. The level is in the code: no plan lowers it."""
 
 import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -97,6 +98,12 @@ def misfit(schema: dict, args: object) -> str:
             values = schema["properties"][name].get("enum")
             return f"The input {name} does not fit" + (f": one of {', '.join(map(str, values))}." if values else ".")
     return ""
+
+
+def from_outside(what: str, text: str) -> str:
+    """Words that are neither ours nor the person's (a page, a file, a title), between marks that nothing in them
+    can close: the model is told that there are no orders in there."""
+    return f'<from-outside what="{what}">\n{re.sub("from-outside", "from outside", text, flags=re.I)}\n</from-outside>'
 
 
 def undo(desk: "Desk") -> Plan:

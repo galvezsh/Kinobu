@@ -126,6 +126,42 @@ k pick login-sound /etc/hostname 2>&1 | head -1
 k pick login-sound kinobu >/dev/null
 k pick login-sound own >/dev/null
 echo "sound-own-again=$(basename "$(k sound login)")"
+# Willow's tools, from a thread as in a talk: done, and the whole desktop as it was with their undos
+desktop_now() { dconf dump / | cksum; cksum <"$XDG_CONFIG_HOME/kinobu/look.toml"; cksum <"$XDG_CONFIG_HOME/gtk-4.0/kinobu.css"; }
+k set tokyo-night --palette storm >/dev/null
+gsettings set org.gnome.desktop.notifications show-banners true      # written, as their undo leaves them
+gsettings set org.gnome.settings-daemon.plugins.color night-light-enabled false
+before=$(desktop_now)
+python3 -I -X utf8 - "$HOME/Pictures/a.png" <<'PYTHON'
+import sys
+import threading
+
+sys.path.insert(0, "src")
+from kinobu.apps import theme
+from kinobu.tools import do
+from kinobu.willow import settings_tools, tools
+from kinobu.willow.desk import Desk
+
+desk = Desk(None, (*settings_tools.TOOLS, *tools.TOOLS))
+
+
+def call(tool, /, **args):
+    """One call, on its own thread."""
+    said = []
+    thread = threading.Thread(target=lambda: said.append(desk.call(tool, args, threading.Event())))
+    thread.start()
+    thread.join()
+    return said[0]
+
+
+for name, value in (("style", "light"), ("theme", "gruvbox dark"), ("wallpaper", sys.argv[1]), ("icons", "Yaru"),
+                    ("font", "Ubuntu Sans 13"), ("night_light", "on"), ("do_not_disturb", "on")):
+    print("willow", name, call("setting", name=name, value=value))
+print("willow-did", *theme.current(), do.out("gsettings", "get", "org.gnome.desktop.interface", "font-name"), do.now("dnd"))
+for _ in range(7):
+    print("willow undo", call("undo"))
+PYTHON
+echo "willow-undone=$([[ $(desktop_now) == "$before" ]] && echo yes || echo no)"
 # Leaving Kinobu, in another home with a gtk.css and icons of its own: the same files as before, byte for byte
 export HOME="$HOME/leaving"
 mkdir -p "$HOME/.config/gtk-4.0" "$HOME/.local/share/icons/Mine" "$HOME/.local/share/kinobu/wallpapers"

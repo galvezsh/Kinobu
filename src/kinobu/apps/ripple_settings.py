@@ -1,8 +1,11 @@
 """What Ripple saves, apart from its window (no GTK in it): the gestures and the scroll speed. Willow changes them too."""
 
+import glob
 import os
 import subprocess
 from pathlib import Path
+
+from gi.repository import Gio, GLib
 
 from kinobu.apps import shellext
 from kinobu.paths import Paths
@@ -65,3 +68,27 @@ def set_scroll_speed(percent: int) -> None:
         DROP_IN.parent.mkdir(parents=True, exist_ok=True)
         DROP_IN.write_text(wanted)
     subprocess.run(["systemctl", "--user", "daemon-reload"], check=False, capture_output=True)
+
+
+def has_touchpad() -> bool:
+    """True when udev knows a touchpad (its database is readable by everyone)."""
+    for path in glob.glob("/run/udev/data/c13:*"):
+        try:
+            with open(path, encoding="utf-8") as f:
+                if "E:ID_INPUT_TOUCHPAD=1" in f.read():
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def scroll_works() -> bool:
+    """True when this GNOME Shell has the library: the slider then works while it moves."""
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        pid = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                            "GetConnectionUnixProcessID", GLib.Variant("(s)", ("org.gnome.Shell",)), None, 0, 2000,
+                            None).unpack()[0]
+        return LIBRARY.name in Path(f"/proc/{pid}/maps").read_text()
+    except (GLib.Error, OSError):
+        return False

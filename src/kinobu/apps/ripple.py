@@ -5,9 +5,7 @@ choice works at once. A gesture that is not in the file is GNOME's own.
 The scroll speed, which GNOME has no setting for, is a small library in GNOME Shell (files/scroll): it is
 loaded at the next login, only for a user who chooses a speed, and then follows ~/.config/kinobu/scroll-speed."""
 
-import glob
 import sys
-from pathlib import Path
 
 import gi
 
@@ -26,8 +24,10 @@ from kinobu.apps.ripple_settings import (  # noqa: E402
     USUAL,
     WAYS,
     gestures,
+    has_touchpad,
     save,
     scroll_speed,
+    scroll_works,
     set_scroll_speed,
 )
 
@@ -38,30 +38,6 @@ T = texts("ripple")
 def t(key: str) -> str:
     """A text in the desktop's language."""
     return T.get(key, key)
-
-
-def has_touchpad() -> bool:
-    """True when udev knows a touchpad (its database is readable by everyone)."""
-    for path in glob.glob("/run/udev/data/c13:*"):
-        try:
-            with open(path, encoding="utf-8") as f:
-                if "E:ID_INPUT_TOUCHPAD=1" in f.read():
-                    return True
-        except OSError:
-            continue
-    return False
-
-
-def scroll_works() -> bool:
-    """True when this GNOME Shell has the library: the slider then works while it moves."""
-    try:
-        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-        pid = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
-                            "GetConnectionUnixProcessID", GLib.Variant("(s)", ("org.gnome.Shell",)), None, 0, 2000,
-                            None).unpack()[0]
-        return LIBRARY.name in Path(f"/proc/{pid}/maps").read_text()
-    except (GLib.Error, OSError):
-        return False
 
 
 class Window(Adw.ApplicationWindow):
