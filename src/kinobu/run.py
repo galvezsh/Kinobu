@@ -20,6 +20,7 @@ TOOLS = {
     "face": "kinobu.tools.face",
     "ripple": "kinobu.apps.ripple",
     "willow": "kinobu.apps.willow",
+    "willow-server": "kinobu.willow.server",
     "tts-worker": "kinobu.apps.tts_worker",
     "welcome": "kinobu.apps.welcome",
     "keys": "kinobu.apps.keys",

@@ -1,0 +1,120 @@
+"""What a tool of Willow is: its inputs, its level, the plan it makes before anything happens, what it did.
+
+Levels (specs/willow/spec.md, "Safety"): 1 looks, 2 does and tells, 3 asks first, 4 asks first and needs the
+administrator's password. What nobody may do has no tool. The level is in the code: no plan lowers it."""
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from kinobu.willow.desk import Desk
+
+LOOK, DO, ASK, ADMIN = 1, 2, 3, 4
+
+# The types of JSON that inputs may have, as Python reads them ("boolean" is not a number: see fits)
+TYPES = {"string": str, "number": (int, float), "integer": int, "boolean": bool, "array": list}
+
+
+class Refused(Exception):
+    """It cannot or must not be done, and nothing was touched. The text goes to the model."""
+
+
+@dataclass(frozen=True)
+class Done:
+    """What a tool did: the text for the model, how to put it back, and the marks it leaves on the talk."""
+
+    text: str
+    undo: Callable[[], str] | None = None      # says what it put back; `Refused` if it changed since
+    private: bool = False                      # it read something of the person's
+    outside: bool = False                      # it has words that are neither ours nor the person's
+
+
+@dataclass(frozen=True)
+class Plan:
+    """What a tool is about to do, with nothing done yet. `run` does exactly this."""
+
+    run: Callable[[str], Done]                 # gets the choice made on the card, or ""
+    say: str = ""                              # in the person's language: the card's question
+    lines: tuple[str, ...] = ()                # the card's whole list
+    level: int | None = None                   # only to raise the tool's
+    voice_yes: bool | None = None              # False: a yes by voice is not enough
+    choices: tuple[str, ...] = ()              # in place of the yes: one of these, with a click
+
+
+@dataclass(frozen=True)
+class Tool:
+    """One thing that Willow can do. `prepare(desk, **inputs)` looks and changes nothing."""
+
+    name: str
+    about: str                                 # for the model: what it is for
+    inputs: dict                               # the JSON Schema that `takes` makes
+    level: int
+    prepare: "Callable[..., Plan]"
+    voice_yes: bool = True
+
+    def listed(self) -> dict:
+        """As the model sees it (MCP's tools/list)."""
+        return {"name": self.name, "description": self.about, "inputSchema": self.inputs}
+
+
+def takes(required: tuple[str, ...] = (), **inputs: dict) -> dict:
+    """The schema of a tool's inputs; those of `required` cannot be missing."""
+    return {"type": "object", "properties": inputs, "required": list(required), "additionalProperties": False}
+
+
+def fits(schema: dict, value: object) -> bool:
+    """True if the value is what one input asks for: its type, its list of values, its items."""
+    kind = schema["type"]
+    if not isinstance(value, TYPES[kind]) or isinstance(value, bool) != (kind == "boolean"):
+        return False
+    if isinstance(value, float) and not math.isfinite(value):
+        return False
+    if isinstance(value, str):
+        try:
+            value.encode()                     # half a character, which JSON lets through, breaks later
+        except UnicodeEncodeError:
+            return False
+        if "\0" in value:
+            return False
+    if "enum" in schema and value not in schema["enum"]:
+        return False
+    return kind != "array" or all(fits(schema["items"], item) for item in value)
+
+
+def misfit(schema: dict, args: object) -> str:
+    """Why these inputs are not those of the tool, or "" when they are."""
+    if not isinstance(args, dict):
+        return "The inputs are not an object."
+    for name in schema["required"]:
+        if name not in args:
+            return f"The input {name} is missing."
+    for name, value in args.items():
+        if name not in schema["properties"]:
+            return f"This tool has no input {name!a}."
+        if not fits(schema["properties"][name], value):
+            values = schema["properties"][name].get("enum")
+            return f"The input {name} does not fit" + (f": one of {', '.join(map(str, values))}." if values else ".")
+    return ""
+
+
+def undo(desk: "Desk") -> Plan:
+    """Puts back the last thing done."""
+    return Plan(lambda _choice: Done(desk.undo()))
+
+
+def goodbye(desk: "Desk") -> Plan:
+    """Willow closes when it has finished speaking."""
+    def run(_choice: str) -> Done:
+        """Tells the host, which closes the window."""
+        desk.leaving = True
+        return Done("The talk ends after your last words. If you have not said goodbye, do it in a few words.")
+    return Plan(run)
+
+
+TOOLS = (
+    Tool("undo", "Put back the last thing you did, when the person asks for it.", takes(), DO, undo),
+    Tool("goodbye", "The person says goodbye or needs nothing else: the talk ends after your last words.",
+         takes(), LOOK, goodbye),
+)

@@ -8,9 +8,9 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `src/kinobu/willow/{__init__,settings,claude,prompt,hear,speak}.py`, `src/kinobu/apps/{willow,willow_orb}.py`; `VERSION` 0.6.0
   - Does: the classes of today move as they are: `Listener` and `transcribe` to `hear.py`, `Speaker` to `speak.py`, `Agent` → `claude.Talk`, `Sphere` to `willow_orb.py`, the prompts to `prompt.py`. `settings.load` reads and writes the new keys and `power` as in plan.md
   - Check: the tests of `TestWillow` and `TestWillowTurns`, pointing at the new places, pass unchanged; a `voice.json` of 0.5.1 → its `mode`; the one of 0.6 read with 0.5.1's rules → a valid `power`
-- [ ] T2 `[high]`: the desk and the server (AC6, AC8, AC10)
+- [x] T2 `[high]`: the desk and the server (AC6, AC8, AC10)
   - Files: `willow/{tools,desk,server}.py`, `tests/unit/{pretend_claude,test_willow_desk}.py`; `run.py` (`willow-server`)
-  - Does: `Tool`, `Done`, `Refused`, `Plan`, `Desk.call(name, args, cancelled)`, the socket with its word, the MCP messages of facts.md, the two marks, the list of undos, with two tools: `undo` and `goodbye`. The card is a function given to the desk: `ask(plan) -> str`, "yes", "no", "else" or "nobody"
+  - Does: `Tool`, `Done`, `Refused`, `Plan`, `Desk.call(name, args, cancelled)`, the socket with its word, the MCP messages of facts.md, the two marks, the list of undos, with two tools: `undo` and `goodbye`. The card is a function given to the desk: `ask(plan, cancelled) -> str`, "yes", "no", "else" or "nobody"
   - Check: no level 3 tool runs without a "yes", nor one cancelled before it began; a wrong word, an unknown name and inputs that do not fit are refused; a plan cannot lower the level of its tool; two level 3 calls at once are asked one after the other; the server answers `cancelled` while a call waits
 - [ ] T4a: `do.py` and Ripple give back what they did (AC24)
   - Files: `tools/do.py`, `apps/ripple_settings.py`, `apps/ripple.py`, `tests/unit/test_tools.py`
