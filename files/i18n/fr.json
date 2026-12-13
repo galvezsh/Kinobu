@@ -335,6 +335,7 @@
     "ask_web": "Chercher ceci sur Internet ?",
     "ask_page": "Ouvrir cette page, de {site} ?",
     "screen_words": "écran capture vois voir voyez regarde regarder regardez fenêtre",
+    "deep_words": "réfléchis réfléchissez réfléchir pense pensez soigneusement profondeur raisonne",
     "fail_network": "Je n'ai pas d'Internet, et sans lui je ne peux pas réfléchir. Vérifie la connexion et redis-le-moi.",
     "fail_no_agent": "Je ne trouve pas Claude Code, qui réfléchit pour moi. Installe-le, tape claude dans un terminal et connecte-toi.",
     "fail_signed_out": "Claude Code n'est pas connecté. Tape claude dans un terminal, connecte-toi et redis-le-moi.",

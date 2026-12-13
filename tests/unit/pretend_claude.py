@@ -8,9 +8,14 @@ import sys
 import threading
 from pathlib import Path
 
+PLAN = {"subscriptionType": "Claude Pro", "apiProvider": "firstParty"}
+KEY = {"tokenSource": "none", "apiKeySource": "ANTHROPIC_API_KEY", "apiProvider": "firstParty"}
+
 PROGRAM = """#!{python}
 import json, os, sys
 here = os.path.dirname(os.path.abspath(__file__))
+sys.stdin.readline()                       # who are you?
+print(json.dumps({{"type": "control_response", "response": {{"subtype": "success", "request_id": "hello", "response": {{"account": ACCOUNT}}}}}}))
 heard = [sys.stdin.readline()]
 for step in json.load(open(here + "/plays.json")):
     print(step if isinstance(step, str) else json.dumps(step), flush=True)
@@ -25,12 +30,12 @@ print(json.dumps(LAST), flush=True)
 class Claude:
     """A `claude` in a folder, that says what it is told to and writes down how it was started and what it heard."""
 
-    def __init__(self, folder: Path, *plays: dict | str, last: dict | None = None):
+    def __init__(self, folder: Path, *plays: dict | str, last: dict | None = None, account: dict = PLAN):
         """`plays`: its messages, or lines as they are; after a request it waits for its answer. `last`: how it ends."""
         self.folder, self.path = folder, folder / "claude"
         (folder / "plays.json").write_text(json.dumps(plays))
         last = last or {"type": "result", "is_error": False, "result": "Done."}
-        self.path.write_text(PROGRAM.format(python=sys.executable).replace("LAST", f"json.loads({json.dumps(last)!r})"))
+        self.path.write_text(PROGRAM.format(python=sys.executable).replace("LAST", f"json.loads({json.dumps(last)!r})").replace("ACCOUNT", repr(account)))
         self.path.chmod(0o755)
 
     def seen(self) -> dict:
@@ -42,21 +47,36 @@ CHAT = """#!{python}
 import json, os, sys, time
 here = os.path.dirname(os.path.abspath(__file__))
 say = lambda one: print(json.dumps(one), flush=True)
-turns, heard = json.load(open(here + "/turns.json")), []
-def hear():
+turns, heard, everything = json.load(open(here + "/turns.json")), [], []
+def one():
     line = sys.stdin.readline()
     if not line:
         sys.exit()
-    heard.append(json.loads(line))
-    json.dump({{"args": sys.argv[1:], "env": dict(os.environ), "cwd": os.getcwd(), "heard": heard}}, open(here + "/next.json", "w"))
+    message = json.loads(line)
+    asked = message.get("request") or {{}}
+    change = asked.get("subtype") not in (None, "interrupt")
+    everything.append(asked or message["message"]["content"])
+    if not change:
+        heard.append(message)
+    json.dump({{"args": sys.argv[1:], "env": dict(os.environ), "cwd": os.getcwd(), "heard": heard, "everything": everything}},
+              open(here + "/next.json", "w"))
     os.replace(here + "/next.json", here + "/seen.json")
-    return heard[-1]
+    if change:                             # it says yes to all, but to a model that is not there
+        say({{"type": "control_response", "response": {{"subtype": "error" if asked.get("model") == "gone" else "success",
+             "request_id": message["request_id"], "response": {{"account": ACCOUNT}}}}}})
+    return None if change else message
+def hear():
+    while not (message := one()):
+        pass
+    return message
 while True:
     if hear()["type"] != "user":
         continue                           # an interrupt with nothing to interrupt
     for step in turns.pop(0):
         if step == "die":
             sys.exit(1)
+        elif step == "change":             # it is asked for one in the middle of the turn
+            one()
         elif step == "deaf":
             time.sleep(60)
         elif step == "wait":               # until it is interrupted; what was on its way comes all the same
@@ -72,11 +92,12 @@ while True:
 class Chat(Claude):
     """A `claude` that stays for a whole talk: for each order, the next of its turns."""
 
-    def __init__(self, folder: Path, *turns: list[dict | str]):
-        """The steps of a turn are its messages, or "wait" (until it is interrupted), "deaf" (to everything) or "die"."""
+    def __init__(self, folder: Path, *turns: list[dict | str], account: dict = PLAN):
+        """The steps of a turn are its messages, or "wait" (until it is interrupted), "change" (until it is asked for
+        one), "deaf" (to everything) or "die". `everything` that it was asked is in `seen`, `heard` is without changes."""
         self.folder, self.path = folder, folder / "claude"
         (folder / "turns.json").write_text(json.dumps(turns))
-        self.path.write_text(CHAT.format(python=sys.executable))
+        self.path.write_text(CHAT.format(python=sys.executable).replace("ACCOUNT", repr(account)))
         self.path.chmod(0o755)
 
 

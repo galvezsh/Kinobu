@@ -60,7 +60,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `files/scroll/` | The small C library behind Ripple's scroll speed, built on the user's computer |
 | `files/` | Static files, read in place from the active version or rendered (`@NAME@` marks only in text files) |
 | `tools/` | Generators of the branding (logo, wordmark, splash frames, login background, the session's and the agents' sounds) and `release.py` |
-| `tests/` | `run` (all checks), `unit/` (fake system, whole runs), `desktop/` (real GNOME sessions), `vm/` (the test VM) |
+| `tests/` | `run` (all checks), `unit/` (fake system, whole runs), `desktop/` (real GNOME sessions), `vm/` (the test VM), `evals/` (what Willow does with the real model: by hand, it spends the plan) |
 | `specs/` | `rebuild/`, `themes.md` (the look's design), `facts.md`, `ideas.md` |
 
 Installed: `$PREFIX/share/kinobu/versions/<X.Y.Z>/` (a whole release, two kept) with a `current`
@@ -136,6 +136,8 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   only (a dash breaks D-Bus paths and `Gio.Settings.sync()` hangs). Never `dconf reset -f /`.
 - **Never play a test sound with a volume of its own** (`canberra-gtk-play --volume`) on a real desktop: PipeWire remembers it for
   every system sound, and they all go silent (2026-12-12). To check a sound without hearing it, use the test VM.
+- **Willow's evals**: `python3 tests/evals/willow.py [automatic | orders]` after a change of its prompt, of a tool's text or of a
+  model; nothing is done on the computer. What passes, and what each run gave: [specs/willow/evals.md](specs/willow/evals.md).
 - **Looking at the desktop**: `bash tests/desktop/shots.sh SCENE OUT_DIR` runs a headless GNOME
   Shell with a fake home and takes screenshots (`tests/desktop/scenes/`).
 - **A clean computer**: the test VM of testing.md §5 (Ubuntu's own ISO, autoinstall, snapshots).

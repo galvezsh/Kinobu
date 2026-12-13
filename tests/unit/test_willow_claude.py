@@ -12,11 +12,12 @@ from unittest import mock
 
 from kinobu.apps import willow, willow_cards
 from kinobu.paths import files_dir
-from kinobu.willow import claude, prompt, server, settings
+from kinobu.willow import claude, prompt, server, settings, tools
 from kinobu.willow.claude import Event, Talk
+from kinobu.willow.desk import Desk
 from kinobu.willow.tools import ASK, Done, Plan
 
-from .pretend_claude import Chat
+from .pretend_claude import KEY, PLAN, Chat, Claude
 from .test_willow_desk import until
 
 DONE = {"type": "result", "subtype": "success", "is_error": False, "result": "Hola."}
@@ -75,11 +76,11 @@ class Base(unittest.TestCase):
         self.addCleanup(patch.stop)
         return patch.start()
 
-    def talk(self, *turns):
+    def talk(self, *turns, config=None, account=PLAN):
         """A talk whose Claude Code answers so."""
-        self.program = Chat(self.home, *turns)
+        self.program = Chat(self.home, *turns, account=account)
         self.patch("agent_path", lambda: str(self.program.path))
-        talk = Talk(settings.load(), self.home / "servers.json", self.told.append)
+        talk = Talk({**settings.load(), **(config or {})}, self.home / "servers.json", self.told.append)
         self.addCleanup(talk.stop)
         return talk
 
@@ -151,6 +152,197 @@ class TestTalk(Base):
         time.sleep(0.1)
         self.assertEqual(self.told, [Event("text", "Uno")])
         self.assertFalse(talk.send("¿Sigues?"))
+
+
+class TestAutomatic(Base):
+    """AC28, D16: what is beyond the quick model goes to a stronger one, and it comes back."""
+
+    def asks(self, talk, sentence="¿Qué me conviene más?", **inputs):
+        """The model calls think_more, through the desk: what it is told."""
+        desk = Desk(lambda *_: "nobody", willow.TOOLS)
+        desk.think, desk.sentence = talk.think, sentence
+        return desk.call("think_more", {"why": "x", **inputs}, threading.Event())
+
+    def up(self, talk, sentence="¿Qué me conviene más?", **inputs):
+        """An order in which it calls think_more: what it is told."""
+        before = len(self.told)
+        talk.send(sentence)
+        until(lambda: Event("tool", "think_more") in self.told[before:])
+        said = self.asks(talk, sentence, **inputs)
+        until(lambda: Event("done") in self.told[before:])
+        return said
+
+    def asked(self):
+        """The models it was changed to, and what it was told, in order."""
+        everything = self.program.seen()["everything"]
+        return [one if isinstance(one, str) else one["model"] for one in everything if isinstance(one, str) or "model" in one]
+
+    def limit(self, hours, week, until_=None):
+        """What is spent of the plan."""
+        ends = until_ or int(time.time()) + 3600
+        return {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "unifiedWindows": {
+            "five_hour": {"utilization": hours, "resetsAt": ends}, "seven_day": {"utilization": week, "resetsAt": ends}}}}
+
+    THINKS = uses("mcp__willow__think_more")
+
+    def test_up_and_back(self):
+        """Sonnet before the tool answers, and Haiku again before the next order."""
+        talk = self.talk([init(), self.THINKS, "change", gave(), text("Así."), DONE], [init(), text("Hecho."), DONE])
+        self.assertEqual(self.up(talk), claude.UP)
+        self.order(talk, "Sube el volumen")
+        self.assertEqual(self.asked(), ["¿Qué me conviene más?", "sonnet", "haiku", "Sube el volumen"])
+
+    def test_asked_for(self):
+        """Opus, only if the person said so in those words; twice in a turn changes nothing more."""
+        turn = [init(), self.THINKS, "change", gave(), DONE]
+        talk = self.talk(turn, turn, [init(), DONE])
+        self.assertEqual(self.up(talk, "¿Vendo la casa? Piénsalo bien", deep=True), claude.UP)
+        self.assertEqual(self.up(talk, "¿Vendo la casa?", deep=True), claude.UP)
+        self.order(talk, "Vale")
+        self.assertEqual(self.asked()[1::3], ["opus", "sonnet"])
+        self.assertEqual(self.asked()[2::3], ["haiku", "haiku"])
+
+    def test_already_up(self):
+        """The stronger one that asks again is told that it is the one."""
+        talk = self.talk([init(), self.THINKS, "change", "wait"])
+        talk.send("Compara")
+        until(lambda: self.told)
+        self.assertEqual([self.asks(talk), self.asks(talk)], [claude.UP, claude.UP])
+        self.assertEqual(self.asked(), ["Compara", "sonnet"])
+
+    def test_little_is_left(self):
+        """From 90 % of either it stays, and says so; asked for, it goes up and says what is left. An old count is none."""
+        for hours, week, ends, stays in ((0.9, 0.1, None, True), (0.1, 0.95, None, True), (0.89, 0.5, None, False), (0.99, 0.1, 1, False)):
+            with self.subTest(hours=hours, week=week, ends=ends):
+                talk = self.talk([init(), self.limit(hours, week, ends), self.THINKS, "wait" if stays else "change", DONE])
+                talk.send("Compara")
+                until(lambda: Event("tool", "think_more") in self.told)
+                self.assertEqual(self.asks(talk), claude.NOT_NOW if stays else claude.UP)
+                if stays:
+                    self.assertEqual(talk.up, "")
+                self.told.clear()
+        talk = self.talk([init(), self.limit(0.93, 0.1), self.THINKS, "change", DONE])
+        said = self.up(talk, "Piénsalo bien", deep=True)
+        self.assertTrue(said.startswith(claude.UP))
+        self.assertIn("7 %", said)
+
+    def test_the_count_comes_after(self):
+        """In a first order, what is left may come with the tool already asked for: it is waited for."""
+        talk = self.talk([init(), self.THINKS, "change", self.limit(0.95, 0.1), "wait"])
+        talk.send("Compara")
+        until(lambda: self.told)
+        threading.Timer(0.2, talk.mode, ({**settings.load()},)).start()      # lets the pretend one go on
+        self.assertEqual(self.asks(talk), claude.NOT_NOW)
+
+    def test_interrupted(self):
+        """Cut while it thinks: the quick one again before the next order, whose turn is told."""
+        talk = self.talk([init(), self.THINKS, "change", "wait"], [init(), text("Sí."), DONE])
+        talk.send("Compara")
+        until(lambda: self.told)
+        self.asks(talk)
+        talk.interrupt()
+        self.assertEqual(self.order(talk, "Déjalo"), [Event("text", "Sí."), Event("done")])
+        self.assertEqual(self.asked(), ["Compara", "sonnet", "haiku", "Déjalo"])
+        self.assertEqual(talk.think(), claude.NOT_UP)          # of a turn that is over
+
+    def test_it_could_not(self):
+        """The model is not there: the quick one is told to answer."""
+        self.patch("STRONGER", "gone")
+        talk = self.talk([init(), self.THINKS, "change", gave(), DONE])
+        self.assertEqual(self.up(talk), claude.NOT_UP)
+        self.assertEqual(talk.up, "")
+
+    def test_a_chosen_model(self):
+        """The tool and its sentence are not there; chosen halfway, the talk goes on with it and nobody goes up."""
+        for mode in ("automatic", "quick", "balanced", "deep", "custom"):
+            names = [tool.name for tool in tools.for_mode(willow.TOOLS, mode)]
+            self.assertEqual("think_more" in names, mode == "automatic")
+            self.assertEqual("think_more" in prompt.talk({**settings.load(), "mode": mode}), mode == "automatic")
+        talk = self.talk([init(), DONE], [init(), DONE])
+        self.order(talk, "Uno")
+        talk.mode({**settings.load(), "mode": "deep"})
+        self.order(talk, "Dos")
+        self.assertEqual(self.asked(), ["Uno", "opus", "Dos"])
+        self.assertIn({"subtype": "apply_flag_settings", "settings": {"effortLevel": "high"}}, self.program.seen()["everything"])
+        self.assertEqual(talk.think(True), claude.CHOSEN)
+
+    def test_chosen_while_it_thinks(self):
+        """It ends what it was thinking, and comes back to the one chosen."""
+        talk = self.talk([init(), self.THINKS, "change", "change", gave(), DONE], [init(), DONE])
+        talk.send("Compara")
+        until(lambda: self.told)
+        self.asks(talk)
+        talk.mode({**settings.load(), "mode": "quick"})
+        until(lambda: Event("done") in self.told)
+        self.order(talk, "Dos")
+        self.assertEqual(self.asked(), ["Compara", "sonnet", "haiku", "Dos"])
+
+
+class TestWhoPays(Base):
+    """D21: the plan, or a key, and what went with it."""
+
+    def setUp(self):
+        """A count of its own."""
+        super().setUp()
+        self.file = self.home / "state" / "willow-spent.json"
+        patch = mock.patch.object(claude.Spent, "path", staticmethod(lambda: self.file))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.spent = self.patch("spent", claude.Spent())
+
+    def cost(self, total):
+        """The end of a turn: what the process has cost so far."""
+        return {**DONE, "total_cost_usd": total}
+
+    def test_with_a_key(self):
+        """Each turn adds its own, and the month goes on from what it had; the other months stay."""
+        self.file.parent.mkdir()
+        month = time.strftime("%Y-%m")
+        self.file.write_text(json.dumps({"2026-01": 2, month: 1.0}))
+        talk = self.talk([init(), self.cost(0.01)], [init(), self.cost(0.03)], account=KEY)
+        self.order(talk)
+        self.order(talk)
+        self.assertAlmostEqual(self.spent.talk, 0.03)
+        self.assertAlmostEqual(self.spent.month(), 1.03)
+        self.assertEqual(json.loads(self.file.read_text())["2026-01"], 2)
+        self.spent.begin()
+        self.assertEqual(self.spent.talk, 0)
+
+    def test_with_the_plan(self):
+        """Nothing is written."""
+        self.order(self.talk([init(), self.cost(0.01)]))
+        self.assertEqual((self.spent.talk, self.spent.month(), self.file.exists()), (0, 0, False))
+
+    def test_a_broken_count(self):
+        """What is not a count is as if it were not there."""
+        self.file.parent.mkdir()
+        for text_ in ("{", "[]", '{"2026-12": "x"}'):
+            self.file.write_text(text_)
+            self.assertEqual(self.spent.month(), 0)
+            self.assertEqual(self.spent.months(), {})
+
+    def test_the_web_too(self):
+        """What its helper costs goes in."""
+        last = {"type": "result", "is_error": False, "result": "Llueve.", "total_cost_usd": 0.02}
+        for account, dollars in ((PLAN, 0), (KEY, 0.02)):
+            program = Claude(self.home, last=last, account=account)
+            self.patch("agent_path", lambda path=program.path: str(path))
+            self.assertEqual(claude.ask_once("s", "q", (), "haiku", lambda *_: True, lambda _: None), "Llueve.")
+            self.assertAlmostEqual(self.spent.talk, dollars)
+
+    def test_whose_key(self):
+        """It goes to Claude Code only if the person said so, or if nobody is signed in."""
+        program = self.home / "claude"
+        self.patch("agent_path", lambda: str(program))
+        for pay, signed, goes in (("plan", True, False), ("plan", False, True), ("key", True, True)):
+            program.write_text("#!/bin/sh\n[ -z \"$ANTHROPIC_API_KEY\" ] || exit 9\n"
+                               f"echo '{json.dumps({'loggedIn': signed})}'\n")
+            program.chmod(0o755)
+            settings.save({**settings.load(), "pay": pay})
+            with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "made-up"}):
+                self.assertEqual("ANTHROPIC_API_KEY" in claude.surroundings(), goes, (pay, signed))
+        program.write_text("#!/bin/sh\necho no\n")             # it does not say: never charged by mistake
+        self.assertTrue(claude.signed_in({}))
 
 
 class TestSilence(Base):

@@ -147,6 +147,7 @@
     "ask_web": "Look this up on the internet?",
     "ask_page": "Open this page, from {site}?",
     "screen_words": "screen screenshot see look looking watching window",
+    "deep_words": "think carefully thoroughly deeply ponder reason thought",
     "fail_network": "I have no internet, and I can't think without it. Check the connection and tell me again.",
     "fail_no_agent": "I can't find Claude Code, which does my thinking. Install it, type claude in a terminal and sign in.",
     "fail_signed_out": "Claude Code is not signed in. Type claude in a terminal, sign in and tell me again.",

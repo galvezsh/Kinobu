@@ -147,6 +147,7 @@
     "ask_web": "¿Busco esto en internet?",
     "ask_page": "¿Abro esta página, de {site}?",
     "screen_words": "pantalla captura ves ver viendo mira mirar míralo mírala ventana",
+    "deep_words": "piensa piénsalo piénsatelo piénsala pienses pensarlo medita medítalo razona razónalo reflexiona detenidamente profundidad",
     "fail_network": "No tengo internet, y sin él no puedo pensar. Mira la conexión y dímelo otra vez.",
     "fail_no_agent": "No encuentro Claude Code, que es quien piensa por mí. Instálalo, escribe claude en una terminal e inicia sesión.",
     "fail_signed_out": "Claude Code no tiene la sesión iniciada. Escribe claude en una terminal, inicia sesión y dímelo otra vez.",

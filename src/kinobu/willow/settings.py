@@ -22,7 +22,7 @@ ENGINES = {
 }
 VOICE_LANGS = {"es", "en"}               # languages with their own voices so far
 # How Willow answers: mode -> (model, effort). "custom" is the person's own pair. Automatic is Quick
-# until it learns to pass a question on (specs/willow/plan.md, "Automatic")
+# that passes on by itself what is beyond it (`claude.Talk.think`)
 MODES = {"automatic": ("haiku", "low"), "quick": ("haiku", "low"), "balanced": ("sonnet", "medium"),
          "deep": ("opus", "high")}
 EFFORTS = ("low", "medium", "high", "xhigh", "max")

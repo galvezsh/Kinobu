@@ -335,6 +335,7 @@
     "ask_web": "Cerco questo su internet?",
     "ask_page": "Apro questa pagina, di {site}?",
     "screen_words": "schermo schermata vedi vedere guarda guardare finestra",
+    "deep_words": "pensa pensaci pensarci rifletti riflettere ragiona attentamente profondità",
     "fail_network": "Non ho internet, e senza non posso pensare. Controlla la connessione e dimmelo di nuovo.",
     "fail_no_agent": "Non trovo Claude Code, che pensa per me. Installalo, scrivi claude in un terminale e accedi.",
     "fail_signed_out": "Claude Code non ha effettuato l'accesso. Scrivi claude in un terminale, accedi e dimmelo di nuovo.",

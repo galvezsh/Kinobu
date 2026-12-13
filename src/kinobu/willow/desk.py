@@ -64,6 +64,7 @@ class Desk:
         self.private = False                   # the two marks of the talk: something of the person's was read,
         self.outside = False                   # or words that are neither ours nor theirs
         self.leaving = False                   # it has said goodbye: to be closed when it goes quiet
+        self.think: Callable[[bool], str] = lambda _deep: ""   # the talk's way to a stronger model (claude.Talk.think)
         self.deeds: list[Deed] = []
         self.turns = Turns()
         self.undoing = threading.Lock()

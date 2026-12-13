@@ -32,7 +32,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `willow/{claude,prompt}.py`, `apps/willow.py`
   - Does: the arguments of plan.md ("How a call goes"), with `claude.surroundings()` as its environment (T14), `init` read, `interrupt()`, the cases of "Why it is silent" (states.md) that are Claude Code's. `[[marks]]` go. Until T5c, `ask` is Gate, with what it has today
   - Check: with `pretend_claude.py`: a server that failed, not signed in, limit reached, no network, no `claude`, an overloaded server, 20 s without an event → its sentence; everything in "What it can do" of today.md still can be done
-- [ ] T3b: Automatic, who pays, and the evals begun (AC28, D16, D21)
+- [x] T3b: Automatic, who pays, and the evals begun (AC28, D16, D21)
   - Files: `willow/claude.py`, `tests/evals/willow.py`
   - Does: `mode()`, `think_more`, `paid_by()`, the money of the month; the program of the evals with the rows that the tools of today can pass
   - Like: `drafts/willow-trials/{talk,e}.py`

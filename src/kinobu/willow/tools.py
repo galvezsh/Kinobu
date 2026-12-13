@@ -10,6 +10,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from kinobu.willow.settings import t
+
 if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
 
@@ -132,8 +134,24 @@ def goodbye(desk: "Desk") -> Plan:
     return Plan(run)
 
 
+def think_more(desk: "Desk", why: str, deep: bool = False) -> Plan:
+    """A stronger model goes on with this turn. The strongest one, only if the person asked for it in so many words.
+    `why` makes the model think of it, and is not used."""
+    deep = deep and has_word(desk.sentence, t("deep_words"))
+    return Plan(lambda _choice: Done(desk.think(deep)))
+
+
 TOOLS = (
     Tool("undo", "Put back the last thing you did, when the person asks for it.", takes(), DO, undo),
     Tool("goodbye", "The person says goodbye or needs nothing else: the talk ends after your last words.",
          takes(), LOOK, goodbye),
+    Tool("think_more", "Pass the question to a stronger model when it needs real thought: finding a cause, comparing, planning, "
+         "summing up something long, a careful text. Not for orders, facts or short questions. deep: true only when the person "
+         "asks in so many words to think it over well.",
+         takes(("why",), why={"type": "string"}, deep={"type": "boolean"}), LOOK, think_more),
 )
+
+
+def for_mode(tools: tuple[Tool, ...], mode: str) -> tuple[Tool, ...]:
+    """Those of a talk: with a model that the person chose, there is nobody to pass a question to."""
+    return tuple(tool for tool in tools if mode == "automatic" or tool.name != "think_more")

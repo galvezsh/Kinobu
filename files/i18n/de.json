@@ -335,6 +335,7 @@
     "ask_web": "Das im Internet suchen?",
     "ask_page": "Diese Seite von {site} öffnen?",
     "screen_words": "bildschirm bildschirmfoto siehst sehen sieh schau schauen ansehen fenster",
+    "deep_words": "denk denke überleg überlege nachdenken gründlich sorgfältig",
     "fail_network": "Ich habe kein Internet, und ohne kann ich nicht denken. Prüfe die Verbindung und sag es mir noch einmal.",
     "fail_no_agent": "Ich finde Claude Code nicht, das für mich denkt. Installiere es, gib claude in einem Terminal ein und melde dich an.",
     "fail_signed_out": "Claude Code ist nicht angemeldet. Gib claude in einem Terminal ein, melde dich an und sag es mir noch einmal.",

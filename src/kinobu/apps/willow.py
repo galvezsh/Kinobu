@@ -278,7 +278,8 @@ class VoiceWindow(Adw.ApplicationWindow):
 
     def new_talk(self):
         """Nothing said, nothing read and nothing to undo."""
-        self.desk = Desk(self.gate.ask, TOOLS)
+        claude.spent.begin()
+        self.desk = Desk(self.gate.ask, tools.for_mode(TOOLS, self.config["mode"]))
         self.calls = Calls(self.desk)
         self.new_agent()
 
@@ -287,6 +288,7 @@ class VoiceWindow(Adw.ApplicationWindow):
         def tell(event):
             GLib.idle_add(lambda: self.on_event(agent, event))
         agent = self.agent = Talk(self.config, self.calls.config, tell)
+        self.desk.think = agent.think
         self.agent_voice = self.config["voice"]
 
     def animate(self):

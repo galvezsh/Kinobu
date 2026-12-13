@@ -335,6 +335,7 @@
     "ask_web": "Procuro isto na internet?",
     "ask_page": "Abro esta página, de {site}?",
     "screen_words": "ecrã tela captura vês ver vê olha olhar janela",
+    "deep_words": "pensa pense penses pensar reflete reflita raciocina cuidadosamente profundidade",
     "fail_network": "Não tenho internet, e sem ela não consigo pensar. Vê a ligação e diz-me outra vez.",
     "fail_no_agent": "Não encontro o Claude Code, que é quem pensa por mim. Instala-o, escreve claude num terminal e inicia sessão.",
     "fail_signed_out": "O Claude Code não tem a sessão iniciada. Escreve claude num terminal, inicia sessão e diz-me outra vez.",

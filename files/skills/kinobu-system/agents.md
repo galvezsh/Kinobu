@@ -61,5 +61,5 @@ at the computer, the screen and these guides, ask the web, open apps, pages and 
 sound, the music and the settings, set reminders, undo, and open the agent in a terminal for real work.
 What is delicate asks first, in Gate. When it cannot answer it says why (no network, not signed in,
 the plan spent…). It keeps nothing about the user. Settings: `~/.config/kinobu/voice.json` (`mode`:
-automatic, quick, balanced, deep, or custom with `custom`: `model` and `effort`; `persona`) or its settings window. Voices and models: `~/.local/share/kinobu/voice/`. If it
+automatic, which is quick and passes what needs thought to a stronger model by itself, quick, balanced, deep, or custom with `custom`: `model` and `effort`; `pay`: plan or key, for who has both; `persona`) or its settings window. Voices and models: `~/.local/share/kinobu/voice/`. If it
 stays silent, check the voice engine in its settings and the sound mute.
