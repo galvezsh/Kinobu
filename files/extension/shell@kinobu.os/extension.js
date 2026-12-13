@@ -7,12 +7,12 @@ import {CubeCover} from './cube.js';
 import {Gestures} from './gestures.js';
 import {Notices} from './notices.js';
 import {PanelColours} from './colours.js';
-import {atNextUnlock} from './restyle.js';
+import {QuickLock} from './restyle.js';
 
 export default class Kinobu extends Extension {
     enable() {
         this._parts = [];
-        for (const Part of [PanelColours, Gestures, Notices, CubeCover]) {
+        for (const Part of [PanelColours, Gestures, Notices, CubeCover, QuickLock]) {
             try {
                 this._parts.push(new Part(this));
             } catch (e) {   // one part failing must not take the others with it
@@ -25,6 +25,10 @@ export default class Kinobu extends Extension {
         for (const part of this._parts)
             part.destroy();
         this._parts = null;
-        atNextUnlock();
+    }
+
+    // The stylesheet with the theme's colours, while it is loaded
+    get sheet() {
+        return this._parts?.find(part => part instanceof PanelColours)?.sheet ?? null;
     }
 }

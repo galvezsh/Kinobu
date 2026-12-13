@@ -30,6 +30,10 @@ export class PanelColours {
         return file.query_exists(null) ? file : null;
     }
 
+    get sheet() {
+        return this._loaded;
+    }
+
     _unload() {
         if (this._loaded)
             St.ThemeContext.get_for_stage(global.stage).get_theme().unload_stylesheet(this._loaded);

@@ -60,6 +60,9 @@ Carried over from Orkestr (October–November 2026); re-check when they may have
   - Measured on 2026-12-13 (ten locks and unlocks of each, how long the main loop stands still): Ubuntu as it comes 0.25 and 0.3 s, Kinobu 0.5.0 1.6 and 2.0 s. The table with what each extension costs is in [quick-lock/](quick-lock/spec.md).
   - When the unlock takes more than 3 s, Desktop Icons gives up waiting for its window and starts its program again (`_launch_timer`, 3000 ms), which makes it longer still.
   - `unload_stylesheet` of a file that the theme does not have returns at once, without the signal (tried in the VM: 2 restyles at a lock instead of 10 when the theme is changed first).
+  - After 60 locks in one session GNOME Shell holds some 110 MB more and takes 0.2 s more, with and without Kinobu's change: GNOME's own or an extension's.
+  - Locked and unlocked 60 times at once, two of Ubuntu's extensions may end in error (`ubuntu-appindicators`, `tiling-assistant`), with and without it. At 0.5 s or more nothing fails.
+  - In the test VM a real suspend leaves the screen as it was at boot and a stuck shutdown: `Main.screenShield._prepareForSleep(null, true)` and then `false` goes the same way.
   - Only loading can wait. With `unload_stylesheet` held too, GNOME Shell crashes (signal 11): the widgets still point into the stylesheet that is gone.
   - Blocking the handlers of the theme context's `changed` leaves warnings (`handler … is not blocked`), because some are connected meanwhile; the theme's signal has one handler, and the User Themes extension changes the theme.
   - An extension that stays on in `unlock-dialog` is turned off and on for each of the others (GNOME's "rebasing"): avoided.

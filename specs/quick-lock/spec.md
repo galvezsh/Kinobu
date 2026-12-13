@@ -31,7 +31,7 @@ So the number of extensions is not the problem: how many times the look is worke
   - Where: a wrapper of `Main.sessionMode.pushMode`, for `unlock-dialog` only, put back in `disable()`. Not the signal `updated`: GNOME's own handler comes first.
   - A stylesheet goes when its extension does not name `unlock-dialog` in its `session-modes`; also the one of Seasons' colours (`colours.js` must know that it went).
   - Locked and unlocked before the extensions had stopped: at the end of the unlock, an active extension whose stylesheet is missing gets it back, in order.
-- **The lists**: `SYSTEM_EXTENSIONS` without the three; the two searches go to `disabled-extensions` (Ubuntu's session turns them on by itself). For User Themes, a step of the update, deleted when every computer has passed it.
+- **The lists**: `SYSTEM_EXTENSIONS` without the three; the two searches go to `disabled-extensions` (Ubuntu's session turns them on by itself). User Themes goes with a step of the block `own` (`own.user-themes`), which updates run too, deleted when every computer has passed 0.5.1. With `kinobu remove` Ubuntu's come back even if the extensions stay.
 
 ## Decisions
 - D1: Weather O'Clock and Workspace Wallpapers are not taken into Kinobu's extension: 0.1 s at most, nothing with T2, and their upkeep would be ours.
@@ -40,7 +40,7 @@ So the number of extensions is not the problem: how many times the look is worke
 
 ## Tasks
 - [x] T1: The unlock works out the look once (`restyle.js`), commit `45c7205`
-- [ ] T2: The lock, the same (AC1 to AC4)
+- [x] T2: The lock, the same (AC1 to AC4). Tried against 0.5.0: 60 locks and unlocks, at once, every 50 ms to 2 s, with the password, as in a suspend, and what happens while it is locked
 - [ ] T3: User Themes and the two searches (AC5 to AC7)
 - [ ] T4: The login: whether the same can be done while the extensions start (1.1 s at most to win). Only looked into; it goes in if it passes AC2 and AC3
 - [ ] T5: Version 0.5.1: an update from 0.5.0 and a `kinobu rollback` to it, in the VM
