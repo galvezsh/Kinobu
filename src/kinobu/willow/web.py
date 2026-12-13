@@ -93,9 +93,8 @@ class Pages:
 
     def saw(self, result: object) -> None:
         """Keeps what a search found. From the first thing that comes back on, what it writes is not only its own."""
-        if result is not None:
-            self.clean = False
-            self.known |= found(result)
+        self.clean = False
+        self.known |= found(result)
 
 
 def web_ask(desk: "Desk", as_said: bool = False, question: str = "", address: str = "") -> Plan:

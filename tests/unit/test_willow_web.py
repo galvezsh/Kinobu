@@ -300,7 +300,7 @@ class TestHelper(unittest.TestCase):
         self.assertFalse(may("http://a.org/") or may("https://192.168.1.1/") or may("https://router.lan/") or may("https://me@a.org/"))
         pages.saw(None)
         self.assertTrue(may("https://a.org/forecast"))
-        pages.saw("Error: 404")
+        pages.saw(None)                        # something came back, though Claude Code does not say what
         self.assertFalse(may("https://a.org/forecast"))
         for result in ({"results": None}, {"results": ["a", {"content": "abc"}, {"content": [None, {"url": 3}, {}]}]}, [], 3):
             pages.saw(result)
