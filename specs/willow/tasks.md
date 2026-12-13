@@ -49,11 +49,11 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `apps/{willow_cards,willow_capsule,willow}.py`, the tests of T5a
   - Does: the queue of states.md ("Cards"); the question spoken by the code; the yes and no lists; Undo; the locked screen and going to sleep
   - Check: "sí", "sí, pero mañana", "no", "noche", a cough; a yes begun before the question ended → not taken; two cards at once; locked with a card up → no; undo of something with no undo → nothing touched
-- [ ] T6: quicker, and seen as it is said (AC3, AC4, AC5)
+- [x] T6: quicker, and seen as it is said (AC3, AC4, AC5)
   - Files: `willow/hear.py`, `apps/willow_capsule.py`, `tests/unit/test_willow_hear.py`
   - Does: pieces at 0.5 s of silence, two at once at most; an order goes with its pieces, the whole again only in a dictation; 2 minutes at most; the voice engine warm from the start; the key through `gdbus` while it runs (`tools/launch.py`); no microphone, no Handy, no voice, nothing understood (states.md)
   - Check: with a recording made by Kokoro, the pieces and the whole as in facts.md; `[author]` AC4 timed with ten orders: over it, the figure is written here and the author says
-  - **Built on 2026-12-13. Left, with the author**: AC4, which is not met, and a lone "sí" or "no" in their voice (facts.md, "A yes or a no on its own").
+  - A lone "sí" or "no" is written well in the author's voice (theirs, 2026-12-13). **AC4 is not met: that is T24b** (the author: it goes on like this until the app is whole, and 0.6 does not end with it so slow)
     AC4 as measured (facts.md, "From the end of a sentence to the voice"): ten orders without a tool, 3.3 to 6.0 s, 3.6 in the middle, against 2.5; with a tool of the computer, 4.2 to 5.9 s, 4.4 in the middle, against 4
 - [ ] T7: Gate, the sounds and the notices (AC13, K1 to K3)
   - Files: `apps/gate.py`, `tools/notify.py`, `apps/willow.py`
@@ -148,6 +148,11 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
 - [ ] T24: the evals, whole (AC28, AC15)
   - Files: `tests/evals/willow.py`
   - Check: evals.md passes whole; its date, its count and what the 36 tools cost are written there
+- [ ] T24b: the time until the voice (AC4), **not to be skipped**
+  - Files: `willow/{hear,speak}.py`, `apps/{willow,tts_worker}.py`
+  - Does: brings the figures of facts.md ("From the end of a sentence to the voice") down to AC4. Where the time goes, without a tool: 0.5 s of pause, 1.05 s of Handy (half of it loading its model each time), 0.9 s of Claude, and from 0.7 to 3 s of Kokoro, which makes the whole first sentence before it sounds
+  - To be tried: a first sentence said by clauses, or given by Kokoro as it is made; a first sentence kept short by the prompt; Handy's model not loaded each time; a piece begun before 0.5 s. What changes how the voice sounds is heard by the author first
+  - Check: the same ten orders and five with a tool, measured as in facts.md, with mains and on battery; the evals again if the prompt changes; `[author]` says whether it will do
 - [ ] T25a: the documents (AC38)
   - Files: README, AGENTS.md, `files/skills/kinobu-system/*`, Sprout and Trail if a text of theirs names Willow, specs, CONTEXT.md
   - Check: every key of `en.json` in the other five; `bash tests/run`
