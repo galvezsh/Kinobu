@@ -51,13 +51,22 @@ text, files, settings, sound, and every account that the person already has in G
 ### F. The talk itself
 | | What | When |
 |---|---|---|
-| F1 | **Model and effort in sight, changed in one click**, without losing the talk. "Automatic", the one it starts with: Willow thinks just enough for each thing, with a ceiling. Or always one: Quick, Smart, In depth, or the exact model and effort, from the list that Claude Code gives | 0.6 |
+| F1 | **Model and effort in sight, changed in one click**, without losing the talk. "Automatic", the one it starts with (below), or always the same: Quick (Rápido), Balanced (Equilibrado) or Deep (Profundo), shown as one, two or three steps of intelligence, with what each is for. Or the fifth, **Custom** (Personalizado), with a star in the accent colour: only then the exact model and effort appear, from the list that Claude Code gives, so nobody has changed them without knowing | 0.6 |
+| F8 | **The microphone is muted at any moment**: a button in both windows and Super+Alt+K from anywhere, as today; it is the system's, so nothing hears, and Willow goes grey and says it. Different from Esc, which only drops what is being said | 0.6 |
 | F7 | **What is spent of the person's plan, in sight**: the 5 hours and the week, each with its percentage, and when it starts again with the pointer over it. Without a plan of that kind, or if Claude Code does not say it, nothing is shown | 0.6 |
 | F2 | Quicker: writing down while the person speaks, and tools without a shell. Aim: voice in 2.5 s | 0.6 |
 | F3 | **Past talks** (next section) | 0.6 |
 | F4 | Remembers what it is asked to, in a text file that the person can read and edit | 0.6 |
 | F5 | Interrupting it by voice (PipeWire's echo cancelling is already installed); voices in the other four languages | If time is left |
 | F6 | Waking up when it hears its name: a microphone always open | No |
+
+### Automatic: how it decides (D16)
+1. **It always starts quick** (Haiku, low effort): nearly everything is an order or a short question.
+2. **It goes up to Balanced by itself** in two cases: the kind of work says so, by a rule in the code (finding the cause of a problem, summing up a long document, rewriting a text), or the quick model sees that
+   it is beyond it and passes it on with a tool it has for that. No extra question to a model to classify each sentence: it would cost time and plan every time.
+3. **When that is answered, it comes back to quick.** The top of the window always says who is thinking.
+4. **It never goes up to Deep by itself**: only if the person asks ("think it over well") or chooses it.
+5. With little of the plan left (from 90 % of the 5 hours), it stays quick and says so.
 
 ### Past talks: kept, and still cheap (D13)
 What costs is what the model reads, not what is written on the disk. So:
@@ -85,6 +94,21 @@ terminal. Through the hooks that Claude Code documents and that Gate and `kinobu
 - **What Claude Code says is read aloud, never obeyed**: its text does not reach the talk that has the tools.
 - With no card in front, dictating to the terminal stays with Handy, as now.
 
+## The rest of Kinobu (K)
+Willow uses what Kinobu already has, with the same code and never a copy: a function that both call, or the app itself. Only where calling it costs more than doing it, Willow does it on its own, and the plan says why.
+
+| | What | With |
+|---|---|---|
+| K1 | Willow's questions (level 3) are on its own card while it is in sight, which has the exact list. If it is not (closed, working on something), **Gate** opens. Never both | `gate.py`, as `kinobu-notify` opens it |
+| K2 | **The sounds** of finished, failed, answer and permission, the same as the agents', so that they are known without looking. Not while Willow is speaking; Echo's switch and Do Not Disturb count | `kinobu-notify` |
+| K3 | **The notices** when a long task ends or fails and Willow is not in sight; a click brings it | `kinobu-notify` |
+| K4 | Themes, wallpapers, icons and fonts (**Seasons**), what a swipe does and the scroll speed (**Ripple**): changed by voice, level 2 | `kinobu-theme`, the functions of each app |
+| K5 | "Which key does…?" answered from the list of **Trail**; opening any of Kinobu's apps, the tour too (**Sprout**); what the notices about the computer mean (**Echo**) | `shortcuts.tsv`, `kinobu-launch` |
+| K6 | The state of Kinobu (`kinobu check`, `kinobu list`), which only reads | The command |
+
+- **Iris** (the face that unlocks the screen) is only opened: Willow neither turns it on nor off, nor reads the camera.
+- What changes Kinobu itself (`install`, `update`, `rollback`, `remove`) is never run by Willow: it says which command and what it does.
+
 ## The look
 Kinobu's style, light and dark, with the style of the drawn Work window, which the author liked. Drawn (`CONTEXT.md` says where); any change is drawn before the code.
 
@@ -92,7 +116,8 @@ Kinobu's style, light and dark, with the style of the drawn Work window, which t
 |---|---|
 | **The capsule**, what opens with the key | 620 wide, at the bottom centre, above the dock. Below, the orb, what is happening and the level of the voice; above, what was heard (small), what Willow says (large) and one card: the result with Undo, or the question with its exact list and Yes and No. The microphone opens by itself after each answer, as today; a setting turns that off |
 | **The same capsule with Claude Code's voice** | Who asks and in which project, how many more wait, the question large, its answers as buttons, and "Answer in the terminal". When it has finished: what it did, large, and below the words for it as they are written down, with an edge in the accent and the project's name |
-| **Opened large**, from the capsule or by voice | 1300 wide. Above: at the left, next to the button of a new talk, the model with its effort, which opens the choices of F1 and the exact model and effort; "Willow" in the very centre of the window; at the right, the two bars of the plan ("5 h" and "7 d", written alike), which say when they start again with the pointer over them, and nowhere else. Left: the past talks by day, with a search. Centre: the talk, with what was said aloud large with a speaker, the detail small below, and its cards. Right: what Willow has done, each with its undo, and what comes next in the calendar. Either side can be hidden. Here the microphone waits for the key, because one reads and writes |
+| **Opened large**, from the capsule or by voice | 1300 wide. Above: at the left, next to the button of a new talk, the model with its effort, which opens the five choices of F1; "Willow" in the very centre of the window; at the right, the two bars of the plan ("5 h" and "7 d", written alike), which say when they start again with the pointer over them, and nowhere else; the menu; and the buttons of the window that the person has in GNOME, on their side. Left: the past talks by day, with a search. Centre: the talk, with what was said aloud large with a speaker, the detail small below, and its cards. Right: what Willow has done, each with its undo, and what comes next in the calendar. Either side can be hidden. Here the microphone waits for the key, because one reads and writes |
+| **The menu** of both windows (D17) | Answer aloud and Voice for Claude Code, both to turn on and off; What I remember about you; Throw away the talks; What you can ask me; Settings (the voice and its engine, the microphone that opens by itself, its manner, whether talks are kept) |
 | **A past talk** | Reading it is free; at the bottom, "Go on with it", "New talk" and the bin |
 
 ## Safety: what it may do, and who decides
@@ -125,9 +150,9 @@ The level belongs to each tool, **in the code, never in the prompt**: whatever t
 
 ## Order proposed
 Each part leaves a Willow that works and can be tried.
-1. **Ground**: split the file, the tools with their levels, the capsule with its cards and undo, B2 of today.md solved, quicker (F1, F2).
+1. **Ground**: split the file, the tools with their levels, the capsule with its cards and undo, Gate, the sounds and the notices (K1 to K3), B2 of today.md solved, quicker (F1, F2).
 2. **Time** (C): what made the author stop using it.
-3. **The hands** (A, B).
+3. **The hands** (A, B) and Kinobu's apps (K4 to K6).
 4. **The large window** with the past talks (F3) and the memory (F4).
 5. **The voice of Claude Code** (V), as far as the trial allows. The author values it a lot: with the trial done first, it may go before 3 or 4 if they ask.
 6. **The computer** (E) and what is left of F.
@@ -159,6 +184,10 @@ The author, 2026-12-13:
 - D13: Past talks are kept 30 days as text, and are sent to the model only when asked ("Past talks"): Willow stays as cheap as when it kept nothing.
 - D14: Model, effort and what is spent of the plan (5 hours and week) are above in the large window, to change them quickly: the model beside the button of a new talk, the plan at the other end, and nothing said twice.
 - D15: For Claude Code, Willow is a go-between and not a place to work: it tells, gives the options to choose from, and the person can also speak to it directly (V6).
+- D16: How Automatic decides, and Custom as a fifth choice with its star.
+- D17: What the menu has.
+- D18: Willow uses Gate, the sounds, the notices and the rest of Kinobu's apps, with no code written twice (K).
+- D19: The microphone has its button and its key to mute it, as today (F8).
 
 ## Open questions
 None about the design. Those that come up while writing the criteria and the plan are asked to the author, never guessed.

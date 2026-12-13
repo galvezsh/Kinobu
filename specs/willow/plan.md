@@ -34,6 +34,7 @@ Each with a throwaway script or the test VM, never with the microphone or a soun
 | F7 | `localsearch`: what Ubuntu indexes as it comes (folders, contents, PDF), and how it is asked | B1 |
 | F8 | Writing down pause by pause: several `handy -f` in a row or at once, and how much worse short pieces are than the whole | Spec, F2 |
 | F9 | What a minute of Talk costs with the tools in place, against today; and what going on with a past talk of twenty turns costs | D4, D13 |
+| F9b | Automatic: with a list of easy and hard questions, how often the quick model passes on what it should and what it should not, and how much longer the answer takes when it does | Spec, "Automatic" |
 | F10 | `ANTHROPIC_API_KEY` in the environment: who pays, and how it is told | Risks |
 | F11 | Opening a terminal in a project with the agent going on (`claude --continue`, `--resume`), and finding the project by its name among the folders with git or a `CLAUDE.md` | V5 |
 
@@ -45,8 +46,9 @@ Each with a throwaway script or the test VM, never with the microphone or a soun
 - The paths that Willow never reads, written one by one, and links that lead into them.
 - The look in detail, from the pictures: narrow windows, many talks, long texts, the keyboard alone, a screen reader.
 - A talk's file: where, its shape, its title (who writes it, without spending), what is left out of it, its permissions (0600), the 30 days, and what `kinobu remove` does with it. The same for the memory file and the undo list.
-- Automatic (F1 of the spec): who decides how hard to think and with which ceiling; which model and effort Quick, Smart and In depth are, starting from today's three powers.
+- Automatic ("Automatic" in the spec): the rules of the code, one by one, and the words of the tool that passes a question on; which model and effort Quick, Balanced and Deep are, and what happens to today's three powers (`quick`, `smart`, `strong`).
 - V1: who writes the spoken sentences (the start of the last message, or a quick model), and whether it is on from the start.
+- What is taken out of `kinobu-notify`, Gate, Seasons and Ripple into functions that Willow calls too (K of the spec), without changing what they do today; whether Gate needs a list for Willow's questions.
 - Who shows a permission when Willow's voice is on, so that Gate and Willow never ask the same twice.
 - `voice.json`: new keys; "power" keeps its meaning for an older version (`kinobu rollback`, AGENTS.md §4).
 - The new package in the block, the list (`installed.json`) and the removal; the texts in six languages; `agents.md` of the skill, README, AGENTS.md.
