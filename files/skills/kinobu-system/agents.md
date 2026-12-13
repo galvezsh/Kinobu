@@ -39,7 +39,8 @@ server asking for input or a background agent) or stops on an error; a click bri
 agent's terminal. Each has its own sound (three quick notes up: finished; three down: failed; two: waits for an
 answer; one: permission), silent with Do Not Disturb, with GNOME's alert sounds off or with the switch in Echo
 (`@LAUNCHER@ notices`; `"agent_sounds": false` in `~/.config/kinobu/echo.json`). After a compaction, Claude Code is told to reread the project's CONTEXT.md. Permission requests open Gate (Allow, In
-terminal, Deny); no answer leaves the decision to the terminal. The notifier is `@NOTIFIER@`.
+terminal, Deny); no answer leaves the decision to the terminal, and one given there closes Gate. A question or a plan
+of the agent's is a notice, answered in the terminal. The notifier is `@NOTIFIER@`.
 To notify the user yourself (once per event, in their language, no personal data):
 
 ```bash

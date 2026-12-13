@@ -8,7 +8,9 @@ Usage: kinobu-notify <agent> <start|done|failed|waiting|permission|compacted>   
               a background agent that needs an answer)
   permission  approval (Claude Code): Gate, Kinobu's window with Allow, Deny and "In terminal"
               (GNOME 50 shows no buttons in notifications). Closing it, "In terminal" or no answer
-              in time leave the decision to the agent's own prompt in the terminal
+              in time leave the decision to the agent's own prompt in the terminal, and an answer given
+              there closes Gate. A question or a plan of the agent's is not a permission: a notice says
+              it, and it is answered in the terminal
   compacted   the conversation was just compacted: tells the agent (stdout) to read the project's
               CONTEXT.md again and bring it up to date
 One notice per turn and session: a new one replaces the last, and "waiting" after a "finished" is
@@ -20,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -36,6 +39,7 @@ AGENTS = {"claude": "Claude Code"}
 ERRORS = {"authentication_failed": "err_auth", "oauth_org_not_allowed": "err_org", "account_on_hold": "err_hold",
           "billing_error": "err_billing", "invalid_request": "err_request", "model_not_found": "err_model",
           "server_error": "err_server", "max_output_tokens": "err_long", "cloud_credential_error": "err_cloud"}
+ASKS = ("AskUserQuestion", "ExitPlanMode")     # they come as permissions, and "allow" alone does not answer them
 WAITING = {"elicitation_dialog": "form", "elicitation_url_dialog": "link", "agent_needs_input": "agent_input"}
 COMPACTED = ("The conversation was just compacted and details were lost. If this project has a CONTEXT.md, read it "
              "again now and bring it up to date with what was done before the compaction.")
@@ -151,6 +155,45 @@ def app(name: str) -> list[str]:
     return [sys.executable, "-I", "-X", "utf8", str(ROOT / "src" / "kinobu" / "run.py"), name]
 
 
+def session_state(session: str) -> str:
+    """What Claude Code says of one of its open sessions: "busy", "idle", "waiting"… ("" when it does not say)."""
+    claude = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
+    try:
+        out = subprocess.run([claude, "agents", "--json"], capture_output=True, text=True, check=False, timeout=5,
+                             stdin=subprocess.DEVNULL).stdout
+        sessions = json.loads(out)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return ""
+    for one in sessions if isinstance(sessions, list) else []:
+        if isinstance(one, dict) and one.get("sessionId") == session:
+            return str(one.get("status") or "")
+    return ""
+
+
+def gate(argv: list[str], session: str, wait: int) -> str:
+    """Gate's answer ("" for none). Claude Code tells a hook that the person said no in the terminal (SIGTERM),
+    but not that they said yes: its session is looked at each second, and Gate goes when it no longer waits."""
+    try:
+        window = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    except OSError:
+        return ""
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    end, waited = time.monotonic() + wait + 10, False
+    try:
+        while time.monotonic() < end:
+            try:
+                return window.communicate(timeout=1)[0].strip()
+            except subprocess.TimeoutExpired:
+                state = session_state(session) if session else ""
+            if waited and state not in ("", "waiting"):
+                return ""
+            waited = waited or state == "waiting"
+        return ""
+    finally:
+        if window.poll() is None:
+            window.terminate()
+
+
 class Notifier:
     """One hook call: the agent, its session mark and the hook's data."""
 
@@ -240,28 +283,38 @@ class Notifier:
         chime("answer")
         self.notify("normal", f"💬 {self.title}", short(message or t("waiting")))
 
+    def asks(self, tool: str) -> None:
+        """A question or a plan of the agent's: what it says, and a click brings the terminal, where it is answered."""
+        question = ""
+        if tool == "AskUserQuestion":
+            questions = self.data["tool_input"].get("questions") if isinstance(self.data.get("tool_input"), dict) else None
+            first = questions[0] if isinstance(questions, list) and questions else None
+            question = field(first, "question") if isinstance(first, dict) else ""
+        self.done_mark.touch()
+        chime("answer")
+        self.notify("normal", f"💬 {self.title}", short(question or t("plan" if tool == "ExitPlanMode" else "idle")))
+
     def permission(self) -> dict | None:
         """Gate's answer (allow or deny) or None: the terminal decides."""
+        tool = field(self.data, "tool_name") or "Tool"
+        if tool in ASKS:
+            self.asks(tool)
+            return None
         # In auto mode a classifier approves most requests within a second or two and cancels this hook:
         # wait a moment first, so Gate only opens for the ones that need the user
         if self.data.get("permission_mode") == "auto":
             time.sleep(env_int("KINOBU_NOTIFY_AUTO_WAIT", 4))
-        tool = field(self.data, "tool_name") or "Tool"
         detail = field(self.data, "tool_input.command", "tool_input.file_path", "tool_input.url",
                        "tool_input.description")
         chime("permission")
         approvals = os.environ.get("KINOBU_NOTIFY_APPROVALS", APPROVALS)
         if approvals == "dialog" and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
             wait = env_int("KINOBU_NOTIFY_WAIT", WAIT)
-            try:
-                answer = subprocess.run(
-                    [*app("gate"), "--agent", self.name, "--project", self.project, "--tool", tool,
-                     "--detail", short(detail, 600), "--timeout", str(wait), "--title", t("approval"),
-                     "--question", t("needs"), "--allow", t("allow"), "--deny", t("deny"),
-                     "--terminal", t("terminal"), "--countdown", t("countdown"), "--terminal-app", terminal_app()],
-                    capture_output=True, text=True, check=False, timeout=wait + 10).stdout.strip()
-            except (OSError, subprocess.TimeoutExpired):
-                answer = ""
+            answer = gate([*app("gate"), "--agent", self.name, "--project", self.project, "--tool", tool,
+                           "--detail", short(detail, 600), "--timeout", str(wait), "--title", t("approval"),
+                           "--question", t("needs"), "--allow", t("allow"), "--deny", t("deny"),
+                           "--terminal", t("terminal"), "--countdown", t("countdown"), "--terminal-app", terminal_app()],
+                          field(self.data, "session_id"), wait)
             return ALLOW if answer == "allow" else DENY if answer == "deny" else None
         what = short(f"{tool}: {detail}" if detail else tool, 400)
         self.notify("critical", f"🔐 {self.project + ' · ' if self.project else ''}{t('needs')}", short(what))

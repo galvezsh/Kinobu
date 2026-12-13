@@ -4,7 +4,10 @@ import io
 import json
 import os
 import shutil
+import signal
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -121,6 +124,45 @@ class TestNotify(unittest.TestCase):
                                        "tool_input": {"command": "rm -rf build"}}, **env)
         self.assertEqual(out, "")
         self.assertIn("Bash: rm -rf build", self.sent[0])
+
+    def test_questions_and_plans_are_not_permissions(self):
+        """A question or a plan of the agent's opens no Gate, whose "Allow" would not answer it: a notice says it."""
+        env = {"WAYLAND_DISPLAY": "wayland-9"}
+        question = {"session_id": "s5", "cwd": "/home/x/shop", "tool_name": "AskUserQuestion"}
+        with mock.patch.object(notify, "gate", side_effect=AssertionError("Gate opened")):
+            for tool_input, said in (({"questions": [{"question": "Which color?"}]}, "Which color?"), ({}, notify.t("idle")),
+                                     ({"questions": "?"}, notify.t("idle")), (None, notify.t("idle"))):
+                self.assertEqual(self.hook("permission", {**question, "tool_input": tool_input}, **env), "")
+                self.assertIn(said, self.sent[-1])
+            self.hook("permission", {**question, "tool_name": "ExitPlanMode", "tool_input": {"plan": "1. Look"}}, **env)
+            self.assertIn(notify.t("plan"), self.sent[-1])
+
+    def test_gate(self):
+        """Gate's answer is the one given; a yes in the terminal closes it, and a session that says nothing does not."""
+        def ask(code, *states):
+            """What Gate gives back with a window that runs this code, while the session says these states."""
+            said = iter(states)
+            with mock.patch.object(notify, "session_state", side_effect=lambda _s: next(said, states[-1] if states else "")):
+                return notify.gate([sys.executable, "-c", code], "s6", 3)
+
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
+        self.assertEqual(ask("print('allow')"), "allow")
+        self.assertEqual(ask("print('deny')"), "deny")
+        late = "import time; time.sleep(2.5); print('allow')"
+        self.assertEqual(ask(late), "allow")
+        self.assertEqual(ask(late, "busy"), "allow")            # not waiting yet: the classifier is still at it
+        start = time.monotonic()
+        self.assertEqual(ask("import time; time.sleep(30)", "waiting", "busy"), "")
+        self.assertLess(time.monotonic() - start, 5)
+
+    def test_session_state(self):
+        """Read from Claude Code's own list; anything unexpected is no answer."""
+        for out, state in (('[{"sessionId": "a", "status": "idle"}, {"sessionId": "b", "status": "waiting"}]', "waiting"),
+                           ('[{"sessionId": "a"}]', ""), ("{}", ""), ("error: unknown command", "")):
+            with mock.patch.object(notify.subprocess, "run", return_value=mock.Mock(stdout=out)):
+                self.assertEqual(notify.session_state("b"), state, out)
+        with mock.patch.object(notify.subprocess, "run", side_effect=OSError):
+            self.assertEqual(notify.session_state("b"), "")
 
     def test_sounds(self):
         """Each event has its own sound, and there are three ways of silencing them."""

@@ -188,10 +188,11 @@ The author, 2026-12-13:
 - D17: What the menu has.
 - D18: Willow uses Gate, the sounds, the notices and the rest of Kinobu's apps, with no code written twice (K).
 - D19: The microphone has its button and its key to mute it, as today (F8).
+- D20: What the person says to a session of Claude Code (V6) is **written in its terminal**, which Willow brings to the front: the only way in which Claude Code takes it as theirs (plan.md, F1b). Not through hooks.
+- D21: **Paid with the plan or with an API key**, as the person has Claude Code; both are fine. With a plan and a key at once, the plan, and a setting changes it: a key has no limit, it charges what is used. With the key, where the two bars
+  of the plan are, the window says what has been spent in this talk and this month.
+- D22: **Appointments go to the calendar of the account that the person has in GNOME**, so that they reach the phone, and the answer says which one. With no account, to the one of this computer. With several accounts it asks once, and
+  Settings changes it. (GNOME's own "default" is always the one of this computer: F2.)
 
 ## Open questions
-- **V6, how the words get there** (the trial F1b, 2026-12-13). Through the hooks Claude Code does not take them as the person's. Proposed: writing them in that session's terminal, which is the same as typing them: Willow
-  brings that window to the front, finds the tab by the session's name, writes and sends (each step tried, F3 and F6; the whole chain with a real session, not yet). For the author to decide.
-- **The calendar it writes in** (F2): without saying anything, GNOME's default is the one that lives only on this computer. Proposed: with an account, it asks once.
-- **Who has only an API key** (F10): proposed, Willow says so and asks before using it.
-- Those that come up while writing the criteria and the plan are asked to the author, never guessed.
+None. Those that come up while building are asked to the author, never guessed.
