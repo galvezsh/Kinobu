@@ -414,13 +414,6 @@ class TestWillow(unittest.TestCase):
         self.assertEqual(willow.linked("Ver https://a.b/c?x=1&y=2. <b>"),
                          'Ver <a href="https://a.b/c?x=1&amp;y=2">https://a.b/c?x=1&amp;y=2</a>. &lt;b&gt;')
 
-    def test_guide(self):
-        """The guide it is told to read is one that Kinobu installs."""
-        from kinobu.blocks.context import SKILLS
-        from kinobu.willow import prompt
-        self.assertIn(Path(prompt.SKILL_DIR).name, SKILLS)
-        self.assertIn("SKILL.md", SKILLS[Path(prompt.SKILL_DIR).name])
-
 
 class TestWillowSettings(unittest.TestCase):
     """voice.json: the one of Kinobu 0.5 is read, and 0.5 can read the one of 0.6 (kinobu rollback)."""
@@ -503,26 +496,26 @@ class FakeSpeaker:
 
 
 def talk(**state):
-    """Willow's turn handling without a window, the microphone or an agent. `open_mic` records
-    whether the microphone was on in each state."""
+    """Willow's turn handling without a window, the microphone or an agent."""
     from kinobu.apps import willow
 
     class Talk:
         """The methods under test, from the real window."""
-        for name in ("after_answer", "on_background", "read_background", "queue_sentence", "on_spoken", "finish_turn",
-                     "on_utterance", "on_heard", "ask", "visible", "speaking", "interrupt", "try_voice", "on_done",
-                     "speak_ready", "stop_audio"):
+        for name in ("after_answer", "queue_sentence", "on_spoken", "finish_turn", "on_utterance", "on_heard", "ask", "speaking",
+                     "interrupt", "try_voice", "on_event", "on_delta", "on_done", "tell_why", "speak_ready", "stop_audio"):
             locals()[name] = getattr(willow.VoiceWindow, name)
 
         def __init__(self):
             """A window that listens."""
             self.real, self.busy, self.mic_muted, self.sound_muted, self.hushed = True, False, False, False, False
             self.continuous, self.turn_done, self.answer, self.spoken, self.answer_label = True, True, "", 0, None
-            self.to_read, self.env, self.player, self.closed, self.shown, self.states = [], [], None, False, [], []
+            self.env, self.player, self.closed, self.shown, self.states = [], None, False, [], []
             self.config = {"engine": "kokoro", "voice": "ef_dora"}
             self.agent_voice = "ef_dora"
             self.speaker, self.listener = FakeSpeaker(), mock.Mock(talking=False, enabled=True)
-            self.mic, self.hush, self.hint, self.agent = mock.Mock(), mock.Mock(), mock.Mock(), mock.Mock()
+            self.mic, self.hush, self.hint, self.status, self.agent = (mock.Mock() for _one in range(5))
+            self.desk, self.scroll_down = mock.Mock(leaving=False), None
+            self.started = 0
             self.sphere = mock.Mock(state="listening")
             self.__dict__.update(state)
 
@@ -537,104 +530,153 @@ def talk(**state):
             self.shown.append(text)
             return mock.Mock()
 
-        def get_visible(self):
-            """False once closed."""
-            return not self.closed
+        def new_agent(self):
+            """Another Claude Code."""
+            self.started += 1
+            self.agent = mock.Mock()
+
+        def later(self, _seconds, func):
+            """Only its end matters."""
+            self.closed = self.closed or func == self.close
+
+        def close(self):
+            """The window goes."""
+
+        def hear(self, kind, words="", until=0):
+            """Something that its Claude Code says."""
+            self.on_event(self.agent, willow.claude.Event(kind, words, until))
 
         def end_speech(self):
             """The voice said everything."""
             self.speaker.pending = 0
             self.on_spoken()
 
-    with_notice = mock.patch.object(willow.subprocess, "Popen")
-    with_notice.start()
-    return Talk(), with_notice.stop
+    return Talk()
 
 
 class TestWillowTurns(unittest.TestCase):
-    """A background answer never overlaps the microphone, the person or another answer."""
+    """A turn of the talk: what is shown and said, and when the microphone is on."""
 
-    def talk(self, **state):
-        """A talk, its notices patched away."""
-        window, stop = talk(**state)
-        self.addCleanup(stop)
-        return window
+    def setUp(self):
+        """Claude Code is there, and the texts are their names."""
+        from kinobu.willow import claude
+        for name, value in (("program", lambda: "/usr/bin/claude"), ("sentence", lambda reason, until=0: f"No: {reason}. {until}.")):
+            patch = mock.patch.object(claude, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
 
-    def test_while_listening(self):
-        """Listening: read at once with the microphone off, then Willow listens again."""
-        w = self.talk()
-        w.on_background("Uno. Dos.")
-        self.assertEqual(w.speaker.said, ["Uno.", "Dos."])
-        self.assertEqual((w.sphere.state, w.listener.enabled, w.busy), ("speaking", False, True))
+    def test_a_turn(self):
+        """Said sentence by sentence, the microphone off until the last one ends."""
+        w = talk()
+        w.ask("¿Qué hora es?")
+        w.agent.send.assert_called_once_with("¿Qué hora es?")
+        self.assertEqual((w.desk.sentence, w.sphere.state), ("¿Qué hora es?", "thinking"))
+        w.hear("text", "\n")                   # the end of a block with nothing in it is not an answer
+        self.assertIsNone(w.answer_label)
+        for piece in ("Son las", " dos. Buen", " provecho"):
+            w.hear("text", piece)
+        self.assertEqual(w.speaker.said, ["Son las dos."])
+        w.hear("done")
+        self.assertEqual((w.speaker.said, w.listener.enabled, w.busy), (["Son las dos.", "Buen provecho"], False, True))
         w.end_speech()
-        self.assertEqual((w.sphere.state, w.listener.enabled, w.busy), ("listening", True, False))
+        self.assertEqual((w.sphere.state, w.listener.enabled, w.busy, w.closed), ("listening", True, False, False))
 
-    def test_while_the_person_talks(self):
-        """Talking: it waits; the question is answered first, then the background answer is read."""
-        w = self.talk()
-        w.listener.talking = True
-        w.on_background("Listo.")
-        self.assertFalse(w.read_background())
-        self.assertEqual((w.speaker.said, w.listener.enabled), ([], True))
-        with mock.patch("kinobu.apps.willow.threading"):
-            w.on_utterance("/nonexistent.wav")
-        w.read_background()
-        self.assertEqual(w.speaker.said, [])
-        w.on_heard("¿Qué hora es?")
-        w.answer = "Las dos."
-        w.on_done(False)
-        self.assertEqual(w.speaker.said, ["Las dos."])
-        w.end_speech()
-        self.assertEqual(w.speaker.said, ["Las dos.", "Listo."])
-        self.assertFalse(w.listener.enabled)
-        w.end_speech()
-        self.assertEqual(w.sphere.state, "listening")
+    def test_tools(self):
+        """It says what it is looking at; what it does, not."""
+        w = talk()
+        w.ask("¿Va bien el disco?")
+        for name in ("sound", "goodbye"):
+            w.hear("tool", name)
+        w.status.set_label.assert_not_called()
+        w.hear("tool", "computer")
+        w.status.set_label.assert_called_once()
 
-    def test_noise_that_was_nothing(self):
-        """What was heard had no words: the waiting answer is read next."""
-        w = self.talk(busy=True, to_read=["Listo."])
-        w.on_heard("")
-        self.assertEqual((w.speaker.said, w.sphere.state), (["Listo."], "speaking"))
-
-    def test_while_speaking_or_thinking(self):
-        """Busy: nothing is cut, and several answers are read one by one."""
-        w = self.talk(busy=True)
-        w.speaker.say("Hola.", "", "")
-        w.on_background("Uno.")
-        w.on_background("Dos.")
-        self.assertEqual(w.speaker.said, ["Hola."])
-        for said in (["Hola.", "Uno."], ["Hola.", "Uno.", "Dos."]):
-            w.end_speech()
-            self.assertEqual((w.speaker.said, w.listener.enabled), (said, False))
+    def test_why_it_does_not_answer(self):
+        """Shown and said aloud, with the microphone off; also after half an answer. Then it listens again."""
+        w = talk()
+        w.ask("Hola")
+        w.hear("failed", "spent", 7)
+        self.assertEqual((w.shown[-1], w.speaker.said, w.listener.enabled), ("No: spent. 7.", ["No: spent.", "7."], False))
         w.end_speech()
         self.assertTrue(w.listener.enabled)
+        w.ask("Hola")
+        w.hear("text", "Pues mira")
+        w.hear("failed", "server")
+        self.assertEqual(w.speaker.said[2:], ["Pues mira", "No: server.", "0."])
+
+    def test_nobody_takes_it(self):
+        """An agent that ended gives its place to another, with the same order; if that one cannot either, it is said."""
+        w = talk()
+        w.agent.ready.return_value = False
+        w.ask("Hola")
+        self.assertEqual(w.started, 1)
+        w.agent.send.assert_called_once_with("Hola")
+        w = talk()
+        w.agent.send.return_value = False
+        w.ask("Hola")
+        self.assertEqual(w.shown, ["Hola", "No: failed. 0."])
+
+    def test_left_behind(self):
+        """What an agent that was left still says is of nobody."""
+        w = talk()
+        w.ask("Hola")
+        old, w.agent = w.agent, mock.Mock()
+        w.on_event(old, mock.Mock(kind="failed", text="failed", until=0))
+        self.assertEqual((w.shown, w.sphere.state), (["Hola"], "thinking"))
+
+    def test_goodbye(self):
+        """The tool closes it, when its last words have been said; not if the turn failed, nor in the next talk."""
+        w = talk()
+        w.ask("Adiós")
+        w.desk.leaving = True
+        w.hear("text", "Hasta luego.")
+        w.hear("done")
+        self.assertFalse(w.closed)
+        w.end_speech()
+        self.assertTrue(w.closed)
+        w = talk()
+        w.ask("Adiós")
+        w.desk.leaving = True
+        w.hear("failed", "network")
+        w.end_speech()
+        self.assertFalse(w.closed)
+        w.ask("Hola")
+        self.assertFalse(w.desk.leaving)
+
+    def test_noise_that_was_nothing(self):
+        """What was heard had no words: it listens again."""
+        w = talk(busy=True)
+        w.on_heard("")
+        self.assertEqual((w.speaker.said, w.sphere.state), ([], "listening"))
 
     def test_cut_by_the_person(self):
-        """Stop while it reads: silence, and it listens."""
-        w = self.talk()
-        w.on_background("Uno. Dos.")
+        """Stop while it speaks: silence, and it listens; if it was still writing, when it ends."""
+        w = talk()
+        w.ask("Cuenta")
+        w.hear("text", "Uno. Dos. ")
         self.assertTrue(w.interrupt())
-        self.assertEqual((w.speaker.busy(), w.sphere.state, w.hushed), (False, "listening", False))
+        self.assertTrue(w.busy)
+        w.hear("text", "Tres. ")
+        w.hear("done")
+        self.assertEqual((w.speaker.said, w.sphere.state, w.hushed, w.busy), (["Uno."], "listening", False, False))
 
-    def test_no_sound_or_closed(self):
-        """Sound off: only shown. Window closed: only the notice."""
-        w = self.talk(sound_muted=True)
-        w.on_background("Listo.")
-        self.assertEqual((w.shown, w.speaker.said, w.sphere.state), (["Listo."], [], "listening"))
-        w = self.talk(closed=True)
-        w.on_background("Listo.")
-        self.assertEqual((w.shown, w.to_read), ([], []))
+    def test_no_sound(self):
+        """Sound off: only shown."""
+        w = talk(sound_muted=True)
+        w.ask("Hola")
+        w.hear("failed", "network")
+        self.assertEqual((w.shown, w.speaker.said, w.sphere.state), (["Hola", "No: network. 0."], [], "listening"))
 
     def test_late_end_of_speech(self):
         """The end of a sentence noticed late does not open the microphone over the next one."""
-        w = self.talk(busy=True)
+        w = talk(busy=True)
         w.speaker.say("Final.", "", "")
         w.on_spoken()
         self.assertEqual((w.busy, w.states), (True, []))
 
     def test_voice_sample(self):
         """The settings' sample of a voice is not heard by the microphone either."""
-        w = self.talk()
+        w = talk()
         w.try_voice()
         self.assertFalse(w.listener.enabled)
         w.end_speech()

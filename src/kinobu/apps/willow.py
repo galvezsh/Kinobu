@@ -1,8 +1,7 @@
-# Willow, the voice assistant of Kinobu. It listens (PipeWire + Handy), answers with a small headless
-# agent (Haiku at low effort by default, or more power from its settings: read-only commands, the
-# web, kinobu-do's safe actions, a look at the screen, Kinobu's skill read on demand) and speaks the answer
-# sentence by sentence (tts_worker.py: Kokoro or Piper). Quick checks that need more care run in the background on a stronger
-# model; real work goes to the full agent in a terminal. Esc closes it and the talk is forgotten.
+# Willow, the voice assistant of Kinobu. It listens (PipeWire + Handy), answers with a headless Claude Code (Haiku at
+# low effort by default, or more from its settings) whose only tools are Willow's own (kinobu/willow/: the desk asks
+# before what cannot be undone or goes out) and speaks the answer sentence by sentence (tts_worker.py: Kokoro or Piper).
+# Esc closes it and the talk is forgotten.
 # The microphone follows the system's mute (Super+Alt+K); with the sound muted it answers in text.
 # Settings (engine, voice, listening mode, power, an optional manner) live in ~/.config/kinobu/voice.json.
 # kinobu-launch voice opens it (Super+Shift+Space); --demo plays a scripted show.
@@ -12,7 +11,6 @@ import math
 import os
 import random
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -26,19 +24,23 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
+from kinobu.apps.willow_cards import Gate  # noqa: E402
 from kinobu.apps.willow_orb import Sphere  # noqa: E402
-from kinobu.willow import settings  # noqa: E402
-from kinobu.willow.claude import Background, Talk  # noqa: E402
+from kinobu.willow import claude, computer, projects, settings, settings_tools, tools, web  # noqa: E402
+from kinobu.willow.claude import Talk  # noqa: E402
+from kinobu.willow.desk import Desk  # noqa: E402
 from kinobu.willow.hear import Listener, muted, transcribe  # noqa: E402
 from kinobu.willow.prompt import gender_note  # noqa: E402
-from kinobu.willow.settings import ENGINES, agent_name, agent_path, t, voices_for  # noqa: E402
+from kinobu.willow.server import Calls  # noqa: E402
+from kinobu.willow.settings import ENGINES, t, voices_for  # noqa: E402
 from kinobu.willow.speak import URL, Speaker, envelope, prepare, sample, unspoken  # noqa: E402
 
 APP_ID = "os.kinobu.Voice"
-BACKGROUND = re.compile(r"\[\[\s*background:\s*(.+?)\]\]", re.S | re.I)
 SENTENCE = re.compile(r"(.+?[.!?…:;])(\s+|$)", re.S)
-CLOSE = re.compile(r"\[\[\s*close\s*\]\]", re.I)
-DELEGATE = re.compile(r"\[\[\s*delegate:\s*(.+?)\]\]", re.S | re.I)
+# All that Willow can do, and what its window says while it looks
+TOOLS = (*settings_tools.TOOLS, *computer.TOOLS, *projects.TOOLS, *web.TOOLS, *tools.TOOLS)
+LOOKING = {"web_ask": "using_web", "computer": "using_computer", "screen": "using_read", "guide": "using_read",
+           "key_find": "using_read"}
 
 CSS = """
 .kinobu-voice .kinobu-status { font-weight: 600; letter-spacing: 0.02em; }
@@ -155,8 +157,6 @@ class VoiceWindow(Adw.ApplicationWindow):
             self.listener.enabled = state == "listening" and not self.mic_muted
 
     def after_answer(self):
-        if self.real and self.read_background():
-            return
         if self.real and self.mic_muted:
             self.set_state("muted")
         else:
@@ -184,7 +184,7 @@ class VoiceWindow(Adw.ApplicationWindow):
         self.later(0.05, self.scroll_down)
         return label
 
-    def card(self, agent, folder, task, on_open=None):
+    def card(self, agent, folder, task):
         row = Gtk.Box(spacing=12, css_classes=["card", "kinobu-card"])
         row.append(Gtk.Image(icon_name="utilities-terminal-symbolic", pixel_size=28,
                              css_classes=["accent"], valign=Gtk.Align.CENTER))
@@ -196,11 +196,7 @@ class VoiceWindow(Adw.ApplicationWindow):
         text.append(chip)
         text.append(Gtk.Label(label=task, xalign=0, wrap=True, css_classes=["dim-label"]))
         row.append(text)
-        button = Gtk.Button(label=t("open_agent" if on_open else "open"), valign=Gtk.Align.CENTER,
-                            css_classes=["pill", "suggested-action"])
-        if on_open:
-            button.connect("clicked", lambda *_: on_open(task))
-        row.append(button)
+        row.append(Gtk.Button(label=t("open"), valign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"]))
         self.talk.append(row)
         self.later(0.05, self.scroll_down)
 
@@ -252,7 +248,7 @@ class VoiceWindow(Adw.ApplicationWindow):
         self.speaker.stop()
         self.env = []
         if self.answer_label is not None:
-            self.answer_label.set_label(self.visible())
+            self.answer_label.set_label(self.answer.strip())
         if not self.busy or self.turn_done:
             self.finish_turn()
         return True
@@ -267,19 +263,31 @@ class VoiceWindow(Adw.ApplicationWindow):
         self.real, self.tmp = True, tempfile.mkdtemp(prefix="kinobu-voice-")
         self.env, self.env_start, self.answer, self.spoken = [], 0.0, "", 0
         self.answer_label, self.turn_done, self.last_activity = None, True, time.monotonic()
-        self.to_read = []                       # background answers waiting for their turn to be read
         self.listener = Listener(self.on_utterance, self.tmp)
-        self.agent = Talk(self.config, self.on_delta, self.on_done, self.on_tool)
-        self.agent_voice = self.config["voice"]
+        self.gate = Gate()
+        self.new_talk()
         self.speaker = Speaker(self.tmp, self.on_play, self.on_spoken)
         self.speaker.warm(self.config["engine"], self.config["voice"])
         self.listener.start()
         GLib.timeout_add(20, self.animate)
         GLib.timeout_add(500, self.poll_system)
         self.poll_system()
-        if not self.agent.ready():
-            self.bubble(t("app"), t("no_agent"), False)
         self.after_answer()
+        if not claude.program():
+            self.tell_why("no_agent")
+
+    def new_talk(self):
+        """Nothing said, nothing read and nothing to undo."""
+        self.desk = Desk(self.gate.ask, TOOLS)
+        self.calls = Calls(self.desk)
+        self.new_agent()
+
+    def new_agent(self):
+        """Claude Code, with this talk's tools. What it says comes to the window's thread."""
+        def tell(event):
+            GLib.idle_add(lambda: self.on_event(agent, event))
+        agent = self.agent = Talk(self.config, self.calls.config, tell)
+        self.agent_voice = self.config["voice"]
 
     def animate(self):
         if self.sphere.state == "listening":
@@ -297,7 +305,6 @@ class VoiceWindow(Adw.ApplicationWindow):
             self.syncing = False
             if not self.busy:
                 self.after_answer()
-        self.read_background()
         idle = time.monotonic() - self.last_activity
         if self.sphere.state == "listening" and idle > float(self.config["idle_close"]):
             self.close()
@@ -337,25 +344,23 @@ class VoiceWindow(Adw.ApplicationWindow):
         self.speaker.stop()
         self.hushed = False
         self.bubble(t("you"), text, True)
+        if not self.agent.ready():              # it ended, or could not go on: another, with the same tools and undos
+            self.agent.stop()
+            self.new_agent()
         message = text
         if gender_note(self.config["voice"]) != gender_note(self.agent_voice):
             message = (f"(Note from the app: the voice changed; from now on speak of yourself in the "
                        f"{gender_note(self.config['voice'])} form.)\n{text}")
             self.agent_voice = self.config["voice"]
-        if not self.agent.ready() or not self.agent.send(message):
-            self.bubble(t("app"), t("no_agent"), False)
-            self.after_answer()
+        self.desk.sentence, self.desk.leaving = text, False
+        if not self.agent.send(message):
+            self.tell_why("failed" if claude.program() else "no_agent")
             return
         self.busy, self.answer, self.spoken, self.answer_label, self.turn_done = True, "", 0, None, False
         self.set_state("thinking")
 
-    def visible(self):
-        """The answer without the [[delegate: …]] or [[background: …]] line, which is for the app."""
-        cut = self.answer.find("[[")
-        return (self.answer if cut < 0 else self.answer[:cut]).strip()
-
     def speak_ready(self, final):
-        text = self.visible()
+        text = self.answer.strip()
         rest = text[self.spoken:]
         while True:
             m = SENTENCE.match(rest)
@@ -373,35 +378,50 @@ class VoiceWindow(Adw.ApplicationWindow):
         if sentence and not self.sound_muted and not self.hushed and self.config["engine"] in ENGINES:
             self.speaker.say(sentence, self.config["engine"], self.config["voice"])
 
+    def on_event(self, agent, event):
+        """What Claude Code says of the order that is being answered. Of an agent that was left, nothing."""
+        if agent is not self.agent or not self.busy or self.turn_done:
+            return
+        if event.kind == "text":
+            self.on_delta(event.text)
+        elif event.kind == "tool" and event.text in LOOKING:
+            self.status.set_label(t(LOOKING[event.text]))
+        elif event.kind == "done":
+            self.on_done()
+        elif event.kind == "failed":
+            self.on_done(claude.sentence(event.text, event.until))
+
     def on_delta(self, piece):
-        if not self.busy or self.turn_done:
+        """A piece of the answer. Spaces before its first word are not one yet."""
+        if not self.answer and not piece.strip():
             return
         if self.answer_label is None:
             self.answer_label = self.bubble(t("app"), "", False)
             self.set_state("speaking")
         self.answer += piece
-        self.answer_label.set_label(self.visible())
+        self.answer_label.set_label(self.answer.strip())
         self.speak_ready(final=False)
         self.later(0.02, self.scroll_down)
 
-    def on_done(self, error):
-        if not self.busy or self.turn_done:
-            return
+    def tell_why(self, reason):
+        """Something that keeps it from answering, as a turn of its own: shown, and said aloud."""
+        self.busy, self.turn_done, self.hushed = True, False, False
+        self.answer, self.spoken, self.answer_label = "", 0, None
+        self.on_done(claude.sentence(reason))
+
+    def on_done(self, why=""):
+        """The end of the answer; `why`: it could not be, and what is said in its place."""
         self.turn_done = True
-        if error and not self.answer:
-            self.bubble(t("app"), t("agent_error"), False)
         self.speak_ready(final=True)
         if self.answer_label is not None:
-            self.answer_label.set_markup(linked(self.visible()))
-        self.closing = bool(CLOSE.search(self.answer))
-        task = DELEGATE.search(self.answer)
-        if task:
-            self.card(agent_name(), "~", task.group(1).strip(), self.launch_agent)
-        job = BACKGROUND.search(self.answer)
-        if job and not getattr(self, "background_busy", False):
-            self.background_busy = True
-            Background(self.config, job.group(1).strip(), self.on_background)
-        if self.sound_muted and self.answer:
+            self.answer_label.set_markup(linked(self.answer.strip()))
+        if why:
+            self.set_state("speaking")
+            self.bubble(t("app"), why, False)
+            for sentence in re.split(r"(?<=[.!?])\s+", why):
+                self.queue_sentence(sentence)
+        self.closing = self.desk.leaving and not why
+        if self.sound_muted and (self.answer or why):
             self.hint.set_label(t("sound_off"))
             self.hint.set_visible(True)
         elif self.speaker.failed:
@@ -409,41 +429,6 @@ class VoiceWindow(Adw.ApplicationWindow):
             self.hint.set_visible(True)
         if not self.speaker.busy():
             self.finish_turn()
-
-    def on_tool(self, name):
-        if self.busy and not self.turn_done:
-            self.status.set_label(t("using_web" if name.startswith("Web") else
-                                    "using_read" if name == "Read" else "using_bash"))
-
-    def on_background(self, answer):
-        """A background check finished: a notice (the window may be closed by now), and if the
-        window is still open, the answer in the talk, read aloud when its turn comes."""
-        self.background_busy = False
-        title = t("background_done") if answer else t("background_failed")
-        try:
-            subprocess.Popen(["notify-send", "-a", t("app"), "-i", APP_ID, title, (answer or "")[:400]])
-        except OSError:
-            pass
-        if answer and self.get_visible():
-            self.to_read.append(answer)
-            self.read_background()
-
-    def read_background(self):
-        """Read the next background answer as a turn of its own, with the microphone off. It waits
-        while the person speaks or another turn goes on (poll_system and after_answer ask again).
-        True when a turn was started."""
-        if not self.to_read or self.busy or self.listener.talking or self.speaker.busy():
-            return False
-        answer = self.to_read.pop(0)
-        self.busy, self.turn_done, self.hushed = True, True, False
-        self.answer_label, self.answer = None, ""
-        self.set_state("speaking")
-        self.bubble(t("app"), answer, False).set_markup(linked(answer))
-        for sentence in re.split(r"(?<=[.!?])\s+", answer):
-            self.queue_sentence(sentence)
-        if not self.speaker.busy():                         # no sound: it is only shown
-            self.finish_turn()
-        return True
 
     def try_voice(self):
         """The settings' sample of the chosen voice: a turn too, so the microphone does not hear it."""
@@ -470,23 +455,13 @@ class VoiceWindow(Adw.ApplicationWindow):
             return
         self.after_answer()
 
-    def launch_agent(self, task):
-        """Opens your agent in a terminal, in your home folder, with the task already typed."""
-        path = agent_path()
-        if not path:
-            return
-        command = f"{shlex.quote(path)} {shlex.quote(task)}"
-        home = os.path.expanduser("~")
-        try:
-            subprocess.Popen(["ptyxis", "--new-window", "-x", command], cwd=home)
-        except OSError:
-            subprocess.Popen(["gnome-terminal", "--", "bash", "-lc", command], cwd=home)
-
     def on_close(self, *_):
         self.stop_audio()
         if self.real:
             self.listener.stop()
             self.agent.stop()
+            self.gate.close()
+            self.calls.close()
             self.speaker.close()
             shutil.rmtree(self.tmp, ignore_errors=True)       # only this window's own temp folder
         return False
@@ -582,7 +557,8 @@ class VoiceWindow(Adw.ApplicationWindow):
             return
         self.restart_pending = False
         self.agent.stop()
-        self.agent = Talk(self.config, self.on_delta, self.on_done, self.on_tool)
+        self.calls.close()
+        self.new_talk()
         self.hint.set_label(t("restarted"))
         self.hint.set_visible(True)
 

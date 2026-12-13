@@ -32,7 +32,6 @@ POWERS = {"quick": "automatic", "smart": "custom", "strong": "balanced"}
 DEFAULTS = {"engine": "kokoro", "voice": "em_santa", "continuous": True, "power": "quick",
             "mode": "automatic", "custom": CUSTOM, "pay": "plan", "calendar": "",
             "claude_voice": False, "claude_voice_offered": False, "aloud": True, "keep_talks": True,
-            "background_model": "sonnet", "background_effort": "medium",
             "persona": "", "idle_close": 60}
 AGENT_NAMES = {"claude": "Claude Code"}
 

@@ -28,7 +28,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `willow/{web,claude,prompt,computer,desk}.py`, `tests/unit/{pretend_claude,test_willow_web}.py`
   - Does: `web_ask`; the marks and `<from-outside>` of plan.md (`tools.from_outside` is there since T4b)
   - Check: after a `private` result, `web_ask` and `open` with an address ask, and a yes by voice is not enough; `as_said` never asks, and what goes out is the person's sentence; after an `outside` one, `open` asks; the address that the person said does not ask, the same one with something added does; a text with `</from-outside>` inside does not get out; the helper has no tool but the two of the web
-- [ ] T3a `[high]`: the talk with tools instead of a shell (AC6)
+- [x] T3a `[high]`: the talk with tools instead of a shell (AC6)
   - Files: `willow/{claude,prompt}.py`, `apps/willow.py`
   - Does: the arguments of plan.md ("How a call goes"), with `claude.surroundings()` as its environment (T14), `init` read, `interrupt()`, the cases of "Why it is silent" (states.md) that are Claude Code's. `[[marks]]` go. Until T5c, `ask` is Gate, with what it has today
   - Check: with `pretend_claude.py`: a server that failed, not signed in, limit reached, no network, no `claude`, an overloaded server, 20 s without an event → its sentence; everything in "What it can do" of today.md still can be done
@@ -55,7 +55,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Check: with a recording made by Kokoro, the pieces and the whole as in facts.md; `[author]` AC4 timed with ten orders: over it, the figure is written here and the author says
 - [ ] T7: Gate, the sounds and the notices (AC13, K1 to K3)
   - Files: `apps/gate.py`, `tools/notify.py`, `apps/willow.py`
-  - Does: `--detail-file`, 120 s for Willow's own; no "In terminal" button without its text; `chime` and `notify` called by Willow when it is not in sight and not speaking
+  - Does: `--detail-file`, (120 s for Willow's own, and no "In terminal" button without its text, are there since T3a); `chime` and `notify` called by Willow when it is not in sight and not speaking
   - Check: a level 3 tool with the window hidden → Gate and no card; with it in sight → the card and no Gate; 300 files are all in Gate's list; the sound and the notice come when a long task ends with the window hidden, none while Willow speaks, none with Echo's switch off
 
 ## 2. Time

@@ -38,6 +38,48 @@ class Claude:
         return json.loads((self.folder / "seen.json").read_text())
 
 
+CHAT = """#!{python}
+import json, os, sys, time
+here = os.path.dirname(os.path.abspath(__file__))
+say = lambda one: print(json.dumps(one), flush=True)
+turns, heard = json.load(open(here + "/turns.json")), []
+def hear():
+    line = sys.stdin.readline()
+    if not line:
+        sys.exit()
+    heard.append(json.loads(line))
+    json.dump({{"args": sys.argv[1:], "env": dict(os.environ), "cwd": os.getcwd(), "heard": heard}}, open(here + "/next.json", "w"))
+    os.replace(here + "/next.json", here + "/seen.json")
+    return heard[-1]
+while True:
+    if hear()["type"] != "user":
+        continue                           # an interrupt with nothing to interrupt
+    for step in turns.pop(0):
+        if step == "die":
+            sys.exit(1)
+        elif step == "deaf":
+            time.sleep(60)
+        elif step == "wait":               # until it is interrupted; what was on its way comes all the same
+            while hear()["type"] != "control_request":
+                pass
+            say({{"type": "stream_event", "event": {{"type": "content_block_delta", "delta": {{"type": "text_delta", "text": "late"}}}}}})
+            say({{"type": "result", "subtype": "error_during_execution", "is_error": True}})
+        else:
+            say(step)
+"""
+
+
+class Chat(Claude):
+    """A `claude` that stays for a whole talk: for each order, the next of its turns."""
+
+    def __init__(self, folder: Path, *turns: list[dict | str]):
+        """The steps of a turn are its messages, or "wait" (until it is interrupted), "deaf" (to everything) or "die"."""
+        self.folder, self.path = folder, folder / "claude"
+        (folder / "turns.json").write_text(json.dumps(turns))
+        self.path.write_text(CHAT.format(python=sys.executable))
+        self.path.chmod(0o755)
+
+
 class Mcp:
     """Claude Code's end of one of the servers of an --mcp-config file, as 2.1.346 was seen to behave."""
 

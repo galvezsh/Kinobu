@@ -84,6 +84,20 @@ Carried over from Orkestr (October–November 2026); re-check when they may have
   - What a search says may be months old (the weather of another year, Blender 5.1 for 5.2): told to read first the page that it knows, it went to AEMET's and answered well, two times of two.
 - **What a talk costs** (the same day; the dollars Claude Code says, which a plan does not pay; Haiku 5.5 at low effort). Six turns of talk: $0.0024 with the prompt and tools of 0.5.1, **$0.0009 with the 28 tools** and a short prompt. Six orders that use them: $0.0017, 1.6 to 5 s to the first words. The tools are some 4,700 tokens, written once and then read from the cache.
   Going on with a talk of twenty turns: $0.0009 the first time, then as always. Some fifty turns of these trials moved the 5 hours by one point (67 to 68 %).
+- **When Claude Code cannot answer** (tried on 2026-12-13, 2.1.346, `claude -p` with `stream-json`, made-up credentials and a server of ours in place of Anthropic's). It says why in one word, `error`, in an `assistant` message that it writes itself (`model: "<synthetic>"`, its text is for a terminal), and then comes a `result` with `is_error`.
+
+  | What fails | `error` | When |
+  |---|---|---|
+  | Not signed in | `authentication_failed` | At once; with a credential that is refused, after 3 s |
+  | The plan is spent | `rate_limit`; before it, `rate_limit_event` with `status: "rejected"` and `resetsAt` | At once |
+  | No credit | `billing_error` | At once |
+  | The model is gone | `model_not_found` | At once |
+  | Overloaded (529), failing (500) | `overloaded`, `server_error` | **It tries 10 times, for minutes**: each one is a `system` message, `api_retry`, with `error_status` and `error` |
+  | No network | `unknown`, with `error_status: null` | The same |
+  | The server takes the question and never answers | Nothing | Not a message in 22 s |
+  - `interrupt` ends any of them at once (also while it tries again), with a `result` `error_during_execution`, and the talk goes on. An order sent right after it, without waiting, is answered in a turn of its own.
+  - While it thinks hard (Opus, high) it goes on giving signs: no gap over 1.2 s in one try.
+  - An MCP server that does not answer holds the `init` message for 30 s; one that ends, 0.2 s.
 - **Passing a question to a stronger model in the middle of a turn**: when the tool for it is called, the host sends `set_model` and the tool answers "you are the stronger model now": the same turn ends with Sonnet, with the whole talk, and another `set_model` brings Haiku back. First words after 5 s, against 2 to 3.5 s; $0.007 to $0.02 each.
   With twelve easy questions and twelve hard ones, in Spanish: with only the tool's description, 0 and 4 went up; with a sentence in the prompt that says what is worth it (money, work, law, health, a plan, a comparison, the cause of a fault, a text to send, checking an argument or code), **0 and 12**. One run of each.
 - **`ANTHROPIC_API_KEY` in the environment goes before the person's plan** with `claude -p`, without a word (tried with a made-up key: "Invalid API key"). The `init` message says it, `apiKeySource` (`none` with the plan), and the `rate_limit_event` does not come.
@@ -98,7 +112,7 @@ Carried over from Orkestr (October–November 2026); re-check when they may have
   - Models that take a vocabulary, Parakeet Ultra among them: a light push while listening. "Wailand" became "Wayland", "promper" "prompt", "antigraviti" "antigravity"; "Cloud" for Claude, "Oyama" for Ollama, "Andy" for Handy and "aiku" for Haiku stayed as they were, whatever the list or `word_correction_threshold`.
   - The rest: [`apply_custom_words`](https://github.com/cjpais/Handy/blob/v0.10.3/src-tauri/src/audio_toolkit/text.rs) swaps any word that looks or sounds like one of the list. Run over the Spanish and English dictionaries, "Ollama" changes "llama", "Claude" "callado" and "caldo", "commit" "comida", "Sonnet" "sonata", "prompt" "promover". "Claude Code" and "Wayland" change nothing common.
 - **AI on the computer** (2026-12-13, read, not tried): [llama.cpp](https://huggingface.co/blog/ggml-org/anthropic-messages-api-in-llamacpp) and [Ollama](https://docs.ollama.com/api/anthropic-compatibility) offer Anthropic's Messages API, so Claude Code can use them (`ANTHROPIC_BASE_URL`). Ubuntu 26.04 has `llama.cpp` 8681 and `libggml0-backend-vulkan` in universe. Canonical's inference snaps (`snap info`): `gemma4` has engines for Intel and AMD graphics; `qwen4` and `qwen3-5` only for the processor and NVIDIA. The newest open model is [Qwen4-35B-A3B](https://technode.com/2026/12/04/alibaba-opens-qwen4-35b-a3b-with-multimodal-input-and-million-token-context/) (2026-12-04, Apache 2.0).
-- **Claude Code 2.1.326 flags used by Willow**: `--effort`, `--tools`, `--allowedTools` (`Read(//absolute/path/**)` rules), `--system-prompt`, `--setting-sources ""`, `--no-session-persistence`, `--input-format/--output-format stream-json`; no `--max-turns`.
+- **Claude Code 2.1.326 flags used by Willow**: `--effort`, `--tools`, `--allowedTools`, `--system-prompt`, `--setting-sources ""`, `--no-session-persistence`, `--input-format/--output-format stream-json`; no `--max-turns`.
 - **Omarchy 4** (read on 2026-11-16): packaged in `/usr/share/omarchy`, `/etc/skel` seeds new users, per-user migrations with a notice at login, themes as `colors.toml` plus templates, the active theme in each user's state folder.
 
 ## Checked during the Python rebuild (2026-12-11)

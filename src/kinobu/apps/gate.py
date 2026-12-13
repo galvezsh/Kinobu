@@ -110,6 +110,8 @@ def build(app, args):
     for label, answer, css in ((args.allow, "allow", "kinobu-allow"),
                                (args.terminal, "", "kinobu-terminal"),
                                (args.deny, "deny", "kinobu-deny")):
+        if not label:                          # Willow has no terminal to go to
+            continue
         button = Gtk.Button(label=label, css_classes=["pill", "kinobu-choice", css])
         button.connect("clicked", lambda _b, a=answer, c=css: finish(a, c == "kinobu-terminal"))
         buttons.append(button)

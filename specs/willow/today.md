@@ -43,7 +43,7 @@ sentence by sentence. One agent process per talk (`Agent`), with a prompt of its
 ## Faults found while reading it
 - [x] **B1. It could not read its own guide** (fixed on 2026-12-13, `TestWillow.test_guide`). `SKILL_DIR` (`willow.py`) still said `skills/kinobu`, renamed `kinobu-system` in 0.4.0. Tried: "the file is not in
       the path I have". Willow and its background checks answered about this computer from general knowledge since then.
-- [ ] **B2. What it reads could leave the computer.** `grep`, `head` and `ls` are allowed on any file of the person (tried with a made-up key in a hidden folder: it read
+- [x] **B2. What it reads could leave the computer** (closed in 0.6 on 2026-12-13, T14 and T3a: no shell, no files, the web apart, and what goes out asks first). `grep`, `head` and `ls` are allowed on any file of the person (tried with a made-up key in a hidden folder: it read
       it), and in the same talk it may fetch or open any web address. A web page with instructions hidden in it has both halves: something private to read and a way to send
       it. The first half was tried; the second is what the rules allow, not tried. It matters more the more Willow can do: solved in the design (spec.md, "Safety"), not with a patch.
 - [x] **B3. Gate opened for a question of Claude Code as if it were a permission**: `kinobu-notify permission` does not look at which tool asks. "Allow" answers nothing (the question goes on waiting in the terminal) and "Deny" throws it away

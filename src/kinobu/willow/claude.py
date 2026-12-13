@@ -1,44 +1,36 @@
-"""All that is Claude Code's: the process that answers in a talk, and the checks in the background."""
+"""All that is Claude Code's: the process that answers in a talk, with Willow's tools and no others, and the one
+that answers a single question."""
 
 import json
 import os
 import subprocess
 import threading
+import time
 from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
 
-from gi.repository import GLib
+from gi.repository import Gio, GLib
 
 from kinobu.willow import prompt, settings
-from kinobu.willow.prompt import SKILL_DIR
-from kinobu.willow.server import folder, unpacked
-from kinobu.willow.settings import agent_path
-
-# Read-only commands the assistant may run on its own to answer about this computer. Anything
-# else is refused automatically and becomes a hand-over to the full agent.
-READ_ONLY = ["lspci", "lsusb", "lscpu", "lsblk", "lsmod", "modinfo", "free", "df", "du -sh", "uptime",
-             "uname", "hostnamectl status", "lsb_release", "nvidia-smi", "sensors", "upower -d",
-             "upower -i", "date", "cal", "journalctl", "systemctl status", "systemctl --failed",
-             "systemctl --user status", "systemctl --user --failed", "systemctl list-units",
-             "systemctl is-active", "systemctl is-failed", "systemd-analyze", "dpkg -l", "dpkg --audit",
-             "dpkg-query", "apt list", "apt-cache policy", "apt policy", "snap list", "snap changes",
-             "flatpak list", "ubuntu-drivers list", "mokutil --sb-state", "ip -br", "ip addr",
-             "ip route", "nmcli general status", "nmcli device status", "ping -c", "wpctl status",
-             "wpctl get-volume", "gsettings get", "ps aux", "ps -eo", "top -bn1", "who", "fastfetch",
-             "cat /proc/", "cat /sys/", "cat /etc/os-release", "cat /var/log/", "zcat /var/log/",
-             "ls", "grep", "head", "tail -n", "wc", "sort", "uniq"]
-# The only actions beyond reading: open an installed app, a web page in the default browser, a folder
-OPENERS = ["gtk-launch", "nautilus --new-window", "xdg-open"]   # rules match whole words, not URL prefixes
-SCREEN_DIR = os.path.join(GLib.get_user_cache_dir(), "kinobu", "willow")   # kinobu-do screenshot
-# Folders outside $HOME it may read (Claude Code asks for anything outside the working folder)
-READ_DIRS = ["/usr/share/applications", "/var/lib/snapd/desktop/applications", "/var/log", "/etc",
-             SKILL_DIR]
-# Read: only the skill and the last screenshot ("//" is an absolute path in Claude Code's rules)
-READ_FILES = [f"Read(/{SKILL_DIR}/**)", f"Read(/{SCREEN_DIR}/**)"]
-LOOKING = ["WebSearch", "WebFetch"] + [f"Bash({c}:*)" for c in READ_ONLY] + READ_FILES
-# Willow itself may also open things and take kinobu-do's safe actions; background jobs only look
-ALLOWED = LOOKING + [f"Bash({c}:*)" for c in OPENERS] + ["Bash(kinobu-do:*)"]
+from kinobu.willow.server import folder, packed, unpacked
+from kinobu.willow.settings import agent_path, t
 
 LONGEST_WAIT = 90                              # seconds for a question on its own
+SILENCE = 20                                   # seconds without a word of Claude Code's, with no tool at work
+CUT = 5                                        # seconds for it to end a turn that was cut
+
+# Why it did not answer (each with its sentence, "fail_…"), by the word that Claude Code gives
+REASONS = {"authentication_failed": "signed_out", "oauth_org_not_allowed": "account", "account_on_hold": "account",
+           "billing_error": "credit", "rate_limit": "spent", "model_not_found": "model", "overloaded": "server",
+           "server_error": "server"}
+LOST = ("signed_out", "account", "tools")      # with these the process is of no more use: the next order starts another
+
+
+def program() -> str | None:
+    """Claude Code, if it is the person's agent: others, later."""
+    path = agent_path()
+    return path if path and os.path.basename(path) == "claude" else None
 
 
 def surroundings() -> dict[str, str]:
@@ -53,8 +45,8 @@ def ask_once(system: str, text: str, tools: tuple[str, ...], model: str,
              may: Callable[[str, dict], bool], saw: Callable[[object], None]) -> str | None:
     """One question to a process of its own, that has those tools and no others. `may(tool, inputs)` decides on
     each call before it is done; `saw(result)` gets what it gave. None when there is no answer."""
-    path = agent_path()
-    if not path or os.path.basename(path) != "claude":
+    path = program()
+    if not path:
         return None
     args = [path, "-p", "--model", model, "--effort", "low", "--input-format", "stream-json",
             "--output-format", "stream-json", "--verbose", "--permission-prompt-tool", "stdio",
@@ -99,105 +91,198 @@ def answered(proc: subprocess.Popen, text: str, tools: tuple[str, ...], may: Cal
     return None
 
 
-class Talk:
-    """One headless agent process for the whole talk, at the mode chosen in the settings (Haiku at
-    low effort by default) with the prompt above and a few narrow tools, so a turn costs a fraction
-    of a cent. The answer arrives in pieces (on_delta)."""
+def offline() -> bool:
+    """True if this computer itself says that there is no internet."""
+    return Gio.NetworkMonitor.get_default().get_connectivity() != Gio.NetworkConnectivity.FULL
 
-    def __init__(self, config: dict, on_delta: Callable, on_done: Callable, on_tool: Callable):
-        """Starts it; each on_ is called in the window's thread."""
-        self.on_delta, self.on_done, self.on_tool, self.proc = on_delta, on_done, on_tool, None
-        path = agent_path()
-        if not path or os.path.basename(path) != "claude":     # other agents: later
+
+def sentence(reason: str, until: int = 0) -> str:
+    """What the person is told when there is no answer, and what they can do. `until`: when the plan starts again."""
+    if reason == "spent" and until:
+        now, then = GLib.DateTime.new_now_local(), GLib.DateTime.new_from_unix_local(until)
+        today = now.get_ymd() == then.get_ymd()
+        return t("fail_spent_today" if today else "fail_spent_day").format(day=then.format("%A"), hour=then.format("%H:%M"))
+    return t(f"fail_{reason}")
+
+
+@dataclass(frozen=True)
+class Event:
+    """What happens in a turn: "text" (a piece of the answer), "tool" (its name; it begins), and at the end "done",
+    or "failed" (its reason, and until when)."""
+
+    kind: str
+    text: str = ""
+    until: int = 0
+
+
+class Talk:
+    """One headless Claude Code for a whole talk, with the mode of the settings and Willow's tools and no others.
+    Each order that `send` takes ends with one "done" or one "failed", unless `interrupt` or `stop` come before:
+    then nothing more is told of it."""
+
+    def __init__(self, config: dict, servers: Path, on_event: Callable[[Event], None]):
+        """Starts it. `servers`: the file that says how to start the tools (`server.Calls.config`). `on_event` is
+        called from another thread, and must not wait."""
+        self.on_event, self.proc = on_event, None
+        self.lock, self.over = threading.RLock(), threading.Event()
+        self.open = False                      # an order waits for its end
+        self.cut = 0.0                         # since when the rest of a turn is not told, until its end comes
+        self.working: set[str] = set()         # the tools that have not answered yet
+        self.heard = 0.0                       # when it last gave a sign of life
+        self.why, self.until = "", 0           # what it said of its last failure; when the plan starts again
+        path = program()
+        if not path:
             return
         model, effort = settings.model(config)
-        args = [path, "-p", "--model", model, "--effort", effort,
-                "--input-format", "stream-json",
+        args = [path, "-p", "--model", model, "--effort", effort, "--input-format", "stream-json",
                 "--output-format", "stream-json", "--include-partial-messages", "--verbose",
-                "--system-prompt", prompt.talk(config), "--tools", "Bash,WebSearch,WebFetch,Read",
-                "--allowedTools", *ALLOWED, "--add-dir", *READ_DIRS,
-                "--strict-mcp-config", "--disable-slash-commands",
+                "--system-prompt", prompt.talk(config), "--tools", "", "--mcp-config", str(servers),
+                "--strict-mcp-config", "--allowedTools", "mcp__willow", "--disable-slash-commands",
                 "--setting-sources", "", "--no-session-persistence"]
         try:
             self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                         stderr=subprocess.DEVNULL, text=True, bufsize=1,
-                                         cwd=os.path.expanduser("~"),
-                                         env={**os.environ, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
+                                         stderr=subprocess.DEVNULL, cwd=folder(), env=surroundings())
         except OSError:
             return
-        threading.Thread(target=self.read, daemon=True).start()
+        for work in (self.read, self.watch):
+            threading.Thread(target=work, daemon=True).start()
 
     def ready(self) -> bool:
         """True while the process is there."""
-        return self.proc is not None and self.proc.poll() is None
+        return self.proc is not None and not self.over.is_set() and self.proc.poll() is None
 
     def send(self, text: str) -> bool:
         """What the person said. False when nobody takes it."""
-        message = {"type": "user", "message": {"role": "user", "content": text}}
-        try:
-            self.proc.stdin.write(json.dumps(message) + "\n")
-            self.proc.stdin.flush()
-            return True
-        except (OSError, AttributeError, ValueError):
-            return False
+        with self.lock:
+            self.heard, self.why = time.monotonic(), ""
+            self.open = self.ready() and self.tell({"type": "user", "message": {"role": "user", "content": text}})
+            return self.open
 
-    def read(self) -> None:
-        """Its messages, one per line, until it ends."""
-        for line in self.proc.stdout:
-            try:
-                event = json.loads(line)
-            except ValueError:
-                continue
-            if event.get("type") == "stream_event":
-                ev = event.get("event", {})
-                delta = ev.get("delta", {})
-                if ev.get("type") == "content_block_delta" and delta.get("type") == "text_delta":
-                    GLib.idle_add(self.on_delta, delta.get("text", ""))
-                elif ev.get("type") == "content_block_stop":
-                    GLib.idle_add(self.on_delta, "\n")           # text before a tool ends a sentence
-            elif event.get("type") == "assistant":
-                for block in event.get("message", {}).get("content", []):
-                    if block.get("type") == "tool_use":
-                        GLib.idle_add(self.on_tool, block.get("name", ""))
-            elif event.get("type") == "result":
-                GLib.idle_add(self.on_done, bool(event.get("is_error")))
-        GLib.idle_add(self.on_done, True)                     # the process ended
+    def interrupt(self) -> None:
+        """Ends the turn and keeps the talk. A tool that has not begun is not done."""
+        with self.lock:
+            if self.open:
+                self.open = False
+                self.drop()
 
     def stop(self) -> None:
         """Ends the process, and the talk with it."""
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
+        with self.lock:
+            self.open = False
+            self.over.set()
+            if self.proc and self.proc.poll() is None:
+                self.proc.terminate()
 
+    def tell(self, message: dict) -> bool:
+        """A line for it; False if it is gone."""
+        try:
+            self.proc.stdin.write(packed(message))
+            self.proc.stdin.flush()
+            return True
+        except (OSError, ValueError):
+            return False
 
-class Background:
-    """A quick check on a stronger model (Sonnet, medium effort), without a window or a saved
-    session: it may only look (read-only commands, the guides, the web). on_done gets the spoken
-    answer, or None when it failed."""
+    def drop(self) -> None:
+        """Asks it to end the turn. Until it says that it has, what comes is of that turn."""
+        self.cut = time.monotonic()
+        self.working.clear()
+        self.tell({"type": "control_request", "request_id": f"cut-{self.cut}", "request": {"subtype": "interrupt"}})
 
-    def __init__(self, config: dict, task: str, on_done: Callable):
-        """Starts it on its own thread."""
-        path = agent_path()
-        if not path or os.path.basename(path) != "claude":
-            GLib.idle_add(on_done, None)
-            return
-        args = [path, "-p", task, "--model", config["background_model"],
-                "--effort", config["background_effort"], "--output-format", "json",
-                "--system-prompt", prompt.background(), "--tools", "Bash,WebSearch,WebFetch,Read",
-                "--allowedTools", *LOOKING, "--add-dir", *READ_DIRS,
-                "--strict-mcp-config", "--disable-slash-commands",
-                "--setting-sources", "", "--no-session-persistence"]
+    def fail(self, reason: str) -> None:
+        """The order ends without its answer, and it is said why."""
+        if self.open:
+            self.open = False
+            self.on_event(Event("failed", reason, self.until if reason == "spent" else 0))
+        if reason in LOST:
+            self.stop()
 
-        def work() -> None:
-            """Waits for the answer and passes it on."""
-            answer = None
+    def read(self) -> None:
+        """Its messages, one per line, until it ends."""
+        with self.proc.stdout as coming:
+            for line in coming:
+                with self.lock:
+                    self.take(unpacked(line))
+        self.proc.wait()
+        with self.lock:
+            self.fail(self.why or "failed")
+            self.over.set()
             try:
-                out = subprocess.run(args, capture_output=True, text=True, timeout=600, check=False,
-                                     cwd=os.path.expanduser("~"),
-                                     env={**os.environ, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
-                result = json.loads(out.stdout or "{}")
-                if not result.get("is_error"):
-                    answer = (result.get("result") or "").strip() or None
-            except (OSError, subprocess.TimeoutExpired, ValueError):
+                self.proc.stdin.close()
+            except OSError:                    # something was left to write
                 pass
-            GLib.idle_add(on_done, answer)
-        threading.Thread(target=work, daemon=True).start()
+
+    def watch(self) -> None:
+        """Nobody waits for it in silence: a turn that does not move is cut and told."""
+        while not self.over.wait(SILENCE / 20):
+            with self.lock:
+                now = time.monotonic()
+                if self.cut:
+                    if now - self.cut > CUT:
+                        self.proc.kill()       # not even that: `read` sees its end
+                elif self.open and not self.working and now - self.heard > SILENCE:
+                    self.give_up("network" if self.why in ("", "network") and offline() else self.why or "silent")
+
+    def give_up(self, reason: str) -> None:
+        """Enough waiting: it is told, and the talk is kept for the next order."""
+        self.fail(reason)
+        self.drop()
+
+    def take(self, message: dict) -> None:
+        """One message of its own (specs/facts.md, "Willow 0.6" and "When Claude Code cannot answer")."""
+        kind, what = message.get("type"), message.get("subtype")
+        if self.cut:
+            if kind == "result":               # a new order may already be waiting behind it
+                self.cut, self.heard = 0.0, time.monotonic()
+        elif what == "api_retry":              # it goes on trying for minutes: not a sign of life
+            lost = message.get("error_status") is None
+            self.why = "network" if lost else REASONS.get(message.get("error"), "server")
+            if lost and self.open and offline():
+                self.give_up("network")
+        else:
+            self.heard = time.monotonic()
+            if what == "init":
+                servers = {one.get("name"): one.get("status") for one in message.get("mcp_servers") or ()}
+                if servers.get("willow") != "connected":
+                    self.fail("tools")         # it would go on without them, as if nothing
+            elif kind == "rate_limit_event":
+                limit = message.get("rate_limit_info") or {}
+                self.until = int(limit.get("resetsAt") or 0) if limit.get("status") == "rejected" else 0
+            elif kind == "stream_event":
+                self.why = ""
+                self.piece(message.get("event") or {})
+            elif kind in ("assistant", "user"):
+                self.whole(message)
+            elif kind == "result":
+                self.end(message)
+
+    def piece(self, event: dict) -> None:
+        """The answer, as it is written."""
+        if not self.open:
+            return
+        delta = event.get("delta") or {}
+        if event.get("type") == "content_block_delta" and delta.get("type") == "text_delta":
+            self.on_event(Event("text", delta.get("text", "")))
+        elif event.get("type") == "content_block_stop":
+            self.on_event(Event("text", "\n"))  # text before a tool ends a sentence
+
+    def whole(self, message: dict) -> None:
+        """A whole message: the tools that it asks for, what they gave, or its own failure."""
+        if message.get("error"):
+            self.why = REASONS.get(message["error"], "failed")
+        content = (message.get("message") or {}).get("content")
+        for block in content if isinstance(content, list) else ():
+            if block.get("type") == "tool_use":
+                self.working.add(block["id"])
+                if self.open:
+                    self.on_event(Event("tool", block["name"].removeprefix("mcp__willow__")))
+            elif block.get("type") == "tool_result":
+                self.working.discard(block["tool_use_id"])
+
+    def end(self, message: dict) -> None:
+        """The turn is over."""
+        self.working.clear()
+        if message.get("is_error"):
+            self.fail(self.why or "failed")
+        elif self.open:
+            self.open = False
+            self.on_event(Event("done"))

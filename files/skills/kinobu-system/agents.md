@@ -55,10 +55,11 @@ notify-send --app-name="Claude Code" --icon=utilities-terminal "✅ <project fol
 
 ## Willow, the voice assistant
 
-Willow (Super+Shift+Space) runs the default agent headless with a small model and a prompt of its
-own (none of the agent's settings, hooks, skills or memory). It reads the system with read-only
-commands, searches the web, opens apps, pages and folders, takes the safe actions of `kinobu-do`
-(`kinobu-do help`), looks at the screen when asked and hands real work to the agent in a terminal.
-It keeps nothing about the user. Settings: `~/.config/kinobu/voice.json` (`mode`:
+Willow (Super+Shift+Space) runs Claude Code headless with a small model and a prompt of its own (none
+of its settings, hooks, skills or memory). It has no shell and no files: only its own tools, which look
+at the computer, the screen and these guides, ask the web, open apps, pages and folders, change the
+sound, the music and the settings, set reminders, undo, and open the agent in a terminal for real work.
+What is delicate asks first, in Gate. When it cannot answer it says why (no network, not signed in,
+the plan spent…). It keeps nothing about the user. Settings: `~/.config/kinobu/voice.json` (`mode`:
 automatic, quick, balanced, deep, or custom with `custom`: `model` and `effort`; `persona`) or its settings window. Voices and models: `~/.local/share/kinobu/voice/`. If it
 stays silent, check the voice engine in its settings and the sound mute.
