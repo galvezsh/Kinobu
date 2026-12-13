@@ -80,6 +80,7 @@ class Base(unittest.TestCase):
         for name, fake in (("ok", self.computer.ok), ("out", self.computer.out), ("need", mock.Mock()),
                            ("background", lambda *argv: self.computer.opened.append(argv))):
             self.patch(do, name, fake)
+        self.patch(do, "has_bluetooth", lambda: True)
         self.patch(do.shutil, "which", lambda name: f"/usr/bin/{name}")
         self.patch(do.time, "sleep", mock.Mock())
         self.desk = Desk(self.card, (*settings_tools.TOOLS, *computer.TOOLS, *projects.TOOLS, *tools.TOOLS))
@@ -210,6 +211,13 @@ class TestSetting(Base):
             self.assertEqual(self.computer.now[key], off)
             self.call("undo")
             self.assertEqual(self.computer.now[key], on)
+
+    def test_no_bluetooth(self):
+        """With no adapter it is said at once, with no card."""
+        self.patch(do, "has_bluetooth", lambda: False)
+        for value in ("on", "off"):
+            self.assertIn("no Bluetooth", self.refused("setting", name="bluetooth", value=value))
+        self.assertEqual(self.cards, [])
 
     def test_no_such_power_mode(self):
         """Not every computer has the three."""

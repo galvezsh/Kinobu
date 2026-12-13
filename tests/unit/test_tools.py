@@ -86,6 +86,7 @@ class TestDoBefore(unittest.TestCase):
         found = lambda *cmd: next((v for k, v in says.items() if k in " ".join(cmd)), "")  # noqa: E731
         with mock.patch.object(do, "ok", return_value=works) as ok, mock.patch.object(do, "out", side_effect=found), \
                 mock.patch.object(do, "background"), mock.patch.object(do, "need"), \
+                mock.patch.object(do, "has_bluetooth", return_value=True), \
                 mock.patch.object(do.shutil, "which", return_value="/usr/bin/x"), mock.patch.object(do.time, "sleep"), \
                 mock.patch.object(do.subprocess, "run") as self.run_:
             self.run_.return_value = mock.Mock(stdout="done", stderr="", returncode=0 if works else 1)
@@ -123,6 +124,18 @@ class TestDoBefore(unittest.TestCase):
         self.assertEqual(self.did("wifi", "off", works=False), do.Did(""))
         for argv in (("media", "next"), ("settings", "sound"), ("seasons",), ("status",)):
             self.assertEqual(self.did(*argv).before, (), argv)
+
+    def test_nobody_answers(self):
+        """A command that waits for what is not there is left, and with no adapter Bluetooth is not even asked for."""
+        with mock.patch.object(do, "LONGEST", 0.05):
+            self.assertEqual(do.out("sleep", "9"), "")
+        self.assertFalse(do.ok("sleep", "9", longest=0.05))
+        with mock.patch.object(do, "has_bluetooth", return_value=False), mock.patch.object(do, "out", return_value="") as out, \
+                mock.patch.object(do, "ok") as ok:
+            with self.assertRaises(do.Fail):
+                do.bluetooth("on")
+            self.assertIn("Bluetooth: not available", do.status().text)
+            self.assertNotIn("bluetoothctl", [call.args[0] for call in (*out.call_args_list, *ok.call_args_list)])
 
     def test_one_reminder(self):
         """Undoing a reminder takes that one, and nothing but a reminder's name is taken."""

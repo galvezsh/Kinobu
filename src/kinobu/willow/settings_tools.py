@@ -71,6 +71,8 @@ def switch(what: str, name: str) -> Callable[[str], Plan]:
         """On or off; turning a radio off leaves things disconnected, so it asks."""
         if value not in ("on", "off"):
             raise Refused(f"{name}: on or off.")
+        if what == "bluetooth" and not do.has_bluetooth():      # before its card
+            raise Refused("This computer has no Bluetooth adapter. Nothing was done.")
         asks = what in ("wifi", "bluetooth") and value == "off"
         named = f"{t(f'set_{name}')}: {worded(value)}"
         return Plan(lambda _choice: by_do(what, what, value), level=ASK if asks else None,
