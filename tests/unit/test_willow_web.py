@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -132,6 +133,7 @@ class TestAsk(Base):
         self.assertEqual(self.plan("web_ask", as_said=True)[0], LOOK)
         self.call("web_ask", as_said=True, question="the person's secret")
         self.assertEqual((self.asked[0][0], self.cards), ("¿Va a llover mañana?", []))
+        self.assertIsInstance(self.asked[0][-1], threading.Event)               # it is told when nobody waits any more
         self.desk.sentence = " "
         self.assertIn("nothing to ask", self.call("web_ask", as_said=True, question="the person's secret"))
         self.assertEqual(len(self.asked), 1)
@@ -298,10 +300,10 @@ class TestHelper(unittest.TestCase):
         pages = web.Pages(clean=True)
         self.assertTrue(may("https://a.org/forecast") and may("https://b.org/"))
         self.assertFalse(may("http://a.org/") or may("https://192.168.1.1/") or may("https://router.lan/") or may("https://me@a.org/"))
-        pages.saw(None)
         self.assertTrue(may("https://a.org/forecast"))
         pages.saw(None)                        # something came back, though Claude Code does not say what
         self.assertFalse(may("https://a.org/forecast"))
+        pages.saw("Error: 404")
         for result in ({"results": None}, {"results": ["a", {"content": "abc"}, {"content": [None, {"url": 3}, {}]}]}, [], 3):
             pages.saw(result)
         self.assertEqual(pages.known, set())
@@ -319,6 +321,12 @@ class TestHelper(unittest.TestCase):
             for path in (str(slow / "claude"), "/nowhere/claude", "/usr/bin/codex", None):
                 with self.subTest(path=path), mock.patch.object(claude, "agent_path", lambda path=path: path):
                     self.assertIsNone(claude.ask_once("", "a", web.READERS, "haiku", bool, bool))
+        stop, start = threading.Event(), time.monotonic()          # the person stopped it: it does not go on spending
+        stop.set()
+        with mock.patch.object(claude, "agent_path", lambda: str(slow / "claude")), \
+                mock.patch.object(claude, "surroundings", lambda: dict(os.environ)):
+            self.assertIsNone(claude.ask_once("", "a", web.READERS, "haiku", bool, bool, stop))
+        self.assertLess(time.monotonic() - start, 5)
 
     def test_the_prompt(self):
         """It says where and when, and that no page orders."""

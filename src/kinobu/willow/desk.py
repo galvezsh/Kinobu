@@ -124,6 +124,7 @@ class Desk:
         self.deeds: list[Deed] = []
         self.turns = Turns()
         self.undoing = threading.Lock()
+        self.mine = threading.local()          # `cancelled` of the call of each thread: what takes long looks at it
         self.working: list[Work] = []          # what is being done now
         self.changed: Callable[[], None] = lambda: None   # told each time that something begins or ends, from any thread
         self.orders = 0                        # how many times a new order came in place of an answer
@@ -200,6 +201,7 @@ class Desk:
     def doing(self, work: Work) -> Iterator[None]:
         """It is being done meanwhile, and whoever draws it knows."""
         self.working.append(work)
+        self.mine.cancelled = work.cancelled
         self.changed()
         try:
             yield

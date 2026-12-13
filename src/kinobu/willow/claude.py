@@ -143,9 +143,10 @@ def prompt_file(text: str) -> Any:
 
 
 def ask_once(system: str, text: str, tools: tuple[str, ...], model: str,
-             may: Callable[[str, dict], bool], saw: Callable[[object], None]) -> str | None:
+             may: Callable[[str, dict], bool], saw: Callable[[object], None], stop: threading.Event | None = None) -> str | None:
     """One question to a process of its own, that has those tools and no others. `may(tool, inputs)` decides on
-    each call before it is done; `saw(result)` gets what it gave. None when there is no answer."""
+    each call before it is done; `saw(result)` gets what it gave. None when there is no answer. `stop`: nobody waits
+    for it any more, and it must not go on spending."""
     path = program()
     if not path:
         return None
@@ -157,12 +158,18 @@ def ask_once(system: str, text: str, tools: tuple[str, ...], model: str,
         with prompt_file(system) as file, subprocess.Popen(
                 [*args, "--system-prompt-file", file.name], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, text=True, bufsize=1, cwd=folder(), env=surroundings()) as proc:
-            clock = threading.Timer(LONGEST_WAIT, proc.kill)
-            clock.start()
+            over, end = threading.Event(), time.monotonic() + LONGEST_WAIT
+
+            def watch() -> None:
+                """On a thread of its own."""
+                while not over.wait(0.1) and time.monotonic() < end and not (stop and stop.is_set()):
+                    pass
+                proc.kill()
+            threading.Thread(target=watch, daemon=True).start()
             try:
                 return answered(proc, text, tools, may, saw)
             finally:
-                clock.cancel()
+                over.set()
                 proc.kill()
     except OSError:
         return None

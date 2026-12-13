@@ -120,7 +120,7 @@ def web_ask(desk: "Desk", as_said: bool = False, question: str = "", address: st
         """Asks it, and waits."""
         pages = Pages(address, clean)
         answer = claude.ask_once(prompt.web(), "\n".join(filter(None, (text, address and f"Read this page: {address}"))),
-                                 READERS, MODEL, pages.may, pages.saw)
+                                 READERS, MODEL, pages.may, pages.saw, desk.mine.cancelled)
         if not answer:
             raise Refused("The web did not answer: the network may be down. Say so, and make nothing up.")
         return Done(from_outside("web", answer if len(answer) <= LONGEST else f"{answer[:LONGEST]}…"), outside=True)
