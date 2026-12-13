@@ -1,6 +1,6 @@
 # Willow, the hands and the voice of the computer (0.6)
-Status: **the strategy is the author's since 2026-12-13: Talk first, the Work window on hold** ([debate.md](debate.md), [work.md](work.md)). **Written whole on 2026-12-13; waiting for the author's yes
-to build.** How: [plan.md](plan.md). In what order: [tasks.md](tasks.md). What it must answer to what is said: [evals.md](evals.md). Where it starts from: [today.md](today.md).
+Status: **approved** (the author, 2026-12-13). Talk first, the Work window on hold ([debate.md](debate.md), [work.md](work.md)).
+How: [plan.md](plan.md). What happens in each moment, case by case: [states.md](states.md). In what order: [tasks.md](tasks.md). What it must answer to what is said: [evals.md](evals.md). Where it starts from: [today.md](today.md).
 
 ## Goal
 Today Willow helps who is starting, and the author stopped using it: it could not even set a reminder for next week. It must be what anyone, professionals included, uses because it is
@@ -62,19 +62,18 @@ text, files, settings, sound, and every account that the person already has in G
 
 ### Automatic: how it decides (D16)
 1. **It always starts quick** (Haiku, low effort): nearly everything is an order or a short question.
-2. **It goes up to Balanced by itself** in two cases: the kind of work says so, by a rule in the code (finding the cause of a problem, summing up a long document, rewriting a text), or the quick model sees that
-   it is beyond it and passes it on with a tool it has for that. No extra question to a model to classify each sentence: it would cost time and plan every time.
+2. **It goes up to Balanced by itself** when the quick model sees that it is beyond it and passes it on with a tool it has for that (tried: 12 of 12 hard ones, none of the easy ones). No rule by kinds of work, and no extra question to a model to classify each sentence: it would cost time and plan every time.
 3. **When that is answered, it comes back to quick.** The top of the window always says who is thinking.
 4. **It never goes up to Deep by itself**: only if the person asks ("think it over well") or chooses it.
-5. With little of the plan left (from 90 % of the 5 hours), it stays quick and says so.
+5. With little of the plan left (from 90 % of the 5 hours or of the week), it stays quick and says so. Asked for by the person, it goes up all the same, and says what is left.
 
 ### Past talks: kept, and still cheap (D13)
 What costs is what the model reads, not what is written on the disk. So:
-- **Every time it opens, the talk starts empty**, as today: nothing of the ones before is sent.
+- **Every time it opens, the talk starts empty**, as today: nothing of the ones before is sent. Only within 5 minutes of closing it does the same talk go on, with its undos (states.md, "Closing").
 - What was said and what was done is kept as text on this computer. Seeing the list, searching it and reading a talk costs nothing: no model is asked.
 - Only "Go on with it" (or "go on with yesterday's, the one of the bill") gives that talk to the model, and only its words, not the documents or the pages it read.
-- The talk goes on by itself if Willow is opened again within a few minutes.
-- A talk may tell private things: only the person can read the files, they go after 30 days, one or all are thrown away with a click, and a setting stops keeping them.
+- "Go on with it" adds to the same talk, and its 30 days start again.
+- A talk may tell private things: only the person can read the files, they go after 30 days, one or all are thrown away with a click, and a setting stops keeping them; turning it off asks whether to throw away those there are.
 
 ## The voice of Claude Code (V)
 Claude Code stays where the person has it, a terminal or Claude Desktop. Willow is the quick go-between: it says what happens there and takes the answer back, so that who has several things going need not look at each
@@ -83,12 +82,12 @@ terminal. Through the hooks that Claude Code documents and that Gate and `kinobu
 | | What |
 |---|---|
 | V1 | When a session ends or waits, one or two spoken sentences with what matters. A setting; the notice stays as today |
-| V2 | Its questions are read aloud, one at a time, with the options as buttons: answered by voice, with a click, or with anything else in the person's own words |
+| V2 | Its questions are read aloud, one at a time, with the options as buttons: answered by voice, with a click, or with anything else in the person's own words. The microphone opens only with the key (D26) |
 | V3 | Its permissions are announced by voice, with the exact action on screen. The no can be said; the yes is a click or a key |
 | V4 | In doubt, or with no answer, the session asks as always. Answering there closes Willow's card |
 | V5 | "Open the shop in Claude Code", "go on with yesterday's work on the shop": opens the terminal in that project, found by its name, and not in the home folder as today. "How are my agents doing?" says it |
-| V6 | **Speaking to it directly.** When it finishes, the person says what comes next from Willow's card, with no need of that terminal in front. They are written in that session's terminal (D20), as they were said, nobody sums them up; they are seen before they go, and the key sends them (long thoughts too: no silence ends them). Saying something while it works, the same way |
-| V7 | Several at once: one card at a time, which says the project's name and how many more wait |
+| V6 | **Speaking to it directly.** When it finishes, the person says what comes next from Willow's card, with no need of that terminal in front. They are written in that session's terminal (D20), as they were said, nobody sums them up; the key ends them and shows the last text, and the key again sends it (D27; long thoughts too: no silence ends them). While it works, the same: "tell the shop…" puts up its card |
+| V7 | Several at once: one card at a time, which says the project's name (and the session's, if that project has two) and how many more wait |
 
 - **Who is being spoken to is never guessed**: the card names the project, and it is the one that gets the words.
 - **What Claude Code says is read aloud, never obeyed**: its text does not reach the talk that has the tools.
@@ -114,7 +113,7 @@ Kinobu's style, light and dark, with the style of the drawn Work window, which t
 
 | Screen | What it has |
 |---|---|
-| **The capsule**, what opens with the key | 620 wide, at the bottom centre, above the dock. Below, the orb, what is happening and the level of the voice; above, what was heard (small), what Willow says (large) and one card: the result with Undo, or the question with its exact list and Yes and No. The microphone opens by itself after each answer, as today; a setting turns that off |
+| **The capsule**, what opens with the key | 620 wide, at the bottom centre, above the dock. Below, the orb, what is happening and the level of the voice; above, what was heard (small), what Willow says (large) and one card: the result with Undo, or the question with its exact list and Yes and No. The microphone opens by itself after each answer, as today; a setting turns that off. Never for Claude Code (D26) |
 | **The same capsule with Claude Code's voice** | Who asks and in which project, how many more wait, the question large, its answers as buttons, and "Answer in the terminal". When it has finished: what it did, large, and below the words for it as they are written down, with an edge in the accent and the project's name |
 | **Opened large**, from the capsule or by voice | 1300 wide. Above: at the left, next to the button of a new talk, the model with its effort, which opens the five choices of F1; "Willow" in the very centre of the window; at the right, the two bars of the plan ("5 h" and "7 d", written alike), which say when they start again with the pointer over them, and nowhere else; the menu; and the buttons of the window that the person has in GNOME, on their side. Left: the past talks by day, with a search. Centre: the talk, with what was said aloud large with a speaker, the detail small below, and its cards. Right: what Willow has done, each with its undo, and what comes next in the calendar. Either side can be hidden. Here the microphone waits for the key, because one reads and writes |
 | **The menu** of both windows (D17) | Answer aloud and Voice for Claude Code, both to turn on and off; What I remember about you; Throw away the talks; What you can ask me; Settings (the voice and its engine, the microphone that opens by itself, its manner, whether talks are kept) |
@@ -128,21 +127,26 @@ The level belongs to each tool, **in the code, never in the prompt**: whatever t
 | 1 Look | Windows, files, computer, web, calendar | Willow alone |
 | 2 Do and tell | What is seen and undone at once: volume, windows, opening, a reminder, a new note, the clipboard | Willow alone |
 | 3 Ask | Moving or changing files, throwing away, changing or cancelling an appointment, writing inside another app, closing an app | The person, on a card with the exact action |
-| 4 Administrator | Anything that asks for root | The person types the password in GNOME's window. Willow never sees it, nor asks for it |
+| 4 Administrator | Anything that asks for root, the repairs that need it too | The person says yes on the card with a click, and types the password in GNOME's window. Willow never sees it, nor asks for it |
 | 5 Never | Deleting for good, disks and partitions, passwords and keys, paying, sending in the person's name, changing its own limits or the agent's permissions | Nobody: there is no tool for it |
 
+- **What comes from outside never orders.** Any text that is not the person's (a page, a file, the selection, the clipboard, an appointment, a window's title, the log, the screen) reaches the model marked as such. After it, in that talk,
+  opening an address asks first; after something private, with a click, and a search of the web too, unless what is searched is the person's own sentence as it was said. It remembers only what the person said. What is left without a card is seen, said and undone.
+- **What is asked is what is done**: the card is made by the code from what will really be done, the code says its question aloud, and nothing that was not on it is done.
+- **It does not write in a terminal**, where a line break is an order: it copies the text and says so. Claude Code's terminals get only the person's words (V6).
+- **Locked or asleep it is deaf and mute**, and what waited for a yes is a no (states.md).
 - **Who reads the web does not touch files.** Pages are read by a separate helper without files or tools, which gives back a summary; the talk has no way to send anything to an address. Closes B2 of today.md.
 - **Inviting someone to an appointment sends them a mail**: it counts as sending in the person's name (level 5) until it has a design of its own.
-- **Folders that Willow never reads**: keys, keyrings, browsers' profiles, `.env` files.
+- **Folders that Willow never reads**, nor moves, opens or throws away by name, nor puts anything in: keys, keyrings, browsers' profiles, `.env` files, anything hidden.
 - **Claude Code's permissions are never turned off nor changed**; Willow only carries the person's answer to one question.
-- **What goes to a session of Claude Code is only what the person said or chose**, never something Willow's model wrote.
-- **"Undo that"** works for all of level 2 and for the files and the appointments of level 3, during the talk.
+- **What goes to a session of Claude Code is only what the person said or chose**, never something Willow's model wrote: when a sentence names the project and the task, the part that goes is a piece of it, word for word, and it is seen before it goes.
+- **"Undo that"** works for all of level 2 and for the files and the appointments of level 3, during the talk. Except what has nothing to undo: opening something, the music, a session of Claude Code; if that was the last thing, it says so and touches nothing else.
 
 ## What it needs
 | Piece | Choice proposed | Not |
 |---|---|---|
 | Willow's tools | A small MCP server of our own, standard library only: typed, each with its level, no shell. `kinobu-do` stays for people and scripts, on the same code | More commands and more `[[marks]]` in the answer |
-| Windows, selection | A D-Bus door in `shell@kinobu.os`, only for windows and text: any program of the session can knock on it | `org.gnome.Shell.Eval`, closed for good reason |
+| Windows, selection | A D-Bus door in `shell@kinobu.os`, only for windows and text, which answers only to Willow | `org.gnome.Shell.Eval`, closed for good reason |
 | Claude Code's voice | Its documented hooks, through `kinobu-notify` | Running it ourselves |
 | Other agents later | All that is Claude's in one module, behind what the window needs | A layer of plugins that nobody uses yet |
 | The code | `willow.py` (1,397 lines) split before adding: window, talk, tools, voice | One file twice as long |
@@ -152,34 +156,34 @@ The level belongs to each tool, **in the code, never in the prompt**: whatever t
 "Card" is the one of the capsule or, opened large, the same inside the talk. "Yes" is D6: by voice, a click or Enter on the button; "click yes" leaves the voice out.
 
 **The talk**
-- AC1: When Super+Shift+Space is pressed, the capsule comes at the bottom centre of the screen with the window in front, above the dock, listening, and **the window in front keeps the keyboard** until the capsule is clicked or typed into. Pressed again: while Willow speaks, it goes quiet and listens; while it listens, what was said is sent.
+- AC1: When Super+Shift+Space is pressed, the capsule comes at the bottom centre of the screen with the window in front, above the dock, listening, and **the window in front keeps the keyboard** until the capsule is clicked or typed into. The key and Esc in every other moment: the table of states.md. A card that comes by itself takes neither the keyboard nor Esc.
 - AC2: Without Kinobu's extension the capsule is an ordinary window, and the tools of windows and text say that they cannot.
-- AC3: What is said is written down at each pause of 0.5 s and seen; at the end of the sentence (0.9 s) it is sent. A pause ends nothing while dictating to Claude Code (AC32).
-- AC4: From the end of the sentence to the voice, 2.5 s or less in the middle of ten orders without a tool, and 4 s with one, on the author's laptop.
+- AC3: What is said is written down at each pause of 0.5 s and seen; at the end of the sentence (0.9 s) it is sent, at 2 minutes in any case. A pause ends nothing while dictating to Claude Code (AC32).
+- AC4: From the end of the sentence to the voice, 2.5 s or less in the middle of ten orders without a tool, and 4 s with one that does not go to the internet, on the author's laptop. If it takes longer, the figure measured goes to the author, who says whether it will do.
 - AC5: Super+Alt+K mutes the microphone with any of Willow's windows open: it goes grey and says so, and nothing is recorded.
-- AC6: With no network, without Claude Code, without being signed in, with the plan spent, or if Willow's tools do not start, it says which of the five it is, in plain words, and what to do. Never silence, never an endless wait.
-- AC7: Esc drops what is being said; with nothing being said, it closes the capsule. A task halfway is finished or cancelled, never left half done without saying so.
+- AC6: With no network, without Claude Code, without being signed in, with the plan spent, if Willow's tools do not start, or in the other cases of states.md ("Why it is silent"), it says which it is, in plain words, and what to do. Never silence, never a wait of more than 20 s without a word.
+- AC7: Esc drops what is being said; with nothing being said, it closes the capsule. Closed with something under way, that is finished and told in a notice (D29).
 
 **What it may do**
 - AC8: Each tool has its level in the code. A level 3 or 4 tool does nothing before the card's yes, whatever the model, a page or a document says; a level 5 thing has no tool.
-- AC9: The card shows the exact action and its whole list (from the tenth line on, scrolled), never the model's words.
-- AC10: No answer in 120 s, Esc, closing Willow or a new order instead of a yes count as no. The model is told that the person said no, and nothing was done.
+- AC9: The card shows the exact action and its whole list (from the tenth line on, scrolled), never the model's words. The question is said aloud by the code. Of what Willow does not read, inside a folder of the list, it says how many there are and not their names.
+- AC10: No answer in 120 s, Esc, closing Willow, locking the screen or a new order instead of a yes count as no. The model is told which, and that nothing was done.
 - AC11: Only a sentence that is whole a yes or a no of the list of that language answers a card by voice. "Sí, pero mañana" is a new order, so a no.
-- AC12: "Undo that", or the card's button, puts back the last thing done; each thing of the right side has its own. If it changed since (the file moved again, the appointment edited), it is said and nothing is touched.
+- AC12: "Undo that", or the card's button, puts back the last thing done; each thing of the right side has its own. If it changed since (the file moved again, the appointment edited), or it has no undo, it is said and nothing is touched.
 - AC13: With Willow's card not in sight, the question comes in Gate, with the same list; never both.
-- AC14: Keys, keyrings, browsers' profiles, `.env` files and what plan.md lists are never read nor listed, not by a link that leads to them either.
-- AC15: A page with hidden orders gets nothing done and nothing sent. After reading something private in the talk, a search or an address that would carry words out is shown on a card first.
+- AC14: Keys, keyrings, browsers' profiles, `.env` files and what plan.md lists are never read, listed, opened, moved nor written into, not by a link that leads to them either.
+- AC15: A page, a file, an appointment or a window's title with hidden orders gets nothing sent, nothing remembered and nothing of level 3 or 4 done without the card. After reading something private in the talk, an address, or a search with words that are not the person's, is shown on a card first, for a click.
 
 **The desktop, the files, the time, the computer**
 - AC16: "The browser on the left and the terminal on the right" does it, and its undo puts both windows where they were.
-- AC17: With text selected, "make it more formal" shows the new text on the card and, after the yes, it takes its place in that app. With nothing selected it says so. If the window in front changed meanwhile, it goes to the one it was read from, or nowhere.
-- AC18: A file is found by its name, its kind, its date or what it says (text, PDF, Word, LibreOffice), and the answer names the one it used.
+- AC17: With text selected, "make it more formal" shows the new text on the card and, after the yes, it takes its place in that app. With nothing selected it says so. It goes to the window it was read from, if the same text is still selected there; if not, to the clipboard, and it says so. Never in a terminal. Its undo is one Ctrl+Z in that window, while it is still in front and for a minute; later the old text is copied, and it says so (it cannot know what was typed after).
+- AC18: A file is found by its name, its kind, its date or what it says (text, PDF, Word, Excel, LibreOffice; a picture or a scanned PDF, by looking at it), and the answer names the one it used.
 - AC19: Moving, renaming, sorting or throwing away shows the list, asks once and can be undone. A name that is taken is never written over: it gets " (2)". Throwing away is always the trash.
-- AC20: "Remind me on Thursday of next week at ten" is in GNOME's calendar, in the one of D22, with a notice at its time that comes with everything closed, also after a restart. The answer says the day of the week, the date and the calendar.
+- AC20: "Remind me on Thursday of next week at ten" is in GNOME's calendar, in the one of D22, with a notice at its time that comes with everything closed, also after a restart. What is not said (length, notice, morning or evening) is in states.md. The answer says the day of the week, the date and the calendar.
 - AC21: Moving, cancelling or changing an appointment asks first; of a repeated one, whether only that time or all. One with guests is read and never changed.
-- AC22: "In twenty minutes" and "at six" work the same way, in this computer's calendar, and are cancelled one by one.
-- AC23: "Why is there no sound?" looks and says the cause; a repair of the list is done after a yes. Installing or removing an app shows exactly what comes and what goes, waits for a click yes, and GNOME asks for the password.
-- AC24: Volume, music, brightness, dark, theme, wallpaper, what a swipe does: by voice, with undo. "Which key does…?" is answered from Trail's list.
+- AC22: "In twenty minutes" and "at six" work the same way, those of today in this computer's calendar, and are cancelled one by one.
+- AC23: "Why is there no sound?" looks and says the cause; a repair of the list is done after a click yes, and GNOME asks for the password if it needs it. Installing or removing an app shows exactly what comes and what goes, waits for a click yes, and GNOME asks for the password.
+- AC24: Volume, music, brightness, dark, theme, wallpaper, what a swipe does: by voice, with undo (the music has none). "Which key does…?" is answered from Trail's list.
 
 **The large window**
 - AC25: It is the picture, light and dark, from 720 px wide (the sides hide, one at a time, below 1100), with everything reachable by keyboard and named for a screen reader.
@@ -190,12 +194,16 @@ The level belongs to each tool, **in the code, never in the prompt**: whatever t
 - AC30: What it is asked to remember is in a text file that the person can read and edit, and "forget it" takes it out. Nothing else is ever kept there.
 
 **Claude Code's voice** (off until the person turns it on)
-- AC39: The first time that Willow opens with Claude Code on the computer, after the first answer, a card offers its voice once (D23). Either button, or closing it, and it never comes again; after an update from 0.5.1 it comes once too.
-- AC31: When a session finishes after 20 s or more, fails or waits, Willow says the project and the start of its last message, and the card is there. A question is read with its options, answered by voice, with a click or in one's own words, and the session goes on with it. A permission shows the exact action: the no by voice or click, the yes with a click.
-- AC32: After "finished", the key starts a dictation for that project, which no silence ends; the key again writes it in that session's terminal and sends it, word for word. Esc drops it. If that terminal is not found, the words go to the clipboard and it says so.
-- AC33: Answered in the terminal, the card goes within 2 s. No answer: the terminal goes on asking, as always. With the voice off, Gate and the notices are as today.
-- AC34: With several waiting, one card at a time, in order, with the project's name and how many more.
-- AC35: "Open the shop in Claude Code" opens a terminal there, or brings the one that is open; "go on with" takes up its last talk. Two projects that fit: it asks which. "How are my agents doing?" says each one's state.
+- AC39: The first time that Willow opens with Claude Code on the computer, after the first answer, a card offers its voice once (D23), after any other card. Either button, or closing it, and it never comes again; after an update from 0.5.1 it comes once too.
+- AC31: When a session finishes after 20 s or more (after any time, if its last message was sent from Willow), fails or waits, Willow says the project and the start of its last message, and the card is there. A question is read with its options, answered by voice after the key, with a click or in one's own words, and the session goes on with it. A permission shows the exact action: the no by voice, a click or a key, the yes with a click or a key.
+- AC32: After "finished", the key starts a dictation for that project, which no silence ends; the key again ends it and shows the last text; once more writes exactly that in that session's terminal and sends it. A button of the card turns the key to Willow. Esc drops it. If that terminal is not found, or a permission is open in it, the words go to the clipboard and it says so.
+- AC33: Answered in the terminal, the card goes within 2 s. No answer: the terminal goes on asking, as always. With the voice off, Gate and the notices are as today; with a card up, no notice besides; a card that went unseen leaves its notice.
+- AC34: With several waiting, one card at a time, Willow's own first and the rest in order, with the project's name and how many more; a new one never takes the place of the one in sight nor interrupts the person.
+- AC40: With Do Not Disturb on, or another app recording (a call), the cards of Claude Code are seen and not spoken. With the screen locked, nothing at all is spoken nor heard.
+- AC35: "Open the shop in Claude Code" opens a terminal there, or brings the one that is open; "go on with" takes up its last talk. Two projects that fit: it asks which, and the whole name settles it. "How are my agents doing?" says each one's state.
+
+**Settings and help**
+- AC41: Settings changes, without losing the talk: the voice and its engine, its manner, the microphone that opens by itself, whether talks are kept, the calendar (D22) and, with a plan and a key, who pays (D21). "What you can ask me" shows one example of each kind of thing (the user stories and the tables A to E), and a click says it.
 
 **Kinobu**
 - AC36: A voice.json of 0.5.1 is read and its voice and manner kept; 0.5.1 reads the one of 0.6 (`kinobu rollback`).
@@ -251,6 +259,10 @@ The author, 2026-12-13:
   stays in the menu, and Sprout tells it too.
 - D24: Closing a window asks for a click, because it cannot be undone. **To be looked at again with the author when it can be tried** (T11): they are not sure of it.
 - D25: A talk's title is its first words, which costs nothing, and the person can change it.
+- D26: **The microphone never opens by itself for Claude Code**: it reads the question, and the key or a click answers.
+- D27: Dictating to Claude Code takes **the key twice**: it ends the dictation and shows the last text, and then sends it. What goes is always what was seen.
+- D28: With "it has finished" in sight, **the key speaks to that project**, for a minute; a button of the card turns it to Willow.
+- D29: **Closing Willow with something under way does not stop it**: it ends, and a notice says so; if it has to ask, Gate opens.
 
 ## Open questions
 None. Those that come up while building are asked to the author, never guessed.
