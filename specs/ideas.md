@@ -20,9 +20,9 @@ Built: [cleanup/](cleanup/spec.md), [screen-lock/](screen-lock/spec.md), [instal
 
 ## For 0.6 (the author, 2026-12-12): the next work
 
-The big step of Willow: much more able. Running the AI on the computer itself was left out on 2026-12-13 (D9 of its spec). The design is agreed: [willow/](willow/spec.md), with what Willow does today in [willow/today.md](willow/today.md).
+The big step of Willow: much more able. Running the AI on the computer itself was left out on 2026-12-13 (D9 of its spec). Since 2026-12-13 it is Talk first ([willow/](willow/spec.md), with what Willow does today in [willow/today.md](willow/today.md)); the window to develop by voice is on hold, not cancelled ([willow/work.md](willow/work.md), and why in [willow/debate.md](willow/debate.md)).
 
-- [ ] **Willow with more responsibility over the computer.** Today its talk runs on Haiku at low effort (`POWERS` in `willow.py`; Sonnet at medium with "strong") and the only thing that changes the computer is `kinobu-do`, a short list of small actions. The author finds that it does little. Two paths that fit together: more actions in `kinobu-do` and a stronger model when the request needs it, and "Willow drives the full agent by voice", below. To decide in the spec: what it may do alone, what waits for a yes, and what it never does.
+- [ ] **Willow with more responsibility over the computer.** Today its talk runs on Haiku at low effort (`POWERS` in `willow.py`; Sonnet at medium with "strong") and the only thing that changes the computer is `kinobu-do`, a short list of small actions. The author finds that it does little. What it may do alone, what waits for a yes and what it never does: in the spec.
 
 ## Look
 
@@ -34,14 +34,7 @@ The big step of Willow: much more able. Running the AI on the computer itself wa
 
 The author considered Willow done on 2026-11-19; on 2026-11-26 they asked for the voice agent below. On 2026-11-23 they dropped comparing the powers and the two separate agent settings, and asked for the real check below.
 
-- [ ] **Willow drives the full agent by voice** (proposed on 2026-11-26). Today a delegated task opens a terminal with `claude "task"` and the voice stops there. Instead, Willow starts a full Claude Code without a window (`claude -p` with stream-json in and out, the same as its own talk, in the project's folder and with the user's settings, so `CLAUDE.md`, `kinobu-dev` and the hooks load) and stays its voice:
-  - The agent's instructions (`--append-system-prompt`): end each turn with `[[say: …]]`, one or two sentences read aloud, and ask one question at a time with `[[ask: …]]`. Code, diffs and commands are never read: a progress card in the window shows them (editing files, running tests).
-  - The user's answer goes straight to the agent when it asked something; otherwise Willow answers it or passes it on. The talk stays on the cheap model; only the real work uses the full one.
-  - Specs by voice: the agent's questions, the spec read in summary (what it will and will not do), the user's yes, then one notice per finished task.
-  - The session is kept: "Open in terminal" resumes it (`claude --resume`); closing Willow during a task asks whether to stop it or carry on in the terminal.
-  - First a spike, before touching Willow: the full agent headless with the user's settings, Gate answering its permissions there (the `PermissionRequest` hook, otherwise `--permission-prompts host` or `--permission-prompt-tool` passing them to Gate), and the resume in a terminal. Kinobu never changes the agent's permissions.
-  - To decide: actions approved with a click in Gate (recommended: safer and already tested) or by voice.
-  - Then: a `Worker` class next to `Agent` and `Background` in `src/kinobu/apps/willow.py`, tests for the marks, the agent's arguments and the routing, and the docs.
+- **Willow drives the full agent by voice** (proposed on 2026-11-26): on hold since 2026-12-13, with all its design in [willow/work.md](willow/work.md). What 0.6 takes from it is Willow's voice for the Claude Code that runs in a terminal (V of [willow/spec.md](willow/spec.md)).
 
 - [ ] A whole conversation, and the real download of the models (about 450 MB): started on 2026-11-23 in a throwaway home and stopped by a cut in the internet (which led to the download fix). The check: a question spoken by the voice worker, transcribed by Handy, answered by Willow's agent and voiced by each engine. Run it again when the connection is good.
 

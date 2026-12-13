@@ -1,49 +1,22 @@
 # Willow, the hands and the voice of the computer (0.6)
-Status: **the design is agreed (2026-12-13); not yet ready to build**. Still to write: the acceptance criteria (here), [plan.md](plan.md) (begun: what to find out
-first), `tasks.md` and `evals.md`. Where it starts from: [today.md](today.md).
+Status: **the strategy is the author's since 2026-12-13: Talk first, the Work window on hold** ([debate.md](debate.md), [work.md](work.md)). **Not yet ready to build.** Still to write: the acceptance
+criteria (here), [plan.md](plan.md) (begun: what to find out first), `tasks.md` and `evals.md`. Where it starts from: [today.md](today.md).
 
 ## Goal
-Today Willow helps who is starting, and the author stopped using it: it could not even set a reminder for next week. It must be what anyone, professionals
-included, uses because it is quicker than doing it by hand: it knows what is in front of the person, does it, and develops with them by voice from the idea to the result.
+Today Willow helps who is starting, and the author stopped using it: it could not even set a reminder for next week. It must be what anyone, professionals included, uses because it is
+quicker than doing it by hand: it knows what is in front of the person, does it, and says it. Quick and cheap, as from the start.
+
+**What it has that others do not.** Other assistants talk better, and two of them also write in a calendar (Claude and ChatGPT, each with its own sign-in). Willow is at home: windows, the selected
+text, files, settings, sound, and every account that the person already has in GNOME, all in one sentence and with the same "undo that". What is already done well elsewhere is not built again here.
 
 ## User stories
-- As a programmer, I think aloud for two minutes about what I want, Willow asks me what is missing, writes the spec, and builds it while I go on with my things.
-- As a programmer, I change my mind halfway ("the third one, call it something else") and it takes it in without starting again.
 - As someone working, I say "the browser on the left and the terminal on the right" and go on.
 - As someone who writes, I select a paragraph and say "make this more formal", and it changes there.
-- As someone busy, I say "remind me on Thursday of next week at ten", and it is in my calendar.
+- As someone busy, I say "remind me on Thursday of next week at ten", and it is in my calendar, on my phone too; and "move it to Tuesday" moves it.
 - As someone with papers everywhere, I say "find the electricity bill of October and tell me how much it was".
 - As someone new, I say "I have no sound": it looks, finds the cause and repairs it after my yes.
 - As someone careful, I see what it is about to do before it does it, and "undo that" works.
-
-## One window, two ways of being
-| | **Talk** | **Work** |
-|---|---|---|
-| For | Questions, the desktop, files, the calendar | Developing with the person: ideas, specs, code, long tasks |
-| Who thinks | A quick model, which costs almost nothing; a stronger one only when the request asks for it | The full agent, with the person's own settings, skills and `CLAUDE.md`, in the project's folder |
-| The window | Small, out of the way | Big: the conversation on one side, the work on the other |
-| The microphone | Opens by itself after each answer, as today; a setting turns that off | Closed until the person opens it, and what was said is sent when they say so (W1) |
-
-**Who is being spoken to** is never guessed: it is the one in front, and the window says its name. In Work, the words go to the agent as they were said, without anybody
-summing them up. A click, or saying "Willow" first, goes back to Talk while the work goes on.
-
-### Work, in detail: the heart of 0.6
-| | What |
-|---|---|
-| W1 | **Thinking aloud, with one key.** Super+Shift+Space opens the microphone, from any window, and pressed again closes it and sends. In between there is no limit of time: what is said is written in the window pause by pause, and nothing is sent. Esc closes it without sending and leaves the text there, to correct it or go on; Enter sends it. Opening it silences Willow's voice. An open microphone is always in sight. |
-| W2 | **Dictated words.** The agent is told that the text is dictated, and that names may be wrong ("Cloud Code" is Claude Code). Handy's list of words helps a little and only with some names (facts.md), so the agent is who puts them right; a name that keeps failing can be taught ("remember that Oyama is Ollama", D7). |
-| W3 | **The voice tells, the window shows.** One or two spoken sentences per turn. Code, commands and lists are shown, never read aloud. |
-| W4 | **The work side**: the steps and which one is going, the files changed with their differences, and what the agent is doing now. |
-| W5 | **Its questions** are read aloud, one at a time, with the options as buttons: answered by voice or with a click. |
-| W6 | **Its permissions** are a card with the exact action. Nothing is approved by default, and time running out is a no. |
-| W7 | **Changing course**: speaking while it works reaches it at once; "stop" stops it, and the talk goes on from there. |
-| W8 | **From the idea to the result** with the skills the person already has (`kinobu-dev`): questions, spec, yes, build, one notice per finished piece. |
-| W9 | **Several works at once.** Closing the window leaves them going; a notice says when one ends or needs something. "How are my agents doing?" counts the ones in terminals too. |
-| W10 | **"Open in terminal"** goes on with the same session there, at any moment; and back. |
-| W11 | **The project** is found by its name among the person's folders with git or a `CLAUDE.md`; in doubt, it asks. A new one asks where. |
-| W12 | **What is spent** of the person's plan is in sight. |
-| W13 | **Going back to a work.** A list of the past works by project, with their title, date and how they ended, the ones done in a terminal too; by voice, "go on with yesterday's work on the shop". The conversation is picked up where it was. If it is no longer there (Claude Code deletes them after 30 days), or the person prefers to start clean, a new one begins by reading the project's own files (`CONTEXT.md`, the spec, the next task). |
-| W14 | **Model and effort**, in sight and changed at any moment, by voice ("think harder") or with a click, without losing the conversation. Three ready profiles, Think, Build and Light, and the exact choice behind them; it starts with what the person has in Claude Code. The models on offer are the ones Claude Code says, never a list of ours. Willow may suggest a change (a hard task, the final review); it never raises it by itself. |
+- As a programmer with several things going, I hear what each Claude Code asks or has finished while I look at something else, choose an answer or tell it in my own words, and go on.
 
 ## Talk: what it could do
 ### A. The desktop
@@ -52,7 +25,7 @@ summing them up. A click, or saying "Willow" first, goes back to Talk while the 
 | A1 | Know the active window, the open ones and the workspaces; move them, go to them, close them | Kinobu's own GNOME extension, with a small D-Bus door | 0.6 |
 | A2 | Read the selected text or the clipboard; replace it, or write where the cursor is | The extension; paste with `ydotool`, already there for Handy | 0.6 |
 | A3 | Several things in one sentence ("working mode: no notices, dark, editor and terminal") | It comes with the tools | 0.6 |
-| A4 | Click and type inside any app, as a person would | No ready way on GNOME; Claude's own is only for macOS | Later, its own spec |
+| A4 | Click and type inside any app, as a person would | No ready way on GNOME; Claude's own is not on Linux | Later, its own spec |
 
 ### B. Files
 | | What | Through | When |
@@ -64,7 +37,7 @@ summing them up. A click, or saying "Willow" first, goes back to Talk while the 
 ### C. Time: what made the author stop using it
 | | What | Through | When |
 |---|---|---|---|
-| C1 | Read and write GNOME Calendar, any day: appointments, all-day, repeated, with their notice; move and cancel one | Evolution Data Server, already running in GNOME; `gir1.2-ecal-2.0` (95 kB) to install | 0.6 |
+| C1 | Read and write GNOME Calendar, any day: appointments, all-day, repeated, with their notice; move and cancel one. The calendars of the accounts the person has in GNOME (Google and others) too, with no sign-in of ours | Evolution Data Server, already running in GNOME; `gir1.2-ecal-2.0` (95 kB) to install | 0.6 |
 | C2 | Timers and reminders for any day and hour, that survive a restart and are cancelled one by one | Short ones, a timer; from tomorrow on, the calendar | 0.6 |
 | C3 | "Every Monday, sum up the week's changes": the agent working on its own at an hour | | Later |
 | C4 | Mail: read it, write it, send it | Private and cannot be undone | Later |
@@ -78,12 +51,49 @@ summing them up. A click, or saying "Willow" first, goes back to Talk while the 
 ### F. The talk itself
 | | What | When |
 |---|---|---|
-| F1 | Willow chooses how hard to think, in the same talk. "Power" becomes a ceiling, so the person decides the most it may spend | 0.6 |
+| F1 | **Model and effort in sight, changed in one click**, without losing the talk. "Automatic", the one it starts with: Willow thinks just enough for each thing, with a ceiling. Or always one: Quick, Smart, In depth, or the exact model and effort, from the list that Claude Code gives | 0.6 |
+| F7 | **What is spent of the person's plan, in sight**: the 5 hours and the week, each with its percentage and when it starts again. Without a plan of that kind, or if Claude Code does not say it, nothing is shown | 0.6 |
 | F2 | Quicker: writing down while the person speaks, and tools without a shell. Aim: voice in 2.5 s | 0.6 |
-| F3 | The talk goes on if the window is opened again within a while; the work, always | 0.6 |
+| F3 | **Past talks** (next section) | 0.6 |
 | F4 | Remembers what it is asked to, in a text file that the person can read and edit | 0.6 |
 | F5 | Interrupting it by voice (PipeWire's echo cancelling is already installed); voices in the other four languages | If time is left |
 | F6 | Waking up when it hears its name: a microphone always open | No |
+
+### Past talks: kept, and still cheap (D13)
+What costs is what the model reads, not what is written on the disk. So:
+- **Every time it opens, the talk starts empty**, as today: nothing of the ones before is sent.
+- What was said and what was done is kept as text on this computer. Seeing the list, searching it and reading a talk costs nothing: no model is asked.
+- Only "Go on with it" (or "go on with yesterday's, the one of the bill") gives that talk to the model, and only its words, not the documents or the pages it read.
+- The talk goes on by itself if Willow is opened again within a few minutes.
+- A talk may tell private things: only the person can read the files, they go after 30 days, one or all are thrown away with a click, and a setting stops keeping them.
+
+## The voice of Claude Code (V)
+Claude Code stays where the person has it, a terminal or Claude Desktop. Willow is the quick go-between: it says what happens there and takes the answer back, so that who has several things going need not look at each
+terminal. Through the hooks that Claude Code documents and that Gate and `kinobu-notify` already use. **It depends on a trial** (plan.md, F1): what does not work well there is not built.
+
+| | What |
+|---|---|
+| V1 | When a session ends or waits, one or two spoken sentences with what matters. A setting; the notice stays as today |
+| V2 | Its questions are read aloud, one at a time, with the options as buttons: answered by voice, with a click, or with anything else in the person's own words |
+| V3 | Its permissions are announced by voice, with the exact action on screen. The no can be said; the yes is a click or a key |
+| V4 | In doubt, or with no answer, the session asks as always. Answering there closes Willow's card |
+| V5 | "Open the shop in Claude Code", "go on with yesterday's work on the shop": opens the terminal in that project, found by its name, and not in the home folder as today. "How are my agents doing?" says it |
+| V6 | **Speaking to it directly.** When it finishes, the person says what comes next from Willow's card, with no need of that terminal in front. The words go as they were said, nobody sums them up; they are seen before they go, and the key sends them (long thoughts too: no silence ends them). Saying something while it works, the same way if the trial allows it |
+| V7 | Several at once: one card at a time, which says the project's name and how many more wait |
+
+- **Who is being spoken to is never guessed**: the card names the project, and it is the one that gets the words.
+- **What Claude Code says is read aloud, never obeyed**: its text does not reach the talk that has the tools.
+- With no card in front, dictating to the terminal stays with Handy, as now.
+
+## The look
+Kinobu's style, light and dark, with the style of the drawn Work window, which the author liked. Drawn (`CONTEXT.md` says where); any change is drawn before the code.
+
+| Screen | What it has |
+|---|---|
+| **The capsule**, what opens with the key | 620 wide, at the bottom centre, above the dock. Below, the orb, what is happening and the level of the voice; above, what was heard (small), what Willow says (large) and one card: the result with Undo, or the question with its exact list and Yes and No. The microphone opens by itself after each answer, as today; a setting turns that off |
+| **The same capsule with Claude Code's voice** | Who asks and in which project, how many more wait, the question large, its answers as buttons, and "Answer in the terminal". When it has finished: what it did, large, and below the words for it as they are written down, with an edge in the accent and the project's name |
+| **Opened large**, from the capsule or by voice | 1300 wide. Above, at the right: the two bars of the plan (5 h, week) and the model with its effort; a click opens the choices of F1, the exact model and effort, and both bars with when they start again. Left: the past talks by day, with a search. Centre: the talk, with what was said aloud large with a speaker, the detail small below, and its cards. Right: what Willow has done, each with its undo, and what comes next in the calendar. Either side can be hidden. Here the microphone waits for the key, because one reads and writes |
+| **A past talk** | Reading it is free; at the bottom, "Go on with it", "New talk" and the bin |
 
 ## Safety: what it may do, and who decides
 The level belongs to each tool, **in the code, never in the prompt**: whatever the model says or a web page tells it, the tool asks.
@@ -92,46 +102,50 @@ The level belongs to each tool, **in the code, never in the prompt**: whatever t
 |---|---|---|
 | 1 Look | Windows, files, computer, web, calendar | Willow alone |
 | 2 Do and tell | What is seen and undone at once: volume, windows, opening, a reminder, a new note, the clipboard | Willow alone |
-| 3 Ask | Moving or changing files, throwing away, changing or cancelling an appointment, writing inside another app, closing an app, and all that the full agent asks for | The person, on a card with the exact action |
+| 3 Ask | Moving or changing files, throwing away, changing or cancelling an appointment, writing inside another app, closing an app | The person, on a card with the exact action |
 | 4 Administrator | Anything that asks for root | The person types the password in GNOME's window. Willow never sees it, nor asks for it |
 | 5 Never | Deleting for good, disks and partitions, passwords and keys, paying, sending in the person's name, changing its own limits or the agent's permissions | Nobody: there is no tool for it |
 
-- **The full agent never runs with its permissions off**, and Willow has no switch for it.
 - **Who reads the web does not touch files.** Pages are read by a separate helper without files or tools, which gives back a summary; the talk has no way to send anything to an address. Closes B2 of today.md.
-- **A project folder that the person has not trusted yet asks first.** Without a terminal, Claude Code runs the hooks and the servers that a project brings without asking (facts.md): Willow asks in its place, once per folder.
-- **Folders that Talk never reads**: keys, keyrings, browsers' profiles, `.env` files. In Work, what the person's own settings of the agent say.
-- **"Undo that"** works for all of level 2 and for the files of level 3, during the talk.
+- **Inviting someone to an appointment sends them a mail**: it counts as sending in the person's name (level 5) until it has a design of its own.
+- **Folders that Willow never reads**: keys, keyrings, browsers' profiles, `.env` files.
+- **Claude Code's permissions are never turned off nor changed**; Willow only carries the person's answer to one question.
+- **What goes to a session of Claude Code is only what the person said or chose**, never something Willow's model wrote.
+- **"Undo that"** works for all of level 2 and for the files and the appointments of level 3, during the talk.
 
 ## What it needs
 | Piece | Choice proposed | Not |
 |---|---|---|
 | Willow's tools | A small MCP server of our own, standard library only: typed, each with its level, no shell. `kinobu-do` stays for people and scripts, on the same code | More commands and more `[[marks]]` in the answer |
-| Driving the agent | `claude -p` as a child, with questions and permissions in our window | `claude --bg`: lives on its own, but Willow would only see its state. Only for W9 |
-| Approving | A card in Willow; Gate when its window is closed | Always Gate |
 | Windows, selection | A D-Bus door in `shell@kinobu.os`, only for windows and text: any program of the session can knock on it | `org.gnome.Shell.Eval`, closed for good reason |
-| Other agents later | All that is Claude's in one module, behind what the window needs (text, step, question, permission, end) | A layer of plugins that nobody uses yet |
-| The code | `willow.py` (1,397 lines) split before adding: window, talk, work, tools, voice | One file more than twice as long |
+| Claude Code's voice | Its documented hooks, through `kinobu-notify` | Running it ourselves |
+| Other agents later | All that is Claude's in one module, behind what the window needs | A layer of plugins that nobody uses yet |
+| The code | `willow.py` (1,397 lines) split before adding: window, talk, tools, voice | One file twice as long |
 | Tests | The levels, one by one; a written list of orders in Spanish and English with what each must do (`evals.md`); a web page with hidden orders that must get nothing | Only trying it by hand |
 
 ## Order proposed
 Each part leaves a Willow that works and can be tried.
-1. **Ground**: split the file, the tools with their levels, B1 and B2 of today.md solved, quicker (F1, F2).
-2. **Work** (W1 to W12): the heart, so it comes as soon as its ground is ready.
-3. **The calendar and the hands** (C, A, B), with undo.
-4. **The computer** (E) and what is left of F.
+1. **Ground**: split the file, the tools with their levels, the capsule with its cards and undo, B2 of today.md solved, quicker (F1, F2).
+2. **Time** (C): what made the author stop using it.
+3. **The hands** (A, B).
+4. **The large window** with the past talks (F3) and the memory (F4).
+5. **The voice of Claude Code** (V), as far as the trial allows. The author values it a lot: with the trial done first, it may go before 3 or 4 if they ask.
+6. **The computer** (E) and what is left of F.
 
 ## Risks
-- `--permission-prompt-tool stdio` is what Anthropic's own SDK uses, but the documentation of the command does not describe it: an update of Claude Code could change it. A test that fails loudly, and the terminal as a way out.
-- What is said near the microphone can be taken for a yes: D6, and in Work the microphone is closed (W1).
+- What is said near the microphone can be taken for a yes: D6.
 - A badly heard order: level 3 always shows the exact action, never only the sentence.
+- Two cards asking the same, Gate's and Willow's, or Willow's and the session's: the trial F1.
 - An `ANTHROPIC_API_KEY` in the environment may be charged in place of the person's plan. To check in the plan.
+- Claude Code changes nearly every day. Willow rests only on what it documents, and says it in plain words when something fails.
 
 ## Out of scope
-A4, C3, C4, F6, an AI on the computer, agents other than Claude Code, phones, and doing things on its own without being asked.
+The Work window ([work.md](work.md)), A4, C3, C4, F6, an AI on the computer, agents other than Claude Code, phones, and doing things on its own without being asked.
 
 ## Decisions
 The author, 2026-12-13:
-- D1: Real work happens inside Willow, as a conversation to develop with the agent in an advanced way; not handed over to a terminal. A native window, not a web page.
+- D1: **Talk first; the Work window is on hold, not cancelled.** It was close to what Claude Desktop and others already do, and keeping it up with Claude Code is too much for one person. It takes the place
+  of "real work happens inside Willow", decided the same day before the debate. A native window, not a web page, stays.
 - D2: Safety comes first: more responsibility only with its limits set.
 - D3: Claude Code only. Codex and Antigravity CLI when their time comes.
 - D4: The everyday talk stays cheap, as from the start: hours of it must cost next to nothing.
@@ -140,11 +154,11 @@ The author, 2026-12-13:
 - D7: Memory: only what it is told to remember, in a file the person can read, empty at the start.
 - D8: Installing and repairing by voice, always with GNOME's password window.
 - D9: No AI on the computer in 0.6. Ollama and LM Studio already have a window to chat; what they lack is Willow's hands, and 0.6 builds those apart from who thinks, so it can come later. What is lost: Willow without internet.
-- D10: 0.6 goes for the hard part, Work. What turns out to be missing comes later, each with its own spec.
-
-- D11: The microphone in Work is closed until one key opens it, and the same key sends (W1). Not always open, because it would hear other talks and the noise of the room; not sent by silence, because noise
-  would keep it open and a pause to think would send half an idea.
-- D12: Going back to past works (W13) and changing model and effort halfway (W14), both asked for by the author.
+- D10: Talk looks like the drawn Work window, which the author liked a lot.
+- D11 and D12 were about the Work window: work.md.
+- D13: Past talks are kept 30 days as text, and are sent to the model only when asked ("Past talks"): Willow stays as cheap as when it kept nothing.
+- D14: Model, effort and what is spent of the plan (5 hours and week) are above in the large window, to change them quickly.
+- D15: For Claude Code, Willow is a go-between and not a place to work: it tells, gives the options to choose from, and the person can also speak to it directly (V6).
 
 ## Open questions
 None about the design. Those that come up while writing the criteria and the plan are asked to the author, never guessed.
