@@ -50,7 +50,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what it must l
 - [ ] T11 `[high]`: windows and text (AC16, AC17)
   - Files: `willow/windows.py`
   - Does: `windows`, `window`, `window_close`, `selected`, `write`, `copy`. `write` goes to the window that `selected` read
-  - Check: the undo of each; the window in front changed, closed or another app's → nothing is written
+  - Check: the undo of each; the window in front changed, closed or another app's → nothing is written; `[author]` D24: whether the click to close stays
 - [ ] T12 `[high]`: finding and reading files (AC14, AC18)
   - Files: `willow/files.py`, `tests/unit/test_willow_files.py`
   - Does: `files_find`, `file_read`, `FORBIDDEN` over `resolve()`; Word and LibreOffice with `zipfile`, 50 MB at most once opened
@@ -75,7 +75,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what it must l
   - Check: the pretend `initialize` → the list; changed halfway → the next `send` goes with it, the talk kept
 - [ ] T17: past talks (AC29)
   - Files: `willow/talks.py`, `apps/willow_large.py`
-  - Does: picture 8; the file of plan.md; search; 30 days; the setting
+  - Does: picture 8; the file of plan.md; search; 30 days; the setting; the title changed with a double click, F2 or the talk's menu
   - Check: permissions of folder and file; a broken line is skipped; nothing read from a document is in it; with the setting off, no file
 - [ ] T18: the memory (AC30) and the menu (D17)
   - Files: `willow/memory.py`, `apps/willow.py`
@@ -86,9 +86,9 @@ The modules, names and decisions are those of [plan.md](plan.md); what it must l
   - Files: `willow/relay.py`, `tools/notify.py`, `apps/willow.py`, `blocks/context.py` (the hook's 600 s). No D-Bus service file: `notify` starts Willow
   - Does: `Agent(event, json)`, the queue, `sessions()` while a card is up, back to Gate without an answer in 3 s
   - Check: unit with recorded hooks: a question with one and several answers, in one's own words, two questions, a plan (read, "Answer in the terminal"), a permission; answered there; Willow closed halfway → the terminal decides; with `claude_voice` off, not one call
-- [ ] T20: its cards (AC31)
+- [ ] T20: its cards, and the offer (AC31, AC39)
   - Files: `apps/{willow_capsule,willow_cards}.py`
-  - Does: picture 9
+  - Does: picture 9; the card of D23, and a line in Sprout's page of Willow (`apps/welcome.py`)
   - Check: the scene; `[author]` with a real session
 - [ ] T21 `[high]`: speaking to it (AC32)
   - Files: `willow/relay.py`, `apps/willow_capsule.py`

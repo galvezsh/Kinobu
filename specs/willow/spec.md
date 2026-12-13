@@ -186,10 +186,11 @@ The level belongs to each tool, **in the code, never in the prompt**: whatever t
 - AC26: The model is changed in one click without losing the talk; Custom shows the models and efforts that Claude Code gives.
 - AC27: The two bars show the plan's 5 hours and week after the first answer. Paid by key, the spent of the talk and of the month (D21). If neither is known, nothing is there.
 - AC28: Automatic answers as evals.md says: the hard list goes up, the easy one does not, and the next question is quick again.
-- AC29: Past talks are listed by day, searched and read without asking a model; "Go on with it" goes on with it; they go after 30 days, or with the bin; with the setting off, nothing is written.
+- AC29: Past talks are listed by day, searched and read without asking a model; "Go on with it" goes on with it; they go after 30 days, or with the bin; with the setting off, nothing is written. A talk's title is changed in its place and kept (D25).
 - AC30: What it is asked to remember is in a text file that the person can read and edit, and "forget it" takes it out. Nothing else is ever kept there.
 
 **Claude Code's voice** (off until the person turns it on)
+- AC39: The first time that Willow opens with Claude Code on the computer, after the first answer, a card offers its voice once (D23). Either button, or closing it, and it never comes again; after an update from 0.5.1 it comes once too.
 - AC31: When a session finishes after 20 s or more, fails or waits, Willow says the project and the start of its last message, and the card is there. A question is read with its options, answered by voice, with a click or in one's own words, and the session goes on with it. A permission shows the exact action: the no by voice or click, the yes with a click.
 - AC32: After "finished", the key starts a dictation for that project, which no silence ends; the key again writes it in that session's terminal and sends it, word for word. Esc drops it. If that terminal is not found, the words go to the clipboard and it says so.
 - AC33: Answered in the terminal, the card goes within 2 s. No answer: the terminal goes on asking, as always. With the voice off, Gate and the notices are as today.
@@ -246,6 +247,10 @@ The author, 2026-12-13:
   of the plan are, the window says what has been spent in this talk and this month.
 - D22: **Appointments go to the calendar of the account that the person has in GNOME**, so that they reach the phone, and the answer says which one. With no account, to the one of this computer. With several accounts it asks once, and
   Settings changes it. (GNOME's own "default" is always the one of this computer: F2.)
+- D23: **Claude Code's voice comes turned off, and it is offered once**, so that people know it is there: the first time that Willow opens on a computer with Claude Code, a card says what it does, with "Turn it on" and "Not now". It does not come back; the switch
+  stays in the menu, and Sprout tells it too.
+- D24: Closing a window asks for a click, because it cannot be undone. **To be looked at again with the author when it can be tried** (T11): they are not sure of it.
+- D25: A talk's title is its first words, which costs nothing, and the person can change it.
 
 ## Open questions
 None. Those that come up while building are asked to the author, never guessed.
