@@ -29,6 +29,16 @@ class Deed:
     undo: Callable[[], str] | None
 
 
+@dataclass(frozen=True, eq=False)
+class Work:
+    """One thing that is being done now."""
+
+    name: str
+    level: int                                 # the tool's own: from DO on, it is not stopped halfway
+    say: str                                   # what it is, if it is not a question
+    cancelled: threading.Event
+
+
 class Turns:
     """Who waits for a card: one at a time, in the order they came."""
 
@@ -68,6 +78,8 @@ class Desk:
         self.deeds: list[Deed] = []
         self.turns = Turns()
         self.undoing = threading.Lock()
+        self.working: list[Work] = []          # what is being done now
+        self.changed: Callable[[], None] = lambda: None   # told each time that something begins or ends, from any thread
         self.orders = 0                        # how many times a new order came in place of an answer
 
     def listed(self) -> list[dict]:
@@ -127,7 +139,14 @@ class Desk:
         """Does the plan; from here on it is not stopped halfway. The marks stay before the text goes."""
         if cancelled.is_set():
             return Done(CANCELLED)
-        done = plan.run(choice)
+        work = Work(tool.name, tool.level, plan.say if plan.level < ASK else "", cancelled)
+        self.working.append(work)
+        self.changed()
+        try:
+            done = plan.run(choice)
+        finally:
+            self.working.remove(work)
+            self.changed()
         if done.private:                       # not `|=`: two at once could lose one
             self.private = True
         if done.outside:

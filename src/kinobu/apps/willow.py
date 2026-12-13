@@ -1,352 +1,364 @@
 # Willow, the voice assistant of Kinobu. It listens (PipeWire + Handy), answers with a headless Claude Code (Haiku at
 # low effort by default, or more from its settings) whose only tools are Willow's own (kinobu/willow/: the desk asks
 # before what cannot be undone or goes out) and speaks the answer sentence by sentence (tts_worker.py: Kokoro or Piper).
-# Esc closes it and the talk is forgotten.
+# The talk is here, apart from its window (willow_capsule.py), which only draws it. Closed, what was under way ends by
+# itself and is told in a notice; the talk is forgotten five minutes later, and with it this process.
 # The microphone follows the system's mute (Super+Alt+K); with the sound muted it answers in text.
 # Settings (engine, voice, listening mode, power, an optional manner) live in ~/.config/kinobu/voice.json.
-# kinobu-launch voice opens it (Super+Shift+Space); --demo plays a scripted show.
-# What has no window (settings, prompt, Claude Code, hearing, speaking) is in kinobu/willow/.
+# kinobu-launch voice opens it (Super+Shift+Space).
+# What has no window (settings, prompt, Claude Code, hearing, speaking, the tools) is in kinobu/willow/.
 import argparse
-import math
-import os
-import random
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
+from kinobu.apps import willow_settings  # noqa: E402
+from kinobu.apps.willow_capsule import Capsule  # noqa: E402
 from kinobu.apps.willow_cards import Gate  # noqa: E402
-from kinobu.apps.willow_orb import Sphere  # noqa: E402
-from kinobu.willow import claude, computer, projects, settings, settings_tools, tools, web  # noqa: E402
+from kinobu.willow import claude, computer, projects, settings, settings_tools, states, tools, web  # noqa: E402
 from kinobu.willow.claude import Talk  # noqa: E402
-from kinobu.willow.desk import Desk  # noqa: E402
-from kinobu.willow.hear import Listener, muted, transcribe  # noqa: E402
+from kinobu.willow.desk import Desk, Work  # noqa: E402
+from kinobu.willow.hear import Listener, muted, remove, transcribe  # noqa: E402
 from kinobu.willow.prompt import gender_note  # noqa: E402
 from kinobu.willow.server import Calls  # noqa: E402
-from kinobu.willow.settings import ENGINES, t, voices_for  # noqa: E402
-from kinobu.willow.speak import URL, Speaker, envelope, prepare, sample, unspoken  # noqa: E402
+from kinobu.willow.settings import ENGINES, t  # noqa: E402
+from kinobu.willow.speak import Speaker, prepare, unspoken  # noqa: E402
+from kinobu.willow.tools import DO, Plan  # noqa: E402
 
 APP_ID = "os.kinobu.Voice"
+KEEP = 300                                     # seconds that a closed talk waits to be opened again
+GOODBYE = 0.8                                  # seconds between its last word and its window going
 SENTENCE = re.compile(r"(.+?[.!?…:;])(\s+|$)", re.S)
 # All that Willow can do, and what its window says while it looks
 TOOLS = (*settings_tools.TOOLS, *computer.TOOLS, *projects.TOOLS, *web.TOOLS, *tools.TOOLS)
-LOOKING = {"web_ask": "using_web", "computer": "using_computer", "screen": "using_read", "guide": "using_read",
-           "key_find": "using_read"}
-
-CSS = """
-.kinobu-voice .kinobu-status { font-weight: 600; letter-spacing: 0.02em; }
-.kinobu-voice .kinobu-dot { color: var(--accent-color); font-size: 70%; }
-.kinobu-voice .kinobu-dot.off { color: var(--destructive-color); }
-.kinobu-voice .kinobu-bubble { padding: 9px 13px; border-radius: 14px; }
-.kinobu-voice .kinobu-bubble.them { border-bottom-left-radius: 4px;
-  border-left: 3px solid var(--accent-bg-color);
-  background-color: color-mix(in srgb, var(--accent-bg-color) 12%, transparent); }
-.kinobu-voice .kinobu-bubble.me { border-bottom-right-radius: 4px;
-  background-color: color-mix(in srgb, currentColor 8%, transparent); }
-.kinobu-voice .kinobu-who { font-weight: 800; font-size: 75%; letter-spacing: 0.06em; opacity: 0.6; }
-.kinobu-voice .them .kinobu-who { color: var(--accent-color); opacity: 1; }
-.kinobu-voice .kinobu-card { padding: 12px 14px; border-left: 3px solid var(--accent-bg-color); }
-.kinobu-voice .kinobu-chip { padding: 2px 10px; border-radius: 999px; font-size: 90%;
-  background-color: color-mix(in srgb, var(--accent-bg-color) 15%, transparent); }
-.kinobu-voice entry.kinobu-entry { border-radius: 999px; min-height: 40px; padding: 0 16px; }
-.kinobu-voice button.kinobu-mic, .kinobu-voice button.kinobu-hush { min-width: 44px; min-height: 44px;
-  padding: 0; }
-.kinobu-voice button.kinobu-mic:not(:checked) { background-color: var(--destructive-bg-color);
-  color: var(--destructive-fg-color); }
-"""
+LOOKING = {"web_ask": "using_web", "computer": "using_computer", "screen": "looking", "guide": "looking",
+           "key_find": "looking"}
 
 
-def linked(text):
-    """Pango markup of a text with its web addresses as links (the window's answer)."""
-    parts, last = [], 0
-    for m in URL.finditer(text):
-        href = m.group(0) if m.group(0).lower().startswith("http") else "https://" + m.group(0)
-        parts += [GLib.markup_escape_text(text[last:m.start()]),
-                  f'<a href="{GLib.markup_escape_text(href)}">{GLib.markup_escape_text(m.group(0))}</a>']
-        last = m.end()
-    return "".join(parts + [GLib.markup_escape_text(text[last:])])
+def now() -> float:
+    """Seconds, those that the computer slept too."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME)
 
 
-def power_shown(config):
-    """The line of the settings for the mode chosen: they still have the three of Kinobu 0.5."""
-    return "smart" if config["mode"] == "custom" else settings.power(config)
+class Conversation(GObject.Object):
+    """The talk: who is heard, what is answered and what can be undone, whoever draws it.
 
+    `state` is the moment it is in (willow/states.py), always worked out from what is really going on. All of it
+    runs in the window's thread but `ask`, which the desk calls from its own."""
 
-class VoiceWindow(Adw.ApplicationWindow):
-    def __init__(self, app, args):
-        super().__init__(application=app, title=t("app"), default_width=520, default_height=620)
-        self.add_css_class("kinobu-voice")      # added: css_classes= would drop "background"
-        self.args, self.timers, self.player = args, [], None
+    __gsignals__ = {
+        "heard": (GObject.SignalFlags.RUN_FIRST, None, (str,)),    # what the person said
+        "said": (GObject.SignalFlags.RUN_FIRST, None, (str,)),     # the answer so far, whole
+        "state": (GObject.SignalFlags.RUN_FIRST, None, (str,)),    # another moment, or another line for the same one
+        "over": (GObject.SignalFlags.RUN_FIRST, None, ()),         # nothing is left of it: the process can end
+    }
+
+    def __init__(self, tell: Callable[[str], object]):
+        """Closed, with nothing said. `tell`: the notice for what ends when nobody is looking."""
+        super().__init__()
+        self.tell = tell
         self.config = settings.load()
-        self.continuous = bool(self.config["continuous"])
-        self.real, self.busy, self.mic_muted, self.sound_muted, self.syncing = False, False, False, False, False
-        self.hushed = False                     # the user cut the voice: the rest of the turn is not spoken
+        self.state, self.line = "closed", ("", "")
+        self.open_now, self.since = False, None   # its window; since when it is closed with nothing under way
+        self.listening = False                 # it listens as soon as nothing is under way
+        self.awaiting = False                  # what was said so far was sent, and is on its way from the microphone
+        self.writing = False                   # Handy writes down what was said
+        self.answering = False                 # Claude Code has an order
+        self.asked: Plan | None = None         # its card that is up
+        self.hushed = False                    # the rest of this answer is not said
+        self.leaving = False                   # it has said goodbye
+        self.unseen = False                    # closed before its answer, or something was done since: to be told
+        self.stale = False                     # its settings changed: another talk as soon as this turn ends
+        self.held = False                      # it does not close by itself (the settings are open)
+        self.fresh = True                      # nothing said in this talk yet
+        self.turn = 0                          # another one each time that what is under way is left
+        self.answer, self.spoken, self.note = "", 0, ""
+        self.mic_muted, self.sound_muted = False, False
+        self.env, self.env_start, self.last = [], 0.0, now()
+        self.timers: dict[str, int] = {}
+        self.ear: Listener | None = None
+        self.folder = tempfile.mkdtemp(prefix="kinobu-voice-")
+        self.gate = Gate()
+        self.speaker = Speaker(self.folder, self.on_play, self.on_quiet)
+        self.speaker.warm(self.config["engine"], self.config["voice"])
+        self.new_talk()
 
-        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title=t("app")), css_classes=["flat"],
-                               decoration_layout=":close")
-        gear = Gtk.Button(icon_name="emblem-system-symbolic", tooltip_text=t("settings").rstrip("…"))
-        gear.connect("clicked", lambda *_: self.show_settings())
-        header.pack_start(gear)
+    # ---- the moment it is in -----------------------------------------------------------------
+    def moment(self) -> str:
+        """The row of the table, from what is going on now."""
+        if not self.open_now:
+            return "closed"
+        if self.asked:
+            return "asking"
+        if self.work(changes=True):
+            return "doing"
+        if self.writing:
+            return "writing"
+        if self.speaker.busy():
+            return "speaking"
+        if self.answering:
+            work = self.work()
+            return "looking" if work and work.name in LOOKING else "thinking"
+        if self.mic_muted:
+            return "muted"
+        return "listening" if self.listening else "paused"
 
-        self.sphere = Sphere()
-        self.dot = Gtk.Label(label="●", css_classes=["kinobu-dot"])
-        self.status = Gtk.Label(css_classes=["title-4", "kinobu-status"])
-        status = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
-        status.append(self.dot)
-        status.append(self.status)
-        self.hint = Gtk.Label(css_classes=["dim-label", "caption"], visible=False, margin_top=2)
+    def work(self, changes: bool = False) -> Work | None:
+        """What a tool is doing now; `changes`: only one that changes something, which is not stopped halfway.
+        One that only looks and was left behind does not count."""
+        for work in tuple(self.desk.working):
+            if work.level >= DO or not changes and not work.cancelled.is_set():
+                return work
+        return None
 
-        self.talk = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
-                            margin_start=18, margin_end=18, margin_top=10, margin_bottom=8)
-        self.scroll = Gtk.ScrolledWindow(child=self.talk, vexpand=True, margin_top=10,
-                                         hscrollbar_policy=Gtk.PolicyType.NEVER)
+    def told(self) -> tuple[str, str]:
+        """What is said of this moment: a line, and a smaller one under it."""
+        title, work = t(self.state), self.work(changes=self.state == "doing")
+        if work and self.state == "doing":
+            title = work.say or title
+        elif work and self.state == "looking":
+            title = t(LOOKING.get(work.name, "looking"))
+        if self.note and self.state in ("listening", "paused"):
+            return title, self.note
+        return title, t("sub_first" if self.fresh and self.state == "listening" else f"sub_{self.state}")
 
-        self.entry = Gtk.Entry(placeholder_text=t("type"), hexpand=True, css_classes=["kinobu-entry"])
-        self.entry.connect("activate", self.on_typed)
-        self.mic = Gtk.ToggleButton(icon_name="audio-input-microphone-symbolic", active=True,
-                                    valign=Gtk.Align.CENTER,
-                                    css_classes=["circular", "suggested-action", "kinobu-mic"])
-        self.mic.connect("toggled", self.on_mic)
-        # Stop: cuts the voice at once (also Esc and Super+Shift+Space again); only while it speaks
-        self.hush = Gtk.Button(icon_name="media-playback-stop-symbolic", tooltip_text=t("stop_talking"),
-                               valign=Gtk.Align.CENTER, visible=False,
-                               css_classes=["circular", "destructive-action", "kinobu-hush"])
-        self.hush.connect("clicked", lambda *_: self.interrupt())
-        bottom = Gtk.Box(spacing=10, margin_start=16, margin_end=16, margin_bottom=16, margin_top=6)
-        bottom.append(self.entry)
-        bottom.append(self.hush)
-        bottom.append(self.mic)
+    def refresh(self) -> None:
+        """Looks again at what is going on, and whoever draws it is told if it changed."""
+        if not self.folder:                    # it ended
+            return
+        if not self.open_now and self.work(changes=True):
+            self.unseen = True
+        self.state = self.moment()
+        if self.state in states.REST:
+            if self.stale:
+                self.new_talk()
+            if self.leaving and "leave" not in self.timers:
+                self.later("leave", GOODBYE, self.leave)
+        if self.ear:
+            self.ear.listen(self.state == "listening")
+        line = (self.state, *self.told()) if self.open_now else ("closed",)
+        if line != self.line:
+            self.line = line
+            self.emit("state", self.state)
+        if not self.open_now and self.since is None and not self.under_way():
+            self.rest()
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        for part in (self.sphere, status, self.hint, self.scroll, bottom):
-            box.append(part)
-        view = Adw.ToolbarView(content=box)
-        view.add_top_bar(header)
-        self.set_content(view)
+    def under_way(self) -> bool:
+        """True while something has to end."""
+        return bool(self.writing or self.answering or self.asked or self.work(changes=True))
 
-        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        keys.connect("key-pressed", self.on_key)
-        self.add_controller(keys)
-        self.connect("close-request", self.on_close)
-        touch = Gtk.GestureClick()
-        touch.connect("released", lambda *_: self.listen_now())
-        self.sphere.add_controller(touch)
-        self.set_state("listening")
+    def level(self) -> float:
+        """How loud it is now: the person, or Willow."""
+        if self.state == "listening":
+            return self.ear.level
+        if self.state == "speaking" and self.env:
+            i = int((time.monotonic() - self.env_start) / 0.02)
+            return self.env[i] if i < len(self.env) else 0.0
+        return 0.0
 
-    # ---- states -------------------------------------------------------------------------
-    def set_state(self, state):
-        self.sphere.state, self.sphere.level = state, 0.0
-        self.status.set_label(t(state))
-        if state in ("paused", "muted"):
-            self.dot.add_css_class("off")
-        else:
-            self.dot.remove_css_class("off")
-        self.hint.set_label(t("hint_muted" if state == "muted" else "hint_paused"))
-        self.hint.set_visible(state in ("paused", "muted"))
-        self.hush.set_visible(state == "speaking" and not self.sound_muted)
-        if self.real:
-            self.listener.enabled = state == "listening" and not self.mic_muted
+    # ---- the key, Esc, closing (states.TABLE) ------------------------------------------------
+    def happens(self, event: str) -> None:
+        """"key", "esc" or "close", in the moment it is in."""
+        self.touched()
+        self.state = self.moment()
+        if event == "key":                     # they still need something
+            self.leaving = False
+        talking = self.state == "listening" and self.ear.talking
+        step = states.next("talking" if talking else self.state, event, self.mic_muted)
+        if step.then in states.REST:
+            self.listening = step.then != "paused"
+        if step.do:
+            getattr(self, step.do)()
+        self.refresh()
 
-    def after_answer(self):
-        if self.real and self.mic_muted:
-            self.set_state("muted")
-        else:
-            self.set_state("listening" if self.continuous and self.mic.get_active() else "paused")
-        self.last_activity = time.monotonic()
+    def open(self) -> None:
+        """Its window comes: the same talk, if it was closed a moment ago. What was under way goes on, in sight."""
+        self.cancel("end")
+        if self.since is not None and now() - self.since > KEEP:
+            self.new_talk()
+        self.open_now, self.since, self.unseen, self.hushed, self.note = True, None, False, False, ""
+        self.ear = Listener(self.on_utterance, self.folder)
+        self.ear.start()
+        self.look()
+        self.later("look", 0.5, self.look, again=True)
+        if not claude.program() and not self.under_way():
+            self.fail("no_agent")
 
-    def later(self, seconds, func):
-        self.timers.append(GLib.timeout_add(int(seconds * 1000), lambda: func() and False))
+    def close(self) -> None:
+        """Its window goes, with the sound and the microphone. What was under way ends by itself (D29)."""
+        self.unseen = self.under_way() and self.state != "speaking"
+        self.open_now = False
+        self.cancel("look")
+        self.ear.stop()
+        self.ear = None
+        if self.awaiting:                      # it was half said
+            self.awaiting = self.writing = self.unseen = False
+        self.quiet()
+        self.gate.refuse()
 
-    def cancel(self):
-        for timer in self.timers:
-            GLib.source_remove(timer)
-        self.timers.clear()
-        self.stop_audio()
+    def send(self) -> None:
+        """What was said so far goes, with no silence after it."""
+        self.writing = self.awaiting = True
+        self.ear.send()
 
-    # ---- conversation -------------------------------------------------------------------
-    def bubble(self, who, text, mine):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3,
-                      css_classes=["kinobu-bubble", "me" if mine else "them"],
-                      halign=Gtk.Align.END if mine else Gtk.Align.START)
-        box.append(Gtk.Label(label=who.upper(), xalign=0, css_classes=["kinobu-who"]))
-        label = Gtk.Label(label=text, xalign=0, wrap=True, max_width_chars=40, selectable=True)
-        box.append(label)
-        self.talk.append(box)
-        self.later(0.05, self.scroll_down)
-        return label
+    def drop(self) -> None:
+        """What was being said goes nowhere."""
+        self.ear.drop()
 
-    def card(self, agent, folder, task):
-        row = Gtk.Box(spacing=12, css_classes=["card", "kinobu-card"])
-        row.append(Gtk.Image(icon_name="utilities-terminal-symbolic", pixel_size=28,
-                             css_classes=["accent"], valign=Gtk.Align.CENTER))
-        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
-        text.append(Gtk.Label(label=agent, xalign=0, css_classes=["heading"]))
-        chip = Gtk.Box(spacing=6, halign=Gtk.Align.START, css_classes=["kinobu-chip"])
-        chip.append(Gtk.Image(icon_name="folder-symbolic"))
-        chip.append(Gtk.Label(label=folder))
-        text.append(chip)
-        text.append(Gtk.Label(label=task, xalign=0, wrap=True, css_classes=["dim-label"]))
-        row.append(text)
-        row.append(Gtk.Button(label=t("open"), valign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"]))
-        self.talk.append(row)
-        self.later(0.05, self.scroll_down)
+    def stop(self) -> None:
+        """Quiet, and the turn under way ends here."""
+        self.turn += 1
+        self.quiet()
+        self.writing = self.awaiting = False
+        if self.answering:
+            self.answering = False
+            self.agent.interrupt()
 
-    def scroll_down(self):
-        adj = self.scroll.get_vadjustment()
-        adj.set_value(adj.get_upper() - adj.get_page_size())
-
-    def say(self, text, audio=None, done=None):
-        """Shows the answer word by word while the orb follows the voice (or a fake one)."""
-        self.set_state("speaking")
-        label, words = self.bubble(t("app"), "", False), text.split()
-        if audio:
-            env, length = envelope(audio)
-            self.player = subprocess.Popen(["pw-play", audio])
-        else:
-            length = len(words) * 0.32
-            env = [abs(math.sin(i / 3)) * random.uniform(0.5, 1) for i in range(int(length / 0.02))]
-        start = time.monotonic()
-
-        def step():
-            if self.sphere.state not in ("speaking", "delegating"):
-                return False
-            pos = time.monotonic() - start
-            if pos >= length:
-                label.set_label(text)
-                self.player = None
-                (done or self.after_answer)()
-                return False
-            self.sphere.level = env[min(int(pos / 0.02), len(env) - 1)]
-            label.set_label(" ".join(words[:max(1, int(len(words) * pos / length) + 1)]))
-            return True
-        self.timers.append(GLib.timeout_add(20, step))
-
-    def speaking(self):
-        return self.sphere.state == "speaking" or (self.real and self.speaker.busy())
-
-    def interrupt(self):
-        """Cuts the voice at once: what was left to say is dropped, the whole answer stays in the
-        window and Willow listens again. If the answer is still being written, it ends in silence."""
-        if not self.speaking():
-            return False
+    def hush(self) -> None:
+        """Quiet, the rest of the answer too. It goes on being written, if it was."""
         self.hushed = True
-        self.hush.set_visible(False)
-        self.stop_audio()
-        if not self.real:                                   # the demo: end the fake answer
-            self.cancel()
-            self.after_answer()
-            return True
+        self.quiet()
+
+    def refuse(self) -> None:
+        """No to its card."""
+        self.gate.refuse()
+
+    def answer_card(self) -> None:
+        """The answer to its card by voice: until it has its own (T5c), Gate has the question and its buttons."""
+
+    def quiet(self) -> None:
+        """What was left to say is not said."""
         self.speaker.stop()
         self.env = []
-        if self.answer_label is not None:
-            self.answer_label.set_label(self.answer.strip())
-        if not self.busy or self.turn_done:
-            self.finish_turn()
-        return True
 
-    def stop_audio(self):
-        if self.player and self.player.poll() is None:
-            self.player.terminate()
-        self.player = None
+    def rest(self) -> None:
+        """Closed and with nothing under way: it waits a while to be opened again."""
+        self.since = now()
+        if self.leaving:
+            self.end()
+        else:
+            self.later("end", KEEP, self.end)
 
-    # ---- real mode ----------------------------------------------------------------------
-    def start_engine(self):
-        self.real, self.tmp = True, tempfile.mkdtemp(prefix="kinobu-voice-")
-        self.env, self.env_start, self.answer, self.spoken = [], 0.0, "", 0
-        self.answer_label, self.turn_done, self.last_activity = None, True, time.monotonic()
-        self.listener = Listener(self.on_utterance, self.tmp)
-        self.gate = Gate()
-        self.new_talk()
-        self.speaker = Speaker(self.tmp, self.on_play, self.on_spoken)
-        self.speaker.warm(self.config["engine"], self.config["voice"])
-        self.listener.start()
-        GLib.timeout_add(20, self.animate)
-        GLib.timeout_add(500, self.poll_system)
-        self.poll_system()
-        self.after_answer()
-        if not claude.program():
-            self.tell_why("no_agent")
-
-    def new_talk(self):
-        """Nothing said, nothing read and nothing to undo."""
-        claude.spent.begin()
-        self.desk = Desk(self.gate.ask, tools.for_mode(TOOLS, self.config["mode"]))
-        self.calls = Calls(self.desk)
-        self.new_agent()
-
-    def new_agent(self):
-        """Claude Code, with this talk's tools. What it says comes to the window's thread."""
-        def tell(event):
-            GLib.idle_add(lambda: self.on_event(agent, event))
-        agent = self.agent = Talk(self.config, self.calls.config, tell)
-        self.desk.think = agent.think
-        self.agent_voice = self.config["voice"]
-
-    def animate(self):
-        if self.sphere.state == "listening":
-            self.sphere.level = self.listener.level
-        elif self.sphere.state == "speaking" and self.env:
-            i = int((time.monotonic() - self.env_start) / 0.02)
-            self.sphere.level = self.env[i] if i < len(self.env) else 0.0
-        return True
-
-    def poll_system(self):
-        mic, self.sound_muted = muted("@DEFAULT_AUDIO_SOURCE@"), muted("@DEFAULT_AUDIO_SINK@")
-        if mic != self.mic_muted or self.mic.get_active() == mic:
-            self.mic_muted, self.syncing = mic, True
-            self.mic.set_active(not mic)
-            self.syncing = False
-            if not self.busy:
-                self.after_answer()
-        idle = time.monotonic() - self.last_activity
-        if self.sphere.state == "listening" and idle > float(self.config["idle_close"]):
+    def leave(self) -> None:
+        """After its goodbye: nothing is kept."""
+        if self.leaving:
             self.close()
+            self.end()
+
+    def end(self) -> None:
+        """Nothing is left of it."""
+        if not self.folder:
+            return
+        folder, self.folder, self.open_now, self.state = self.folder, "", False, "closed"
+        for name in tuple(self.timers):
+            self.cancel(name)
+        if self.ear:
+            self.ear.stop()
+            self.ear = None
+        self.agent.stop()
+        self.gate.close()
+        self.calls.close()
+        self.speaker.close()
+        shutil.rmtree(folder, ignore_errors=True)   # only its own
+        self.emit("over")
+
+    # ---- time --------------------------------------------------------------------------------
+    def touched(self) -> None:
+        """Somebody is there."""
+        self.last = now()
+
+    def later(self, name: str, seconds: float, func: Callable[[], object], again: bool = False) -> None:
+        """Calls it then, once or each time."""
+        def due() -> bool:
+            """The timer's own end."""
+            if not again:
+                self.timers.pop(name, None)
+            func()
+            return again and name in self.timers
+        self.cancel(name)
+        self.timers[name] = GLib.timeout_add(int(seconds * 1000), due)
+
+    def cancel(self, name: str) -> None:
+        """That call does not come."""
+        if timer := self.timers.pop(name, None):
+            GLib.source_remove(timer)
+
+    def look(self) -> None:
+        """What the system has muted, and whether nobody is there any more."""
+        mic, self.sound_muted = muted("@DEFAULT_AUDIO_SOURCE@"), muted("@DEFAULT_AUDIO_SINK@")
+        if mic != self.mic_muted:
+            self.mic_muted = mic
+            self.touched()
+            if self.state == "muted":          # it can be heard again: that is what it was for
+                self.listening = True
+            self.refresh()
+        if self.state not in states.REST or self.held or self.ear.talking:
+            self.touched()
+        elif now() - self.last > float(self.config["idle_close"]):
+            self.happens("close")
+
+    def mute(self, off: bool) -> None:
+        """The button mutes the system's microphone, so that nothing hears."""
+        subprocess.run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "1" if off else "0"], check=False)
+        self.look()
+
+    # ---- what is said ------------------------------------------------------------------------
+    def on_utterance(self, path: str | None) -> None:
+        """The microphone has a whole sentence, or nothing of what it was told to send."""
+        if not self.awaiting and self.state != "listening":
+            if path:
+                remove(path)
+            return
+        self.awaiting, self.writing = False, path is not None
+        self.listening = True                  # if it had no words
+        self.touched()
+        if path:
+            self.turn += 1
+            turn = self.turn
+
+            def work() -> None:
+                """Handy writes it down, apart."""
+                text = transcribe(path)
+                remove(path)
+                self.post(lambda: self.on_heard(text, turn))
+            threading.Thread(target=work, daemon=True).start()
+        self.refresh()
+
+    def on_heard(self, text: str | None, turn: int) -> None:
+        """It is written down. Left meanwhile, it is of nobody."""
+        if turn != self.turn:
+            return
+        self.writing = False
+        if text:
+            self.order(text)
+        else:
+            self.unseen = False
+            self.refresh()
+
+    def order(self, text: str) -> bool:
+        """What the person said or typed goes to Claude Code. False while something cannot be left halfway."""
+        if self.asked or self.work(changes=True):
             return False
-        return True
-
-    def listen_now(self):
-        if self.real and not self.busy and not self.mic_muted:
-            self.set_state("listening")
-            self.last_activity = time.monotonic()
-
-    def on_utterance(self, path):
-        self.listener.talking = False
-        if self.busy:
-            return
-        self.busy, self.last_activity = True, time.monotonic()
-        self.set_state("transcribing")
-
-        def work():
-            text = transcribe(path)
-            try:
-                os.remove(path)
-            except OSError:
-                pass
-            GLib.idle_add(self.on_heard, text)
-        threading.Thread(target=work, daemon=True).start()
-
-    def on_heard(self, text):
-        if not text:
-            self.busy = False
-            self.after_answer()
-            return
-        self.busy = False
-        self.ask(text)
-
-    def ask(self, text):
-        self.speaker.stop()
-        self.hushed = False
-        self.bubble(t("you"), text, True)
-        if not self.agent.ready():              # it ended, or could not go on: another, with the same tools and undos
+        self.stop()
+        self.touched()
+        self.listening = bool(self.config["continuous"])
+        self.answer, self.spoken, self.note = "", 0, ""
+        self.hushed = self.leaving = self.fresh = False
+        self.emit("heard", text)
+        self.emit("said", "")
+        if not self.agent.ready():             # it ended, or could not go on: another, with the same tools and undos
             self.agent.stop()
             self.new_agent()
         message = text
@@ -355,329 +367,196 @@ class VoiceWindow(Adw.ApplicationWindow):
                        f"{gender_note(self.config['voice'])} form.)\n{text}")
             self.agent_voice = self.config["voice"]
         self.desk.sentence, self.desk.leaving = text, False
-        if not self.agent.send(message):
-            self.tell_why("failed" if claude.program() else "no_agent")
-            return
-        self.busy, self.answer, self.spoken, self.answer_label, self.turn_done = True, "", 0, None, False
-        self.set_state("thinking")
+        self.answering = self.agent.send(message)
+        if not self.answering:
+            self.fail("failed" if claude.program() else "no_agent")
+        self.refresh()
+        return True
 
-    def speak_ready(self, final):
-        text = self.answer.strip()
-        rest = text[self.spoken:]
-        while True:
-            m = SENTENCE.match(rest)
-            if not m or (not final and not m.group(2)):          # the last one may still grow
-                break
-            self.queue_sentence(m.group(1))
-            self.spoken += m.end()
-            rest = text[self.spoken:]
-        if final and rest.strip():
-            self.queue_sentence(rest)
-            self.spoken = len(text)
+    def typing(self) -> bool:
+        """The person begins to type: it does not listen meanwhile. False while something is under way."""
+        if self.state not in states.REST:
+            return False
+        self.touched()
+        self.listening = False
+        self.refresh()
+        return True
 
-    def queue_sentence(self, sentence):
-        sentence = unspoken(sentence)
-        if sentence and not self.sound_muted and not self.hushed and self.config["engine"] in ENGINES:
-            self.speaker.say(sentence, self.config["engine"], self.config["voice"])
+    # ---- what is answered --------------------------------------------------------------------
+    def new_talk(self) -> None:
+        """Nothing said, nothing read and nothing to undo."""
+        if self.stale or self.since is not None:
+            self.agent.stop()
+            self.calls.close()
+            self.note = t("restarted") if self.stale else ""
+            self.stale, self.fresh, self.answer = False, True, ""
+            self.emit("heard", "")
+            self.emit("said", "")
+        claude.spent.begin()
+        self.desk = Desk(self.ask, tools.for_mode(TOOLS, self.config["mode"]))
+        self.desk.changed = lambda: self.post(self.refresh)
+        self.calls = Calls(self.desk)
+        self.new_agent()
 
-    def on_event(self, agent, event):
-        """What Claude Code says of the order that is being answered. Of an agent that was left, nothing."""
-        if agent is not self.agent or not self.busy or self.turn_done:
+    def new_agent(self) -> None:
+        """Claude Code, with this talk's tools. What it says comes to the window's thread."""
+        def tell(event: claude.Event) -> None:
+            """From its own thread."""
+            self.post(lambda: self.on_event(agent, event))
+        agent = self.agent = Talk(self.config, self.calls.config, tell)
+        self.desk.think = agent.think
+        self.agent_voice = self.config["voice"]
+
+    def post(self, func: Callable[[], object]) -> None:
+        """To the window's thread, in its order."""
+        GLib.idle_add(lambda: func() and False)
+
+    def ask(self, plan: Plan, cancelled: threading.Event) -> str:
+        """The desk's card, from the desk's thread. Until it has its own (T5c), Gate."""
+        self.asked = plan
+        self.post(self.refresh)
+        try:
+            return self.gate.ask(plan, cancelled)
+        finally:
+            self.asked = None
+            self.post(self.refresh)
+
+    def on_event(self, agent: Talk, event: claude.Event) -> None:
+        """What Claude Code says of the order that is being answered. Of one that was left, nothing."""
+        if agent is not self.agent or not self.answering:
             return
         if event.kind == "text":
-            self.on_delta(event.text)
-        elif event.kind == "tool" and event.text in LOOKING:
-            self.status.set_label(t(LOOKING[event.text]))
+            if self.answer or event.text.strip():    # spaces before its first word are not one yet
+                self.answer += event.text
+                self.emit("said", self.answer.strip())
+                self.speak_ready(final=False)
         elif event.kind == "done":
             self.on_done()
         elif event.kind == "failed":
             self.on_done(claude.sentence(event.text, event.until))
+        self.refresh()
 
-    def on_delta(self, piece):
-        """A piece of the answer. Spaces before its first word are not one yet."""
-        if not self.answer and not piece.strip():
-            return
-        if self.answer_label is None:
-            self.answer_label = self.bubble(t("app"), "", False)
-            self.set_state("speaking")
-        self.answer += piece
-        self.answer_label.set_label(self.answer.strip())
-        self.speak_ready(final=False)
-        self.later(0.02, self.scroll_down)
+    def on_done(self, why: str = "") -> None:
+        """The end of the answer; `why`: it could not be, and what is said in its place."""
+        self.answering = False
+        self.touched()
+        self.speak_ready(final=True)
+        if why:
+            self.answer = f"{self.answer.strip()}\n{why}".strip()
+            self.emit("said", self.answer)
+            for sentence in re.split(r"(?<=[.!?])\s+", why):
+                self.say(sentence)
+        self.leaving = self.desk.leaving and not why
+        if self.leaving:
+            self.listening = False
+        if self.sound_muted and self.answer.strip():
+            self.note = t("sound_off")
+        elif self.speaker.failed:
+            self.note = t("no_voice")
+        if not self.open_now and self.unseen and self.answer.strip():
+            self.tell(self.answer.strip())
+        self.unseen = False
 
-    def tell_why(self, reason):
-        """Something that keeps it from answering, as a turn of its own: shown, and said aloud."""
-        self.busy, self.turn_done, self.hushed = True, False, False
-        self.answer, self.spoken, self.answer_label = "", 0, None
+    def fail(self, reason: str) -> None:
+        """Something that keeps it from answering, as an answer of its own: shown, and said aloud."""
+        self.answer, self.spoken, self.hushed = "", 0, False
         self.on_done(claude.sentence(reason))
 
-    def on_done(self, why=""):
-        """The end of the answer; `why`: it could not be, and what is said in its place."""
-        self.turn_done = True
-        self.speak_ready(final=True)
-        if self.answer_label is not None:
-            self.answer_label.set_markup(linked(self.answer.strip()))
-        if why:
-            self.set_state("speaking")
-            self.bubble(t("app"), why, False)
-            for sentence in re.split(r"(?<=[.!?])\s+", why):
-                self.queue_sentence(sentence)
-        self.closing = self.desk.leaving and not why
-        if self.sound_muted and (self.answer or why):
-            self.hint.set_label(t("sound_off"))
-            self.hint.set_visible(True)
-        elif self.speaker.failed:
-            self.hint.set_label(t("no_voice"))
-            self.hint.set_visible(True)
-        if not self.speaker.busy():
-            self.finish_turn()
+    def speak_ready(self, final: bool) -> None:
+        """Says the sentences that are whole; at the end, what is left too."""
+        while m := SENTENCE.match(self.answer, self.spoken):
+            if not final and not m.group(2):   # the last one may still grow
+                break
+            self.say(m.group(1))
+            self.spoken = m.end()
+        if final:
+            self.say(self.answer[self.spoken:])
+            self.spoken = len(self.answer)
 
-    def try_voice(self):
-        """The settings' sample of the chosen voice: a turn too, so the microphone does not hear it."""
-        if self.busy and not self.turn_done:                # an answer is being written: not now
-            return
-        self.speaker.stop()
-        self.busy, self.turn_done, self.answer_label, self.answer = True, True, None, ""
-        self.set_state("speaking")
-        self.speaker.say(t("sample"), self.config["engine"], self.config["voice"])
+    def say(self, sentence: str) -> None:
+        """One more sentence aloud, if there is somebody and a voice to say it."""
+        sentence = unspoken(sentence)
+        if sentence and self.open_now and not (self.hushed or self.sound_muted) and self.config["engine"] in ENGINES:
+            self.speaker.say(sentence, self.config["engine"], self.config["voice"])
 
-    def on_play(self, env):
+    def on_play(self, env: list[float]) -> None:
+        """A sentence begins to sound."""
         self.env, self.env_start = env, time.monotonic()
 
-    def on_spoken(self):
-        if self.busy and self.turn_done and not self.speaker.busy():   # more may have been queued since
-            self.finish_turn()
+    def on_quiet(self) -> None:
+        """Nothing is left to say; more may have come since."""
+        self.touched()
+        self.refresh()
 
-    def finish_turn(self):
-        self.busy, self.env, self.hushed = False, [], False
-        if getattr(self, "restart_pending", False):
-            self.restart_agent()
-        if getattr(self, "closing", False):                 # "goodbye": close once it has spoken
-            self.later(0.8, self.close)
-            return
-        self.after_answer()
+    # ---- settings ----------------------------------------------------------------------------
+    def try_voice(self) -> None:
+        """The sample of the voice chosen. While an answer is being written, not now."""
+        if self.state in states.REST or self.state == "speaking" and not self.answering:
+            self.speaker.stop()
+            self.speaker.say(t("sample"), self.config["engine"], self.config["voice"])
+            self.refresh()
 
-    def on_close(self, *_):
-        self.stop_audio()
-        if self.real:
-            self.listener.stop()
-            self.agent.stop()
-            self.gate.close()
-            self.calls.close()
-            self.speaker.close()
-            shutil.rmtree(self.tmp, ignore_errors=True)       # only this window's own temp folder
-        return False
+    def renew(self) -> None:
+        """Its power or its manner changed: another talk, once this turn ends."""
+        self.stale = True
+        self.refresh()
 
-    # ---- demo ---------------------------------------------------------------------------
-    def fake_voice(self, seconds):
-        """The user 'speaks' for a while: the orb beats as a microphone would make it."""
-        end = time.monotonic() + seconds
 
-        def step():
-            if time.monotonic() >= end or self.sphere.state != "listening":
-                self.sphere.level = 0
-                return False
-            self.sphere.level = random.uniform(0.3, 1)
-            return True
-        self.timers.append(GLib.timeout_add(90, step))
+class Willow(Adw.Application):
+    """The process: one talk and its window."""
 
-    def start_demo(self):
-        self.cancel()
-        child = self.talk.get_first_child()
-        while child:
-            self.talk.remove(child)
-            child = self.talk.get_first_child()
-        self.mic.set_active(True)
-        self.set_state("listening")
-        self.later(0.8, lambda: self.fake_voice(2.0))
-        self.later(3.6, lambda: self.set_state("transcribing"))
-        self.later(4.3, lambda: self.bubble(t("you"), t("q1"), True))
-        self.later(4.4, lambda: self.set_state("thinking"))
-        self.later(6.2, lambda: self.say(t("a1"), sample(self.config["engine"], self.config["voice"]),
-                                         self.demo_second))
+    def __init__(self):
+        """Nothing open."""
+        super().__init__(application_id=APP_ID)
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self.quit)
+        self.talk, self.capsule, self.awake = None, None, 0
 
-    def demo_second(self):
-        self.after_answer()
-        if self.sphere.state != "listening":
-            return
-        self.later(0.6, lambda: self.fake_voice(1.4))
-        self.later(2.8, lambda: self.set_state("transcribing"))
-        self.later(3.4, lambda: self.bubble(t("you"), t("q2"), True))
-        self.later(3.5, lambda: self.set_state("thinking"))
-        self.later(4.8, lambda: self.set_state("delegating"))
-        self.later(4.9, lambda: self.card(t("agent"), t("folder"), t("task")))
-        self.later(5.4, lambda: self.say(t("a2")))
+    def do_activate(self) -> None:
+        """The key: the first time, and each time after."""
+        if self.talk is None:
+            self.hold()                        # closed, it stays a while
+            self.talk = Conversation(self.notice)
+            self.capsule = Capsule(self, self.talk, lambda: willow_settings.show(self.talk))
+            self.talk.connect("state", self.on_state)
+            self.talk.connect("over", lambda _talk: self.quit())
+        if self.talk.open_now:
+            self.capsule.come()             # it may be behind
+        self.withdraw_notification("turn")     # it is seen now
+        self.talk.happens("key")
 
-    # ---- input --------------------------------------------------------------------------
-    def on_typed(self, entry):
-        text = entry.get_text().strip()
-        if not text:
-            return
-        if self.real:
-            if not self.busy:
-                entry.set_text("")
-                self.ask(text)
-            return
-        entry.set_text("")
-        self.cancel()
-        self.bubble(t("you"), text, True)
-        self.set_state("thinking")
-        self.later(1.0, lambda: self.say(t("typed")))
+    def do_shutdown(self) -> None:
+        """The session ends, or it is told to."""
+        if self.talk:
+            self.talk.end()
+        Adw.Application.do_shutdown(self)
 
-    def on_mic(self, button):
-        button.set_icon_name("audio-input-microphone-symbolic" if button.get_active()
-                             else "microphone-disabled-symbolic")
-        if self.real:
-            if not self.syncing:                       # the button mutes the system's microphone
-                self.mic_muted = not button.get_active()
-                subprocess.run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "1" if self.mic_muted else "0"])
-                if not self.busy:
-                    self.after_answer()
-            return
-        if button.get_active():
-            self.set_state("listening")
-        else:
-            self.cancel()
-            self.set_state("paused")
+    def on_state(self, _talk: Conversation, state: str) -> None:
+        """Its window comes and goes with it, and the screen does not go off while they talk."""
+        if state == "closed":
+            self.capsule.set_visible(False)
+        elif not self.capsule.get_visible():
+            self.capsule.come()
+        awake = state not in ("closed", "paused", "muted")
+        if awake and not self.awake:
+            self.awake = self.inhibit(self.capsule, Gtk.ApplicationInhibitFlags.IDLE, t("app"))
+        elif self.awake and not awake:
+            self.uninhibit(self.awake)
+            self.awake = 0
 
-    def on_key(self, _ctl, keyval, _code, mods):
-        if keyval == Gdk.KEY_Escape:                   # first it stops talking, then it closes
-            if not self.interrupt():
-                self.close()
-            return True
-        if keyval in (Gdk.KEY_m, Gdk.KEY_M) and mods & Gdk.ModifierType.CONTROL_MASK:
-            self.mic.set_active(not self.mic.get_active())
-            return True
-        return False
-
-    def restart_agent(self):
-        """A new power or manner: a new agent from the next question on (the talk starts afresh)."""
-        if not self.real:
-            return
-        if self.busy:                                   # after the answer in progress
-            self.restart_pending = True
-            return
-        self.restart_pending = False
-        self.agent.stop()
-        self.calls.close()
-        self.new_talk()
-        self.hint.set_label(t("restarted"))
-        self.hint.set_visible(True)
-
-    # ---- settings -----------------------------------------------------------------------
-    def show_settings(self):
-        page = Adw.PreferencesPage()
-        voices = Adw.PreferencesGroup(title=t("voice_group"))
-        engine_ids = list(ENGINES)
-        engine_row = Adw.ComboRow(title=t("engine"),
-                                  model=Gtk.StringList.new([ENGINES[e][0] for e in engine_ids]))
-        voice_row = Adw.ComboRow(title=t("voice"))
-        listen = Gtk.Button(icon_name="media-playback-start-symbolic", valign=Gtk.Align.CENTER,
-                            tooltip_text=t("try"), css_classes=["flat", "circular"])
-        voice_row.add_suffix(listen)
-        voices.add(engine_row)
-        voices.add(voice_row)
-        talk = Adw.PreferencesGroup(title=t("talk_group"))
-        keep = Adw.SwitchRow(title=t("continuous"), active=self.continuous)
-        talk.add(keep)
-        power_ids = list(settings.POWERS)
-        power_row = Adw.ComboRow(title=t("power"), model=Gtk.StringList.new([t(f"power_{p}") for p in power_ids]))
-        power_row.set_selected(power_ids.index(power_shown(self.config)))
-        power_row.set_subtitle(t(f"power_{power_shown(self.config)}_note"))
-        talk.add(power_row)
-        manner = Adw.EntryRow(title=t("manner"), text=self.config.get("persona", ""), show_apply_button=True)
-        talk.add(manner)
-        page.add(voices)
-        page.add(talk)
-
-        def power_changed(*_):
-            power = power_ids[power_row.get_selected()]
-            power_row.set_subtitle(t(f"power_{power}_note"))
-            if power != power_shown(self.config):
-                self.config["mode"] = settings.POWERS[power]
-                if power == "smart":
-                    self.config["custom"] = dict(settings.CUSTOM)
-                settings.save(self.config)
-                self.restart_agent()
-
-        def manner_changed(*_):
-            self.config["persona"] = manner.get_text().strip()[:500]
-            settings.save(self.config)
-            self.restart_agent()
-
-        def fill_voices(*_):
-            engine = engine_ids[engine_row.get_selected()]
-            engine_row.set_subtitle(t(ENGINES[engine][1]))
-            options = voices_for(engine)
-            voice_row.set_model(Gtk.StringList.new([label for _v, label in options]))
-            ids = [v for v, _label in options]
-            voice_row.set_selected(ids.index(self.config["voice"]) if self.config["voice"] in ids else 0)
-
-        def changed(*_):
-            engine = engine_ids[engine_row.get_selected()]
-            options = voices_for(engine)
-            self.config["engine"] = engine
-            self.config["voice"] = options[min(voice_row.get_selected(), len(options) - 1)][0]
-            listen.set_sensitive(self.real or bool(sample(engine, self.config["voice"])))
-            settings.save(self.config)
-            if self.real:
-                self.speaker.warm(engine, self.config["voice"])
-
-        def play(*_):
-            if self.real:                    # said live, in the desktop language, with this voice
-                self.try_voice()
-                return
-            path = sample(self.config["engine"], self.config["voice"])
-            if path:
-                self.stop_audio()
-                self.player = subprocess.Popen(["pw-play", path])
-
-        def keep_listening(*_):
-            self.continuous = self.config["continuous"] = keep.get_active()
-            settings.save(self.config)
-
-        engine_row.set_selected(engine_ids.index(self.config["engine"]) if self.config["engine"] in ENGINES else 0)
-        fill_voices()
-        changed()
-        engine_row.connect("notify::selected", lambda *_: (fill_voices(), changed()))
-        voice_row.connect("notify::selected", changed)
-        listen.connect("clicked", play)
-        keep.connect("notify::active", keep_listening)
-        power_row.connect("notify::selected", power_changed)
-        manner.connect("apply", manner_changed)
-        dialog = Adw.PreferencesDialog(title=t("settings").rstrip("…"), content_width=540)
-        dialog.add(page)
-        dialog.present(self)
+    def notice(self, text: str) -> None:
+        """What ended with its window closed. A click on it opens Willow."""
+        notice = Gio.Notification.new(t("app"))
+        notice.set_body(text)
+        self.send_notification("turn", notice)
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="willow")
-    p.add_argument("--demo", action="store_true", help="play the states with sample texts")
     p.add_argument("--prepare", action="store_true", help="set up the voice worker (Kinobu's voice block)")
     args = p.parse_args(argv)
     if args.prepare:
         return prepare()
-    app = Adw.Application(application_id=APP_ID)
-
-    def activate(app):
-        provider = Gtk.CssProvider()
-        provider.load_from_string(CSS)
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
-                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        win = app.get_active_window()
-        if win is None:
-            win = VoiceWindow(app, args)
-            win.present()
-            win.set_focus(None)
-            if args.demo:
-                win.start_demo()
-            else:
-                win.start_engine()
-        else:                                       # Super+Shift+Space again: back, and quiet
-            win.present()
-            win.interrupt()
-    app.connect("activate", activate)
-    return app.run([])
+    return Willow().run([])
 
 
 if __name__ == "__main__":

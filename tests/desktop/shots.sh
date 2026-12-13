@@ -29,8 +29,13 @@ if [[ ${1:-} == --inside ]]; then
         sleep 0.5
     done
     sleep 2
-    gnome-extensions enable shots@kinobu.test   # unsafe mode: the screenshot call needs it
-    sleep 1
+    for _ in $(seq 1 20); do   # unsafe mode: the screenshot call needs it. Asked too soon, GNOME may not take it
+        gnome-extensions disable shots@kinobu.test
+        gnome-extensions enable shots@kinobu.test
+        sleep 1
+        gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
+            --method org.gnome.Shell.Eval true | grep -q "(true" && break
+    done
     export WAYLAND_DISPLAY=kinobu-shots
     pids=()
     # shellcheck disable=SC2329  # used by the scene

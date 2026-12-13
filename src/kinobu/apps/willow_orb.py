@@ -6,9 +6,8 @@ import time
 import gi
 
 gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
 gi.require_version("Gsk", "4.0")
-from gi.repository import Adw, Gdk, Graphene, Gsk, Gtk  # noqa: E402
+from gi.repository import Gdk, Graphene, Gsk, Gtk  # noqa: E402
 
 
 def rgba(rgb, a):
@@ -58,13 +57,15 @@ def blob(cx, cy, radius, amp, phase, seed):
 
 # How each state moves the orb: size, wobble, speed, how much the sound level counts, swirl
 STYLE = {
-    "listening":    (0.95, 0.05, 1.0, 0.18, 0.0),
-    "transcribing": (0.84, 0.04, 3.0, 0.00, 0.0),
-    "thinking":     (0.88, 0.10, 2.2, 0.00, 0.14),
-    "speaking":     (0.95, 0.07, 1.4, 0.24, 0.0),
-    "delegating":   (0.95, 0.07, 1.4, 0.24, 0.0),
-    "paused":       (0.80, 0.02, 0.3, 0.00, 0.0),
-    "muted":        (0.80, 0.02, 0.3, 0.00, 0.0),
+    "listening": (0.95, 0.05, 1.0, 0.18, 0.0),
+    "writing":   (0.84, 0.04, 3.0, 0.00, 0.0),
+    "thinking":  (0.88, 0.10, 2.2, 0.00, 0.14),
+    "looking":   (0.88, 0.10, 2.2, 0.00, 0.14),
+    "doing":     (0.88, 0.10, 2.2, 0.00, 0.14),
+    "speaking":  (0.95, 0.07, 1.4, 0.24, 0.0),
+    "asking":    (0.95, 0.05, 1.0, 0.18, 0.0),
+    "paused":    (0.80, 0.02, 0.3, 0.00, 0.0),
+    "muted":     (0.80, 0.02, 0.3, 0.00, 0.0),
 }
 
 
@@ -72,19 +73,17 @@ class Sphere(Gtk.Widget):
     """A soft, living orb: three translucent layers in the accent colour and its neighbours
     that wobble and swirl with the assistant's state and with the voice (yours or hers)."""
 
-    def __init__(self):
-        super().__init__(hexpand=True, height_request=220)
+    def __init__(self, size):
+        super().__init__(width_request=size, height_request=size)
         self.state, self.level, self.shown, self.phase = "listening", 0.0, 0.0, 0.0
         self.last = time.monotonic()
         self.style = list(STYLE["listening"])
         self.add_tick_callback(lambda *_: self.queue_draw() or True)
 
     def accent(self):
-        try:
-            c = Adw.StyleManager.get_default().get_accent_color_rgba()
-            return c.red, c.green, c.blue
-        except AttributeError:
-            return 0.21, 0.52, 0.89
+        """The accent of the theme, which its CSS gives to the orb as the colour of its text."""
+        c = self.get_color()
+        return c.red, c.green, c.blue
 
     def do_snapshot(self, snap):
         now = time.monotonic()
@@ -105,7 +104,7 @@ class Sphere(Gtk.Widget):
         halo = radius * 1.7                                   # soft light around the orb
         snap.append_radial_gradient(square(cx, cy, halo), point(cx, cy), halo, halo, 0.35, 1,
                                     stops((0, rgba(accent, 0.28 * fade)), (1, rgba(accent, 0))))
-        if self.state in ("speaking", "delegating"):            # rings leaving the orb
+        if self.state in ("speaking", "asking"):                # rings leaving the orb
             for k in range(2):
                 p = (self.phase * 0.5 + k / 2) % 1
                 snap.append_stroke(blob(cx, cy, radius * (1.08 + 0.5 * p), amp * 0.5, self.phase, k),

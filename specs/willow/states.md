@@ -6,6 +6,7 @@ Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+
 |---|---|---|---|---|
 | Closed | Opens the capsule, listening | Is of the app in front | | |
 | Listening | Sends what was said so far; with nothing said, nothing | Drops what was said; with nothing said, closes the capsule | Sent after 0.9 s of silence, cut at 2 minutes | Closes; what was half said is dropped |
+| Waiting for the key: after an Esc, or with `continuous` off | Listens | Closes the capsule | Not heard | Closes |
 | Writing down, or thinking | Stops the turn (`interrupt`) and listens | Stops the turn; the capsule stays | Not heard (deaf) | D29 |
 | A tool that looks (files, the web, the computer) | Stops it, and listens | Stops it; the capsule stays | Not heard | D29 |
 | A tool that changes something | It is not stopped halfway: it says what it is doing | The same | Not heard | D29 |
@@ -17,6 +18,9 @@ Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+
 | Muted (Super+Alt+K) | Opens or goes quiet as above, but says that it is muted instead of listening | As above | Not heard | As above |
 
 - **Esc without the keyboard**: the window in front keeps it (AC1), so the extension takes Esc for Willow only while it listens, dictates or has a card **that the person brought about** (its own, or one of Claude Code after the key or a click on it), and gives it back at once. **A card that comes by itself takes nothing from the keyboard**: who is typing goes on, Esc included. Any other moment, Esc is of the app in front unless the capsule was clicked. Without the extension: only after a click. Enter answers a card only after a click on the capsule or Tab.
+- **What the table did not say** (T5a): after an Esc that stops or quiets it, the microphone waits for the key. The key while something that was closed still works shows it, as it is, and stops nothing; pressed again, it is the row of that moment. Esc while it speaks quiets the rest of that answer too, which goes on being written.
+  Closed while it speaks, its end gives no notice (it was being heard), unless it does something after that. "Goodbye" closes 0.8 s after its last word; the key before that keeps it open.
+- **Typed instead of said**: with the keyboard on the capsule, the first letter brings a place to write where the two lines are, and it does not listen meanwhile; Enter sends, Esc takes it away. Only while nothing is under way.
 - **The large window** has the same table, with two changes: the microphone opens only with the key, cards too; and Esc never closes it. The key with the large window open but behind brings it to the front, listening.
 - **Opening by itself after each answer** (`continuous`): also for Willow's own card, when its question has been spoken. Never for a card of Claude Code.
 - While it listens, dictates, speaks or has a card of its own, the screen does not go off by itself (talking moves no mouse). A card of Claude Code that nobody looks at does not stop it: the computer must lock.

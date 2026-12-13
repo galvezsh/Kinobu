@@ -139,5 +139,6 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 - **Willow's evals**: `python3 tests/evals/willow.py [automatic | orders]` after a change of its prompt, of a tool's text or of a
   model; nothing is done on the computer. What passes, and what each run gave: [specs/willow/evals.md](specs/willow/evals.md).
 - **Looking at the desktop**: `bash tests/desktop/shots.sh SCENE OUT_DIR` runs a headless GNOME
-  Shell with a fake home and takes screenshots (`tests/desktop/scenes/`).
+  Shell with a fake home and takes screenshots (`tests/desktop/scenes/`). Willow's capsule in each of its moments, with nothing real behind:
+  `scenes/willow.sh`, or `python3 tests/desktop/willow_scene.py SCENE` on any desktop.
 - **A clean computer**: the test VM of testing.md §5 (Ubuntu's own ISO, autoinstall, snapshots).

@@ -23,6 +23,14 @@ def muted(target: str) -> bool:
     return "[MUTED]" in out
 
 
+def remove(path: str) -> None:
+    """A recording is never kept."""
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
 def transcribe(path: str) -> str | None:
     """Handy turns the recording into text with the model and device chosen in Handy."""
     try:
@@ -41,15 +49,44 @@ def transcribe(path: str) -> str | None:
 
 class Listener(threading.Thread):
     """Reads the microphone (16 kHz mono) and cuts it into utterances: speech that rises above
-    the room's noise and ends after a short silence."""
+    the room's noise and ends after a short silence, or when it is told to send it."""
     FRAME = 480                                               # 30 ms
 
-    def __init__(self, on_utterance: Callable, folder: str):
-        """on_utterance gets each recording's path, in the window's thread."""
+    def __init__(self, on_utterance: Callable[[str | None], object], folder: str):
+        """on_utterance gets each recording's path, in the window's thread; None if it was sent with nothing in it."""
         super().__init__(daemon=True)
         self.on_utterance, self.folder = on_utterance, folder
-        self.enabled, self.running, self.proc, self.level = False, True, None, 0.0
+        self.running, self.proc, self.level = True, None, 0.0
+        self.lock = threading.Lock()
+        self.mode = "off"           # "on"; "send": what there is goes now, with no silence after it
+        self.batch = 0              # another one each time that what was being said is thrown away
         self.talking = False        # somebody is speaking, or what they said is on its way to the window
+
+    def listen(self, on: bool) -> None:
+        """Opens or closes its ears. What was half said is thrown away when they close, unless it is being sent."""
+        with self.lock:
+            if on:
+                self.mode = "on"
+            elif self.mode == "on":                           # if not, it is being sent, or on its way
+                self.forget("off")
+
+    def drop(self) -> None:
+        """Throws away what was being said, and goes on listening."""
+        with self.lock:
+            self.forget("on")
+
+    def forget(self, mode: str) -> None:
+        """What was said up to now is of nobody."""
+        self.batch += 1
+        self.mode, self.talking = mode, False
+
+    def send(self) -> None:
+        """What was said so far goes as it is. `on_utterance` always comes, even if there was nothing."""
+        with self.lock:
+            if self.mode == "on":                             # "off": its silence came first, and it is on its way
+                self.mode = "send"
+        if not self.is_alive():                               # no microphone
+            GLib.idle_add(self.give, None, self.batch)
 
     def run(self) -> None:
         """Reads until it is stopped."""
@@ -59,18 +96,19 @@ class Listener(threading.Thread):
                                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         except OSError:
             return
-        floor, voiced, quiet, speech, before = 200.0, 0, 0, None, []
+        if not self.running:                                  # stopped while it started
+            self.proc.terminate()
+        floor, voiced, quiet, speech, before, batch = 200.0, 0, 0, None, [], self.batch
         while self.running:
             chunk = self.proc.stdout.read(self.FRAME * 2)
             if not chunk:
                 break
             frame = array("h", chunk)
             rms = math.sqrt(sum(x * x for x in frame) / max(len(frame), 1))
-            self.level = min(rms / 3000, 1.0) if self.enabled else 0.0
-            if not self.enabled:
-                if speech is not None:
-                    self.talking = False                      # cut halfway: it goes nowhere
-                speech, voiced, quiet, before = None, 0, 0, []
+            mode = self.mode
+            self.level = min(rms / 3000, 1.0) if mode == "on" else 0.0
+            if mode == "off" or batch != self.batch:
+                speech, voiced, quiet, before, batch = None, 0, 0, [], self.batch
                 continue
             start = max(floor * 3.0, 350)
             if speech is None:
@@ -83,14 +121,16 @@ class Listener(threading.Thread):
             else:
                 speech.append(chunk)
                 quiet = quiet + 1 if rms < start * 0.7 else 0
-                if quiet >= 30 or len(speech) >= 1000:        # 0.9 s of silence, or 30 s
-                    if len(speech) - quiet >= 12:             # at least ~0.35 s of voice
-                        self.save(b"".join(speech))
-                    else:
-                        self.talking = False
-                    speech, voiced, quiet, before = None, 0, 0, []
+            if mode == "send" or speech and (quiet >= 30 or len(speech) >= 1000):   # 0.9 s of silence, or 30 s
+                if speech and len(speech) - quiet >= 12:      # at least ~0.35 s of voice
+                    self.save(b"".join(speech), batch)
+                elif mode == "send":
+                    self.post(None, batch)
+                else:
+                    self.talking = False
+                speech, voiced, quiet, before = None, 0, 0, []
 
-    def save(self, pcm: bytes) -> None:
+    def save(self, pcm: bytes, batch: int) -> None:
         """One utterance, to a file and to the window."""
         path = os.path.join(self.folder, f"heard-{time.monotonic_ns()}.wav")
         with wave.open(path, "wb") as w:
@@ -98,11 +138,26 @@ class Listener(threading.Thread):
             w.setsampwidth(2)
             w.setframerate(16000)
             w.writeframes(pcm)
-        self.enabled = False                                  # deaf while answering
-        GLib.idle_add(self.on_utterance, path)
+        self.post(path, batch)
+
+    def post(self, path: str | None, batch: int) -> None:
+        """To the window's thread; deaf while it is answered."""
+        with self.lock:
+            if batch == self.batch:
+                self.mode = "off"
+        GLib.idle_add(self.give, path, batch)
+
+    def give(self, path: str | None, batch: int) -> None:
+        """In the window's thread: what was thrown away meanwhile goes nowhere."""
+        if batch == self.batch:
+            self.talking = False
+            self.on_utterance(path)
+        elif path:
+            remove(path)
 
     def stop(self) -> None:
-        """Lets the microphone go."""
+        """Lets the microphone go, and throws away what was half said."""
         self.running = False
+        self.listen(False)
         if self.proc and self.proc.poll() is None:
             self.proc.terminate()

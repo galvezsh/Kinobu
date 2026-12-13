@@ -37,8 +37,8 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Does: `mode()`, `think_more`, `paid_by()`, the money of the month; the program of the evals with the rows that the tools of today can pass
   - Like: `drafts/willow-trials/{talk,e}.py`
   - Check: `think_more` → `set_model sonnet` and back at the `result`; from 90 % it does not go up, but asked for by the person it does; with a fixed model the tool is not in the list; the part "Automatic" of evals.md passes
-- [ ] T5a `[high]`: the talk apart from its window, and the capsule (AC2, AC7)
-  - Files: `apps/{willow,willow_capsule}.py`, `tests/unit/test_willow_talk.py`
+- [x] T5a `[high]`: the talk apart from its window, and the capsule (AC2, AC7)
+  - Files: `apps/{willow,willow_capsule,willow_cards,willow_settings}.py`, `willow/{states,hear,desk}.py`, `tests/unit/test_willow_talk.py`, `tests/desktop/{willow_scene.py,scenes/willow.sh}`
   - Does: `Conversation`, with the first table of states.md in one place (`next(state, event)`), and "Closing"; pictures 1, 2 and 13, as an ordinary window. Today's settings stay reachable from it until T18b; the screen kept on while it talks
   - Check: every cell of the table, with no GTK; closed with a tool at work → it ends and tells; opened again at 4 and at 6 minutes; `shots.sh` with the scenes, light and dark, next to the pictures
 - [ ] T5b `[high]`: the capsule in its place, without the keyboard (AC1)

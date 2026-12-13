@@ -1,0 +1,241 @@
+"""The capsule: Willow's small window. Above, what was heard, what it says and one card; below, the orb, what is
+happening, the level of the voice, the microphone and the menu. It only draws the talk (willow.Conversation)."""
+
+from collections import deque
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, GLib, Gsk, Gtk, Pango  # noqa: E402
+
+from kinobu.apps.willow_orb import Sphere  # noqa: E402
+from kinobu.willow.settings import t  # noqa: E402
+from kinobu.willow.speak import URL  # noqa: E402
+
+if TYPE_CHECKING:
+    from kinobu.apps.willow import Conversation
+
+WIDTH = 620
+CSS = """
+window.kinobu-capsule { border-radius: 26px; }
+.kinobu-capsule .kinobu-answer { padding: 18px 20px 16px; border-bottom: 1px solid color-mix(in srgb, currentColor 9%, transparent); }
+.kinobu-capsule .kinobu-heard { font-size: 96%; }
+.kinobu-capsule .kinobu-said { font-size: 130%; font-weight: 600; }
+.kinobu-capsule .kinobu-answer scrollbar slider { min-height: 12px; }
+.kinobu-capsule .kinobu-bar { padding: 9px 14px 9px 10px; }
+.kinobu-capsule .kinobu-title { font-weight: 600; font-size: 102%; }
+.kinobu-capsule .kinobu-sub { font-size: 82%; }
+.kinobu-capsule .kinobu-wave { color: var(--accent-color); }
+.kinobu-capsule .kinobu-card { padding: 12px 14px; }
+.kinobu-capsule .kinobu-month { font-size: 82%; font-weight: 700; color: var(--accent-color); }
+.kinobu-capsule .kinobu-day { font-size: 143%; font-weight: 700; }
+.kinobu-capsule .kinobu-name { font-weight: 700; }
+.kinobu-capsule .kinobu-detail { font-size: 89%; }
+.kinobu-capsule .kinobu-top { padding: 11px 14px; }
+.kinobu-capsule .kinobu-line { padding: 7px 14px; font-size: 89%; border-top: 1px solid color-mix(in srgb, currentColor 9%, transparent); }
+.kinobu-capsule button.kinobu-orb { color: var(--accent-bg-color); padding: 0; border-radius: 999px; background: none; box-shadow: none; }
+.kinobu-capsule button.kinobu-muted { background-color: color-mix(in srgb, var(--warning-color) 24%, transparent); color: var(--warning-color); }
+"""
+
+
+def linked(text: str) -> str:
+    """Pango markup of a text with its web addresses as links."""
+    parts, last = [], 0
+    for m in URL.finditer(text):
+        href = m.group(0) if m.group(0).lower().startswith("http") else "https://" + m.group(0)
+        parts += [GLib.markup_escape_text(text[last:m.start()]),
+                  f'<a href="{GLib.markup_escape_text(href)}">{GLib.markup_escape_text(m.group(0))}</a>']
+        last = m.end()
+    return "".join(parts + [GLib.markup_escape_text(text[last:])])
+
+
+class Wave(Gtk.Widget):
+    """The level of the voice, its last moments at the right."""
+
+    BARS, WIDE, GAP, HIGH, EACH = 26, 3, 3, 26, 3     # EACH: frames of the screen for each bar
+
+    def __init__(self):
+        """Silent."""
+        super().__init__(width_request=self.BARS * (self.WIDE + self.GAP) - self.GAP, height_request=self.HIGH,
+                         valign=Gtk.Align.CENTER, css_classes=["kinobu-wave"])
+        self.bars = deque([0.0] * self.BARS, self.BARS)
+        self.top, self.frames = 0.0, 0
+
+    def push(self, level: float) -> None:
+        """One more frame: each bar is the loudest of its own."""
+        self.top, self.frames = max(self.top, level), self.frames + 1
+        if self.frames >= self.EACH:
+            self.bars.append(self.top)
+            self.top, self.frames = 0.0, 0
+            self.queue_draw()
+
+    def do_snapshot(self, snap: Gtk.Snapshot) -> None:
+        """Round bars, in the accent colour."""
+        path, middle = Gsk.PathBuilder.new(), self.get_height() / 2
+        for i, level in enumerate(self.bars):
+            x = i * (self.WIDE + self.GAP) + self.WIDE / 2
+            half = max(0.1, (self.HIGH * min(level, 1) ** 0.8 - self.WIDE) / 2)
+            path.move_to(x, middle - half)
+            path.line_to(x, middle + half)
+        stroke = Gsk.Stroke.new(self.WIDE)
+        stroke.set_line_cap(Gsk.LineCap.ROUND)
+        snap.append_stroke(path.to_path(), stroke, self.get_color())
+
+
+def icon_button(icon: str, name: str, *css: str) -> Gtk.Button:
+    """A button with only a drawing: its name is for the pointer and for who cannot see it."""
+    button = Gtk.Button(icon_name=icon, tooltip_text=name, valign=Gtk.Align.CENTER, css_classes=["flat", *css])
+    button.update_property([Gtk.AccessibleProperty.LABEL], [name])
+    return button
+
+
+class Capsule(Adw.ApplicationWindow):
+    """One talk, drawn."""
+
+    def __init__(self, app: Gtk.Application, talk: "Conversation", show_settings: Callable[[], None]):
+        """Not shown yet. `show_settings`: what the menu opens."""
+        super().__init__(application=app, title=t("app"), default_width=WIDTH, height_request=1, resizable=False)
+        self.add_css_class("kinobu-capsule")   # added: css_classes= would drop "background"
+        style = Gtk.CssProvider()
+        style.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.talk = talk
+
+        self.heard = Gtk.Label(xalign=0, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END, margin_bottom=8,
+                               css_classes=["dim-label", "kinobu-heard"])
+        self.said = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True, css_classes=["kinobu-said"])
+        self.long = Gtk.ScrolledWindow(child=self.said, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
+                                       max_content_height=270)
+        self.card = Adw.Bin(margin_top=14, visible=False)
+        self.above = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["kinobu-answer"], visible=False)
+        for part in (self.heard, self.long, self.card):
+            self.above.append(part)
+
+        self.sphere, self.wave = Sphere(52), Wave()
+        orb = Gtk.Button(child=self.sphere, valign=Gtk.Align.CENTER, tooltip_text=t("orb"), css_classes=["flat", "kinobu-orb"])
+        orb.update_property([Gtk.AccessibleProperty.LABEL], [t("orb")])
+        orb.connect("clicked", lambda *_: talk.happens("key"))
+        self.title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, css_classes=["kinobu-title"])
+        self.sub = Gtk.Label(xalign=0, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END, css_classes=["dim-label", "kinobu-sub"])
+        lines = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
+        lines.append(self.title)
+        lines.append(self.sub)
+        self.entry = Gtk.Entry(hexpand=True, valign=Gtk.Align.CENTER, placeholder_text=t("type"))
+        self.entry.connect("activate", self.on_typed)
+        self.entry.connect("changed", lambda *_: talk.touched())
+        self.middle = Gtk.Stack(hexpand=True, hhomogeneous=False)
+        self.middle.add_named(lines, "lines")
+        self.middle.add_named(self.entry, "entry")
+        self.mic = icon_button("audio-input-microphone-symbolic", t("mute"))
+        self.mic.connect("clicked", lambda *_: talk.mute(not talk.mic_muted))
+        self.menu = icon_button("view-more-symbolic", t("settings").rstrip("…"))
+        self.menu.connect("clicked", lambda *_: show_settings())
+        bar = Gtk.Box(spacing=12, css_classes=["kinobu-bar"])
+        for part in (orb, self.middle, self.wave, self.mic, self.menu):
+            bar.append(part)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=WIDTH)
+        box.append(self.above)
+        box.append(Gtk.WindowHandle(child=bar))   # it is moved by its lower part
+        self.set_content(box)
+
+        self.letters = Gtk.IMContextSimple()   # what the keys write, with their accents
+        self.letters.connect("commit", self.on_letter)
+        keys = Gtk.EventControllerKey()
+        keys.set_im_context(self.letters)
+        keys.connect("key-pressed", self.on_key)
+        self.add_controller(keys)
+        self.connect("close-request", lambda *_: talk.happens("close") or True)
+        self.add_tick_callback(self.on_frame)
+        talk.connect("heard", self.on_heard)
+        talk.connect("said", self.on_said)
+        talk.connect("state", self.on_state)
+
+    def come(self) -> None:
+        """In sight, with the keyboard on nothing of it: neither a key nor a click on its way chooses anything."""
+        self.present()
+        self.set_focus(None)
+
+    # ---- what the talk says ------------------------------------------------------------------
+    def on_heard(self, _talk: "Conversation", text: str) -> None:
+        """What the person said; with nothing said, only the lower part."""
+        self.heard.set_label(t("quoted").format(text=text))
+        self.above.set_visible(bool(text))
+        self.show_card(None)
+
+    def on_said(self, _talk: "Conversation", text: str) -> None:
+        """The answer so far. It may come with nothing said before: why it cannot answer."""
+        self.said.set_markup(linked(text))
+        self.long.set_visible(bool(text))
+        self.heard.set_margin_bottom(8 if text else 0)
+        if text:
+            self.heard.set_visible(not self.talk.fresh)
+            self.above.set_visible(True)
+
+    def on_state(self, talk: "Conversation", state: str) -> None:
+        """What is happening."""
+        if state not in ("paused", "muted"):
+            self.stop_typing()
+        if state == "closed":
+            return
+        self.sphere.state = state
+        title, sub = talk.told()
+        self.title.set_label(title)
+        self.sub.set_label(sub)
+        self.wave.set_visible(state not in ("paused", "muted"))
+        self.mic.set_icon_name("microphone-sensitivity-muted-symbolic" if talk.mic_muted else "audio-input-microphone-symbolic")
+        name = t("unmute" if talk.mic_muted else "mute")
+        self.mic.set_tooltip_text(name)
+        self.mic.update_property([Gtk.AccessibleProperty.LABEL], [name])
+        if talk.mic_muted:
+            self.mic.add_css_class("kinobu-muted")
+        else:
+            self.mic.remove_css_class("kinobu-muted")
+
+    def show_card(self, card: Gtk.Widget | None) -> None:
+        """One card at a time, or none."""
+        self.card.set_child(card)
+        self.card.set_visible(card is not None)
+
+    def on_frame(self, *_) -> bool:
+        """The orb and the bars follow the voice."""
+        self.sphere.level = self.talk.level()
+        self.wave.push(self.sphere.level)
+        return True
+
+    # ---- the keyboard, when the capsule has it -----------------------------------------------
+    def on_key(self, _keys: Gtk.EventControllerKey, keyval: int, _code: int, mods: Gdk.ModifierType) -> bool:
+        """Esc, and Ctrl+M for the microphone."""
+        if keyval == Gdk.KEY_Escape:
+            if self.middle.get_visible_child() is self.entry:
+                self.stop_typing()
+            else:
+                self.talk.happens("esc")
+        elif keyval in (Gdk.KEY_m, Gdk.KEY_M) and mods & Gdk.ModifierType.CONTROL_MASK:
+            self.talk.mute(not self.talk.mic_muted)
+        else:
+            return False
+        return True
+
+    def on_letter(self, _letters: Gtk.IMContext, text: str) -> None:
+        """The first letter of something that is typed and not said: the entry comes with it."""
+        if text.strip() and self.talk.typing():
+            self.middle.set_visible_child(self.entry)
+            self.entry.set_text(text)
+            self.entry.get_delegate().grab_focus_without_selecting()
+            self.entry.set_position(-1)
+
+    def on_typed(self, _entry: Gtk.Entry) -> None:
+        """Sent. What cannot be taken now stays written."""
+        text = self.entry.get_text().strip()
+        if not text or self.talk.order(text):
+            self.stop_typing()
+
+    def stop_typing(self) -> None:
+        """The entry goes, with what was in it."""
+        self.entry.set_text("")
+        self.middle.set_visible_child_name("lines")
+        self.set_focus(None)
