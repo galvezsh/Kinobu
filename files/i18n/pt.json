@@ -337,6 +337,8 @@
     "fail_no_handy": "Falta-me o Handy, que escreve o que dizes. Instala-o com kinobu install. Entretanto, podes escrever-me.",
     "fail_handy": "O Handy não conseguiu escrever o que disseste. Abre-o e vê se tem um modelo escolhido. Entretanto, podes escrever-me.",
     "not_heard": "Não te ouvi. Podes repetir?",
+    "it_is_done": "Feito.",
+    "no_answer": "Fiquei sem resposta. Podes dizer-mo de outra forma?",
     "card_asks": "pergunta-te",
     "card_yes": "Sim",
     "card_no": "Não",

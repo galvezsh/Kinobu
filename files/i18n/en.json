@@ -149,6 +149,8 @@
     "fail_no_handy": "I'm missing Handy, which writes down what you say. Install it with kinobu install. Meanwhile, you can type to me.",
     "fail_handy": "Handy could not write down what you said. Open it and check that a model is chosen. Meanwhile, you can type to me.",
     "not_heard": "I didn't hear you. Can you say it again?",
+    "it_is_done": "Done.",
+    "no_answer": "I was left without an answer. Can you tell me again in another way?",
     "card_asks": "asks you",
     "card_yes": "Yes",
     "card_no": "No",

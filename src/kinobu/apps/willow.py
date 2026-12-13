@@ -96,6 +96,7 @@ class Conversation(GObject.Object):
         self.deed: Deed | None = None          # the last thing done in this turn that has an undo
         self.undone = ""                       # what came of its button
         self.seen: set[Deed] = set()           # those that were already shown, or are of another turn
+        self.before: set[Deed] = set()         # what was already done when this turn began
         self.by_hand: list[str] = []           # the tools whose things were undone with the button since the last order
         self.away = False                      # locked, or asleep: it neither hears nor speaks
         self.hushed = False                    # the rest of this answer is not said
@@ -527,6 +528,7 @@ class Conversation(GObject.Object):
         self.hushed = self.leaving = self.fresh = False
         self.desk.sentence, self.desk.leaving = text, False
         self.seen, self.deed, self.undone = set(self.desk.deeds), None, ""
+        self.before = set(self.seen)
         self.emit("heard", text)
         self.emit("said", "")
         self.emit("did", None, "")
@@ -731,6 +733,12 @@ class Conversation(GObject.Object):
         self.settle("nobody")                  # nobody does it any more
         self.answering = False
         self.touched()
+        if not (why or self.answer.strip() or self.desk.leaving):       # it ended without a word: never in silence
+            if set(self.desk.deeds) != self.before:
+                self.answer = t("it_is_done")
+                self.emit("said", self.answer)
+            else:
+                why = t("no_answer")
         self.speak_ready(final=True)
         if why:
             self.answer = f"{self.answer.strip()}\n{why}".strip()

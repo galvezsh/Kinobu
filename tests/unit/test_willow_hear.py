@@ -326,11 +326,12 @@ class TestSeen(Base):
             self.quiet()
             self.assertEqual((talk.speaker.said, talk.state, talk.ear.on, talk.told()[1]), (said, "listening", True, "not_heard"))
         talk.order("Hola")
+        self.says("text", "Dime.")
         self.says("done")
         self.quiet()
         self.speaks()
         self.threads.pop()()
-        self.assertEqual(talk.speaker.said, ["not_heard"] * 2)
+        self.assertEqual(talk.speaker.said, ["not_heard", "Dime.", "not_heard"])
 
 
 class TestCannotHear(Base):
@@ -345,10 +346,12 @@ class TestCannotHear(Base):
         self.quiet()
         self.assertEqual((talk.state, talk.told()[1]), ("paused", "type"))
         self.assertTrue(talk.order("Hola"))
+        self.says("text", "Dime.")
         self.says("done")
+        self.quiet()
         self.assertEqual((talk.state, talk.ear.on), ("paused", False))
         talk.happens("key")
-        self.assertEqual(len(talk.speaker.said), 4)
+        self.assertEqual(len(talk.speaker.said), 5)
         self.quiet()
         self.muted["SOURCE"] = False
         talk.look()

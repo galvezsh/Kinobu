@@ -564,6 +564,7 @@ class TestClosing(Base):
         talk.renew()
         self.assertIs(talk.agent, agent)
         self.says("done")
+        self.quiet()
         self.assertIsNot(talk.desk, desk)
         agent.stop.assert_called_once()
         self.assertEqual((talk.told()[1], talk.fresh), ("restarted", True))
@@ -862,6 +863,32 @@ class TestUndo(Called):
             self.doCleanups()
             self.setUp()
 
+    def test_without_a_word(self):
+        """An answer with nothing in it is never silence: it says that it is done, or that there was no answer; closed, in a
+        notice. After a goodbye there is nothing to add."""
+        talk = self.be("thinking")
+        self.does("sound")
+        self.says("done")
+        self.assertEqual((talk.speaker.said, self.shown[-1], talk.state), (["it_is_done"], ("said", "it_is_done"), "speaking"))
+        talk.order("Otra")                     # what was done before this one does not count
+        self.says("text", "\n")
+        self.says("done")
+        self.assertEqual((talk.speaker.said[1:], self.shown[-1]), (["no_answer"], ("said", "no_answer")))
+        for does, told, sound in ((True, "it_is_done", "finished"), (False, "no_answer", "failed")):
+            talk.happens("key")
+            talk.order("Otra")
+            talk.happens("close")
+            if does:
+                self.does("music")
+            self.says("done")
+            self.assertEqual((self.notices[-1], self.sounds[-1], talk.state), (told, sound, "closed"))
+            talk.happens("key")
+        talk.order("Adiós")
+        said = len(talk.speaker.said)
+        talk.desk.leaving = True
+        self.says("done")
+        self.assertEqual((len(talk.speaker.said), talk.leaving), (said, True))
+
     def test_changed_since(self):
         """It is said, and it is still in the list; a fault of ours is said too."""
         for error, came in ((Refused("It changed."), "not_undone"), (OSError(), "undo_failed")):
@@ -942,6 +969,7 @@ class TestTurns(Base):
         talk.happens("key")                    # it is only told that it is not stopped
         self.ends(talk.desk.working[0])
         self.says("done")
+        self.quiet()
         self.assertEqual(talk.state, "paused")
 
     def test_why_it_does_not_answer(self):
