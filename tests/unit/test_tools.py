@@ -149,7 +149,9 @@ class TestDoBefore(unittest.TestCase):
 
     def test_one_reminder(self):
         """Undoing a reminder takes that one, and nothing but a reminder's name is taken."""
-        before = self.did("remind", "5", "tea").before
+        before = self.did("remind", "5", "-20%", "in", "${SHOP}").before
+        argv = self.ran[0]                     # as it was said, though it begins with a dash or has a sign of systemd's
+        self.assertEqual((argv[-1], "--expand-environment=no" in argv, '-- "$1" "$2"' in argv[-4]), ("-20% in ${SHOP}", True, True))
         self.did(*before)
         self.assertEqual(self.ran, [("systemctl", "--user", "stop", f"{before[2]}.timer")])
         self.did("remind", "cancel", "pipewire")
