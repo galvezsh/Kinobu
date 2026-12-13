@@ -190,4 +190,6 @@ The author, 2026-12-13:
 - D19: The microphone has its button and its key to mute it, as today (F8).
 
 ## Open questions
-None about the design. Those that come up while writing the criteria and the plan are asked to the author, never guessed.
+- **V6, how the words get there** (the trial F1b, 2026-12-13). Through the hooks Claude Code does not take them as the person's. Proposed: pasting them in that session's terminal, which is the same as typing them;
+  Willow raises that window for a moment. It depends on F3 and F6 (finding the right window and tab). For the author to decide.
+- Those that come up while writing the criteria and the plan are asked to the author, never guessed.

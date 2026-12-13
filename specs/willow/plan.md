@@ -24,8 +24,8 @@ Each with a throwaway script or the test VM, never with the microphone or a soun
 
 | | Question | Why it matters |
 |---|---|---|
-| F1 | **The trial of the debate**: a hook answers one real `AskUserQuestion` and one permission, in a terminal and in Claude Desktop. What the screen shows while the hook waits; whether answering in either place works and closes the other; several questions at once and free answers. Only the terminal works: V is for the terminal. Neither: there is no V2 nor V3, and Gate stays as it is | V2, V3 |
-| F1b | **Speaking to a session** (the same trial). A `Stop` hook with `asyncRewake` waits in the background and wakes the idle session with the person's words: whether Claude takes them as the person's (they arrive as a system reminder), what the terminal shows, whether one can type there meanwhile, how long it may wait (its `timeout` counts) and what is left running when the session is closed. While it works: `additionalContext` of `PostToolUse`, and what it costs to run a hook at each tool. Not good enough: pasting in that terminal's window, or Handy as now | V6 |
+| F1 | **Answered for the terminal, 2026-12-13: yes** (facts.md, "Answering and speaking to a session"). With a `PermissionRequest` hook the question or the permission is seen in the terminal and on the card at once, the first answer wins, and the person's own words are taken. One thing to solve: a yes given in the terminal does not tell the hook (below). **Claude Desktop waits for the author**: not installed, and it needs their sign-in | V2, V3, V4 |
+| F1b | **Answered, 2026-12-13: not through hooks.** They wake the session, but Claude Code marks what they bring as *not the person's*, on purpose, so anything that needs a yes is refused, and 8 in a row is the limit. It is not to be got round with words. **Pasting in that terminal is the person's own message** and goes well in the four cases (idle, working, with a question, with a permission). What is left is finding and raising the right window and tab: F3 and F6 | V6 |
 | F2 | The calendar: `gir1.2-ecal-2.0` (not installed: in the VM). Which calendars can be written, the default one, the accounts of GNOME (with a made-up CalDAV server, never the author's account), repeated events, and whether the notice comes with GNOME Calendar closed. How an appointment with guests is told apart, and that changing it sends nothing unasked | C1, C2 |
 | F3 | The extension's door: a D-Bus object of its own; listing, moving, halving and closing windows; the selected text and the clipboard; what happens while the screen is locked | A1, A2 |
 | F4 | The capsule put in its place by the extension: above the dock, on the right screen, without taking the focus, with several screens and scales | The look |
@@ -39,6 +39,8 @@ Each with a throwaway script or the test VM, never with the microphone or a soun
 | F11 | Opening a terminal in a project with the agent going on (`claude --continue`, `--resume`), and finding the project by its name among the folders with git or a `CLAUDE.md` | V5 |
 
 ## What the plan must decide
+- **When Willow's card closes if the yes was given in the terminal** (F1): `PostToolUse` comes late with a long command. Looking at `claude agents --json` now and then while a card is open, or both.
+- Only one hook answers for each session: `kinobu-notify permission` sends a question, a plan and a permission each to its own card, and leaves when the process of `claude` is gone.
 - The modules that `willow.py` becomes, and how the capsule and the large window are one talk.
 - **The table of tools**: name, what goes in and comes out, level, how it is undone, on what it rests. It is the heart of the safety: one row per tool, and a test per row.
 - How a level 3 tool waits for the card, and for how long; what the model is told when the answer is no.
