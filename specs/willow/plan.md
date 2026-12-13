@@ -13,7 +13,7 @@ What Willow is made of today, and stays: nothing of the web, no Node, no Electro
 | The orb | `Gsk` paths, as now | Already there and moves with the voice |
 | The capsule in its place, the windows, the selected text | GJS, in `shell@kinobu.os` | On Wayland an app can neither choose where it goes nor see the others; GNOME's extension can. Without it, the capsule is an ordinary small window |
 | Willow's tools | A small MCP server in Python, standard library | Claude Code starts it by itself |
-| The calendar | Evolution Data Server with `gir1.2-ecal-2.0` (95 kB). **The only new package** | GNOME Calendar and the person's accounts already live there |
+| The calendar | Evolution Data Server with `gir1.2-ecal-2.0`. **The only new package** (with four small ones it brings, some 850 kB in all) | GNOME Calendar and the person's accounts already live there |
 | Past talks | Our own text files, one per talk; Claude Code keeps none of them (`--no-session-persistence`, as today) | Reading them asks no model, and nothing depends on its internal format |
 | Claude Code's voice | Its hooks, through `kinobu-notify` | Documented, and already installed |
 | What is spent | `rate_limit_event` of Willow's own talk (facts.md) | It comes with each answer, with no extra request. Its two windows are not in the documentation: if they are missing, the bars go away |
