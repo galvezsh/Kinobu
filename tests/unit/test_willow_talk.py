@@ -1116,6 +1116,18 @@ class TestTurns(Base):
         talk.try_voice()
         self.assertEqual(talk.speaker.said, ["sample"])
 
+    def test_what_time_it_is(self):
+        """The time goes with an order when a minute has passed since it was last told: a talk lasts, closed and opened."""
+        talk = self.be("listening")
+        talk.order("Hola")
+        talk.agent.send.assert_called_with("Hola")
+        self.clock += 100
+        talk.order("¿Qué hora es?")
+        self.assertRegex(talk.agent.send.call_args.args[0], r"^\(Note from the app: it is \w+ \d\d \w+, \d\d:\d\d\.\)\n¿Qué hora es\?$")
+        self.assertEqual(talk.desk.sentence, "¿Qué hora es?")
+        talk.order("Otra")
+        talk.agent.send.assert_called_with("Otra")
+
     def test_another_voice(self):
         """A voice of the other gender is told once."""
         talk = self.be("listening")

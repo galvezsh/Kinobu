@@ -19,6 +19,7 @@ import textwrap
 import threading
 import time
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 import gi
@@ -552,6 +553,9 @@ class Conversation(GObject.Object):
         if self.by_hand:                       # only the tools' names: the rest may have words of others
             notes.append(f"the person has undone with a button what you did with {', '.join(self.by_hand)}")
             self.by_hand = []
+        if now() - self.timed >= 60:           # its instructions have the time, of when it started
+            notes.append(f"it is {datetime.now():%A %d %B, %H:%M}")
+            self.timed = now()
         return f"(Note from the app: {'; '.join(notes)}.)\n{text}" if notes else text
 
     def typing(self) -> bool:
@@ -588,7 +592,7 @@ class Conversation(GObject.Object):
             self.post(lambda: self.on_event(agent, event))
         agent = self.agent = Talk(self.config, self.calls.config, tell)
         self.desk.think = agent.think
-        self.agent_voice = self.config["voice"]
+        self.agent_voice, self.timed = self.config["voice"], now()
 
     def post(self, func: Callable[[], object]) -> None:
         """To the window's thread, in its order."""
