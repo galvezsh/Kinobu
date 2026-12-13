@@ -52,7 +52,7 @@ text, files, settings, sound, and every account that the person already has in G
 | | What | When |
 |---|---|---|
 | F1 | **Model and effort in sight, changed in one click**, without losing the talk. "Automatic", the one it starts with: Willow thinks just enough for each thing, with a ceiling. Or always one: Quick, Smart, In depth, or the exact model and effort, from the list that Claude Code gives | 0.6 |
-| F7 | **What is spent of the person's plan, in sight**: the 5 hours and the week, each with its percentage and when it starts again. Without a plan of that kind, or if Claude Code does not say it, nothing is shown | 0.6 |
+| F7 | **What is spent of the person's plan, in sight**: the 5 hours and the week, each with its percentage, and when it starts again with the pointer over it. Without a plan of that kind, or if Claude Code does not say it, nothing is shown | 0.6 |
 | F2 | Quicker: writing down while the person speaks, and tools without a shell. Aim: voice in 2.5 s | 0.6 |
 | F3 | **Past talks** (next section) | 0.6 |
 | F4 | Remembers what it is asked to, in a text file that the person can read and edit | 0.6 |
@@ -92,7 +92,7 @@ Kinobu's style, light and dark, with the style of the drawn Work window, which t
 |---|---|
 | **The capsule**, what opens with the key | 620 wide, at the bottom centre, above the dock. Below, the orb, what is happening and the level of the voice; above, what was heard (small), what Willow says (large) and one card: the result with Undo, or the question with its exact list and Yes and No. The microphone opens by itself after each answer, as today; a setting turns that off |
 | **The same capsule with Claude Code's voice** | Who asks and in which project, how many more wait, the question large, its answers as buttons, and "Answer in the terminal". When it has finished: what it did, large, and below the words for it as they are written down, with an edge in the accent and the project's name |
-| **Opened large**, from the capsule or by voice | 1300 wide. Above, at the right: the two bars of the plan (5 h, week) and the model with its effort; a click opens the choices of F1, the exact model and effort, and both bars with when they start again. Left: the past talks by day, with a search. Centre: the talk, with what was said aloud large with a speaker, the detail small below, and its cards. Right: what Willow has done, each with its undo, and what comes next in the calendar. Either side can be hidden. Here the microphone waits for the key, because one reads and writes |
+| **Opened large**, from the capsule or by voice | 1300 wide. Above: at the left, next to the button of a new talk, the model with its effort, which opens the choices of F1 and the exact model and effort; "Willow" in the very centre of the window; at the right, the two bars of the plan ("5 h" and "7 d", written alike), which say when they start again with the pointer over them, and nowhere else. Left: the past talks by day, with a search. Centre: the talk, with what was said aloud large with a speaker, the detail small below, and its cards. Right: what Willow has done, each with its undo, and what comes next in the calendar. Either side can be hidden. Here the microphone waits for the key, because one reads and writes |
 | **A past talk** | Reading it is free; at the bottom, "Go on with it", "New talk" and the bin |
 
 ## Safety: what it may do, and who decides
@@ -157,7 +157,7 @@ The author, 2026-12-13:
 - D10: Talk looks like the drawn Work window, which the author liked a lot.
 - D11 and D12 were about the Work window: work.md.
 - D13: Past talks are kept 30 days as text, and are sent to the model only when asked ("Past talks"): Willow stays as cheap as when it kept nothing.
-- D14: Model, effort and what is spent of the plan (5 hours and week) are above in the large window, to change them quickly.
+- D14: Model, effort and what is spent of the plan (5 hours and week) are above in the large window, to change them quickly: the model beside the button of a new talk, the plan at the other end, and nothing said twice.
 - D15: For Claude Code, Willow is a go-between and not a place to work: it tells, gives the options to choose from, and the person can also speak to it directly (V6).
 
 ## Open questions
