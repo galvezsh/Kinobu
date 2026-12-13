@@ -1,8 +1,10 @@
-"""Hearing: the microphone cut into utterances, and Handy that writes them down."""
+"""Hearing: the microphone cut into sentences and these into pieces, and Handy that writes them down."""
 
 import json
 import math
 import os
+import re
+import shutil
 import subprocess
 import threading
 import time
@@ -12,15 +14,29 @@ from collections.abc import Callable
 
 from gi.repository import GLib
 
+MICROPHONE, SPEAKERS = "@DEFAULT_AUDIO_SOURCE@", "@DEFAULT_AUDIO_SINK@"     # the system's, for wpctl
+
+
+def wpctl(*args: str) -> str | None:
+    """What it says of the system's sound, or None if it says nothing in time."""
+    try:
+        return subprocess.run(["wpctl", *args], capture_output=True, text=True, timeout=2, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
 
 def muted(target: str) -> bool:
     """True when the system has this microphone or speaker muted."""
-    try:
-        out = subprocess.run(["wpctl", "get-volume", target], capture_output=True, text=True,
-                             timeout=2, check=False).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return "[MUTED]" in out
+    return "[MUTED]" in (wpctl("get-volume", target) or "")
+
+
+def microphone() -> bool | None:
+    """True when it is muted, False when it is not, None when there is none. PipeWire then gives what sounds in the
+    speakers in its place, and that is never the person."""
+    about = wpctl("inspect", MICROPHONE)
+    if about is not None and not re.search(r'media\.class = "Audio/(Source|Duplex)', about):
+        return None
+    return muted(MICROPHONE)
 
 
 def remove(path: str) -> None:
@@ -31,11 +47,17 @@ def remove(path: str) -> None:
         pass
 
 
+def installed() -> bool:
+    """Whether there is who writes down what is said."""
+    return shutil.which("handy") is not None
+
+
 def transcribe(path: str) -> str | None:
-    """Handy turns the recording into text with the model and device chosen in Handy."""
+    """Handy turns the recording into text with the model and device chosen in Handy. "": no words; None: it failed, or
+    took 20 s more than what it lasts."""
     try:
         out = subprocess.run(["handy", "-f", path, "--json"], capture_output=True, text=True,
-                             timeout=120, check=False).stdout
+                             timeout=20 + os.path.getsize(path) / 32000, check=False).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
     for line in reversed(out.splitlines()):
@@ -47,16 +69,119 @@ def transcribe(path: str) -> str | None:
     return None
 
 
-class Listener(threading.Thread):
-    """Reads the microphone (16 kHz mono) and cuts it into utterances: speech that rises above
-    the room's noise and ends after a short silence, or when it is told to send it."""
-    FRAME = 480                                               # 30 ms
-    TAIL, STILL, OVER = 5, 3, 30                              # frames: see `listen`
+class Sentence:
+    """What is being said, written down by pieces while it goes on. All of it runs in the window's thread but `write`."""
 
-    def __init__(self, on_utterance: Callable[[str | None], object], folder: str):
-        """on_utterance gets each recording's path, in the window's thread; None if it was sent with nothing in it."""
+    SLOTS = threading.Semaphore(2)             # of all of them: how many pieces are written down at once
+
+    def __init__(self, changed: Callable[[str], object], done: Callable[[str | None], object]):
+        """`changed`: the text so far, each time that it grows. `done`: the text of the sentence, once, when it has
+        ended; "" if it had no words, None if it could not be written down."""
+        self.changed, self.done = changed, done
+        self.paths: list[str] = []
+        self.texts: dict[int, str | None] = {}      # what is written already, by its place
+        self.text, self.left = "", False
+        self.over = self.exact = False
+
+    def add(self, path: str) -> None:
+        """One more piece."""
+        self.paths.append(path)
+        self.start(path, len(self.paths) - 1)
+
+    def start(self, path: str, place: int) -> None:
+        """Handy writes it down, apart."""
+        threading.Thread(target=self.write, args=(path, place), daemon=True).start()
+
+    def write(self, path: str, place: int) -> None:
+        """From a thread of its own, when it is its turn."""
+        with self.SLOTS:
+            text = None if self.left else transcribe(path)
+        GLib.idle_add(self.wrote, place, text)
+
+    def wrote(self, place: int, text: str | None) -> None:
+        """A piece, in its place; or the whole, which is the one that counts."""
+        if self.left:
+            return
+        if place < 0:
+            self.finish(text)
+            return
+        self.texts[place] = text
+        ready = []
+        while len(ready) in self.texts:        # up to the first one that is not written yet
+            ready.append(self.texts[len(ready)])
+        text = " ".join(filter(None, ready))
+        if text != self.text:
+            self.text = text
+            self.changed(text)
+        self.check()
+
+    def end(self, exact: bool = False) -> None:
+        """Nothing more is said. `exact`: made of several pieces, it is written down again whole."""
+        self.over, self.exact = True, exact
+        self.check()
+
+    def check(self) -> None:
+        """Whether it is complete. With a piece that could not be written down, the whole is tried: an order that
+        lacks a part may say something else."""
+        if not self.over or len(self.texts) < len(self.paths):
+            return
+        if len(self.paths) > 1 and (self.exact or None in self.texts.values()):
+            self.over = False                  # only once
+            try:
+                path = self.join()
+            except (OSError, wave.Error):
+                self.finish(None)
+                return
+            self.start(path, -1)
+        else:
+            self.finish(None if None in self.texts.values() else self.text)
+
+    def join(self) -> str:
+        """One recording with all the pieces, which follow one another without a gap."""
+        pcm = []
+        for path in self.paths:
+            with wave.open(path) as w:
+                pcm.append(w.readframes(w.getnframes()))
+        path = f"{self.paths[0]}.whole.wav"
+        record(path, b"".join(pcm))
+        self.paths.append(path)
+        return path
+
+    def finish(self, text: str | None) -> None:
+        """It is written."""
+        self.leave()
+        self.done(text)
+
+    def leave(self) -> None:
+        """Nobody waits for it any more, and its recordings go."""
+        self.left = True
+        for path in self.paths:
+            remove(path)
+
+
+def record(path: str, pcm: bytes) -> None:
+    """Sound as it comes from the microphone, to a file."""
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(pcm)
+
+
+class Listener(threading.Thread):
+    """Reads the microphone (16 kHz mono) and cuts it into sentences: speech that rises above the room's noise and ends
+    after a short silence, or when it is told to send it. Each pause of it ends a piece, which goes ahead."""
+    FRAME = 480                                               # 30 ms
+    PAUSE, OVER, LONGEST = 17, 30, 4000                       # frames: 0.5 s, 0.9 s and 2 minutes
+    LEAST, MORE = 5, 3                                        # from its first sound to its last, or it is a noise;
+                                                              # after the first piece, where it may be a short word
+    TAIL, STILL = 5, 3                                        # see `listen`
+
+    def __init__(self, on_piece: Callable[[str], object], on_end: Callable[[bool], object], folder: str):
+        """Both in the window's thread. on_piece gets the recording of each piece, whose it is from then on; on_end comes
+        after the last one of a sentence, with True, or with False if it was sent with nothing in it."""
         super().__init__(daemon=True)
-        self.on_utterance, self.folder = on_utterance, folder
+        self.on_piece, self.on_end, self.folder = on_piece, on_end, folder
         self.running, self.proc, self.level = True, None, 0.0
         self.lock = threading.Lock()
         self.mode = "off"           # "on"; "send": what there is goes now, with no silence after it
@@ -85,12 +210,17 @@ class Listener(threading.Thread):
         self.mode, self.talking = mode, False
 
     def send(self) -> None:
-        """What was said so far goes as it is. `on_utterance` always comes, even if there was nothing."""
+        """What was said so far goes as it is. `on_end` always comes, even if there was nothing."""
         with self.lock:
             if self.mode == "on":                             # "off": its silence came first, and it is on its way
                 self.mode = "send"
         if not self.is_alive():                               # no microphone
-            GLib.idle_add(self.give, None, self.batch)
+            GLib.idle_add(self.ended, False, self.batch)
+
+    @property
+    def lost(self) -> bool:
+        """True when the microphone went away by itself."""
+        return self.running and self.ident is not None and not self.is_alive()
 
     def run(self) -> None:
         """Reads until it is stopped."""
@@ -102,7 +232,10 @@ class Listener(threading.Thread):
             return
         if not self.running:                                  # stopped while it started
             self.proc.terminate()
-        floor, voiced, quiet, speech, before, batch = 200.0, 0, 0, None, [], self.batch
+        floor, batch = 200.0, self.batch
+        speech: list[bytes] | None = None                     # the piece that is being said
+        before, voiced, quiet, lead = [], 0, 0, 0             # lead: its frames before its first sound
+        length, pieces = 0, 0                                 # of the sentence, with the pieces that went ahead
         opened, loud, still = False, 0, 0                     # since its ears opened: what sounded, and the silence after it
         while self.running:
             chunk = self.proc.stdout.read(self.FRAME * 2)
@@ -113,7 +246,7 @@ class Listener(threading.Thread):
             mode = self.mode
             self.level = min(rms / 3000, 1.0) if mode == "on" else 0.0
             if mode == "off" or batch != self.batch:
-                speech, voiced, quiet, before, batch = None, 0, 0, [], self.batch
+                speech, before, voiced, batch = None, [], 0, self.batch
                 opened, loud, still = False, 0, 0
                 continue
             start = max(floor * 3.0, 350)
@@ -128,43 +261,57 @@ class Listener(threading.Thread):
                 before = (before + [chunk])[-10:]               # keep 0.3 s before the voice
                 voiced = voiced + 1 if rms > start else 0
                 if voiced >= 3:
-                    speech, quiet, self.talking = list(before), 0, True
+                    speech, lead, quiet, self.talking = before, len(before) - voiced, 0, True
+                    length, pieces = len(before), 0
             else:
                 speech.append(chunk)
-                quiet = quiet + 1 if rms < start * 0.7 else 0
-            if mode == "send" or speech and (quiet >= 30 or len(speech) >= 1000):   # 0.9 s of silence, or 30 s
-                if speech and len(speech) - quiet >= 12:      # at least ~0.35 s of voice
-                    self.save(b"".join(speech), batch)
-                elif mode == "send":
-                    self.post(None, batch)
+                length += 1
+                if rms >= start * 0.7:
+                    quiet = 0
                 else:
-                    self.talking = False
-                speech, voiced, quiet, before = None, 0, 0, []
+                    quiet += 1
+                    if quiet >= len(speech):                    # still nothing in this piece
+                        lead = len(speech)
+            if speech is None:
+                if mode == "send":
+                    self.post(False, batch)
+                continue
+            over = mode == "send" or quiet >= self.OVER or length >= self.LONGEST
+            if (over or quiet == self.PAUSE) and len(speech) - min(quiet, len(speech)) - lead >= (self.MORE if pieces else self.LEAST):
+                self.piece(b"".join(speech), batch)
+                speech, lead, pieces = [], 0, pieces + 1
+            if over:
+                if pieces or mode == "send":
+                    self.post(pieces > 0, batch)
+                else:
+                    self.talking = False                      # a noise
+                speech, before, voiced = None, [], 0
 
-    def save(self, pcm: bytes, batch: int) -> None:
-        """One utterance, to a file and to the window."""
+    def piece(self, pcm: bytes, batch: int) -> None:
+        """What was said up to this pause, to a file and to the window."""
         path = os.path.join(self.folder, f"heard-{time.monotonic_ns()}.wav")
-        with wave.open(path, "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(16000)
-            w.writeframes(pcm)
-        self.post(path, batch)
+        record(path, pcm)
+        GLib.idle_add(self.give, path, batch)
 
-    def post(self, path: str | None, batch: int) -> None:
-        """To the window's thread; deaf while it is answered."""
+    def give(self, path: str, batch: int) -> None:
+        """In the window's thread: what was thrown away meanwhile goes nowhere."""
+        if batch == self.batch:
+            self.on_piece(path)
+        else:
+            remove(path)
+
+    def post(self, spoke: bool, batch: int) -> None:
+        """The end of the sentence, to the window's thread; deaf while it is answered."""
         with self.lock:
             if batch == self.batch:
                 self.mode = "off"
-        GLib.idle_add(self.give, path, batch)
+        GLib.idle_add(self.ended, spoke, batch)
 
-    def give(self, path: str | None, batch: int) -> None:
-        """In the window's thread: what was thrown away meanwhile goes nowhere."""
+    def ended(self, spoke: bool, batch: int) -> None:
+        """In the window's thread."""
         if batch == self.batch:
             self.talking = False
-            self.on_utterance(path)
-        elif path:
-            remove(path)
+            self.on_end(spoke)
 
     def stop(self) -> None:
         """Lets the microphone go, and throws away what was half said."""

@@ -53,6 +53,8 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `willow/hear.py`, `apps/willow_capsule.py`, `tests/unit/test_willow_hear.py`
   - Does: pieces at 0.5 s of silence, two at once at most; an order goes with its pieces, the whole again only in a dictation; 2 minutes at most; the voice engine warm from the start; the key through `gdbus` while it runs (`tools/launch.py`); no microphone, no Handy, no voice, nothing understood (states.md)
   - Check: with a recording made by Kokoro, the pieces and the whole as in facts.md; `[author]` AC4 timed with ten orders: over it, the figure is written here and the author says
+  - **Built on 2026-12-13. Left, with the author**: AC4, which is not met, and a lone "sí" or "no" in their voice (facts.md, "A yes or a no on its own").
+    AC4 as measured (facts.md, "From the end of a sentence to the voice"): ten orders without a tool, 3.3 to 6.0 s, 3.6 in the middle, against 2.5; with a tool of the computer, 4.2 to 5.9 s, 4.4 in the middle, against 4
 - [ ] T7: Gate, the sounds and the notices (AC13, K1 to K3)
   - Files: `apps/gate.py`, `tools/notify.py`, `apps/willow.py`
   - Does: `--detail-file`, (120 s for Willow's own, and no "In terminal" button without its text, are there since T3a); `chime` and `notify` called by Willow when it is not in sight and not speaking. Locked is not in sight either: today what ends then is only written in the capsule, which closes 60 s later (T5c)

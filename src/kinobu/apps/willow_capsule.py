@@ -107,7 +107,7 @@ class Capsule(Adw.ApplicationWindow):
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.talk = talk
 
-        self.heard = Gtk.Label(xalign=0, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END, margin_bottom=8,
+        self.heard = Gtk.Label(xalign=0, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END, margin_bottom=8, visible=False,
                                css_classes=["dim-label", "kinobu-heard"])
         self.said = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True, css_classes=["kinobu-said"])
         self.long = Gtk.ScrolledWindow(child=self.said, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
@@ -172,6 +172,8 @@ class Capsule(Adw.ApplicationWindow):
     def on_heard(self, _talk: "Conversation", text: str) -> None:
         """What the person said; with nothing said, only the lower part."""
         self.heard.set_label(t("quoted").format(text=text))
+        self.heard.set_visible(bool(text))     # while it is being said, its end is what matters
+        self.heard.set_ellipsize(Pango.EllipsizeMode.START if self.talk.words else Pango.EllipsizeMode.END)
         self.above.set_visible(bool(text))
 
     def on_said(self, _talk: "Conversation", text: str) -> None:
@@ -180,7 +182,6 @@ class Capsule(Adw.ApplicationWindow):
         self.long.set_visible(bool(text))
         self.heard.set_margin_bottom(8 if text else 0)
         if text:
-            self.heard.set_visible(not self.talk.fresh)
             self.above.set_visible(True)
 
     def on_state(self, talk: "Conversation", state: str) -> None:
@@ -218,7 +219,7 @@ class Capsule(Adw.ApplicationWindow):
         plan, (deed, came) = self.plan, self.done
         if plan:
             self.show_card(Question(plan.what or plan.say, plan.lines, t("card_yes"), self.talk.choose, plan.can_undo,
-                                    plan.voice_yes, plan.choices))
+                                    plan.voice_yes and not self.talk.deaf, plan.choices))
         elif deed:
             self.show_card(result(deed.say, t(came) if came else "", None if came else self.talk.take_back))
         else:

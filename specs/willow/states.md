@@ -31,6 +31,8 @@ Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+
   The capsule clicked, or Tab, leaves the keyboard on the yes, and it is seen; a click or a key in its first 0.8 s answers nothing, as in Gate. While something said to it is being written down, a click or Esc goes first.
 - **Whether they began after the question**: if somebody was already speaking when the microphone opens, nothing is heard until 0.9 s of silence; sound of 0.15 s or less is the end of Willow's own voice.
 
+- **While it is being said** (T6): what is written so far takes the place of the last sentence and its answer; Esc, the mute, typing or the lock bring those back. Over a card the question stays. Of a long one, its beginning and its end are seen.
+
 ## Closing (D29)
 - The window goes. The turn under way ends by itself: what it does is told in a notice (K3), and if it has to ask, in Gate. A card that was up is a no.
 - With nothing under way, or when that ends, the process stays 5 minutes without window, sound or microphone. Opened again in that time, **the same talk goes on, with its undos**. After that, or after "goodbye" or "New talk", the next one starts empty.
@@ -87,3 +89,5 @@ The model works out the date, with these rules in the text of the tool; the code
 ## Why it is silent: what it says (AC6)
 No network · no Claude Code · not signed in · the plan is spent (and when it starts again) · the tools did not start · Claude does not answer, or fails (servers, a model that is gone, a key without credit) · the microphone or Handy is missing · there is no voice (it writes, and says it once) ·
 it did not understand (nothing written down: "I did not hear you", once, and it listens again). 20 s with no event of Claude Code, with no card up and no tool at work, count as "does not answer".
+With no microphone or no Handy, it says so when it would begin to listen (opened, the key, unplugged while it listens) and waits for the key; what is typed still counts, and a card waits for a click. "I did not hear you" is not said again until it has understood something. Without its voice, the line under the state says it, once.
+The microphone that goes away by itself (PipeWire started again) is opened again, and what was being said is thrown away, never sent in part.

@@ -120,13 +120,14 @@ class Speaker:
                 continue
             try:
                 if kind == "warm":
-                    self.request({"warm": engine, "voice": voice})
+                    self.failed = "error" in self.request({"warm": engine, "voice": voice})
                     continue
                 count += 1
                 out = os.path.join(self.folder, f"say-{count}.wav")
                 answer = self.request({"engine": engine, "voice": voice, "lang": LANG,
                                        "text": text, "out": out})
                 if "out" in answer:
+                    self.failed = False
                     self.wavs.put((out, turn))
                     continue
                 self.failed = True

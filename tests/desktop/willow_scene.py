@@ -34,6 +34,9 @@ SCENES = {
                lambda: willow_cards.result("Brillo: 50 %", t("undone"), None)),
     "muted": ("muted", "Baja el brillo a la mitad", "Hecho, al cincuenta por ciento.", None),
     "first": ("listening", "", "", None),
+    "saying": ("listening", "Mañana tengo que llevar el coche al taller antes de las nueve, y luego pasar por el banco a firmar los "
+               "papeles de la casa, así que recuérdame que salga con tiempo, que lleve el carné y la "
+               "escritura, y que llame antes a mi hermana por si quiere venir", "", None),
     "thinking": ("thinking", "¿Qué tiempo hará mañana en la sierra si salgo temprano?", "", None),
     "speaking": ("speaking", "¿Qué trae Ubuntu de nuevo?", LONG, None),
     "paused": ("paused", "Gracias", "De nada.", None),
@@ -50,10 +53,11 @@ class Pretend(GObject.Object):
         """In this moment."""
         super().__init__()
         self.app, self.state, self.fresh, self.mic_muted, self.frame = app, state, fresh, state == "muted", 0
+        self.deaf, self.words = "", state == "listening" and app.saying
 
     def told(self):
         """As the real one, with nothing of its own."""
-        return t(self.state), t("sub_first" if self.fresh else f"sub_{self.state}")
+        return t(self.state), t("sub_talking" if self.words else "sub_first" if self.fresh else f"sub_{self.state}")
 
     def level(self):
         """The wave of the pictures."""
@@ -87,6 +91,7 @@ class Pretend(GObject.Object):
 def show(app, name):
     """The capsule in that scene."""
     state, heard, said, card = SCENES[name]
+    app.saying = name == "saying"
     talk = Pretend(app, state, not heard)
     capsule = Capsule(app, talk, lambda: None)
     talk.emit("heard", heard)

@@ -110,6 +110,18 @@ Carried over from Orkestr (October–November 2026); re-check when they may have
 - **Going on with a project**: `claude --continue "task"` in its folder takes up its last talk and does the task. With none, it ends at once ("No conversation found to continue"). **It opens a talk that is already open in another terminal without saying so**: `claude agents --json` is looked at first. A folder never opened asks whether it is trusted, and only the person answers that.
   Looking for the folders with `.git` or a `CLAUDE.md` in the home folder, five levels down and without the hidden ones, takes well under a second.
 - **Dictation in pieces** (Handy 0.10.3, Parakeet Ultra, 47 s of Spanish with pauses, two voices of Kokoro, 125 words). Whole: 1.2 s, no word wrong. Cut at silences of 0.5 or 0.8 s: 0.6 s each piece, none or one wrong; at 0.3 s, up to two (a lone "O sea" came out in Russian). Three at once give the same text, in about half to two thirds of the time.
+- **With no microphone, PipeWire gives the speakers** (2026-12-13, the test VM, WirePlumber, its card with only an output, and with none): `@DEFAULT_AUDIO_SOURCE@` is then the default sink ("Dummy Output" with no card), `wpctl get-volume` answers as if it were a microphone, `wpctl set-mute` on it mutes the speakers, and `pw-record` records what the computer plays. `wpctl inspect` tells them apart: `media.class` is `Audio/Source` or `Audio/Sink`.
+  `pw-record` already running is moved there, and back to the microphone when it returns, by itself; it ends when PipeWire is started again.
+- **From the end of a sentence to the voice** (2026-12-13, the author's laptop on battery, power mode balanced, the real Handy, Claude Code (Automatic) and Kokoro `em_santa`; sentences of Kokoro in place of the microphone, no sound, tools that do nothing). From the last sound of the person:
+  | | Without a tool (10) | With one of the computer (5) |
+  |---|---|---|
+  | It is written down | 1.5 to 1.8 s | 1.5 to 1.6 s |
+  | Claude's first words | 2.4 to 2.7 s | 3.5 to 3.7 s |
+  | Its first sentence is whole | 2.5 to 2.9 s | 3.5 to 4.0 s |
+  | The voice sounds | 3.3 to 6.0 s, 3.6 in the middle | 4.2 to 5.9 s, 4.4 in the middle |
+
+  The first is the pause of 0.5 s and some 1.05 s of Handy (0.5 s to load its model, each time; 0.17 s to write). The last is Kokoro, which makes the first sentence whole before it sounds: 0.27 s for each second of voice, whatever the number of threads from 4 to 8 (2, half as fast).
+  Said up to its first comma, a first sentence is ready sooner only if it has an early one: tried with six, no clear gain with clauses of 18 letters or more.
 - **What Claude Code says when asked** (2026-12-13, 2.1.346, `control_request` over `stream-json`, the Agent SDK's messages). `initialize` gives `models` (`value`, `displayName`, `description`, `supportedEffortLevels`, `overflow` for the older ones) and `account` (`subscriptionType`, `apiProvider`).
   `apply_flag_settings` with `{"effortLevel": "high"}` changes the effort halfway through a talk: accepted, and the next answer thought more (87 tokens against 3).
 - **Three small ones for Willow** (2026-12-13, read on a real session). Who is recording: `pw-dump`, the nodes of class `Stream/Input/Audio`, with `application.process.id` and their state; GNOME's Settings, open on Sound, has three of them running for its level meters, told apart by `stream.monitor` true. The locked or dark screen: `org.gnome.ScreenSaver`, `GetActive` and `ActiveChanged`.

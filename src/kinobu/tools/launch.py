@@ -39,6 +39,20 @@ def run_app(name: str, *args: str) -> int:
     return 0
 
 
+def pressed(app_id: str) -> bool:
+    """The key, passed to an app of Kinobu that is running: opening Python with GTK only to say it takes 0.3 s.
+    False only when nobody has that name: one that is slow to answer has heard it, and twice would be another key."""
+    token = os.environ.get("XDG_ACTIVATION_TOKEN", "")
+    data = f"{{'activation-token': <'{token}'>}}" if re.fullmatch(r"[\w.:/+-]+", token) else "@a{sv} {}"
+    try:
+        done = subprocess.run(["gdbus", "call", "--session", "--timeout", "3", "--dest", app_id, "--object-path",
+                               "/" + app_id.replace(".", "/"), "--method", "org.freedesktop.Application.Activate", data],
+                              capture_output=True, text=True, check=False)
+    except OSError:
+        return False
+    return "ServiceUnknown" not in done.stderr
+
+
 def terminal(*command: str) -> int:
     """A maximised terminal, running a command when given."""
     if shutil.which("ptyxis"):
@@ -149,6 +163,8 @@ def main(argv: list[str]) -> int:
         if shutil.which("handy"):
             os.execvp("handy", ["handy", "--toggle-transcription"])
         return notice("Handy is not installed: run kinobu install to add it")
+    if what == "voice" and pressed("os.kinobu.Voice"):
+        return 0
     if what in APPS:
         page = ["--page", argv[1]] if what == "themes" and len(argv) > 1 else []
         return run_app(APPS[what], *page)

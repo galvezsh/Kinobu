@@ -30,7 +30,7 @@ from kinobu.apps.willow_cards import WAIT, Gate  # noqa: E402
 from kinobu.willow import claude, computer, projects, settings, settings_tools, shell, states, tools, web  # noqa: E402
 from kinobu.willow.claude import Talk  # noqa: E402
 from kinobu.willow.desk import Card, Deed, Desk, Work, meant  # noqa: E402
-from kinobu.willow.hear import Listener, muted, remove, transcribe  # noqa: E402
+from kinobu.willow.hear import MICROPHONE, SPEAKERS, Listener, Sentence, installed, microphone, muted, remove  # noqa: E402
 from kinobu.willow.prompt import gender_note  # noqa: E402
 from kinobu.willow.server import Calls  # noqa: E402
 from kinobu.willow.settings import ENGINES, t  # noqa: E402
@@ -92,9 +92,15 @@ class Conversation(GObject.Object):
         self.stale = False                     # its settings changed: another talk as soon as this turn ends
         self.held = False                      # it does not close by itself (the settings are open)
         self.fresh = True                      # nothing said in this talk yet
-        self.turn = 0                          # another one each time that what is under way is left
+        self.words: Sentence | None = None     # what is being said, or written down
+        self.sentence = ""                     # the one that was answered last
+        self.unheard = False                   # it has said that it understood nothing
+        self.voiceless = False                 # it has said that its voice does not start
         self.answer, self.spoken, self.note = "", 0, ""
         self.mic_muted, self.sound_muted = False, False
+        self.looks, self.looking = 0, False    # how many times `look` has been; whether `look_apart` is on its way
+        self.losses = 0                        # how many times in a row the microphone went away by itself
+        self.deaf = ""                         # why it cannot hear: "no_microphone" or "no_handy"
         self.env, self.env_start, self.last = [], 0.0, now()
         self.timers: dict[str, int] = {}
         self.ear: Listener | None = None
@@ -124,7 +130,7 @@ class Conversation(GObject.Object):
             return "paused"
         if self.mic_muted:
             return "muted"
-        return "listening" if self.listening else "paused"
+        return "listening" if self.listening and not self.deaf else "paused"
 
     def work(self, changes: bool = False) -> Work | None:
         """What a tool is doing now; `changes`: only one that changes something, which is not stopped halfway.
@@ -147,8 +153,12 @@ class Conversation(GObject.Object):
             title = work.say or title
         elif work and self.state == "looking":
             title = t(LOOKING.get(work.name, "looking"))
+        if self.state == "listening" and self.words and self.words.text:
+            return title, t("sub_talking")
         if self.note and self.state in ("listening", "paused"):
             return title, self.note
+        if self.deaf and self.state == "paused":
+            return title, t("type")
         return title, t("sub_first" if self.fresh and self.state == "listening" else f"sub_{self.state}")
 
     def refresh(self) -> None:
@@ -168,6 +178,8 @@ class Conversation(GObject.Object):
                 self.later("leave", GOODBYE, self.leave)
         if self.ear:
             self.ear.listen(self.hears(), after=self.state == "asking")
+        if not (self.writing or self.hears()):
+            self.unsaid()
         line = (self.state, *self.told()) if self.open_now else ("closed",)
         if line != self.line:
             self.line = line
@@ -182,7 +194,7 @@ class Conversation(GObject.Object):
     def hears(self) -> bool:
         """True while somebody can speak to it: at rest, or to answer its card once the question has been said whole."""
         if self.state == "asking":
-            return self.card_ear and not (self.writing or self.mic_muted or self.speaker.busy())
+            return self.card_ear and not (self.writing or self.mic_muted or self.deaf or self.speaker.busy())
         return self.state == "listening"
 
     def level(self) -> float:
@@ -207,6 +219,10 @@ class Conversation(GObject.Object):
             self.listening = step.then != "paused"
         if step.do:
             getattr(self, step.do)()
+        if step.do == "open" and not claude.program() and not self.under_way():
+            self.fail("no_agent", answers=False)
+        elif event == "key" and step.then == "listening":
+            self.try_to_hear()
         self.refresh()
 
     def open(self) -> None:
@@ -215,14 +231,22 @@ class Conversation(GObject.Object):
         if self.since is not None and now() - self.since > KEEP:
             self.new_talk()
         self.open_now, self.since, self.unseen, self.hushed, self.note = True, None, False, False, ""
-        self.ear = Listener(self.on_utterance, self.folder)
-        self.ear.start()
+        self.listen()
         if self.asked:                         # it was in Gate
             self.asked.place = ""
         self.look()
-        self.later("look", 0.5, self.look, again=True)
-        if not claude.program() and not self.under_way():
-            self.fail("no_agent")
+        self.later("look", 0.5, self.look_apart, again=True)
+
+    def listen(self) -> None:
+        """Another ear, deaf until it is told."""
+        self.ear = Listener(self.on_piece, self.on_utterance, self.folder)
+        self.ear.start()
+
+    def try_to_hear(self) -> None:
+        """It would listen now. If there is no way, it says why, with nothing under way; what is typed still counts."""
+        if self.deaf and not self.under_way():
+            self.listening = False
+            self.fail(self.deaf, answers=False)
 
     def close(self) -> None:
         """Its window goes, with the sound and the microphone. What was under way ends by itself (D29)."""
@@ -245,13 +269,24 @@ class Conversation(GObject.Object):
     def drop(self) -> None:
         """What was being said goes nowhere."""
         self.ear.drop()
+        self.unsaid()
+
+    def unsaid(self) -> None:
+        """What was said so far is of nobody, and what it had in sight comes back."""
+        words, self.words = self.words, None
+        if words:
+            words.leave()
+            if words.text:
+                self.emit("heard", self.sentence)
+                if self.state != "asking":
+                    self.emit("said", self.answer.strip())
 
     def stop(self) -> None:
         """Quiet, and the turn under way ends here."""
         self.settle("no")                      # one that waited for its last word
-        self.turn += 1
         self.quiet()
         self.writing = self.awaiting = False
+        self.unsaid()
         if self.answering:
             self.answering = False
             self.agent.interrupt()
@@ -330,13 +365,51 @@ class Conversation(GObject.Object):
             GLib.source_remove(timer)
 
     def look(self) -> None:
-        """What the system has muted, and whether nobody is there any more."""
-        mic, self.sound_muted = muted("@DEFAULT_AUDIO_SOURCE@"), muted("@DEFAULT_AUDIO_SINK@")
+        """What the system has muted, now."""
+        self.looks += 1
+        self.looked(microphone(), muted(SPEAKERS))
+
+    def look_apart(self) -> None:
+        """The same, from time to time, on a thread: the system takes 0.06 s to say it, and the orb would stop. One at
+        a time, and what it brings does not count if `look` came meanwhile."""
+        if self.looking:
+            return
+        self.looking, looks = True, self.looks
+
+        def work() -> None:
+            """From a thread of its own."""
+            sound = microphone(), muted(SPEAKERS)
+            self.post(lambda: came(*sound))
+
+        def came(*sound: bool | None) -> None:
+            """In the window's thread."""
+            self.looking = False
+            if self.open_now and looks == self.looks:
+                self.looked(*sound)
+        threading.Thread(target=work, daemon=True).start()
+
+    def looked(self, mic: bool | None, sound_muted: bool) -> None:
+        """What the system has muted or has not got, and whether nobody is there any more."""
+        self.sound_muted = sound_muted
+        deaf, self.losses = self.deaf, self.losses + 1 if self.ear.lost else 0
+        if self.losses:                        # unplugged, or PipeWire started again: another one, and what was being
+            self.ear.stop()                    # said is begun again, never sent in part
+            self.listen()
+            if self.awaiting:
+                self.awaiting = self.writing = False
+            self.unsaid()
+        self.deaf = "no_handy" if not installed() else "no_microphone" if mic is None or self.losses > 1 else ""
+        if self.deaf != deaf and self.state == "listening":
+            self.try_to_hear()
+        if self.deaf != deaf or self.losses:
+            self.refresh()
+        mic = bool(mic)
         if mic != self.mic_muted:
             self.mic_muted = mic
             self.touched()
             if self.state == "muted":          # it can be heard again: that is what it was for
                 self.listening = True
+                self.try_to_hear()
             self.refresh()
         if self.state not in states.REST or self.held or self.ear.talking:
             self.touched()
@@ -345,43 +418,60 @@ class Conversation(GObject.Object):
 
     def mute(self, off: bool) -> None:
         """The button mutes the system's microphone, so that nothing hears."""
-        subprocess.run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "1" if off else "0"], check=False)
+        if microphone() is not None:           # with none, it would be the speakers
+            subprocess.run(["wpctl", "set-mute", MICROPHONE, "1" if off else "0"], check=False)
         self.look()
 
     # ---- what is said ------------------------------------------------------------------------
-    def on_utterance(self, path: str | None) -> None:
-        """The microphone has a whole sentence, or nothing of what it was told to send."""
+    def on_piece(self, path: str) -> None:
+        """The microphone has what was said up to a pause: it is written down while they go on."""
         if not self.awaiting and not self.hears():
-            if path:
-                remove(path)
+            remove(path)
             return
-        self.awaiting, self.writing = False, path is not None
+        self.touched()
+        if not self.words:
+            self.words = Sentence(self.on_words, self.on_heard)
+        self.words.add(path)
+
+    def on_words(self, text: str) -> None:
+        """What they have said so far is seen. A card's question stays."""
+        self.emit("heard", text)
+        if self.state != "asking":
+            self.emit("said", "")
+        self.refresh()
+
+    def on_utterance(self, spoke: bool) -> None:
+        """The sentence has ended, or there is nothing in what the microphone was told to send."""
+        if not self.awaiting and not self.hears():
+            return
+        self.awaiting, self.writing = False, spoke and self.words is not None
         if self.state != "asking":
             self.listening = True              # if it had no words
         self.touched()
-        if path:
-            self.turn += 1
-            turn = self.turn
-
-            def work() -> None:
-                """Handy writes it down, apart."""
-                text = transcribe(path)
-                remove(path)
-                self.post(lambda: self.on_heard(text, turn))
-            threading.Thread(target=work, daemon=True).start()
+        if self.writing:                       # to a card, "yes" and "but tomorrow" must not be heard apart
+            self.words.end(exact=self.state == "asking")
         self.refresh()
 
-    def on_heard(self, text: str | None, turn: int) -> None:
-        """It is written down. Left meanwhile, it is of nobody."""
-        if turn != self.turn:
-            return
+    def on_heard(self, text: str | None) -> None:
+        """It is written down whole: "" without words, None if Handy could not."""
         self.writing = False
         if self.state == "asking":
+            self.unsaid()
+            if text is None:
+                self.card_note = t("fail_handy")
             self.on_answer(text or "")
         elif text:
+            self.words = None
             self.order(text)
         else:
-            self.unseen = False
+            self.unsaid()
+            if text is None:
+                self.fail("handy", answers=False)
+            elif self.open_now and not self.unheard:
+                self.unheard, self.note = True, t("not_heard")
+                self.aloud(self.note)
+            else:
+                self.unseen = False
             self.refresh()
 
     def order(self, text: str) -> bool:
@@ -403,6 +493,7 @@ class Conversation(GObject.Object):
         """A new order is the one that is answered from now on."""
         self.touched()
         self.listening = bool(self.config["continuous"])
+        self.sentence, self.unheard = text, False
         self.answer, self.spoken, self.note = "", 0, ""
         self.hushed = self.leaving = self.fresh = False
         self.desk.sentence, self.desk.leaving = text, False
@@ -438,7 +529,7 @@ class Conversation(GObject.Object):
             self.agent.stop()
             self.calls.close()
             self.note = t("restarted") if self.stale else ""
-            self.stale, self.fresh, self.answer = False, True, ""
+            self.stale, self.fresh, self.answer, self.sentence = False, True, "", ""
             self.emit("heard", "")
             self.emit("said", "")
             self.emit("did", None, "")
@@ -510,8 +601,8 @@ class Conversation(GObject.Object):
             return
         self.asked = None
         if card.place == "here":
-            self.turn += 1                     # what was being said to it is of nobody
             self.writing = self.awaiting = False
+            self.unsaid()                      # what was being said to it is of nobody
             self.cancel("card")
             self.quiet()
             self.emit("card", None)
@@ -531,12 +622,16 @@ class Conversation(GObject.Object):
         """The key: what was said so far goes, or it listens, once the question has been said."""
         if self.hears() and self.ear.talking:
             self.send()
+        elif self.deaf:
+            self.card_note = t(f"fail_{self.deaf}")
         else:
             self.card_ear = True
 
     def on_answer(self, text: str) -> None:
         """Something said to the card. Anything but a whole yes or no is a no to it, and the next order."""
-        answer, self.card_note = meant(text), ""
+        answer = meant(text)
+        if text:
+            self.card_note = ""
         if answer == "yes" and not self.asked.plan.voice_yes:
             self.card_note = t("click_yes")
             self.aloud(self.card_note)
@@ -616,14 +711,23 @@ class Conversation(GObject.Object):
             self.listening = False
         if self.sound_muted and self.answer.strip():
             self.note = t("sound_off")
-        elif self.speaker.failed:
-            self.note = t("no_voice")
+        else:
+            self.look_voice()
         if not self.open_now and self.unseen and self.answer.strip():
             self.tell(self.answer.strip())
         self.unseen = False
 
-    def fail(self, reason: str) -> None:
-        """Something that keeps it from answering, as an answer of its own: shown, and said aloud."""
+    def look_voice(self) -> None:
+        """Without its voice it writes, and says so once."""
+        if self.speaker.failed and not self.voiceless:
+            self.voiceless, self.note = True, t("no_voice")
+
+    def fail(self, reason: str, answers: bool = True) -> None:
+        """Something that keeps it from answering, as an answer of its own: shown, and said aloud. `answers`: to an
+        order; if not, the last one is not in sight above it."""
+        if not answers:
+            self.sentence = ""
+            self.emit("heard", "")
         self.answer, self.spoken, self.hushed = "", 0, False
         self.on_done(claude.sentence(reason))
 
@@ -658,6 +762,7 @@ class Conversation(GObject.Object):
     def on_quiet(self) -> None:
         """Nothing is left to say; more may have come since."""
         self.touched()
+        self.look_voice()
         self.refresh()
 
     # ---- settings ----------------------------------------------------------------------------
