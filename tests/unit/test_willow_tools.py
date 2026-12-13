@@ -511,6 +511,17 @@ class TestOpen(Base):
             self.refused("open", what=what)
         self.assertEqual(len(self.went), 1)
 
+    def test_programs_of_others(self):
+        """Those of Windows and Java, which an app like Wine would start: by their name, by what they are, and by the app."""
+        default = mock.Mock(get_commandline=lambda: "env WINEPREFIX=/x /usr/bin/wine-stable start /unix %f")
+        computer.Gio.AppInfo.get_default_for_type = lambda _kind, _uris: default
+        for name in ("factura.scr", "factura.lnk", "factura.com", "factura.jnlp", "factura", "factura.txt", "factura.pdf"):
+            (self.home / name).write_bytes(b"MZ\x90\x00" if name == "factura" else b"x")
+            self.assertIn("program", self.refused("open", what=f"~/{name}"), name)
+        default.get_commandline = lambda: "/usr/bin/papers %U"
+        self.call("open", what="~/factura.pdf")
+        self.assertEqual(len(self.went), 1)
+
     def test_files(self):
         """One of the person's that does not run, and nothing that is never read, not by a link either."""
         for name in ("a b.txt", "run.desktop", "app.AppImage", ".hidden", "my.env", "id_rsa.old", "program", "setup.exe"):

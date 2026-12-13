@@ -29,7 +29,10 @@ WIDEST = 1568                                  # px of a picture's long side: mo
 
 
 # --- Opening ---------------------------------------------------------------------------------------
-RUNS = (".desktop", ".appimage", ".run", ".exe", ".msi", ".bat", ".jar", ".flatpakref")
+RUNS = (".desktop", ".appimage", ".run", ".exe", ".msi", ".bat", ".cmd", ".com", ".lnk", ".jar", ".jnlp", ".flatpakref")
+PROGRAMS = ("application/x-desktop", "application/x-executable", "application/x-sharedlib", "application/x-pie-executable",
+            "application/x-msdownload", "application/x-ms-dos-executable", "application/vnd.microsoft.portable-executable")
+RUNNERS = ("wine", "java", "mono", "bottles", "lutris", "playonlinux")      # apps that "open" a file by running it
 FOLDERS = {"desktop": "DESKTOP", "documents": "DOCUMENTS", "downloads": "DOWNLOAD", "music": "MUSIC", "pictures": "PICTURES",
            "public": "PUBLIC_SHARE", "templates": "TEMPLATES", "videos": "VIDEOS"}
 NO_MENU = {"trail": "keys", "sprout": "welcome"}
@@ -63,8 +66,12 @@ def runs(path: Path) -> bool:
     """True for a file that opening would start, and not show."""
     info = Gio.File.new_for_path(str(path)).query_info("standard::content-type,access::can-execute", 0, None)
     kind = info.get_content_type() or ""
-    return (path.suffix.lower() in RUNS or kind in ("application/x-desktop", "application/x-executable", "application/x-sharedlib")
-            or info.get_attribute_boolean("access::can-execute") and Gio.AppInfo.get_default_for_type(kind, False) is None)
+    if path.suffix.lower() in RUNS or kind in PROGRAMS:
+        return True
+    app = Gio.AppInfo.get_default_for_type(kind, False)
+    if app is None:
+        return info.get_attribute_boolean("access::can-execute")
+    return any(word.rsplit("/", 1)[-1].lower().startswith(RUNNERS) for word in (app.get_commandline() or "").split())
 
 
 def place(what: str) -> Plan:
