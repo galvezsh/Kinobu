@@ -9,7 +9,7 @@ from pathlib import Path
 from threading import Thread
 from unittest import mock
 
-from kinobu.apps import willow
+from kinobu.apps import willow, willow_capsule
 from kinobu.willow import claude, hear, shell, speak, states
 from kinobu.willow import desk as desks
 from kinobu.willow.desk import Card, Work
@@ -84,6 +84,16 @@ class TestWindow(unittest.TestCase):
         willow.Willow.on_state(app, talk, "listening")
         app.door.esc.assert_called_with(False)                  # its settings are open: Esc closes them
 
+
+    def test_typed_over_a_question(self):
+        """A letter takes the keyboard from its yes, which the space or the Enter after it would press; the entry stays away."""
+        capsule, card = mock.Mock(), mock.Mock(spec=willow_capsule.Question)
+        for over, text, touched in ((card, "n", True), (card, " ", False), (None, "n", False)):
+            capsule.reset_mock()
+            capsule.card.get_child.return_value = over
+            willow_capsule.Capsule.on_letter(capsule, None, text)
+            self.assertEqual(capsule.set_focus.called, touched)
+            self.assertEqual(capsule.entry.set_text.called, over is None)
 
     def test_notice(self):
         """The agents' sound and a notice like theirs; Gate's, only the sound. Its click and the key take it away."""

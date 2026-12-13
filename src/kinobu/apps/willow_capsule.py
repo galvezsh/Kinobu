@@ -262,8 +262,11 @@ class Capsule(Adw.ApplicationWindow):
         return False
 
     def on_letter(self, _letters: Gtk.IMContext, text: str) -> None:
-        """The first letter of something that is typed and not said: the entry comes with it."""
-        if text.strip() and self.talk.typing():
+        """The first letter of something that is typed and not said: the entry comes with it. With a question up, it
+        takes the keyboard from its yes: the space or the Enter of "no, not now" must not press it."""
+        if text.strip() and isinstance(self.card.get_child(), Question):
+            self.set_focus(None)
+        elif text.strip() and self.talk.typing():
             self.middle.set_visible_child(self.entry)
             self.entry.set_text(text)
             self.entry.get_delegate().grab_focus_without_selecting()

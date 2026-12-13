@@ -28,7 +28,7 @@ Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+
 - The capsule closes after 60 s with nobody speaking; never with a card up, a tool at work or a dictation.
 
 - **With a card up** (T5c): the key while the question is being said does not cut it: it listens when it ends. With `continuous` off, or after an Esc that quieted it, the card waits for the key or a click. With the sound off or no voice, the question is only written, and it listens at once.
-  The capsule clicked, or Tab, leaves the keyboard on the yes, and it is seen; a click or a key in its first 0.8 s answers nothing, as in Gate. While something said to it is being written down, a click or Esc goes first.
+  The capsule clicked, or Tab, leaves the keyboard on the yes, and it is seen; a click or a key in its first 0.8 s answers nothing, as in Gate. A letter typed then takes the keyboard off the yes: "no" and Enter must not be a yes. While something said to it is being written down, a click or Esc goes first.
 - **Whether they began after the question**: if somebody was already speaking when the microphone opens, nothing is heard until 0.9 s of silence; sound of 0.15 s or less is the end of Willow's own voice.
 
 - **While it is being said** (T6): what is written so far takes the place of the last sentence and its answer; Esc, the mute, typing or the lock bring those back. Over a card the question stays. Of a long one, its beginning and its end are seen.
