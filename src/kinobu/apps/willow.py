@@ -65,7 +65,7 @@ READ_ONLY = ["lspci", "lsusb", "lscpu", "lsblk", "lsmod", "modinfo", "free", "df
              "ls", "grep", "head", "tail -n", "wc", "sort", "uniq"]
 # The only actions beyond reading: open an installed app, a web page in the default browser, a folder
 OPENERS = ["gtk-launch", "nautilus --new-window", "xdg-open"]   # rules match whole words, not URL prefixes
-SKILL_DIR = str(Paths.installed().skills / "kinobu")        # read only when Willow is unsure, never loaded up front
+SKILL_DIR = str(Paths.installed().skills / "kinobu-system")  # read only when Willow is unsure, never loaded up front
 SCREEN_DIR = os.path.join(GLib.get_user_cache_dir(), "kinobu", "willow")   # kinobu-do screenshot
 # Folders outside $HOME it may read (Claude Code asks for anything outside the working folder)
 READ_DIRS = ["/usr/share/applications", "/var/lib/snapd/desktop/applications", "/var/log", "/etc",

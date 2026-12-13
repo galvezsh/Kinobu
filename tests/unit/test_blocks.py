@@ -162,7 +162,8 @@ class TestApps(unittest.TestCase):
         merged = apps.handy_change({"settings": {"custom_words": ["Tomás"], "push_to_talk": True}})
         self.assertTrue(merged["settings"]["push_to_talk"])
         self.assertIn("Tomás", merged["settings"]["custom_words"])
-        self.assertIn("Willow", merged["settings"]["custom_words"])
+        self.assertLessEqual({"Willow", "Claude Code"}, set(merged["settings"]["custom_words"]))
+        self.assertFalse({"Claude", "Ollama", "commit"} & set(apps.HANDY_WORDS), "they would change ordinary words")
 
 
 class TestVoice(unittest.TestCase):

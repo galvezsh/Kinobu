@@ -413,6 +413,13 @@ class TestWillow(unittest.TestCase):
         self.assertEqual(willow.linked("Ver https://a.b/c?x=1&y=2. <b>"),
                          'Ver <a href="https://a.b/c?x=1&amp;y=2">https://a.b/c?x=1&amp;y=2</a>. &lt;b&gt;')
 
+    def test_guide(self):
+        """The guide it is told to read is one that Kinobu installs."""
+        from kinobu.apps import willow
+        from kinobu.blocks.context import SKILLS
+        self.assertIn(Path(willow.SKILL_DIR).name, SKILLS)
+        self.assertIn("SKILL.md", SKILLS[Path(willow.SKILL_DIR).name])
+
 
 class FakeSpeaker:
     """Willow's voice without sound: what it was asked to say, until the test ends it."""
