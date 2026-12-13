@@ -46,4 +46,5 @@ As built, 24 of each in one session, the change on and off in turns: the lock fr
 - [x] T3: User Themes and the two searches (AC5 to AC7)
 - [x] T4: The login: tried and **left out**. With the changes of look held while the extensions start it takes the same (7 logins of each, 2.0 s until they are on and 3.1 to 3.2 s until the icons of the desktop, either way)
 - [x] T5: Version 0.5.1 in the VM: an update from 0.5.0, `kinobu rollback` to it and the update again; another install; a fresh install (0.6 s the lock, 0.8 s the unlock) and `kinobu remove` after it (the lists as they were); face unlock opens as before
-- [ ] T6 (the author's): how long a lock and an unlock take on their laptop
+- [x] T6 (the author's): on a real laptop both are under a second to the eye (2026-12-13); until the desktop's icons are back, 1.6 s instead of 3 to 4
+- [ ] T7: Some weeks of real use without new errors in the journal of a real computer; what is found decides whether something changes. Looked at only with the author's go-ahead

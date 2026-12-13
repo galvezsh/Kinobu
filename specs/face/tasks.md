@@ -16,6 +16,7 @@ In order; each one leaves Kinobu working and `bash tests/run` green. Read [spec.
   - Files: `apps/iris.py`, `tools/face.py`, `run.py`, `blocks/kinobu.py` (`TOOLS`), `files/apps/iris.*`, `files/i18n/*.json`, `apps/welcome.py`, `tests/unit/{test_apps,test_face}.py`
   - Check: each answer of `kinobu-face` with its text; without `PKEXEC_UID` it refuses; a second user of the VM adds and deletes their own and not the first one's; screenshots of both states in the VM, light and dark.
 - [ ] T5: On a real computer (**the author**)
+  - Done (2026-12-12): the install, Iris and Super+L, with an infrared camera. Left: a suspend, with and without glasses, a dim room with the new limit, and the two photos.
   - Does: `kinobu install` with `Face unlock` ticked, Iris, Super+L, a suspend; in the dark, with and without glasses; a photo of them on a phone and printed.
 - [x] T6: The documents
   - Files: `README.md`, `AGENTS.md` (§1 and §3: the apps; §4: "what opens a session or gives root never goes into `common-auth` without its own gate"), `files/skills/kinobu-system/`, `specs/rebuild/blocks.md`, `CONTEXT.md`
