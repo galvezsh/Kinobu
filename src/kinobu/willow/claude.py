@@ -5,12 +5,14 @@ import json
 import os
 import queue
 import subprocess
+import tempfile
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from gi.repository import Gio, GLib
 
@@ -131,6 +133,15 @@ class Spent:
 spent = Spent()
 
 
+def prompt_file(text: str) -> Any:
+    """The instructions go in a file that only the person can read: they have their city and what they want of Willow,
+    and every user of the computer can see a command line. It goes when it is closed."""
+    file = tempfile.NamedTemporaryFile("w", encoding="utf-8", prefix="kinobu-voice-", suffix=".txt")
+    file.write(text)
+    file.flush()
+    return file
+
+
 def ask_once(system: str, text: str, tools: tuple[str, ...], model: str,
              may: Callable[[str, dict], bool], saw: Callable[[object], None]) -> str | None:
     """One question to a process of its own, that has those tools and no others. `may(tool, inputs)` decides on
@@ -140,11 +151,12 @@ def ask_once(system: str, text: str, tools: tuple[str, ...], model: str,
         return None
     args = [path, "-p", "--model", model, "--effort", "low", "--input-format", "stream-json",
             "--output-format", "stream-json", "--verbose", "--permission-prompt-tool", "stdio",
-            "--system-prompt", system, "--tools", ",".join(tools), "--strict-mcp-config",
+            "--tools", ",".join(tools), "--strict-mcp-config",
             "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence"]
     try:
-        with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                              text=True, bufsize=1, cwd=folder(), env=surroundings()) as proc:
+        with prompt_file(system) as file, subprocess.Popen(
+                [*args, "--system-prompt-file", file.name], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, text=True, bufsize=1, cwd=folder(), env=surroundings()) as proc:
             clock = threading.Timer(LONGEST_WAIT, proc.kill)
             clock.start()
             try:
@@ -238,12 +250,13 @@ class Talk:
         model, effort = settings.model(config)
         args = [path, "-p", "--model", model, "--effort", effort, "--input-format", "stream-json",
                 "--output-format", "stream-json", "--include-partial-messages", "--verbose",
-                "--system-prompt", prompt.talk(config), "--tools", "", "--mcp-config", str(servers),
+                "--tools", "", "--mcp-config", str(servers),
                 "--strict-mcp-config", "--allowedTools", "mcp__willow", "--disable-slash-commands",
                 "--setting-sources", "", "--no-session-persistence"]
         try:
-            self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                         stderr=subprocess.DEVNULL, cwd=folder(), env=surroundings())
+            self.prompt = prompt_file(prompt.talk(config))
+            self.proc = subprocess.Popen([*args, "--system-prompt-file", self.prompt.name], stdin=subprocess.PIPE,
+                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=folder(), env=surroundings())
         except OSError:
             return
         self.tell(HELLO)
@@ -361,6 +374,7 @@ class Talk:
                 with self.lock:
                     self.take(unpacked(line))
         self.proc.wait()
+        self.prompt.close()
         with self.lock:
             self.fail(self.why or "failed")
             self.over.set()

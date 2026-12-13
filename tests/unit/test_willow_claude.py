@@ -98,7 +98,8 @@ class TestTalk(Base):
     def test_how_it_starts(self):
         """Only Willow's tools, nothing of the person's, the word in no argument, a folder with nothing in it."""
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "made-up"}):
-            self.order(self.talk([init(), DONE]), "@/etc/passwd")
+            talk = self.talk([init(), DONE])
+            self.order(talk, "@/etc/passwd")
         seen = self.program.seen()
         given = dict(zip(seen["args"], seen["args"][1:], strict=False))
         for name, value in {"--tools": "", "--mcp-config": str(self.home / "servers.json"), "--allowedTools": "mcp__willow",
@@ -107,6 +108,11 @@ class TestTalk(Base):
         for name in ("--strict-mcp-config", "--no-session-persistence", "--disable-slash-commands"):
             self.assertIn(name, seen["args"])
         self.assertNotIn("--add-dir", seen["args"])
+        self.assertNotIn("You are", " ".join(seen["args"]))       # every user can read a command line, and nobody else this
+        instructions = Path(given["--system-prompt-file"])
+        self.assertEqual((instructions.read_text()[:7], instructions.stat().st_mode & 0o777), ("You are", 0o600))
+        talk.stop()
+        until(lambda: not instructions.exists(), 10)
         self.assertNotIn("ANTHROPIC_API_KEY", seen["env"])
         self.assertEqual(seen["env"]["CLAUDE_CODE_DISABLE_ATTACHMENTS"], "1")
         self.assertEqual(Path(seen["cwd"]), server.folder())
@@ -479,6 +485,7 @@ class TestGate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             script = Path(folder) / "run.py"
             script.write_text(f"import sys, time, json, os, pathlib\npathlib.Path({folder!r}, 'argv').write_text(json.dumps(sys.argv))\n"
+                              f"pathlib.Path({folder!r}, 'texts').write_text(os.environ['KINOBU_TEXTS'])\n"
                               "path = next(one[14:] for one in sys.argv if one.startswith('--detail-file='))\n"
                               f"pathlib.Path({folder!r}, 'list').write_text(oct(os.stat(path).st_mode)[-3:] + open(path).read())\n{body}\n")
             with mock.patch.object(willow_cards, "RUN", script), mock.patch.object(willow_cards, "folder", lambda: Path(folder)):
@@ -486,6 +493,7 @@ class TestGate(unittest.TestCase):
                 answer = (gate or willow_cards.Gate()).ask(plan, gone or (lambda: False))
             self.argv = json.loads((Path(folder) / "argv").read_text()) if (Path(folder) / "argv").exists() else []
             self.list = (Path(folder) / "list").read_text() if self.argv else ""
+            self.texts = json.loads((Path(folder) / "texts").read_text()) if self.argv else {}
             self.assertEqual(list(Path(folder).glob("*.list")), [])       # it goes with the window
             return answer
 
@@ -494,7 +502,8 @@ class TestGate(unittest.TestCase):
         for printed, answer in (("allow", "yes"), ("deny", "no"), ("", "nobody"), ("sure", "nobody")):
             self.assertEqual(self.ask(f"print({printed!r})"), answer)
         self.assertEqual(self.argv[1:3], ["gate", "--timeout=120"])
-        self.assertIn("--tool=¿Abro esto?", self.argv)
+        self.assertNotIn("¿Abro esto?", " ".join(self.argv))
+        self.assertEqual(self.texts, {"tool": "¿Abro esto?"})
         self.assertEqual(self.list, "600uno\n--dos")        # only the person can read it
         self.assertNotIn("--dos", " ".join(self.argv))
 
@@ -505,7 +514,8 @@ class TestGate(unittest.TestCase):
         with tempfile.NamedTemporaryFile("w", suffix=".list") as file:
             file.write("uno\n--dos")
             file.flush()
-            args = gate.parse([*self.argv[2:], f"--detail-file={file.name}"])
+            with mock.patch.dict(os.environ, KINOBU_TEXTS=json.dumps(self.texts)):
+                args = gate.parse([*self.argv[2:], f"--detail-file={file.name}"])
         self.assertEqual((args.tool, args.detail, args.timeout, args.terminal), ("¿Abro esto?", "uno\n--dos", 120, ""))
         with self.assertRaises(OSError):
             gate.parse(self.argv[2:])

@@ -168,7 +168,8 @@ class TestNotify(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.sent = []
-        quiet = mock.patch.object(notify, "quiet", side_effect=self.sent.append)
+        quiet = mock.patch.object(notify, "quiet", side_effect=lambda argv, **texts: self.sent.append(
+            [*argv, *(f"private {name}={text}" for name, text in texts.items())]))
         quiet.start()
         self.addCleanup(quiet.stop)
 
@@ -190,13 +191,13 @@ class TestNotify(unittest.TestCase):
         self.hook("done", {**data, "last_assistant_message": "**Done** all"}, KINOBU_NOTIFY_MIN_SECONDS="0")
         self.assertEqual(len(self.sent), 1)
         argv = self.sent[0]
-        self.assertIn("--summary=✅ project", argv)
-        self.assertIn("--body=Done all", argv)
+        self.assertIn("private summary=✅ project", argv)
+        self.assertIn("private body=Done all", argv)
 
     def test_rate_limit_said_plainly(self):
         """A usage limit is said in the desktop language."""
         self.hook("failed", {"session_id": "s2", "error": "rate_limit"})
-        self.assertIn(f"--body={notify.t('limit')}", self.sent[0])
+        self.assertIn(f"private body={notify.t('limit')}", self.sent[0])
 
     def test_compacted_reminds_context(self):
         """After a compaction the agent is told to read CONTEXT.md again."""
@@ -208,7 +209,7 @@ class TestNotify(unittest.TestCase):
         out = self.hook("permission", {"session_id": "s3", "tool_name": "Bash",
                                        "tool_input": {"command": "rm -rf build"}}, **env)
         self.assertEqual(out, "")
-        self.assertIn("--body=Bash: rm -rf build", self.sent[0])
+        self.assertIn("private body=Bash: rm -rf build", self.sent[0])
 
     def test_questions_and_plans_are_not_permissions(self):
         """A question or a plan of the agent's opens no Gate, whose "Allow" would not answer it: a notice says it."""
@@ -218,9 +219,23 @@ class TestNotify(unittest.TestCase):
             for tool_input, said in (({"questions": [{"question": "Which color?"}]}, "Which color?"), ({}, notify.t("idle")),
                                      ({"questions": "?"}, notify.t("idle")), (None, notify.t("idle"))):
                 self.assertEqual(self.hook("permission", {**question, "tool_input": tool_input}, **env), "")
-                self.assertIn(f"--body={said}", self.sent[-1])
+                self.assertIn(f"private body={said}", self.sent[-1])
             self.hook("permission", {**question, "tool_name": "ExitPlanMode", "tool_input": {"plan": "1. Look"}}, **env)
-            self.assertIn(f"--body={notify.t('plan')}", self.sent[-1])
+            self.assertIn(f"private body={notify.t('plan')}", self.sent[-1])
+
+    def test_private_texts(self):
+        """What the person's notices and permissions say never goes in a command line, which every user can read: the window
+        gets it, and what that opens does not."""
+        code = "from kinobu.tools import notify; import os; print(notify.given()['body'], notify.TEXTS in os.environ)"
+        env = {"PYTHONPATH": str(Path(notify.__file__).parents[2])}
+        with mock.patch.dict(os.environ, env):
+            done = subprocess.run([sys.executable, "-c", code], env=notify.private(body="-ñ\n"), capture_output=True, text=True, check=True)
+        self.assertEqual(done.stdout, "-ñ\n False\n")
+        with mock.patch.object(notify, "gate", return_value="") as gate, mock.patch.object(notify.time, "sleep"):
+            self.hook("permission", {"session_id": "s3", "cwd": "/home/x/secret", "tool_name": "Bash", "tool_input": {"command": "cat diary"}},
+                      WAYLAND_DISPLAY="wayland-9")
+        self.assertNotIn("diary", " ".join(gate.call_args.args[0]))
+        self.assertEqual(gate.call_args.kwargs, {"project": "secret", "detail": "cat diary"})
 
     def test_gate(self):
         """Gate's answer is the one given; a yes in the terminal closes it, and a session that says nothing does not."""
@@ -291,7 +306,9 @@ class TestNotify(unittest.TestCase):
         bus.call_sync.side_effect = [notice.GLib.Error("not yours"), mock.Mock(unpack=lambda: (9,))]
         with mock.patch.object(notice.Gio, "bus_get_sync", return_value=bus), mock.patch.object(notice.GLib, "MainLoop"), \
                 mock.patch.object(notice.GLib, "timeout_add_seconds"), mock.patch.object(notice.GLib, "unix_signal_add"):
-            notice.main(self.sent[-1][6:])
+            texts = dict(one.removeprefix("private ").split("=", 1) for one in self.sent[-1] if one.startswith("private "))
+            with mock.patch.dict(os.environ, notify.private(**texts)):
+                notice.main([one for one in self.sent[-1][6:] if not one.startswith("private ")])
         self.assertEqual(number.read_text(), f"9 {os.getpid()}\n")
         name, last, icon, title, body, actions, hints, _wait = bus.call_sync.call_args[0][4].unpack()
         self.assertEqual((name, last, icon, title, body, actions), ("Willow", 0, "os.kinobu.Voice", "✅ Willow", "--no", ["default", ""]))

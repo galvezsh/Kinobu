@@ -14,6 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
+from kinobu.tools.notify import private  # noqa: E402
 from kinobu.willow.server import RUN, folder  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.tools import Plan  # noqa: E402
@@ -54,7 +55,7 @@ class Gate:
 
     def show(self, question: str, whole: str, gone: Callable[[], bool]) -> str:
         """The window, with the list that is in the file `whole`."""
-        texts = {"agent": t("app"), "question": t("card_asks"), "tool": question, "detail-file": whole, "title": t("app"),
+        texts = {"agent": t("app"), "question": t("card_asks"), "detail-file": whole, "title": t("app"),
                  "allow": t("card_yes"), "deny": t("card_no"), "countdown": t("card_countdown")}
         argv = [sys.executable, "-I", "-X", "utf8", str(RUN), "gate", f"--timeout={WAIT}",
                 *(f"--{name}={text}" for name, text in texts.items())]      # "=": a text may begin with a dash
@@ -62,7 +63,8 @@ class Gate:
             if self.closed:
                 return "nobody"
             try:
-                window = self.window = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                window = self.window = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                                        env=private(tool=question))
             except OSError:
                 return "nobody"
         try:

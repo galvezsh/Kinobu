@@ -108,11 +108,11 @@ class TestWindow(unittest.TestCase):
             app.get_dbus_connection.assert_not_called()
             for event, mark in (("finished", "✅"), ("failed", "❌")):
                 willow.Willow.notice(app, event, "Hecho.\n" + "y " * 500)
-                argv = sent.call_args[0][0]
-                self.assertIn(f"--summary={mark} {willow.t('app')}", argv)
-                self.assertIn("--terminal=os.kinobu.Voice", argv)
-                body = next(one for one in argv if one.startswith("--body="))
-                self.assertTrue(body.startswith("--body=Hecho. y y") and body.endswith("…") and len(body) < 420)
+                self.assertEqual(sent.call_args.kwargs["summary"], f"{mark} {willow.t('app')}")
+                self.assertIn("--terminal=os.kinobu.Voice", sent.call_args[0][0])
+                self.assertNotIn("Hecho", " ".join(sent.call_args[0][0]))
+                body = sent.call_args.kwargs["body"]
+                self.assertTrue(body.startswith("Hecho. y y") and body.endswith("…") and len(body) < 420)
             self.assertEqual([call[0][0] for call in chime.call_args_list], ["permission", "finished", "failed"])
             willow.told().write_text("12\n")
             willow.Willow.seen(app)
