@@ -4,7 +4,7 @@ A new conversation when the effort changes, or after two or three tasks; before 
 The modules, names and decisions are those of [plan.md](plan.md); what happens in each moment, [states.md](states.md); what it must look like, the pictures named in `CONTEXT.md`.
 
 ## 1. Ground
-- [ ] T1: `willow.py` split, and nothing else changes (AC36)
+- [x] T1: `willow.py` split, and nothing else changes (AC36)
   - Files: `src/kinobu/willow/{__init__,settings,claude,prompt,hear,speak}.py`, `src/kinobu/apps/{willow,willow_orb}.py`; `VERSION` 0.6.0
   - Does: the classes of today move as they are: `Listener` and `transcribe` to `hear.py`, `Speaker` to `speak.py`, `Agent` → `claude.Talk`, `Sphere` to `willow_orb.py`, the prompts to `prompt.py`. `settings.load` reads and writes the new keys and `power` as in plan.md
   - Check: the tests of `TestWillow` and `TestWillowTurns`, pointing at the new places, pass unchanged; a `voice.json` of 0.5.1 → its `mode`; the one of 0.6 read with 0.5.1's rules → a valid `power`

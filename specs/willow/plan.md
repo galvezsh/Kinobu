@@ -15,11 +15,11 @@ Nothing of the web, no Node, no Electron, one new package.
 | Hearing and speaking | Handy; Kokoro and Piper in their own Python (uv), as today |
 
 ## The modules
-`src/kinobu/willow/` has no GTK in it and is tested alone; the windows are in `src/kinobu/apps/`. Nothing in `willow/` imports `kinobu.apps`, but `theme` and `ripple_settings`, for K4.
+`src/kinobu/willow/` has no GTK in it and is tested alone; the windows are in `src/kinobu/apps/`. Nothing in `willow/` imports `kinobu.apps`, but `i18n` (the texts), `theme` and `ripple_settings` (K4): none of the three has GTK.
 
 | Module | What it has |
 |---|---|
-| `willow/settings.py` | `load() -> dict`, `save(dict)`: voice.json |
+| `willow/settings.py` | `load() -> dict`, `save(dict)`: voice.json; `model(config) -> (model, effort)`; the voices, the language and the default agent |
 | `willow/claude.py` | All that is Claude Code's. `Talk(on_event)`: `send(text)`, `mode(name)`, `interrupt()`, `stop()`; `models()`, `paid_by()`, `sessions()` (`claude agents --json`), `ask_once(prompt, text, tools, model)` for the helper of the web |
 | `willow/prompt.py` | `talk(config, memory)`, `web()` |
 | `willow/tools.py` | `Tool(name, about, inputs, level, prepare, voice_yes=True)`, `TOOLS`. `prepare(desk, **args) -> Plan(run, say="", lines=(), level=None, voice_yes=None, choices=())` changes nothing, and raises `Refused(text)` before any card; `run(choice) -> Done(text, undo=None, private=False, outside=False)` does exactly that plan |

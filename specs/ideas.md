@@ -22,7 +22,7 @@ Built: [cleanup/](cleanup/spec.md), [screen-lock/](screen-lock/spec.md), [instal
 
 The big step of Willow: much more able. Running the AI on the computer itself was left out on 2026-12-13 (D9 of its spec). Since 2026-12-13 it is Talk first ([willow/](willow/spec.md), with what Willow does today in [willow/today.md](willow/today.md)); the window to develop by voice is on hold, not cancelled ([willow/work.md](willow/work.md), and why in [willow/debate.md](willow/debate.md)).
 
-- [ ] **Willow with more responsibility over the computer.** Today its talk runs on Haiku at low effort (`POWERS` in `willow.py`; Sonnet at medium with "strong") and the only thing that changes the computer is `kinobu-do`, a short list of small actions. The author finds that it does little. What it may do alone, what waits for a yes and what it never does: in the spec.
+- [ ] **Willow with more responsibility over the computer.** Today its talk runs on Haiku at low effort (`MODES` in `willow/settings.py`; Sonnet at medium with "strong") and the only thing that changes the computer is `kinobu-do`, a short list of small actions. The author finds that it does little. What it may do alone, what waits for a yes and what it never does: in the spec.
 
 ## After 0.6 (the author, 2026-12-13)
 

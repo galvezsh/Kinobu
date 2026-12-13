@@ -31,6 +31,7 @@ src/kinobu/
   apps/                     the programs installed for every user (GTK 4 + libadwaita)
     seasons.py  theme.py (kinobu-theme)  wallhaven.py  willow.py  tts_worker.py  welcome.py
     keys.py  gate.py (approval window)  notice.py  screenshot.py  i18n.py
+  willow/                   Willow without its windows (../willow/plan.md)
   tools/                    commands that are not GUI apps, run through bin/ wrappers
     launch.py (kinobu-launch)  do.py (kinobu-do)  notify.py (kinobu-notify)
     login_screen.py (kinobu-login-screen)  boot_splash.py (kinobu-boot-splash)

@@ -2,7 +2,7 @@
 model is loaded only once. One JSON request per line on stdin:
   {"engine": "kokoro"|"piper", "voice": "em_santa", "lang": "es", "text": "...", "out": "/tmp/x.wav"}
 One JSON answer per line on stdout: {"out": path} or {"error": text}.
-Usage: tts_worker.py MODELS_DIR   (runs in its own Python environment made by uv, see willow.py; it
+Usage: tts_worker.py MODELS_DIR   (runs in its own Python environment made by uv, see willow/speak.py; it
 imports nothing of Kinobu's, so it runs by path)
 """
 

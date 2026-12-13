@@ -59,6 +59,6 @@ Willow (Super+Shift+Space) runs the default agent headless with a small model an
 own (none of the agent's settings, hooks, skills or memory). It reads the system with read-only
 commands, searches the web, opens apps, pages and folders, takes the safe actions of `kinobu-do`
 (`kinobu-do help`), looks at the screen when asked and hands real work to the agent in a terminal.
-It keeps nothing about the user. Settings: `~/.config/kinobu/voice.json` (`power`: quick, smart or
-strong; `persona`) or its settings window. Voices and models: `~/.local/share/kinobu/voice/`. If it
+It keeps nothing about the user. Settings: `~/.config/kinobu/voice.json` (`mode`:
+automatic, quick, balanced, deep, or custom with `custom`: `model` and `effort`; `persona`) or its settings window. Voices and models: `~/.local/share/kinobu/voice/`. If it
 stays silent, check the voice engine in its settings and the sound mute.

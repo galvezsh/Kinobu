@@ -407,18 +407,78 @@ class TestWillow(unittest.TestCase):
     def test_links(self):
         """A web address is left out of the voice, the sentence kept."""
         from kinobu.apps import willow
-        self.assertEqual(willow.unspoken("Te he dejado el enlace en la ventana: https://ubuntu.com/download/desktop."),
+        from kinobu.willow import speak
+        self.assertEqual(speak.unspoken("Te he dejado el enlace en la ventana: https://ubuntu.com/download/desktop."),
                          "Te he dejado el enlace en la ventana.")
-        self.assertEqual(willow.unspoken("https://example.com"), "")
+        self.assertEqual(speak.unspoken("https://example.com"), "")
         self.assertEqual(willow.linked("Ver https://a.b/c?x=1&y=2. <b>"),
                          'Ver <a href="https://a.b/c?x=1&amp;y=2">https://a.b/c?x=1&amp;y=2</a>. &lt;b&gt;')
 
     def test_guide(self):
         """The guide it is told to read is one that Kinobu installs."""
-        from kinobu.apps import willow
         from kinobu.blocks.context import SKILLS
-        self.assertIn(Path(willow.SKILL_DIR).name, SKILLS)
-        self.assertIn("SKILL.md", SKILLS[Path(willow.SKILL_DIR).name])
+        from kinobu.willow import prompt
+        self.assertIn(Path(prompt.SKILL_DIR).name, SKILLS)
+        self.assertIn("SKILL.md", SKILLS[Path(prompt.SKILL_DIR).name])
+
+
+class TestWillowSettings(unittest.TestCase):
+    """voice.json: the one of Kinobu 0.5 is read, and 0.5 can read the one of 0.6 (kinobu rollback)."""
+
+    def setUp(self):
+        """A voice.json of its own."""
+        from kinobu.willow import settings
+        self.settings = settings
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.file = Path(folder.name) / "kinobu" / "voice.json"
+        self.file.parent.mkdir()
+        for patch in (mock.patch.object(settings, "CONFIG", str(self.file)), mock.patch.object(settings, "LANG", "es")):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def load(self, text):
+        """The settings with this file."""
+        self.file.write_text(text if isinstance(text, str) else json.dumps(text))
+        return self.settings.load()
+
+    def test_from_0_5(self):
+        """Its power is a mode that answers as before; its voice and manner are kept."""
+        for power, mode, model in (("quick", "automatic", ("haiku", "low")), ("smart", "custom", ("haiku", "high")),
+                                   ("strong", "balanced", ("sonnet", "medium")),
+                                   ("no such", "automatic", ("haiku", "low"))):
+            config = self.load({"engine": "piper", "voice": "davefx", "power": power, "persona": "Como un pirata"})
+            self.assertEqual((config["mode"], self.settings.model(config)), (mode, model))
+            self.assertEqual((config["engine"], config["voice"], config["persona"]), ("piper", "davefx", "Como un pirata"))
+            self.settings.save(config)
+            self.assertEqual(self.settings.load(), config)
+
+    def test_read_by_0_5(self):
+        """Whatever the mode, the file has a power that 0.5 knows, and nothing unknown is lost."""
+        for mode, power in (("automatic", "quick"), ("quick", "quick"), ("balanced", "strong"), ("deep", "strong"),
+                            ("custom", "quick")):
+            config = self.load({"mode": mode, "power": "smart", "later": 1})
+            self.assertEqual(config["mode"], mode)
+            self.settings.save(config)
+            saved = json.loads(self.file.read_text())
+            self.assertEqual((saved["power"], saved["mode"], saved["later"]), (power, mode, 1))
+
+    def test_broken(self):
+        """No file, one that is not settings, or values that do not exist: the defaults."""
+        self.assertEqual(self.settings.load()["mode"], "automatic")
+        for text in ("", "{", "[1]", "null", {"mode": "fast", "custom": {"model": "opus", "effort": "huge"}}):
+            config = self.load(text)
+            self.assertEqual((config["mode"], config["custom"], config["voice"]),
+                             ("automatic", self.settings.CUSTOM, "em_santa"))
+
+    def test_no_gtk(self):
+        """Nothing in kinobu.willow loads GTK."""
+        code = ("import sys, pkgutil, importlib, kinobu.willow as w\n"
+                "[importlib.import_module('kinobu.willow.' + m.name) for m in pkgutil.iter_modules(w.__path__)]\n"
+                "from gi.repository import GLib\nprint('gi.repository.Gtk' in sys.modules)")
+        done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False,
+                              env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
+        self.assertEqual(done.stdout.strip(), "False", done.stderr)
 
 
 class FakeSpeaker:
@@ -582,13 +642,13 @@ class TestWillowTurns(unittest.TestCase):
 
     def test_listener_knows_who_talks(self):
         """The real listener: True from the first words until the window has them; False after a noise."""
-        from kinobu.apps import willow
+        from kinobu.willow import hear
         voice, silence = b"\x00\x20" * 480, b"\x00\x00" * 480
         for frames, expected, saved in (([voice] * 20 + [silence] * 40, True, 1), ([voice] * 3 + [silence] * 40, False, 0)):
-            with tempfile.TemporaryDirectory() as folder, mock.patch.object(willow.subprocess, "Popen") as popen, \
-                    mock.patch.object(willow.GLib, "idle_add") as idle:
+            with tempfile.TemporaryDirectory() as folder, mock.patch.object(hear.subprocess, "Popen") as popen, \
+                    mock.patch.object(hear.GLib, "idle_add") as idle:
                 popen.return_value.stdout = io.BytesIO(silence * 10 + b"".join(frames))
-                ear = willow.Listener(None, folder)
+                ear = hear.Listener(None, folder)
                 ear.enabled = True
                 ear.run()
                 self.assertEqual((ear.talking, idle.call_count), (expected, saved))
