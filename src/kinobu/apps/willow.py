@@ -184,8 +184,8 @@ class Conversation(GObject.Object):
         """Looks again at what is going on, and whoever draws it is told if it changed."""
         if not self.folder:                    # it ended
             return
-        if not self.in_sight() and self.work(changes=True):
-            self.unseen = True
+        if not self.in_sight() and (work := self.work()) and work.name != "goodbye":
+            self.unseen = True                 # what it was saying is not its answer yet
         if self.asked and not self.asked.place:
             self.put_up()
         self.look_done()
@@ -685,7 +685,8 @@ class Conversation(GObject.Object):
             self.settle("else")
         else:
             self.settle("no")
-            self.order(text)
+            if not self.order(text):
+                self.kept = text
         self.refresh()
 
     # ---- what was done -------------------------------------------------------------------------

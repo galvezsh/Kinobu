@@ -527,6 +527,22 @@ class TestClosing(Base):
             self.doCleanups()
             self.setUp()
 
+    def test_closed_before_it_looks(self):
+        """Closed while it says that it is going to look something up: the answer is still to come, and it is told."""
+        for begun in (True, False):
+            with self.subTest(begun=begun):
+                talk = self.be("speaking")
+                looks = begun and self.works(LOOK, "web_ask")
+                talk.happens("close")
+                looks = looks or self.works(LOOK, "web_ask")
+                self.ends(looks)
+                self.says("text", "Lloverá.")
+                self.says("done")
+                self.assertEqual((len(self.notices), self.sounds), (1, ["finished"]))
+                self.assertIn("Lloverá.", self.notices[0])
+            self.doCleanups()
+            self.setUp()
+
     def test_locked_and_not_told(self):
         """What was being heard when it was locked, and what was closed before that and still works."""
         talk = self.be("speaking")
