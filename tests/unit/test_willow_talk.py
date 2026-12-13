@@ -765,6 +765,31 @@ class TestCard(Called):
         self.speaks()
         self.assertEqual(self.threads, [])
 
+    def test_locked_microphone(self):
+        """Locked, the microphone is closed and not only deaf, also if it is opened then; back, there is another one."""
+        talk = self.be("listening")
+        ear = talk.ear
+        talk.leave_alone(True)
+        talk.leave_alone(True)
+        self.assertEqual((ear.did, talk.ear), (["start", "stop"], ear))
+        talk.look()                            # it is not taken for one that was unplugged
+        self.assertIs(talk.ear, ear)
+        talk.leave_alone(False)
+        self.assertEqual((talk.ear is ear, talk.ear.did, talk.ear.on), (False, ["start"], False))
+        talk.happens("key")
+        self.assertTrue(talk.ear.on)
+        talk.happens("key")                    # what was being sent when it was locked is of nobody
+        talk.ear.talking = True
+        talk.happens("key")
+        self.assertEqual((talk.ear.did[-1], talk.writing), ("send", True))
+        talk.leave_alone(True)
+        self.assertEqual((talk.writing, talk.awaiting, talk.state), (False, False, "paused"))
+        talk.happens("close")
+        talk.happens("key")
+        self.assertEqual((talk.ear.did, talk.state), ([], "paused"))
+        talk.leave_alone(False)
+        self.assertEqual(talk.ear.did, ["start"])
+
     def test_gate(self):
         """Closed, it is asked in Gate and not here; opened meanwhile, here and no longer in Gate."""
         talk = self.be("thinking")

@@ -260,9 +260,10 @@ class Conversation(GObject.Object):
         self.later("look", 0.5, self.look_apart, again=True)
 
     def listen(self) -> None:
-        """Another ear, deaf until it is told."""
+        """Another ear, deaf until it is told; with the screen locked, the microphone is not even opened."""
         self.ear = Listener(self.on_piece, self.on_utterance, self.folder)
-        self.ear.start()
+        if not self.away:
+            self.ear.start()
 
     def try_to_hear(self) -> None:
         """It would listen now. If there is no way, it says why, with nothing under way; what is typed still counts."""
@@ -332,7 +333,13 @@ class Conversation(GObject.Object):
         for the key. What is under way ends, and is told as if it was closed."""
         if self.open_now and away != self.away:
             self.unseen = away and self.untold()
-        self.away, self.listening, self.card_ear = away, False, False
+        changed, self.away, self.listening, self.card_ear = away != self.away, away, False, False
+        if self.ear and changed:
+            self.ear.stop()                    # GNOME shows it in use while it is open, though it is deaf
+            if self.awaiting:                  # it was half said
+                self.awaiting = self.writing = False
+            if not away:
+                self.listen()
         if away:
             self.quiet()
             self.settle("nobody")
