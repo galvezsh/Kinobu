@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
-from kinobu.willow.tools import ADMIN, ASK, DO, Plan, Refused, Tool, misfit
+from kinobu.willow.tools import ADMIN, ASK, DO, Done, Plan, Refused, Tool, misfit
 
 # What the model is told when a thing was not done
 NO = "The person said no. It was not done. Do not try it another way."
@@ -74,29 +74,33 @@ class Desk:
         return [tool.listed() for tool in self.tools.values()]
 
     def call(self, name: str, args: object, cancelled: threading.Event) -> str:
+        """`answer`, only its words."""
+        return self.answer(name, args, cancelled).text
+
+    def answer(self, name: str, args: object, cancelled: threading.Event) -> Done:
         """Does it, asking first when its level says so, and gives back what to tell the model."""
         orders = self.orders
         tool = self.tools.get(name)
         if tool is None:
-            return "There is no such tool."
+            return Done("There is no such tool.")
         if wrong := misfit(tool.inputs, args):
-            return f"{wrong} Nothing was done."
+            return Done(f"{wrong} Nothing was done.")
         try:
             plan = self.prepare(tool, args)
             if plan.level < ASK:
                 return self.run(tool, plan, "", cancelled)
             with self.turns.take(cancelled):
                 if self.orders != orders:      # a new order is a no to all that was waiting
-                    return ELSE
+                    return Done(ELSE)
                 if cancelled.is_set():
-                    return CANCELLED
+                    return Done(CANCELLED)
                 # Made again: what was done while it waited may have changed what is true
                 return self.asked(tool, self.prepare(tool, args, plan.level), cancelled)
         except Refused as refused:
-            return str(refused)
+            return Done(str(refused))
         except Exception:                      # a fault of ours: the talk goes on, and it is never silent
             traceback.print_exc()
-            return "It failed, by a fault of Willow's own. It may be half done: tell the person."
+            return Done("It failed, by a fault of Willow's own. It may be half done: tell the person.")
 
     def prepare(self, tool: Tool, args: dict, level: int = 0) -> Plan:
         """The plan, with the highest level of the tool's, its own and `level`, and the strictest yes."""
@@ -107,27 +111,27 @@ class Desk:
             raise ValueError(f"{tool.name}: a card with no question")
         return replace(plan, level=level, voice_yes=voice)
 
-    def asked(self, tool: Tool, plan: Plan, cancelled: threading.Event) -> str:
+    def asked(self, tool: Tool, plan: Plan, cancelled: threading.Event) -> Done:
         """The card, and the thing only after its yes."""
         answer = self.ask(plan, cancelled)
         if answer == "else":
             self.orders += 1
         if cancelled.is_set():
-            return CANCELLED
+            return Done(CANCELLED)
         if answer not in (plan.choices or ("yes",)):
-            return ANSWERS.get(answer, NOBODY)
+            return Done(ANSWERS.get(answer, NOBODY))
         return self.run(tool, plan, answer if plan.choices else "", cancelled)
 
-    def run(self, tool: Tool, plan: Plan, choice: str, cancelled: threading.Event) -> str:
+    def run(self, tool: Tool, plan: Plan, choice: str, cancelled: threading.Event) -> Done:
         """Does the plan; from here on it is not stopped halfway. The marks stay before the text goes."""
         if cancelled.is_set():
-            return CANCELLED
+            return Done(CANCELLED)
         done = plan.run(choice)
         self.private |= done.private
         self.outside |= done.outside
         if plan.level >= DO and tool.name != "undo":
             self.deeds.append(Deed(tool.name, plan.say, done.undo))
-        return done.text
+        return done
 
     def undo(self, deed: Deed | None = None) -> str:
         """Puts back one thing done, the last one by default, and says it. `Refused`: nothing was touched."""

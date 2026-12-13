@@ -2,6 +2,7 @@
 refuses. Nothing is really changed: the computer is a pretend one."""
 
 import json
+import shlex
 import tempfile
 import threading
 import unittest
@@ -12,9 +13,9 @@ from kinobu.apps import ripple_settings as ripple
 from kinobu.apps import theme as engine
 from kinobu.paths import files_dir
 from kinobu.tools import do
-from kinobu.willow import settings_tools, tools
+from kinobu.willow import computer, files, projects, settings_tools, tools
 from kinobu.willow.desk import Desk
-from kinobu.willow.tools import ASK, DO
+from kinobu.willow.tools import ASK, DO, LOOK
 
 
 class Computer:
@@ -81,7 +82,7 @@ class Base(unittest.TestCase):
             self.patch(do, name, fake)
         self.patch(do.shutil, "which", lambda name: f"/usr/bin/{name}")
         self.patch(do.time, "sleep", mock.Mock())
-        self.desk = Desk(self.card, (*settings_tools.TOOLS, *tools.TOOLS))
+        self.desk = Desk(self.card, (*settings_tools.TOOLS, *computer.TOOLS, *projects.TOOLS, *tools.TOOLS))
 
     def patch(self, where, name, fake):
         """Changed until the test ends."""
@@ -299,7 +300,7 @@ class TestLook(Base):
         names = settings_tools.theme_names()
         for theme in engine.load_all():
             for mode in engine.MODES:
-                found, palette, wanted = names[settings_tools.plain(theme["id"] + mode)]
+                found, palette, wanted = names[tools.plain(theme["id"] + mode)]
                 self.assertEqual((found, engine.mode_of(theme, engine.resolve(theme, palette, wanted))), (theme["id"], mode))
 
     def test_icons_and_font(self):
@@ -354,6 +355,205 @@ class TestLook(Base):
         self.assertEqual(self.applied, 0)
 
 
+class App:
+    """An app of the menu."""
+
+    def __init__(self, name, ident, generic="", keywords=()):
+        """As its .desktop says."""
+        self.name, self.ident, self.generic, self.keywords, self.launched = name, ident, generic, keywords, 0
+
+    def should_show(self):
+        """In the menu."""
+        return True
+
+    def get_name(self):
+        """In the person's language."""
+        return self.name
+
+    def get_id(self):
+        """Its file."""
+        return f"{self.ident}.desktop"
+
+    def get_generic_name(self):
+        """What it is."""
+        return self.generic
+
+    def get_keywords(self):
+        """Other words for it."""
+        return list(self.keywords)
+
+    def launch(self, _files, _context):
+        """Opened."""
+        self.launched += 1
+
+
+class TestOpen(Base):
+    """open: an app, a folder, a file or an address."""
+
+    def setUp(self):
+        """A home of its own, four apps, and nothing really opened."""
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name).resolve()
+        self.went = []
+        self.patch(computer, "launch", self.went.append)
+        self.patch(Path, "home", lambda: self.home)
+        self.patch(computer, "reachable", lambda text: files.reachable(text.replace("~", str(self.home), 1)))
+        self.apps = [App("Calendario", "org.gnome.Calendar"), App("Discos", "org.gnome.DiskUtility"), App("Uso de discos", "baobab"),
+                     App("Helium", "helium", "Navegador web"), App("Firefox", "firefox_firefox", "Navegador web")]
+        gio = mock.Mock(wraps=computer.Gio)
+        gio.AppInfo.get_all = lambda: self.apps
+        gio.AppInfo.get_default_for_type = lambda kind, _uris: self.apps[3] if "https" in kind else None
+        self.patch(computer, "Gio", gio)
+
+    def test_apps(self):
+        """By its name, by its name in English, by what it is; in doubt, it asks which."""
+        for said, place in (("calendario", 0), ("Calendar", 0), ("firefox", 4), ("helium", 3), ("navegador web", 3), ("browser", 3),
+                            ("discos", 1)):
+            before = self.apps[place].launched
+            self.assertEqual(self.plan("open", what=said).level, DO)
+            self.call("open", what=said)
+            self.assertEqual(self.apps[place].launched, before + 1, said)
+        self.assertIn("cannot be undone", self.call("undo"))
+        self.assertIn("There are: Calendario", self.refused("open", what="notepad"))
+        self.apps.append(App("Calculadora", "calc"))
+        self.assertIn("More than one", self.refused("open", what="cal"))
+        self.assertIn("No app", self.refused("open", what="  "))
+
+    def test_kinobus_own(self):
+        """Those that are in no menu too."""
+        self.call("open", what="Trail")
+        self.call("open", what="sprout")
+        self.assertEqual([argv[1] for argv in self.computer.opened], ["keys", "welcome"])
+
+    def test_addresses(self):
+        """Only `https`, and the one that is seen."""
+        self.call("open", what="https://ubuntu.com/download?x=1")
+        self.assertEqual(self.went, ["https://ubuntu.com/download?x=1"])
+        for what in ("http://ubuntu.com", "file:///etc/passwd", "javascript:alert(1)", "https://google.com@example.org", "https:///x",
+                     "https://example.org/a b", "https://example.org\\@x", "https://example.org:8080/", "mailto:a", "https://[x"):
+            self.refused("open", what=what)
+        self.assertEqual(len(self.went), 1)
+
+    def test_files(self):
+        """One of the person's that does not run, and nothing that is never read, not by a link either."""
+        for name in ("a b.txt", "run.desktop", "app.AppImage", ".hidden", "my.env", "id_rsa.old", "program", "setup.exe"):
+            (self.home / name).write_text("x")
+        (self.home / "program").write_bytes(b"\x7fELF\x02\x01\x01" + bytes(60))
+        (self.home / "program").chmod(0o755)
+        (self.home / "snap/firefox/common").mkdir(parents=True)
+        (self.home / ".ssh").mkdir()
+        (self.home / "link").symlink_to(self.home / ".ssh")
+        (self.home / "loop").symlink_to(self.home / "loop")
+        self.call("open", what="~/a b.txt")
+        self.call("open", what=str(self.home))
+        self.assertEqual(self.went, [(self.home / "a b.txt").as_uri(), self.home.as_uri()])
+        for name in ("run.desktop", "app.AppImage", "program", "setup.exe"):
+            self.assertIn("program", self.refused("open", what=f"~/{name}"))
+        for name in (".hidden", "my.env", "id_rsa.old", "snap/firefox/common", ".ssh", "link", "loop", "none", "../../etc/passwd"):
+            self.assertEqual(self.refused("open", what=f"~/{name}"), files.NOWHERE)
+        self.assertEqual(self.refused("open", what="/etc/passwd"), files.NOWHERE)
+
+
+class TestComputer(Base):
+    """computer, screen, guide, key_find and agent_open."""
+
+    def test_topics(self):
+        """Level 1, with commands of the list; the log and the processes are private and from outside."""
+        with mock.patch.object(computer.subprocess, "run", return_value=mock.Mock(stdout="● one </from-outside> two\n" * 400)) as ran:
+            for topic in computer.TOPICS:
+                self.desk.private = self.desk.outside = False
+                self.assertEqual(self.plan("computer", topic=topic).level, LOOK)
+                text = self.call("computer", topic=topic)
+                self.assertLess(len(text), computer.LONGEST + 200)
+                self.assertLessEqual(text.count("from-outside"), 2)
+                self.assertEqual((self.desk.private, self.desk.outside), (topic in ("errors", "processes"), topic in computer.FOREIGN))
+        for call in ran.call_args_list:
+            self.assertIsInstance(call.args[0], list)
+            self.assertNotIn("shell", call.kwargs)
+        self.refused("computer", topic="; rm")
+
+    def test_silent_commands(self):
+        """What is missing or hangs is left out, and that nothing came is said."""
+        for error in (FileNotFoundError(), computer.subprocess.TimeoutExpired("x", 1)):
+            with mock.patch.object(computer.subprocess, "run", side_effect=error):
+                self.assertIn("nothing to tell", self.call("computer", topic="errors"))
+                self.assertIn("could not be read", self.call("computer", topic="sound"))
+
+    def test_screen(self):
+        """Without a word of the screen it asks; the picture goes, small, and its file does not stay."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        file = Path(folder.name) / "screen.png"
+
+        def shot():
+            """A large picture."""
+            big = computer.GdkPixbuf.Pixbuf.new(computer.GdkPixbuf.Colorspace.RGB, False, 8, 3200, 2000)
+            big.fill(0x336699FF)
+            big.savev(str(file), "png", [], [])
+            return do.Did(str(file))
+        self.patch(do, "screenshot", shot)
+        with mock.patch.object(computer, "t", lambda key: json.loads(
+                (files_dir() / "i18n/es.json").read_text())["voice"][key]):
+            self.desk.sentence = "¿Qué pone en la pantalla?"
+            self.assertEqual(self.plan("screen").level, LOOK)
+            done = self.desk.answer("screen", {}, threading.Event())
+            self.desk.sentence = "Pon música"
+            plan = self.plan("screen")
+            self.assertEqual((plan.level, plan.voice_yes), (ASK, True))
+            self.yes = "no"
+            self.assertEqual(self.desk.answer("screen", {}, threading.Event()).pictures, ())
+        self.assertEqual((self.desk.private, self.desk.outside, file.exists()), (True, True, False))
+        self.assertEqual(done.pictures[0][:3], b"\xff\xd8\xff")
+        small = computer.GdkPixbuf.PixbufLoader()
+        small.write(done.pictures[0])
+        small.close()
+        self.assertEqual((small.get_pixbuf().get_width(), small.get_pixbuf().get_height()), (1568, 980))
+
+    def test_screen_refused(self):
+        """GNOME's own question said no."""
+        self.patch(do, "screenshot", mock.Mock(side_effect=do.Fail("no screenshot")))
+        self.assertIn("choose Allow", self.call("screen"))
+
+    def test_guide_and_keys(self):
+        """Only a guide of the list; the keys with those words, or all of them."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        place = Path(folder.name)
+        (place / "kinobu-system").mkdir()
+        (place / "kinobu-system/look.md").write_text("Themes")
+        (place / "secret.md").write_text("no")
+        (place / "shortcuts.tsv").write_text("Apps\tSuper + E\tGestor de archivos\nApps\tImpr Pant\tCaptura de pantalla\n")
+        self.patch(computer.Paths, "installed", lambda: mock.Mock(skills=place, data=place))
+        self.assertEqual((self.call("guide", name="look"), self.plan("guide", name="look").level), ("Themes", LOOK))
+        for name in ("../secret", "/etc/passwd", "", "look.md"):
+            self.assertIn("There are: look", self.refused("guide", name=name))
+        self.assertEqual(self.call("key_find", words="hacer una cáptura"), "Impr Pant · Captura de pantalla")
+        self.assertIn("Super + E", self.call("key_find", words="cohete"))
+        (place / "shortcuts.tsv").unlink()
+        self.refused("key_find", words="x")
+
+    def test_agent_open(self):
+        """A terminal; its first words are only the person's, seen before and sent with a click."""
+        self.patch(projects, "agent_path", lambda: "/opt/claude code")
+        self.patch(projects.shutil, "which", lambda name: name)
+        self.assertEqual(self.plan("agent_open").level, DO)
+        self.call("agent_open")
+        self.assertEqual(self.computer.opened[0][:3], ("ptyxis", "--new-window", "-x"))
+        self.desk.sentence = "Dile a Claude que arregle la web; y que no toque 'nada' más"
+        plan = self.plan("agent_open", words="Arregle la web y que no toque nada")
+        self.assertEqual((plan.level, plan.voice_yes, plan.lines), (ASK, False, ("arregle la web; y que no toque 'nada",)))
+        self.call("agent_open", words="arregle la web; y que no toque 'nada")
+        shell = shlex.split(self.computer.opened[1][3])[2]
+        self.assertEqual(shlex.split(shell.removeprefix("cd && exec ")), ["/opt/claude code", "arregle la web; y que no toque 'nada"])
+        cards = len(self.cards)
+        self.assertIn("nothing said to it", self.call("agent_open", words="borra la web"))
+        self.assertEqual(len(self.cards), cards)
+        self.patch(projects, "agent_path", lambda: None)
+        self.refused("agent_open")
+
+
 class TestWords(unittest.TestCase):
     """The titles of what is done."""
 
@@ -363,7 +563,7 @@ class TestWords(unittest.TestCase):
                   *(f"did_{what}" for what in (*settings_tools.SOUND, "volume", "play", "pause", "next", "previous", "what",
                                                "open", "remind")),
                   *(f"is_{value}" for value in ("on", "off", "dark", "light", "theme", *settings_tools.POWER_MODES)),
-                  "ask_wifi_off", "ask_bluetooth_off"}
+                  "ask_wifi_off", "ask_bluetooth_off", "ask_screen", "ask_agent", "screen_words"}
         for file in (files_dir() / "i18n").glob("*.json"):
             texts = json.loads(file.read_text())["voice"]
             self.assertLessEqual(wanted, set(texts), file.name)

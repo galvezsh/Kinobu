@@ -334,7 +334,10 @@
     "is_balanced": "équilibré",
     "is_performance": "performance",
     "ask_wifi_off": "Couper le Wi-Fi ? Sans câble, il n’y aura plus d’internet.",
-    "ask_bluetooth_off": "Couper le Bluetooth ? Les casques, souris et claviers qui l’utilisent seront déconnectés."
+    "ask_bluetooth_off": "Couper le Bluetooth ? Les casques, souris et claviers qui l’utilisent seront déconnectés.",
+    "ask_screen": "Regarder votre écran ?",
+    "ask_agent": "Confier ceci à {agent} ?",
+    "screen_words": "écran capture vois voir voyez regarde regarder regardez fenêtre"
   },
   "ripple": {
     "subtitle": "Gestes du pavé tactile",

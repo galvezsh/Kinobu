@@ -5,6 +5,7 @@ administrator's password. What nobody may do has no tool. The level is in the co
 
 import math
 import re
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -30,6 +31,7 @@ class Done:
     undo: Callable[[], str] | None = None      # says what it put back; `Refused` if it changed since
     private: bool = False                      # it read something of the person's
     outside: bool = False                      # it has words that are neither ours nor the person's
+    pictures: tuple[bytes, ...] = ()           # JPEG, for the model to see
 
 
 @dataclass(frozen=True)
@@ -98,6 +100,16 @@ def misfit(schema: dict, args: object) -> str:
             values = schema["properties"][name].get("enum")
             return f"The input {name} does not fit" + (f": one of {', '.join(map(str, values))}." if values else ".")
     return ""
+
+
+def plain(name: str) -> str:
+    """Words to compare: no accents, capitals, spaces nor signs ("Rosé Pine" → "rosepine")."""
+    return re.sub(r"[\W_]", "", "".join(one for one in unicodedata.normalize("NFKD", name) if not unicodedata.combining(one))).lower()
+
+
+def has_word(sentence: str, words: str) -> bool:
+    """True if the person said one of these words, whole. They are separated by spaces, as in i18n."""
+    return not {plain(word) for word in re.findall(r"\w+", sentence)}.isdisjoint(map(plain, words.split()))
 
 
 def from_outside(what: str, text: str) -> str:

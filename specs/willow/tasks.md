@@ -20,7 +20,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `willow/settings_tools.py`, `tests/unit/test_willow_tools.py`
   - Does: `sound`, `music`, `setting`, `settings_open`, each with its undo; `remind` with `minutes` only, as `do.py` does it today, until T8a
   - Check: one test per row of the table: its level, its undo, what it refuses
-- [ ] T4c: opening, looking at the computer, the guide and the keys (AC23, K5, K6)
+- [x] T4c: opening, looking at the computer, the guide and the keys (AC23, K5, K6)
   - Files: `willow/computer.py`, `willow/projects.py`, the tests of T4b
   - Does: `open`, `computer`, `screen`, `guide`, `key_find`; `agent_open` as today (a terminal in the home folder), until T22
   - Check: one test per row; a file that runs and an address that is not `https` → refused; `screen` without its word → level 3
@@ -83,7 +83,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Check: the undo of each; the window in front changed → the one that was read comes back; closed, or another text selected → the clipboard; a terminal → refused; the half of AC2 about windows and text; `[author]` D24: whether the click to close stays
 - [ ] T12 `[high]`: finding and reading files (AC14, AC18)
   - Files: `willow/files.py`, `tests/unit/test_willow_files.py`
-  - Does: `files_find`, `file_read`, `FORBIDDEN` over `resolve()`; Word, Excel and LibreOffice with `zipfile`, 50 MB at most once opened; pictures and scanned PDFs as images
+  - Does: `files_find`, `file_read`; `files.forbidden` and `reachable` are there since T4c (`open` uses them): looked at again here; Word, Excel and LibreOffice with `zipfile`, 50 MB at most once opened; pictures and scanned PDFs as images
   - Check: each line of the list of paths, a link that leads into one, a loop of links, a zip that grows without end, a PDF with no text, a name with strange signs; `localsearch` missing → by name
 - [ ] T13 `[high]`: changing files (AC19)
   - Files: the same
@@ -135,7 +135,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Check: in the VM, with `cat` in four tabs and their titles; the name twice, gone, the tab closed halfway → the clipboard; `shop` with `shop-old` open; a browser with the same title; the tab hidden behind another; nothing that did not come from the microphone or the keyboard gets there; `[author]` with a real session: idle, working, with a question, and **with a permission open, also one that comes between the text and the Enter: never a yes**; whether what was half written there is a problem
 - [ ] T22: projects (AC35)
   - Files: `willow/projects.py`
-  - Does: `agents` (without Willow's own), `agent_open`, `agent_tell`; "Projects" and "`words`" of plan.md
+  - Does: `agents` (without Willow's own), `agent_open` (until here it has only `words`, with a card and a click), `agent_tell`; "Projects" and "`words`" of plan.md
   - Check: one that is open comes to the front; its words wait on the card; two that fit → it asks, and "shop" settles it; two sessions in one project → the card names both; none → says so; `words` that the person did not say → none go; "dile a la tienda que pruebe con el carrito vacío" → "pruebe con el carrito vacío" waits for the key
 
 ## 6. The computer, and the end

@@ -3,8 +3,9 @@ that has no tool of its own: it asks the desk for their list and passes each cal
 person's with a secret word. `Calls` is the desk's end of that socket, in Willow's process.
 
 One JSON object per line. To the desk, always with "word": {"list": true}, {"id", "name", "args"} or
-{"cancel": id}. From the desk: {"tools": […]} or {"id", "text"}."""
+{"cancel": id}. From the desk: {"tools": […]} or {"id", "text", "pictures"} (JPEG, in base64)."""
 
+import base64
 import hmac
 import json
 import os
@@ -90,9 +91,9 @@ class Calls:
 
         def work(number: int | str, message: dict, cancelled: threading.Event) -> None:
             """One call, as long as it takes."""
-            text = self.desk.call(str(message.get("name")), message.get("args"), cancelled)
+            done = self.desk.answer(str(message.get("name")), message.get("args"), cancelled)
             del calls[number]
-            reply({"id": number, "text": text})
+            reply({"id": number, "text": done.text, "pictures": [base64.b64encode(one).decode() for one in done.pictures]})
 
         try:
             with line, line.makefile("rb") as coming:
@@ -177,11 +178,12 @@ class Server:
         sys.stdout.buffer.write(packed({"jsonrpc": "2.0", "id": number, **message}))
         sys.stdout.buffer.flush()
 
-    def give(self, number: int | str, text: str, failed: bool = False) -> None:
+    def give(self, number: int | str, text: str, pictures: tuple[str, ...] = (), failed: bool = False) -> None:
         """What a call gave. One that was cancelled gets no answer."""
         if number in self.waiting:
             self.waiting.remove(number)
-            self.answer(number, result={"content": [{"type": "text", "text": text}], "isError": failed})
+            images = [{"type": "image", "data": one, "mimeType": "image/jpeg"} for one in pictures]
+            self.answer(number, result={"content": [{"type": "text", "text": text}, *images], "isError": failed})
 
     def asked(self, message: dict) -> None:
         """One message of Claude Code (specs/facts.md, "Willow's tools")."""
@@ -226,7 +228,7 @@ class Server:
                         if key.data is claude:
                             self.asked(message)
                         else:
-                            self.give(message.get("id"), message.get("text", ""))
+                            self.give(message.get("id"), message.get("text", ""), message.get("pictures", ()))
 
 
 def main(_argv: list[str]) -> int:

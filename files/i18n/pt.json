@@ -334,7 +334,10 @@
     "is_balanced": "equilibrado",
     "is_performance": "desempenho",
     "ask_wifi_off": "Desligar o Wi-Fi? Sem cabo, ficas sem internet.",
-    "ask_bluetooth_off": "Desligar o Bluetooth? Os auscultadores, ratos e teclados que o usam vão desligar-se."
+    "ask_bluetooth_off": "Desligar o Bluetooth? Os auscultadores, ratos e teclados que o usam vão desligar-se.",
+    "ask_screen": "Vejo o teu ecrã?",
+    "ask_agent": "Entrego isto a {agent}?",
+    "screen_words": "ecrã tela captura vês ver vê olha olhar janela"
   },
   "ripple": {
     "subtitle": "Gestos do painel tátil",

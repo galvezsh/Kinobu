@@ -146,7 +146,10 @@
     "is_balanced": "equilibrado",
     "is_performance": "rendimiento",
     "ask_wifi_off": "¿Apago el Wi-Fi? Te quedarás sin internet si no hay cable.",
-    "ask_bluetooth_off": "¿Apago el Bluetooth? Se desconectarán los auriculares, ratones y teclados que lo usen."
+    "ask_bluetooth_off": "¿Apago el Bluetooth? Se desconectarán los auriculares, ratones y teclados que lo usen.",
+    "ask_screen": "¿Miro tu pantalla?",
+    "ask_agent": "¿Le encargo esto a {agent}?",
+    "screen_words": "pantalla captura ves ver viendo mira mirar míralo mírala ventana"
   },
   "notify": {
     "approval": "aprobación",

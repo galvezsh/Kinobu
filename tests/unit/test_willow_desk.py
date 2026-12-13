@@ -314,6 +314,14 @@ class TestServer(Base):
         """(The number of the call, its text)."""
         return message["id"], message["result"]["content"][0]["text"]
 
+    def test_pictures(self):
+        """A picture goes beside its text."""
+        _desk, _calls, claude = self.start(self.tool("look", LOOK, done=Done("the screen", pictures=(b"\xff\xd8 jpeg",))))
+        claude.begin()
+        claude.call("look")
+        self.assertEqual(claude.heard()["result"]["content"], [
+            {"type": "text", "text": "the screen"}, {"type": "image", "data": "/9gganBlZw==", "mimeType": "image/jpeg"}])
+
     def test_a_talk(self):
         """The list is the desk's, a call gets its text, and what is not MCP's does not stop it."""
         desk, _calls, claude = self.start(self.tool("look", LOOK, done=Done("año\n«ñ»")))

@@ -5,7 +5,6 @@ nobody has changed it since."""
 import difflib
 import re
 import threading
-import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -14,14 +13,16 @@ from kinobu.apps import ripple_settings as ripple
 from kinobu.apps import theme as engine
 from kinobu.apps.i18n import texts
 from kinobu.tools import do
+from kinobu.willow.files import forbidden, reachable
 from kinobu.willow.settings import LANG, t
-from kinobu.willow.tools import ASK, DO, Done, Plan, Refused, Tool, from_outside, takes
+from kinobu.willow.tools import ASK, DO, Done, Plan, Refused, Tool, from_outside, plain, takes
 
 if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
 
 CHANGED = "It has changed since. Nothing was touched."
 PICTURES = (".jpg", ".jpeg", ".png", ".webp", ".avif", ".jxl", ".heic", ".svg")
+BACKGROUNDS = Path("/usr/share/backgrounds")
 POWER_MODES = ("power-saver", "balanced", "performance")
 LOOKING = threading.RLock()                    # one change of the look at a time: each takes seconds
 
@@ -125,11 +126,6 @@ def dressed() -> dict:
     return mine
 
 
-def plain(name: str) -> str:
-    """A name to compare: no accents, capitals, spaces nor signs ("Rosé Pine" → "rosepine")."""
-    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower())
-
-
 def style(value: str) -> Plan:
     """Dark or light: the theme's palette for it, or GNOME's own."""
     if value not in ("dark", "light"):
@@ -178,15 +174,13 @@ def theme(value: str) -> Plan:
 
 
 def picture(value: str) -> str:
-    """A picture that may be a wallpaper: the person's own, nothing hidden, or one of the system's."""
-    path = Path(value).expanduser()
-    if not path.is_absolute():
-        raise Refused("wallpaper: the whole path of a picture, or theme for the theme's own.")
-    path, home = path.resolve(), Path.home().resolve()
-    roots = (home, *map(Path, ("/media", "/run/media", "/mnt", "/usr/share/backgrounds")))
-    root = next((one for one in roots if path.is_relative_to(one)), None)
-    if root is None or any(part.startswith(".") for part in path.relative_to(root).parts) \
-            or path.suffix.lower() not in PICTURES or not path.is_file():
+    """A picture that may be a wallpaper: one of the person's, or of those that come with the system."""
+    try:
+        path = Path(value).resolve() if value.startswith(f"{BACKGROUNDS}/") else reachable(value)
+        good = path.is_file() and path.suffix.lower() in PICTURES and (BACKGROUNDS in path.parents or not forbidden(path))
+    except (OSError, RuntimeError, ValueError):
+        good = False
+    if not good:
         raise Refused("There is no such picture. Nothing was done.")
     return str(path)
 

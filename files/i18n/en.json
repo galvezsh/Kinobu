@@ -146,7 +146,10 @@
     "is_balanced": "balanced",
     "is_performance": "performance",
     "ask_wifi_off": "Turn off the Wi-Fi? You will be without internet if there is no cable.",
-    "ask_bluetooth_off": "Turn off Bluetooth? Headphones, mice and keyboards that use it will disconnect."
+    "ask_bluetooth_off": "Turn off Bluetooth? Headphones, mice and keyboards that use it will disconnect.",
+    "ask_screen": "Look at your screen?",
+    "ask_agent": "Give this to {agent}?",
+    "screen_words": "screen screenshot see look looking watching window"
   },
   "notify": {
     "approval": "approval",

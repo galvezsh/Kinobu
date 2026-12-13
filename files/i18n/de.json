@@ -334,7 +334,10 @@
     "is_balanced": "ausgeglichen",
     "is_performance": "Leistung",
     "ask_wifi_off": "WLAN ausschalten? Ohne Kabel gibt es dann kein Internet.",
-    "ask_bluetooth_off": "Bluetooth ausschalten? Kopfhörer, Mäuse und Tastaturen, die es nutzen, werden getrennt."
+    "ask_bluetooth_off": "Bluetooth ausschalten? Kopfhörer, Mäuse und Tastaturen, die es nutzen, werden getrennt.",
+    "ask_screen": "Deinen Bildschirm ansehen?",
+    "ask_agent": "Das an {agent} übergeben?",
+    "screen_words": "bildschirm bildschirmfoto siehst sehen sieh schau schauen ansehen fenster"
   },
   "ripple": {
     "subtitle": "Touchpad-Gesten",

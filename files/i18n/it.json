@@ -334,7 +334,10 @@
     "is_balanced": "bilanciato",
     "is_performance": "prestazioni",
     "ask_wifi_off": "Spengo il Wi-Fi? Senza cavo resterai senza internet.",
-    "ask_bluetooth_off": "Spengo il Bluetooth? Cuffie, mouse e tastiere che lo usano si scollegheranno."
+    "ask_bluetooth_off": "Spengo il Bluetooth? Cuffie, mouse e tastiere che lo usano si scollegheranno.",
+    "ask_screen": "Guardo il tuo schermo?",
+    "ask_agent": "Affido questo a {agent}?",
+    "screen_words": "schermo schermata vedi vedere guarda guardare finestra"
   },
   "ripple": {
     "subtitle": "Gesti del touchpad",
