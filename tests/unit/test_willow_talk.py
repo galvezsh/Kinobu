@@ -1,6 +1,7 @@
 """Willow's talk apart from its window: every cell of the table of specs/willow/states.md, closing, and a turn."""
 
 import json
+import queue
 import tempfile
 import threading
 import time
@@ -581,7 +582,20 @@ class TestClosing(Base):
 
 
 class Called(Base):
-    """With tools that the model calls."""
+    """With tools that the model calls, each on a thread of the desk. What it posts waits for the window's, as it does in GLib:
+    this one, in `until` and in `join`."""
+
+    def setUp(self):
+        """A queue for what comes from the other threads."""
+        super().setUp()
+        self.posted, window = queue.SimpleQueue(), threading.current_thread()
+        self.patch(willow.GLib, "idle_add", lambda func, *args: func(*args) if threading.current_thread() is window
+                   else self.posted.put(lambda: func(*args)))
+
+    def window(self):
+        """What was posted until now."""
+        while not self.posted.empty():
+            self.posted.get()()
 
     def starts(self, name="wifi", level=ASK, say="¿Apago el Wi-Fi?", undo=None, **plan):
         """The model calls a tool, in a thread of the desk. What it was told comes in `told`, what was done in `did`."""
@@ -593,13 +607,15 @@ class Called(Base):
         self.did, self.told = getattr(self, "did", []), getattr(self, "told", [])
         desk = self.talk.desk
         call = Thread(target=lambda: self.told.append(desk.call(name, {}, threading.Event())), daemon=True)
+        ends = call.join
+        call.join = lambda _seconds=5: (self.until(lambda: not call.is_alive()), ends(), self.window())
         call.start()
         return call
 
     def until(self, what):
         """Waits for the desk's thread."""
         end = time.monotonic() + 5
-        while not what():
+        while self.window() or not what():
             self.assertLess(time.monotonic(), end)
             time.sleep(0.002)
 
