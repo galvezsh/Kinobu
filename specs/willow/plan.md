@@ -29,14 +29,14 @@ Each with a throwaway script or the test VM, never with the microphone or a soun
 | F2 | **Answered, 2026-12-13: all of it works** (facts.md, "The calendar from Python"). To decide: the default calendar is the one of this computer, so with an account Willow asks once which one it writes in; every appointment carries its own notice; one with guests is only read | C1, C2 |
 | F3 | **Answered, 2026-12-13: yes** (facts.md, "The desktop from GNOME's extension"). With the screen locked the extension is off, and Willow says so. The selected text may be an old one: it is shown before it is used | A1, A2 |
 | F4 | **Answered, 2026-12-13: yes** (facts.md, "A small window above the rest"), with two screens and two scales. To decide: what it does when a dock that hides comes out over it | The look |
-| F5 | The least an MCP server over stdio must answer to the installed Claude Code | The tools |
+| F5 | **Answered, 2026-12-13** (facts.md, "Willow's tools"): four messages, and a card can keep a tool waiting for minutes. Willow must look at the `init` message and say when its tools are missing; what was cancelled is never done afterwards | The tools |
 | F6 | **Answered, 2026-12-13: there is something better than pasting.** GNOME itself writes the text in the window in front, without the clipboard and without `ydotool`. Pasting stays for where that does not reach (VS Code is still to be tried, on a real computer). For V6: the terminal and its tab are found by the name of the session | A2, V6 |
 | F7 | **Answered, 2026-12-13** (facts.md, "GNOME's own index"). Text and PDF by what they say, in 0.01 s; Word and LibreOffice only by name: Willow opens those few itself (they are a zip with XML, standard library). No project with git is in it | B1 |
-| F8 | Writing down pause by pause: several `handy -f` in a row or at once, and how much worse short pieces are than the whole | Spec, F2 |
-| F9 | What a minute of Talk costs with the tools in place, against today; and what going on with a past talk of twenty turns costs | D4, D13 |
-| F9b | Automatic: with a list of easy and hard questions, how often the quick model passes on what it should and what it should not, and how much longer the answer takes when it does | Spec, "Automatic" |
-| F10 | `ANTHROPIC_API_KEY` in the environment: who pays, and how it is told | Risks |
-| F11 | Opening a terminal in a project with the agent going on (`claude --continue`, `--resume`), and finding the project by its name among the folders with git or a `CLAUDE.md` | V5 |
+| F8 | **Answered, 2026-12-13** (facts.md, "Dictation in pieces"): each pause of 0.5 s or more is written down while the person goes on, so that they see it, and at the end the whole is done again, in some 1.2 s for 47 s of speech, and that is the text that counts. With real voices and noise it may be worse: to be watched | Spec, F2 |
+| F9 | **Answered, 2026-12-13** (facts.md, "What a talk costs"): with the 28 tools it costs less than today, because the prompt is shorter and there is no shell. Going on with a talk of twenty turns costs what three or four orders do, once | D4, D13 |
+| F9b | **Answered, 2026-12-13**: 12 of 12 hard ones went up and none of the 12 easy ones, with the right sentence in the prompt (facts.md, "Passing a question"). The same turn goes on with the stronger model, some 2 s later. The list goes to `evals.md` | Spec, "Automatic" |
+| F10 | **Answered, 2026-12-13: the key pays, without a word.** Willow starts Claude Code without that variable, so that the plan pays. To decide: what it does with who has only a key | Risks |
+| F11 | **Answered, 2026-12-13: yes** (facts.md, "Going on with a project"). First it looks whether that project is already open, and then brings its window | V5 |
 
 ## What the plan must decide
 - **When Willow's card closes if the yes was given in the terminal** (F1): `PostToolUse` comes late with a long command. Looking at `claude agents --json` now and then while a card is open, or both.

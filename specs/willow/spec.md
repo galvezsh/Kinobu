@@ -161,7 +161,7 @@ Each part leaves a Willow that works and can be tried.
 - What is said near the microphone can be taken for a yes: D6.
 - A badly heard order: level 3 always shows the exact action, never only the sentence.
 - Two cards asking the same, Gate's and Willow's, or Willow's and the session's: the trial F1.
-- An `ANTHROPIC_API_KEY` in the environment may be charged in place of the person's plan. To check in the plan.
+- An `ANTHROPIC_API_KEY` in the environment is charged in place of the person's plan, without a word (tried, F10): Willow starts Claude Code without it.
 - Claude Code changes nearly every day. Willow rests only on what it documents, and says it in plain words when something fails.
 
 ## Out of scope
@@ -190,6 +190,8 @@ The author, 2026-12-13:
 - D19: The microphone has its button and its key to mute it, as today (F8).
 
 ## Open questions
-- **V6, how the words get there** (the trial F1b, 2026-12-13). Through the hooks Claude Code does not take them as the person's. Proposed: pasting them in that session's terminal, which is the same as typing them;
-  Willow raises that window for a moment. It depends on F3 and F6 (finding the right window and tab). For the author to decide.
+- **V6, how the words get there** (the trial F1b, 2026-12-13). Through the hooks Claude Code does not take them as the person's. Proposed: writing them in that session's terminal, which is the same as typing them: Willow
+  brings that window to the front, finds the tab by the session's name, writes and sends (each step tried, F3 and F6; the whole chain with a real session, not yet). For the author to decide.
+- **The calendar it writes in** (F2): without saying anything, GNOME's default is the one that lives only on this computer. Proposed: with an account, it asks once.
+- **Who has only an API key** (F10): proposed, Willow says so and asks before using it.
 - Those that come up while writing the criteria and the plan are asked to the author, never guessed.
