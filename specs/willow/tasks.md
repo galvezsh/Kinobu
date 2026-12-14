@@ -60,6 +60,11 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Does: `--detail-file`, (120 s for Willow's own, and no "In terminal" button without its text, are there since T3a); `chime` and `notify` called by Willow when it is not in sight and not speaking. Locked is not in sight either: today what ends then is only written in the capsule, which closes 60 s later (T5c)
   - Check: a level 3 tool with the window hidden → Gate and no card; with it in sight → the card and no Gate; 300 files are all in Gate's list; the sound and the notice come when a long task ends with the window hidden, none while Willow speaks, none with Echo's switch off
   - Seen in the VM, 2026-12-13. "None with Echo's switch off" is the sound: the notice always comes, as the agents'. **For T8b**: Gate has only a yes and a no, and a card with `choices` ("Only this one", "All") needs a button each there too; today, in Gate, nobody can say yes to it
+- **The review of part 1** (T1 to T7, 2026-12-14): what was found is corrected, a commit and a test each (`git log 9d5548a..`). Not corrected, on purpose:
+  - A look of `computer` that the person stops ends its command by itself, 20 s at most: it spends nothing, and its answer is dropped. The web's does stop.
+  - What is typed over a card is not an answer: a letter only takes the keyboard off its yes. To write the answer there would be handy, but it changes what is seen: to be drawn first
+  - What is being said when the person presses Undo at that very moment is dropped (what was already said whole waits for it)
+  - A locked screen's `pw-record` stays as an ended process (no microphone, no memory) until Willow looks at it again
 
 ## 2. Time
 - [ ] T8a `[high]`: the calendar, read and written (AC20, AC22, D22)
