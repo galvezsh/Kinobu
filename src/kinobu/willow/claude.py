@@ -349,6 +349,7 @@ class Talk:
             self.over.set()
             if self.proc and self.proc.poll() is None:
                 self.proc.terminate()
+                self.prompt.close()
 
     def tell(self, message: dict) -> bool:
         """A line for it; False if it is gone."""
@@ -378,10 +379,11 @@ class Talk:
         """Its messages, one per line, until it ends."""
         with self.proc.stdout as coming:
             for line in coming:
+                self.prompt.close()            # it has read its instructions, and they go: Willow may end at any moment
                 with self.lock:
                     self.take(unpacked(line))
-        self.proc.wait()
         self.prompt.close()
+        self.proc.wait()
         with self.lock:
             self.fail(self.why or "failed")
             self.over.set()

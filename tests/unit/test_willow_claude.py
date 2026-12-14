@@ -109,10 +109,12 @@ class TestTalk(Base):
             self.assertIn(name, seen["args"])
         self.assertNotIn("--add-dir", seen["args"])
         self.assertNotIn("You are", " ".join(seen["args"]))       # every user can read a command line, and nobody else this
-        instructions = Path(given["--system-prompt-file"])
-        self.assertEqual((instructions.read_text()[:7], instructions.stat().st_mode & 0o777), ("You are", 0o600))
+        self.assertFalse(Path(given["--system-prompt-file"]).exists())         # it goes as soon as it has been read
+        with claude.prompt_file("You are") as file:
+            self.assertEqual((Path(file.name).read_text(), Path(file.name).stat().st_mode & 0o777), ("You are", 0o600))
+        talk = self.talk([init(), DONE])       # and if it ends before that, too
         talk.stop()
-        until(lambda: not instructions.exists(), 10)
+        self.assertFalse(Path(talk.prompt.name).exists())
         self.assertNotIn("ANTHROPIC_API_KEY", seen["env"])
         self.assertEqual(seen["env"]["CLAUDE_CODE_DISABLE_ATTACHMENTS"], "1")
         self.assertEqual(Path(seen["cwd"]), server.folder())
