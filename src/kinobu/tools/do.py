@@ -18,6 +18,7 @@ PANELS = ("applications background bluetooth color display keyboard mouse multit
           "wellbeing").split()
 SEASONS_PAGES = ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds")
 SINK, SOURCE = "@DEFAULT_AUDIO_SINK@", "@DEFAULT_AUDIO_SOURCE@"
+A_MICROPHONE = r'media\.class = "Audio/(Source|Duplex)'     # in what `wpctl inspect` says of one
 LONGEST = 10                                   # seconds for a command: some wait for ever for what is not there
 USAGE = """kinobu-do volume up|down|mute|unmute|0-150    the speakers
 kinobu-do mic mute|unmute                     the microphone
@@ -112,6 +113,26 @@ def volume(arg: str) -> None:
         level = number(arg, 0, 150, "up, down, mute, unmute or 0-150")
         ok("wpctl", "set-volume", "-l", "1.5", SINK, f"{level / 100:.2f}")
     say(f"Volume: {volume_text()}")
+
+
+def has_microphone() -> bool:
+    """False with none: PipeWire then gives the speakers in its place, and muting it would mute them."""
+    return re.search(A_MICROPHONE, out("wpctl", "inspect", SOURCE)) is not None
+
+
+def microphone_text() -> str:
+    """"on", "muted" or "none"."""
+    return "none" if not has_microphone() else "muted" if "MUTED" in out("wpctl", "get-volume", SOURCE) else "on"
+
+
+def mic(arg: str) -> None:
+    """The microphone, muted or not."""
+    if arg not in ("mute", "unmute"):
+        raise Fail("mic mute or mic unmute")
+    if not has_microphone():
+        raise Fail("this computer has no microphone connected")
+    ok("wpctl", "set-mute", SOURCE, "1" if arg == "mute" else "0")
+    say("Microphone muted." if arg == "mute" else "Microphone on.")
 
 
 def has_backlight() -> bool:
@@ -240,7 +261,7 @@ def screenshot() -> None:
 def status() -> None:
     """What the computer is set to now."""
     say(f"Volume: {volume_text()}")
-    say(f"Microphone: {'muted' if 'MUTED' in out('wpctl', 'get-volume', SOURCE) else 'on'}")
+    say(f"Microphone: {microphone_text()}")
     if has_backlight():
         say(f"Brightness: {brightness_text()}")
     say(f"Mode: {out('gsettings', 'get', 'org.gnome.desktop.interface', 'color-scheme').strip(chr(39))}")
@@ -259,10 +280,7 @@ def act(action: str, args: list[str]) -> int:
     if action == "volume":
         volume(first)
     elif action == "mic":
-        if first not in ("mute", "unmute"):
-            raise Fail("mic mute or mic unmute")
-        ok("wpctl", "set-mute", SOURCE, "1" if first == "mute" else "0")
-        say("Microphone muted." if first == "mute" else "Microphone on.")
+        mic(first)
     elif action == "brightness":
         brightness(first)
     elif action == "night-light":

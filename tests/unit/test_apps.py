@@ -597,10 +597,12 @@ class TestWillowTurns(unittest.TestCase):
 class TestDo(unittest.TestCase):
     """kinobu-do refuses what it should, before running anything."""
 
+    source = ""                                # what `wpctl inspect` says of the microphone
+
     def answer(self, *argv):
         """(exit code, printed text), no command really run."""
         out = io.StringIO()
-        with mock.patch.object(do, "ok", return_value=True) as ok, mock.patch.object(do, "out", return_value="") as asked, \
+        with mock.patch.object(do, "ok", return_value=True) as ok, mock.patch.object(do, "out", side_effect=lambda *argv: self.source if "inspect" in argv else "") as asked, \
                 mock.patch.object(do, "background"), mock.patch("sys.stdout", out):
             code = do.main(list(argv))
         self.calls, self.asked = ok.call_args_list, [call.args[0] for call in asked.call_args_list]
@@ -637,6 +639,15 @@ class TestDo(unittest.TestCase):
         with mock.patch.object(do, "has_bluetooth", return_value=True):
             self.assertEqual(self.answer("bluetooth", "off")[0], 0)
             self.assertEqual(self.calls[0].args, ("bluetoothctl", "power", "off"))
+
+    def test_no_microphone(self):
+        """With none, PipeWire gives the speakers in its place: they are not muted, nor told as a microphone."""
+        for said, code, told in (('  * media.class = "Audio/Sink"', 1, "none"), ("", 1, "none"), ('  * media.class = "Audio/Source"', 0, "on")):
+            self.source = said
+            self.assertEqual(self.answer("mic", "mute")[0], code, said)
+            self.assertEqual(len(self.calls), 1 - code)
+            with mock.patch.object(do, "has_bluetooth", return_value=False):
+                self.assertIn(f"Microphone: {told}", self.answer("status")[1])
 
     def test_remind(self):
         """A reminder is a transient user timer."""
