@@ -33,6 +33,7 @@ from kinobu.paths import ROOT, files_dir
 
 MIN_SECONDS = 20        # "finished" only for tasks that took at least this long
 WAIT = 45               # seconds Gate waits before the terminal decides
+TEXTS = "KINOBU_TEXTS"  # see `private`
 APPROVALS = "dialog"    # dialog: Gate's Allow / Deny window | notify: a notification only
 SOUNDS = files_dir() / "branding" / "sounds"
 ECHO = Path.home() / ".config" / "kinobu" / "echo.json"       # Echo's window writes it (apps/echo.py)
@@ -109,11 +110,22 @@ def terminal_app() -> str:
     return app if any(Path(f, f"{app}.desktop").is_file() for f in folders) else ""
 
 
-def quiet(argv: list[str]) -> None:
-    """Start a program in the background, detached, its output dropped."""
+def private(**texts: str) -> dict[str, str]:
+    """The environment of one of Kinobu's windows, with the texts that only the person may read: every user of the
+    computer can see the command line of a program, but not its environment."""
+    return {**os.environ, TEXTS: json.dumps(texts)}
+
+
+def given() -> dict[str, str]:
+    """Those texts, in that window. What it opens does not get them."""
+    return json.loads(os.environ.pop(TEXTS, "{}"))
+
+
+def quiet(argv: list[str], **texts: str) -> None:
+    """Start a program in the background, detached, its output dropped; `texts`, see `private`."""
     try:
         subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         start_new_session=True)
+                         start_new_session=True, env=private(**texts) if texts else None)
     except OSError:
         pass
 
@@ -179,8 +191,8 @@ def take_away(id_file: Path) -> int:
 def notice(name: str, urgency: str, summary: str, body: str, id_file: Path, brings: str, icon: str = "") -> None:
     """A notice that replaces the last one with the same `id_file`; a click brings that app ("": none)."""
     level = {"low": 0, "critical": 2}.get(urgency, 1)
-    quiet([*app("notice"), f"--app-name={name}", f"--summary={summary}", f"--body={body}", f"--urgency={level}",
-           f"--replace-id={take_away(id_file)}", f"--id-file={id_file}", f"--terminal={brings}", *([f"--icon={icon}"] if icon else [])])
+    quiet([*app("notice"), f"--app-name={name}", f"--urgency={level}", f"--replace-id={take_away(id_file)}",
+           f"--id-file={id_file}", f"--terminal={brings}", *([f"--icon={icon}"] if icon else [])], summary=summary, body=body)
 
 
 def app(name: str) -> list[str]:
@@ -203,11 +215,11 @@ def session_state(session: str) -> str:
     return ""
 
 
-def gate(argv: list[str], session: str, wait: int) -> str:
+def gate(argv: list[str], session: str, wait: int, **texts: str) -> str:
     """Gate's answer ("" for none). Claude Code tells a hook that the person said no in the terminal (SIGTERM),
     but not that they said yes: its session is looked at each second, and Gate goes when it no longer waits."""
     try:
-        window = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        window = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=private(**texts))
     except OSError:
         return ""
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
@@ -334,11 +346,10 @@ class Notifier:
         approvals = os.environ.get("KINOBU_NOTIFY_APPROVALS", APPROVALS)
         if approvals == "dialog" and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
             wait = env_int("KINOBU_NOTIFY_WAIT", WAIT)
-            answer = gate([*app("gate"), "--agent", self.name, "--project", self.project, "--tool", tool,
-                           "--detail", short(detail, 600), "--timeout", str(wait), "--title", t("approval"),
+            answer = gate([*app("gate"), "--agent", self.name, "--tool", tool, "--timeout", str(wait), "--title", t("approval"),
                            "--question", t("needs"), "--allow", t("allow"), "--deny", t("deny"),
                            "--terminal", t("terminal"), "--countdown", t("countdown"), "--terminal-app", terminal_app()],
-                          field(self.data, "session_id"), wait)
+                          field(self.data, "session_id"), wait, project=self.project, detail=short(detail, 600))
             return ALLOW if answer == "allow" else DENY if answer == "deny" else None
         what = short(f"{tool}: {detail}" if detail else tool, 400)
         self.notify("critical", f"🔐 {self.project + ' · ' if self.project else ''}{t('needs')}", short(what))

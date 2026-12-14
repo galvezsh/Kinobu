@@ -11,6 +11,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
+from kinobu.tools.notify import given
+
 CSS = """
 window.kinobu-approve { border: 2px solid var(--accent-bg-color); border-radius: 15px; }
 .kinobu-approve .kinobu-icon { color: var(--accent-color); }
@@ -27,10 +29,10 @@ window.kinobu-approve { border: 2px solid var(--accent-bg-color); border-radius:
 
 
 def parse(argv=None):
-    p = argparse.ArgumentParser(prog="gate")
+    p, texts = argparse.ArgumentParser(prog="gate"), given()
     for name in ("agent", "project", "tool", "detail", "question", "allow", "deny", "terminal",
                  "countdown", "title"):
-        p.add_argument("--" + name, default="")
+        p.add_argument("--" + name, default=texts.get(name, ""))
     p.add_argument("--timeout", type=int, default=45)
     p.add_argument("--terminal-app", default="")   # the agent's terminal (app id), for "In terminal"
     return p.parse_args(argv)

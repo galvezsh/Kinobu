@@ -11,16 +11,18 @@ import signal
 
 from gi.repository import Gio, GLib
 
+from kinobu.tools.notify import given
+
 ICON = "utilities-terminal"
 # Terminals that are GApplications: activated over D-Bus with the click's activation token
 GAPPS = {"org.gnome.Ptyxis": "/org/gnome/Ptyxis", "org.gnome.Terminal": "/org/gnome/Terminal"}
 
 def main(argv=None):
     """Send the notice; wait for a click that brings the terminal back."""
-    p = argparse.ArgumentParser()
+    p, texts = argparse.ArgumentParser(), given()
     p.add_argument("--app-name", default="Kinobu")
-    p.add_argument("--summary", default="")
-    p.add_argument("--body", default="")
+    p.add_argument("--summary", default=texts.get("summary", ""))
+    p.add_argument("--body", default=texts.get("body", ""))
     p.add_argument("--urgency", type=int, default=1)
     p.add_argument("--replace-id", type=int, default=0)
     p.add_argument("--id-file", default="")
