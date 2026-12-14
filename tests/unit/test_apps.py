@@ -656,6 +656,9 @@ class TestDo(unittest.TestCase):
         argv = self.calls[0].args
         self.assertEqual(argv[:2], ("systemd-run", "--user"))
         self.assertIn("--on-active=5m", argv)
+        self.answer("remind", "5", "-20%", "in", "${SHOP}")      # as it was said, though it begins with a dash or has a sign of systemd's
+        argv = self.calls[0].args
+        self.assertEqual((argv[-1], "--expand-environment=no" in argv, '-- "$1" "$2"' in argv[-4]), ("-20% in ${SHOP}", True, True))
 
 
 class TestLaunch(unittest.TestCase):

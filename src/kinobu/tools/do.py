@@ -235,9 +235,9 @@ def remind(args: list[str]) -> None:
     if not text:
         raise Fail("what should I remind you of?")
     title = "Recordatorio" if os.environ.get("LANG", "").startswith("es") else "Reminder"
-    script = ('notify-send -a Willow -i os.kinobu.Voice -u critical "$1" "$2"; '
+    script = ('notify-send -a Willow -i os.kinobu.Voice -u critical -- "$1" "$2"; '
               "canberra-gtk-play --id=alarm-clock-elapsed >/dev/null 2>&1")
-    if not ok("systemd-run", "--user", "--quiet", "--collect", f"--on-active={minutes}m",
+    if not ok("systemd-run", "--user", "--quiet", "--collect", "--expand-environment=no", f"--on-active={minutes}m",
               f"--unit=kinobu-remind-{time.time_ns()}", f"--description=Reminder: {text}",
               "/bin/sh", "-c", script, "_", title, text):
         raise Fail("the reminder could not be set")
