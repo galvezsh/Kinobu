@@ -600,10 +600,10 @@ class TestDo(unittest.TestCase):
     def answer(self, *argv):
         """(exit code, printed text), no command really run."""
         out = io.StringIO()
-        with mock.patch.object(do, "ok", return_value=True) as ok, mock.patch.object(do, "out", return_value=""), \
+        with mock.patch.object(do, "ok", return_value=True) as ok, mock.patch.object(do, "out", return_value="") as asked, \
                 mock.patch.object(do, "background"), mock.patch("sys.stdout", out):
             code = do.main(list(argv))
-        self.calls = ok.call_args_list
+        self.calls, self.asked = ok.call_args_list, [call.args[0] for call in asked.call_args_list]
         return code, out.getvalue()
 
     def test_refused(self):
@@ -622,6 +622,21 @@ class TestDo(unittest.TestCase):
         code, text = self.answer("remember", "x")
         self.assertEqual(code, 1)
         self.assertNotIn("Remembered", text)
+
+    def test_nobody_answers(self):
+        """A command that waits for what is not there is left, and with no adapter Bluetooth is not even asked for."""
+        with mock.patch.object(do, "LONGEST", 0.05):
+            self.assertEqual(do.out("sleep", "9"), "")
+        self.assertFalse(do.ok("sleep", "9", longest=0.05))
+        with mock.patch.object(do, "has_bluetooth", return_value=False):
+            code, text = self.answer("bluetooth", "on")
+            self.assertEqual((code, self.calls), (1, []))
+            self.assertIn("no Bluetooth adapter", text)
+            self.assertIn("Bluetooth: not available", self.answer("status")[1])
+            self.assertNotIn("bluetoothctl", self.asked)
+        with mock.patch.object(do, "has_bluetooth", return_value=True):
+            self.assertEqual(self.answer("bluetooth", "off")[0], 0)
+            self.assertEqual(self.calls[0].args, ("bluetoothctl", "power", "off"))
 
     def test_remind(self):
         """A reminder is a transient user timer."""

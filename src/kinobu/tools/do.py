@@ -18,6 +18,7 @@ PANELS = ("applications background bluetooth color display keyboard mouse multit
           "wellbeing").split()
 SEASONS_PAGES = ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds")
 SINK, SOURCE = "@DEFAULT_AUDIO_SINK@", "@DEFAULT_AUDIO_SOURCE@"
+LONGEST = 10                                   # seconds for a command: some wait for ever for what is not there
 USAGE = """kinobu-do volume up|down|mute|unmute|0-150    the speakers
 kinobu-do mic mute|unmute                     the microphone
 kinobu-do brightness up|down|1-100            the screen (laptops)
@@ -44,19 +45,19 @@ def say(text: str) -> None:
 
 
 def out(*argv: str) -> str:
-    """A command's output, "" when it fails or is missing."""
+    """A command's output, "" when it fails, is missing or takes too long."""
     try:
-        return subprocess.run(argv, capture_output=True, text=True, check=False,
+        return subprocess.run(argv, capture_output=True, text=True, check=False, timeout=LONGEST,
                               env={**os.environ, "LC_ALL": "C.UTF-8"}).stdout.strip()
-    except OSError:
+    except (OSError, subprocess.TimeoutExpired):
         return ""
 
 
-def ok(*argv: str) -> bool:
-    """True when a command succeeds (its output dropped)."""
+def ok(*argv: str, longest: int | None = LONGEST) -> bool:
+    """True when a command succeeds (its output dropped), and in time."""
     try:
-        return subprocess.run(argv, capture_output=True, check=False).returncode == 0
-    except OSError:
+        return subprocess.run(argv, capture_output=True, check=False, timeout=longest).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
         return False
 
 
@@ -136,12 +137,27 @@ def brightness(arg: str) -> None:
     say(f"Brightness: {brightness_text()}")
 
 
+def has_bluetooth() -> bool:
+    """True when there is an adapter. With none, bluetoothctl waits for its service for ever."""
+    return any(Path("/sys/class/bluetooth").glob("hci*"))
+
+
+def bluetooth(arg: str) -> None:
+    """The Bluetooth adapter."""
+    value = "on" if on_off(arg) else "off"
+    if not has_bluetooth():
+        raise Fail("this computer has no Bluetooth adapter, or it is not recognised")
+    if not ok("bluetoothctl", "power", value):
+        raise Fail("no Bluetooth adapter answered")
+    say(f"Bluetooth {arg}.")
+
+
 def style(arg: str) -> None:
     """Dark or light: the theme's palette for it, or GNOME's colour scheme."""
     if arg not in ("dark", "light"):
         raise Fail("say dark or light")
     current = (out(theme_cmd(), "current").split() or [""])[0]
-    if current and current != "none" and ok(theme_cmd(), "set", current, "--mode", arg):
+    if current and current != "none" and ok(theme_cmd(), "set", current, "--mode", arg, longest=None):     # it may download
         say(f"Now {arg} ({' '.join(out(theme_cmd(), 'current').split()[:2])}). Open apps change when they open again.")
         return
     ok("gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-dark" if arg == "dark" else "prefer-light")
@@ -233,8 +249,8 @@ def status() -> None:
     banners = out("gsettings", "get", "org.gnome.desktop.notifications", "show-banners")
     say(f"Do Not Disturb: {'on' if banners == 'false' else 'off'}")
     say(f"Wi-Fi: {out('nmcli', 'radio', 'wifi')}")
-    powered = re.search(r"Powered:\s*(\S+)", out("bluetoothctl", "show"))
-    say(f"Bluetooth: {powered.group(1) if powered else ''}")
+    powered = re.search(r"Powered:\s*(\S+)", out("bluetoothctl", "show")) if has_bluetooth() else None
+    say(f"Bluetooth: {powered.group(1) if powered else 'not available'}")
 
 
 def act(action: str, args: list[str]) -> int:
@@ -281,9 +297,7 @@ def act(action: str, args: list[str]) -> int:
         if ok("nmcli", "radio", "wifi", "on" if on_off(first) else "off"):
             say(f"Wi-Fi {first}.")
     elif action == "bluetooth":
-        if not ok("bluetoothctl", "power", "on" if on_off(first) else "off"):
-            raise Fail("no Bluetooth adapter answered")
-        say(f"Bluetooth {first}.")
+        bluetooth(first)
     elif action == "remind":
         remind(args)
     elif action == "screenshot":
