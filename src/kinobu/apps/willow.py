@@ -315,6 +315,8 @@ class Conversation(GObject.Object):
         """Quiet, and the turn under way ends here."""
         self.settle("no")                      # one that waited for its last word
         self.quiet()
+        if self.awaiting and self.ear:         # the microphone has not given it yet
+            self.ear.drop()
         self.writing = self.awaiting = False
         self.unsaid()
         if self.answering:

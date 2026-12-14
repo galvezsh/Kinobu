@@ -1116,6 +1116,17 @@ class TestTurns(Base):
         talk.try_voice()
         self.assertEqual(talk.speaker.said, ["sample"])
 
+    def test_stopped_while_it_is_sent(self):
+        """The key twice in a moment: what the microphone had not given yet is thrown away, and does not go as another order."""
+        talk = self.be("talking")
+        talk.happens("key")
+        self.assertEqual((talk.state, talk.ear.did[-1]), ("writing", "send"))
+        talk.happens("key")
+        self.assertEqual((talk.state, talk.ear.did[-1], talk.ear.on), ("listening", "drop", True))
+        talk.order("Hola")                     # at any other moment there is nothing to throw away
+        talk.happens("key")
+        self.assertEqual(talk.ear.did.count("drop"), 1)
+
     def test_what_time_it_is(self):
         """The time goes with an order when a minute has passed since it was last told: a talk lasts, closed and opened."""
         talk = self.be("listening")
