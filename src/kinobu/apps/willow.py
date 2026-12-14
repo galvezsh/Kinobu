@@ -91,6 +91,8 @@ UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
 TTS_ENV = [UV, "run", "-q", "--no-project", "--python", "3.12", "--with", "kokoro-onnx==0.6.1",
            "--with", "piper-tts==1.8.0", "--with", "soundfile", "python",
            os.path.join(HERE, "tts_worker.py"), MODELS]
+# With what uv already has: every ten minutes it asks the network again, and one that does not answer takes 45 s to fail
+TTS_HERE = [*TTS_ENV[:2], "--offline", *TTS_ENV[2:]]
 SENTENCE = re.compile(r"(.+?[.!?…:;])(\s+|$)", re.S)
 CLOSE = re.compile(r"\[\[\s*close\s*\]\]", re.I)
 DELEGATE = re.compile(r"\[\[\s*delegate:\s*(.+?)\]\]", re.S | re.I)
@@ -668,7 +670,7 @@ class Speaker:
         self.texts, self.wavs = queue.Queue(), queue.Queue()
         self.pending, self.turn, self.lock = 0, 0, threading.Lock()
         self.worker = self.player = None
-        self.failed = False
+        self.failed = self.closed = False
         threading.Thread(target=self.synth_loop, daemon=True).start()
         threading.Thread(target=self.play_loop, daemon=True).start()
 
@@ -694,8 +696,20 @@ class Speaker:
             GLib.idle_add(self.on_idle)
 
     def request(self, req):
-        if not (self.worker and self.worker.poll() is None):
-            self.worker = subprocess.Popen(TTS_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        """The worker's answer to one request; it is started if it is not there, without the network if it can be."""
+        if self.worker and self.worker.poll() is None:
+            return self.answer(req)
+        try:
+            return self.answer(req, TTS_HERE)
+        except OSError:                        # uv has not got all of it
+            if self.closed:
+                raise
+            return self.answer(req, TTS_ENV)
+
+    def answer(self, req, start=None):
+        """What the worker says to it; `start`: another one, begun like this."""
+        if start:
+            self.worker = subprocess.Popen(start, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                            stderr=subprocess.DEVNULL, text=True, bufsize=1)
         self.worker.stdin.write(json.dumps(req) + "\n")
         self.worker.stdin.flush()
@@ -750,6 +764,7 @@ class Speaker:
             self.player.terminate()
 
     def close(self):
+        self.closed = True
         self.stop()
         if self.worker and self.worker.poll() is None:
             self.worker.terminate()
