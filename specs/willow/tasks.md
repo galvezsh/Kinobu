@@ -114,9 +114,9 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `willow/memory.py`
   - Does: `remember`, with the rule of plan.md ("What is kept in the memory without a card")
   - Check: edited by hand → read in the next talk; "acuérdate de que mi médica es la doctora Vega" → kept, with no card; something of a page, or without one of the words → the card with the exact line; the line 101 → refused, and said
-- [ ] T18b: the menu, Settings and what it can be asked (AC26, AC41, D17)
+- [ ] T18b: the menu, Settings and what it can be asked (AC26, AC27, AC41, D17, D32)
   - Files: `apps/{willow,willow_settings}.py`
-  - Does: picture 12, the menu, in the capsule, without what waits for later (the talks, Claude Code's voice); a page with the settings of AC41 (from today's `show_settings`), and in it the model: Automatic, Quick, Balanced, Deep or Custom; "What you can ask me"
+  - Does: picture 12, the menu, in the capsule, without what waits for later (the talks, Claude Code's voice); a page with the settings of AC41 (from today's `show_settings`), and in it the model: Automatic, Quick, Balanced, Deep or Custom; and what is spent of the plan (`Talk.limits`: the 5 hours and the week, each with its percentage and when it starts again; with a key, the money of the month; before the first answer, or if Claude Code does not say it, no line); "What you can ask me"
   - Check: each one changed in the middle of a talk → the talk goes on; a computer with no plan or no key has no "who pays"; a scene; the page is drawn and shown to the `[author]` before the code
 - [ ] T22: a project opened in Claude Code (AC35, its first half)
   - Files: `willow/projects.py`, `willow/claude.py` (`sessions()`)

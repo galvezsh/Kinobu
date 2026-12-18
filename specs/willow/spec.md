@@ -7,8 +7,8 @@ This page says all that Willow could be. Not all of it is 0.6:
 
 | | What | Criteria |
 |---|---|---|
-| **0.6** | The talk, the cards and undo; the calendar and the reminders; windows and text; finding, reading, moving, renaming and throwing away files; the memory; Settings with the model in them; a project opened in Claude Code; quicker | AC1 to AC22, AC24, AC26 (in Settings), AC28, AC30, AC35 (opening), AC36 to AC38, AC41 |
-| **Later, if it is missed** (0.6.1 on) | The large window with the past talks and the bars of the plan; repairs and apps; sorting and compressing; asking which calendar; Claude Code's end said aloud | AC23 (its second half), AC25, AC27, AC29 |
+| **0.6** | The talk, the cards and undo; the calendar and the reminders; windows and text; finding, reading, moving, renaming and throwing away files; the memory; Settings with the model in them; a project opened in Claude Code; quicker | AC1 to AC22, AC24, AC26 (in Settings), AC27 (a line in Settings), AC28, AC30, AC35 (opening), AC36 to AC38, AC41 |
+| **Later, if it is missed** (0.6.1 on) | The large window with the past talks and the bars of the plan; repairs and apps; sorting and compressing; asking which calendar; Claude Code's end said aloud | AC23 (its second half), AC25, AC27 (the bars), AC29 |
 | **Out, not ruled out** | Answering and dictating to Claude Code from Willow | AC31 to AC34, AC39, AC40, and the rest of AC35 |
 
 ## Goal
@@ -269,6 +269,7 @@ The author, 2026-12-13:
 - D30 (2026-12-18): **Smaller, so that one person can keep it up.** It is above all a tool for the author, and it must not rest on what changes without telling. GNOME does not worry them: Ubuntu keeps it still. Claude Code does: what is documented (the headless talk, MCP, the hooks) stays; reading the titles of its terminals and writing in them goes.
   What waits is optional and comes in later versions (0.6.1 on) if it is missed; what is out is not ruled out, and is to be looked at again.
 - D31 (2026-12-18): with several accounts, the first of GNOME's list that can be written, and the answer says which; Settings changes it. The card of D22 waits (T9).
+- D32 (2026-12-18): what is left of the Claude plan is shown by Willow and by nothing else of the system. In 0.6, as a line in its Settings (T18b); the bars of AC27 wait with the large window (T15b).
 
 ## Open questions
 None. Those that come up while building are asked to the author, never guessed.
