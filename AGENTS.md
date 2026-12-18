@@ -116,7 +116,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 - **A package Kinobu itself needs**: in `PROGRAMS` (`catalogue.py`), installed only the first time, not by an update; one
   an update must bring goes also in `ELSEWHERE` and in the block that uses it, with `packages_step`.
 - **A shortcut**: `SHORTCUTS` in `blocks/shortcuts.py`; a `launch:<x>` also needs a case in
-  `tools/launch.py`; a clash with a GNOME default goes in `RELEASES`.
+  `tools/launch.py`; a clash with a GNOME default goes in `RELEASES`; its text, as it is, in `trail` of `files/i18n/*.json`.
 - **A text or a language**: `files/i18n/<language>.json` (`en.json` has every key).
 - **A block**: its module in `blocks/`, then `ORDER` and the modes in `blocks/__init__.py`.
 - **An agent**: `CATALOGUE` and `AGENT_TOOLS`, `blocks/ai.py` (`INSTALLERS`), `blocks/context.py`
