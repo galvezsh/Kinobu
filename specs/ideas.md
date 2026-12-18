@@ -14,6 +14,13 @@ Not to be forgotten when it is prepared, with T14 of [rebuild/tasks.md](rebuild/
   - To decide: what asks. A systemd user timer (daily, `Persistent=true`, with a random delay) running a small tool, with the notice given by it, is the first candidate: GNOME's extension must not go to the network. Also whether the notice has a button that opens a terminal with the update.
   - Work: the tool and its wrapper in `run.py`, the timer in the block `own`, `NOTICES` in `echo.py`, the texts in every `files/i18n/*.json`, where the last version told is kept (`~/.local/state/kinobu/`), and README. Tests: newer, same and older version, no internet, switch off, told once.
 
+## From Omarchy (the author, 2026-12-18)
+
+Agreed, with its spec: [from-omarchy/](from-omarchy/spec.md). In 0.5.4: the text from the screen (Super+Shift+T), a better terminal, files to the phone, and Sprout's page. After 0.6: Kinobu's actions in GNOME's search, and Déjà Dup. Not decided, seen that day:
+
+- **Claude Code's own sandbox**, which limits what its commands can touch ([its docs](https://code.claude.com/docs/en/sandboxing)). It needs `bubblewrap`, `socat` and, on Ubuntu, a profile for AppArmor. Kinobu would leave it ready, and the person would turn it on: Kinobu never changes the agents' permissions.
+- **fish as a profile of the terminal**, for who asks for it (D1 of its spec).
+
 ## For 0.5 (the author, 2026-12-12)
 
 Built: [cleanup/](cleanup/spec.md), [screen-lock/](screen-lock/spec.md), [installed/](installed/spec.md) (`kinobu list`), [remove/](remove/spec.md), [rollback/](rollback/spec.md) and [face/](face/spec.md) (face unlock).
@@ -51,8 +58,6 @@ The author considered Willow done on 2026-11-19; on 2026-11-26 they asked for th
 - [ ] A whole conversation, and the real download of the models (about 450 MB): started on 2026-11-23 in a throwaway home and stopped by a cut in the internet (which led to the download fix). The check: a question spoken by the voice worker, transcribed by Handy, answered by Willow's agent and voiced by each engine. Run it again when the connection is good.
 
 ## Later
-
-- **Backups of the user's files**: Kinobu saves the GNOME settings, not the documents. Déjà Dup is in Ubuntu's repositories: offer it in the software menu and in the welcome tour. Not decided.
 
 - **`kinobu-assets`: icon packs that only ship their source** (Fluent, WhiteSur, Tela and Colloid; out of the setup until then, decided on 2026-11-17). Their `install.sh` does not just copy a folder: it assembles each variant (WhiteSur's makes 84 copies, `sed` recolourings and links). Nobody publishes them ready-made in a form a setup can pin: not Ubuntu, Debian or Arch's official repositories, and gnome-look.org's download links expire. The plan, so that no third-party script ever runs on a user's computer:
   1. A public repository `galvezsh/kinobu-assets` (GPL-3.0, the packs' licence), with `packs.toml`: for each pack its upstream repository, the tag or commit, the SHA-256 of that source archive, the `install.sh` options and the variants to keep (for example Fluent `standard` with its `-dark` and `-light`, WhiteSur `-t default`, Tela `standard`, Colloid default).
