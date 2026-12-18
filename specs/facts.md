@@ -41,6 +41,8 @@ Carried over from Orkestr (October–November 2026); re-check when they may have
 - **With no microphone, PipeWire gives the speakers** (2026-12-13, the test VM, WirePlumber, its card with only an output, and with none): `@DEFAULT_AUDIO_SOURCE@` is then the default sink ("Dummy Output" with no card), `wpctl get-volume` answers as if it were a microphone, `wpctl set-mute` on it mutes the speakers, and `pw-record` records what the computer plays. `wpctl inspect` tells them apart: `media.class` is `Audio/Source` or `Audio/Sink`.
 - **Claude Code 2.1.326 flags used by Willow**: `--effort`, `--tools`, `--allowedTools` (`Read(//absolute/path/**)` rules), `--system-prompt`, `--setting-sources ""`, `--no-session-persistence`, `--input-format/--output-format stream-json`; no `--max-turns`.
 - **Omarchy 4** (read on 2026-11-16): packaged in `/usr/share/omarchy`, `/etc/skel` seeds new users, per-user migrations with a notice at login, themes as `colors.toml` plus templates, the active theme in each user's state folder.
+- **Omarchy 4.6.1** (manual, releases and tree read on 2026-12-18): its shell is bash (`default/bash`), with `fzf`, `zoxide`, `eza`, `bat` and `tldr`; text from the screen with Tesseract; LocalSend for the phone. Omakub, its version for Ubuntu and GNOME, is retired ([omarchy.org/omakub](https://omarchy.org/omakub/)).
+- **Quick Share on Linux** (2026-12-18): nothing official from Google. The free programs and their state: [from-omarchy/plan.md](from-omarchy/plan.md). Sending to an iPhone's AirDrop is made by some Android phones (Pixel 10 since November 2025, Galaxy S26 since March 2026); no program for Linux that does it was found.
 
 ## Checked during the Python rebuild (2026-12-11)
 
