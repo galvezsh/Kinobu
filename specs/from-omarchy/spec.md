@@ -29,8 +29,8 @@ The author's rule: useful and stable, nothing odd that an update breaks.
 - AC11: Trail shows Ctrl+R and Ctrl+T among the terminal's.
 
 ### Part 1: the phone
-- AC12: **LocalSend** is in the software menu (Android, iPhone, Windows and Mac; its app on both sides, the same Wi-Fi).
-- AC13: **Quick Share**, with nothing to install on the Android phone, is in the menu only if one of the programs of plan.md passes T4, with a real phone. If none does, it waits.
+- AC12: **Packet** is in the software menu: files to and from an Android phone with its own Quick Share, with nothing to install on it. Both on the same Wi-Fi, and the computer with Bluetooth on: the menu or Sprout says it.
+- AC13: `kinobu list` shows it, `kinobu update` brings its new versions and `kinobu remove` takes it out, with what came only for it.
 
 ### Part 1: what was already there
 - AC14: Sprout has a page with what the desktop already does and is hard to find: recording the screen, a Wi-Fi's QR code, a sound for each app, and caring for the battery only on a computer that can.
@@ -53,10 +53,10 @@ The author's rule: useful and stable, nothing odd that an update breaks.
   If it is ever offered, only as the command of a profile of the terminal, never with `chsh`: to undo it is then one setting.
 - D2: Nothing that exists is replaced by an alias: scripts, guides and agents expect the `ls` and `cd` of always.
 - D3: What fish does and these do not (the grey suggestion while typing, the colours in the line) is `ble.sh` in bash. Ubuntu has it, but as a version in development: it is tried in T3 and goes in only if it passes.
-- D4: LocalSend first, because it is the only one that is mature and reaches every phone. Quick Share is better for the person, but Google has no version for Linux and the free ones are young.
-- D5: AirDrop by way of Quick Share is made by the phones (Pixel, some Galaxy), not by the protocol that the programs for Linux speak: no free one was found that does it. With an iPhone, LocalSend.
+- D4 (the author, 2026-12-18): **Packet** for Android: it is the most used of the free ones, a GNOME app, and the phone needs nothing. Google has no version for Linux; the others of plan.md are too young.
+- D5: AirDrop by way of Quick Share is made by the phones (Pixel, some Galaxy), not by the protocol that the programs for Linux speak: no free one was found that does it. For the iPhone, LocalSend (its app on both sides) is a candidate: **not decided** (the author, 2026-12-18).
 - D6: Copies of the system before an update (Timeshift) wait: to choose one when starting, the boot menu would have to be touched, which Kinobu never does. `kinobu rollback` is there for Kinobu's own.
 
 ## Open questions
 - Which way of marking the area (plan.md, "Text from the screen"): the author chooses after seeing both, T1.
-- Which Quick Share, if any: after T4, with an Android phone of the author's.
+- The iPhone (D5): later.

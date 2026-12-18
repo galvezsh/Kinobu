@@ -19,8 +19,9 @@ Read with [spec.md](spec.md).
 - `tldr` fetches its pages from the internet the first time (`tldr --update`): the person does it, never Kinobu.
 
 ## The phone
-- LocalSend: a line in `CATALOGUE` (`snap:localsend`, published by its author).
-- For Quick Share, in the order in which they are tried (seen on 2026-12-18):
+- **Packet comes only as a Flatpak** (Flathub, `io.github.nozwock.Packet`; 4 MB to download, and GNOME's runtime 50, which is much more), and Kinobu has no Flatpak yet: Ubuntu's package `flatpak` (1.16.6), Flathub's remote with its key, and a source `flatpak:` in `CATALOGUE`, with its kind in the list of what was installed (`stays`, `undo`, `adopt.py`). All of it only when the person chooses Packet.
+- Its button "Send with Packet" in Files needs `python3-nautilus` and `python3-dbus`.
+- What there was to choose from (seen on 2026-12-18):
 
 | Program | Comes as | What it needs | State |
 |---|---|---|---|
@@ -29,7 +30,7 @@ Read with [spec.md](spec.md).
 | [NearShare](https://github.com/Dhiva-Labs/NearShare) | snap | The same Wi-Fi | 1.1.0 (December 2026), begun in August 2026, almost nobody uses it yet |
 
 - [rquickshare](https://github.com/Martichou/rquickshare) has no release since February 2025. The snap `quick-share` is not Google's: it needs its own app on the phone.
-- Flatpak is not added to Kinobu for a trial: only if Packet is the one that passes, and the author agrees.
+- LocalSend, if it is chosen for the iPhone: `snap:localsend`, published by its author.
 
 ## Everything from Super
 - A search provider of GNOME Shell (`org.gnome.Shell.SearchProvider2`, [documented](https://developer.gnome.org/documentation/tutorials/search-provider.html)): its `.ini`, its `.desktop` and its D-Bus service, started by GNOME when it is needed and gone by itself after a minute.

@@ -11,9 +11,9 @@ One commit each, with its tests, its texts in the six languages, the documents, 
 - [ ] T3: the terminal (AC6 to AC11)
   - Files: `files/shell/bashrc.sh`, `blocks/shell.py`, `catalogue.py`, `blocks/shortcuts.py` (listed only)
   - Check: unit: the block written, each tool missing; the VM: Ctrl+R, `z`, the prompt's time before and after (ten terminals), an agent's shell with the `ls` of always; `test_remove.py`. Apart, `ble.sh` with Oh My Bash: in only if AC9 is met and nothing breaks in an hour of use; if not, it is written in facts.md and left
-- [ ] T4 `[author]`: LocalSend, and the trial of Quick Share (AC12, AC13)
-  - Files: `catalogue.py`, README.md
-  - Check: LocalSend installed in the VM and taken out. Quick Share on a computer of the author's and with their phone, only with their yes for each program: a photo and a 1 GB file, both ways, three times; Bluetooth off; after a suspend. One that fails once without saying why does not pass
+- [ ] T4: Packet (AC12, AC13)
+  - Files: `system/` (a `flatpak` beside `snap`), `catalogue.py`, `blocks/apps.py`, `adopt.py`, `undo.py`, `listing.py`, README.md
+  - Check: unit; `test_remove.py`; the VM: chosen, updated, listed, taken out with its runtime; not chosen → no Flatpak on the computer. `[author]`: with their Android phone, a photo and a 1 GB file, both ways, three times; Bluetooth off; after a suspend
 - [ ] T5: Sprout's page (AC14)
   - Files: `apps/welcome.py`, `files/i18n/*.json`
   - Check: `shots.sh`, light and dark; a computer without a battery, and with one that cannot be limited (`ChargeThresholdSupported` of UPower)
