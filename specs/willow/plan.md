@@ -77,7 +77,7 @@ Level as in spec.md. "Voice": whether a yes by voice is enough. Every row has it
 | `computer` | `topic`: summary, disk, memory, battery, network, sound, graphics, updates, errors, processes, kinobu | 1; errors and processes, private; those, disk and sound, `outside` (names that others gave) | | | `computer.py` `TOPICS`: a fixed list of commands per topic, none with words of the model. The Wi-Fi's name is never read |
 | `guide` | `name`: the names of the guides of `skills/kinobu-system/` | 1 | | | `Paths.installed().skills`; nothing else by this way |
 | `key_find` | `words` | 1 | | | `shortcuts.tsv`; with none that fits, the whole list |
-| `agent_open` | `project`, `go_on`, `words` | 2 | | None | `projects.py`. Open already (`claude.sessions()`): it says so and opens nothing |
+| `agent_open` | `project`, `go_on`, `words` | 2 (with `words`: 3) | no | None | `projects.py`. Open already (`claude.sessions()`): it says so and opens nothing |
 | `web_ask` | `as_said`, or `question` (400 characters at most, one line); `address` | 1 (marked private and not `as_said`, or with a mark and an address that the person did not say: 3) | `outside`, yes; `private`, no | | `web.py`: Haiku with `WebSearch` and `WebFetch` and nothing else; 1,500 characters at most, 90 s, and it ends when the person stops Willow. `as_said` counts before `question`. An address that is a number, or of the home network → `Refused` |
 | `remember` | `do`: keep, forget; `text` | 2 if it is what the person said (below), else 3 | yes | The line of before | `memory.py` |
 | `undo` | | 2 | | | The last of the list |
