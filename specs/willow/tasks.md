@@ -65,6 +65,10 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - What is typed over a card is not an answer: a letter only takes the keyboard off its yes. To write the answer there would be handy, but it changes what is seen: to be drawn first
   - What is being said when the person presses Undo at that very moment is dropped (what was already said whole waits for it)
   - A locked screen's `pw-record` stays as an ended process (no microphone, no memory) until Willow looks at it again
+- [ ] T7b `[high]`: kept easy to change (asked by the author, 2026-12-18; plan.md, "Kept easy to change")
+  - Files: `apps/{willow,willow_talk}.py`, `tests/unit/{test_willow_borders,test_willow_talk}.py`, the table of modules of plan.md, AGENTS.md
+  - Does: `Conversation` moves as it is to `apps/willow_talk.py`, because nearly every task to come adds to it; `apps/willow.py` keeps the application and `main`. The borders get a test
+  - Check: the tests of the talk pass pointing at the new place, and unchanged in the rest; the new test fails with a `Gtk` put in `willow/`, with a message of Claude Code's out of `claude.py`, and with a tool that has no row in plan.md or has another level there
 
 ## 2. Time
 - [ ] T8a `[high]`: the calendar, read and written (AC20, AC22, D22)

@@ -138,6 +138,19 @@ Level as in spec.md. "Voice": whether a yes by voice is enough. Every row has it
 - `kinobu-do` stays, with the same actions. `[[background]]`, `[[delegate]]` and `[[close]]` go: `think_more`, `agent_open` and `goodbye` take their place.
 - **The installer**: `gir1.2-ecal-2.0` in `PROGRAMS` (`support`) and `ELSEWHERE`, with a `packages_step` in `blocks/voice.py`, so that an update brings it; `adopt.py`, `installed.json` and `kinobu remove` already know packages, and the folders of the person. No `keys()` are new. `ROLLBACK_FROM` stays.
 
+## Kept easy to change
+One person has to keep it up (the author, 2026-12-18). What makes that possible is not its size but its borders, and a test watches them (`test_willow_borders.py`, T7b):
+- **`willow/` has no windows**: no `Gtk`, `Gdk` nor `Adw`, and of `kinobu.apps` only `i18n`, `theme` and `ripple_settings`.
+- **What is Claude Code's own** (its flags, its messages, its names for the tools) is in `claude.py`; only `tools/notify.py`, which must work without Willow, also asks for `claude agents --json`.
+- **What is GNOME Shell's own** is in `capsule.js` and `door.js`, and goes off by itself in a GNOME that the extension does not name: the capsule is then an ordinary window (AC2).
+- **A tool is one function, its row in the table above and its test.** Each tool of the code has its row, with its level, and nothing else has to know that it is there.
+- One subject per module. One that goes over some 600 lines is split by subject before it gets more.
+
+**Another agent one day** (D3). No layer is made until there is a second one, but this is what it would have to give, in a module of its own beside `claude.py`:
+- Needed: `program()`, `signed_in()`, `Talk` with `ready`, `send`, `interrupt` and `stop` and its events ("text", "tool", "done", "failed"), `ask_once()` for the web, and `sentence()`. The tools, their levels, the cards and the undos stay as they are: they reach it through MCP.
+- If it has it: `mode`, `think`, `limits`, the account and the money. Without them there is no Automatic, no bars and no spent, and nothing else changes.
+- The voice of the agent (part 5) is each agent's own: its hooks, its list of sessions, its terminal. It would be made again for each one.
+
 ## How it is tested
 - **Unit**: `willow/` with a pretend `claude` (`tests/unit/pretend_claude.py`, which plays recorded messages), a pretend door and a pretend calendar. Never the real ones.
 - **The evals** (`tests/evals/willow.py`, by hand: it spends the plan, some two points of the 5 hours): the real model with the real list of tools and a desk that does nothing, against evals.md. Made in T3b, and each task adds its rows.
