@@ -2,6 +2,7 @@
 One commit each, with its tests, its texts in the six languages, the documents, and `bash tests/run` green. Before part 1 and before part 2: "Ready to build?" of the skill `kinobu-dev`.
 
 ## Part 1: 0.5.4
+0.5.4 also brings the new shortcuts: [shortcuts/](../shortcuts/spec.md).
 - [ ] T1 `[author]`: the two ways of marking the area, tried in the test VM (AC1, AC3, AC5)
   - Does: scripts to throw away. GNOME's selector: what it opens on, the clicks, the picture it leaves, whether the clipboard stays. Tesseract with a web page, a photo of a paper and a subtitle, at scales 1 and 1.25, in Spanish with accents. The second way, drawn
   - Check: the author sees both and chooses; what was found goes in facts.md
