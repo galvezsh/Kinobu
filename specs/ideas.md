@@ -26,6 +26,10 @@ The big step of Willow: much more able. Running the AI on the computer itself wa
 
 ## After 0.6 (the author, 2026-12-13)
 
+- [ ] **What was cut from Willow 0.6** (2026-12-18): optional, for 0.6.1 on if it is missed, and what is out but not ruled out. In [willow/tasks.md](willow/tasks.md), "Later, if it is missed" and "Out, not ruled out".
+- [ ] **Willow clicking and typing inside any app** (A4 of its spec), not decided. Seen on 2026-12-18, read and not tried: OpenAI's Skydive (2026-12-14) does it by voice, only on a Mac and not in the European Economic Area; Claude's own is not in its Linux app ([its docs](https://code.claude.com/docs/en/desktop-linux)).
+  On GNOME with Wayland there are free tools that press the real buttons through the accessibility tree, and can do it in a second, hidden GNOME session ([Deskwright](https://pypi.org/project/deskwright/)). To be tried first in the test VM, and never with the person's session unwatched.
+
 - [ ] **One sound, when the computer starts** (asked for and looked into on 2026-12-13; the author leaves it for when Willow is done). The goodbye sound goes: it is heard only when logging out. The welcome one plays on the login screen the first time it appears after turning the computer on, as Windows does, not at each login.
   - It can be done with no new permission: tried in the test VM, [facts.md](facts.md), "A sound on the login screen". A user unit with `ConditionGroup=gdm` and a mark in `/run`.
   - Proposed, to be confirmed before the spec: silent when the computer was left muted (read from `/var/lib/alsa/asound.state`); with automatic login it plays on entering, once per start too; cut short by a very quick login, left so. One sound for the whole computer, as the login screen cannot read a person's home: Seasons keeps one card (on or off, Kinobu's or a file, Listen) and changing it asks for the password (`pkexec`, as Iris does).

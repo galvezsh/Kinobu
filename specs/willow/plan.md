@@ -52,6 +52,7 @@ Nothing of the web, no Node, no Electron, one new package.
 
 ## The table of tools
 Level as in spec.md. "Voice": whether a yes by voice is enough. Every row has its test in `test_willow_tools.py`: its level, its undo, and what it refuses.
+**Not in 0.6** (D30): `repair`, `app_find`, `app_change`, `talks` and `large` wait for later; `agents` and `agent_tell` are out, not ruled out. `files_change` begins with move, rename and trash; `agent_open`, as T22 says. 29 tools in all.
 
 | Tool | Inputs | Level | Voice | Undo | On |
 |---|---|---|---|---|---|
@@ -112,7 +113,7 @@ Level as in spec.md. "Voice": whether a yes by voice is enough. Every row has it
 - **A talk's file**: `~/.local/share/kinobu/willow/talks/2026-12-13-174200.jsonl` (folder 0700, file 0600), a line each, `{"t": seconds, "who": "person" | "willow" | "did", "text": …}`. What was read in a document or a page is not in it, only what was said and the title of each thing done. Its title is the first six words of the first sentence, or the last line `{"t", "who": "title", "text"}`, which changing it by hand adds (80 characters at most; empty, the first words again). Written at each turn. Gone after 30 days, at Willow's start.
   "Go on with it" sends the last 12,000 characters, once, inside `<past>`. Opened again within 5 minutes it needs none of this: the process is still there (states.md, "Closing").
 - **Memory**: `~/.config/kinobu/willow-memory.md` (0600), one `- ` line each, 100 at most (the next one is `Refused`: it says that it is full and opens the file), whole in the prompt. It leaves no mark: it has only what the person asked to keep.
-- **The calendar** (D22): those written are the ones where `client.is_readonly()` is false. An account's is the one whose name is the account's, or else the first of its list. `set_dtstart` loses the zone: the `TZID` is kept.
+- **The calendar** (D22, D31): those written are the ones where `client.is_readonly()` is false. An account's is the one whose name is the account's, or else the first of its list. `set_dtstart` loses the zone: the `TZID` is kept.
 - **The capsule's height over the dock**: 12 px above the work area; if Ubuntu's dock is at the bottom and hides, above its icons too (`dash-max-icon-size` + 40).
 - **The extension's door**: name `os.kinobu.Shell`, object `/os/kinobu/Shell`, `Windows() → s`, `Act(u, s) → b`, `Put(u, s) → b` (a place given by `Windows`), `Selected() → s`, `Clipboard() → s`, `Keep()`, `Give()`, `Copy(s)`, `Focus(b)`, `Esc(b)`, `Type(u, s) → b`, `Press(u, s) → b` (only `enter`, `undo`, `next-tab`). `Type` and `Press` do nothing if that window is not in front.
   It answers only to the process that owns `os.kinobu.Voice` on the bus (`GetNameOwner`), for it reads what is selected and copied. It is a fence and not a wall: while Willow is closed another program of the person could take that name; but such a program can already read and type as the person. It is off with the screen locked.
@@ -120,7 +121,7 @@ Level as in spec.md. "Voice": whether a yes by voice is enough. Every row has it
   It takes its name on the bus only when it knows who Willow is. Locked, it goes, and gives everything back; `willow/shell.py` watches its name and asks for Esc again when it returns.
 - **Where the capsule is** (`capsule.js`): found by its class and its title, "Willow", so **no other window of the process may have that title alone**. Moved by the person, it stays there until it closes, and grows upwards from there. It closes GNOME's overview when it comes: a card that comes by itself (T19a) must not, for somebody may be writing there.
 - **Locked, off, asleep**: `org.gnome.ScreenSaver` (`GetActive`, `ActiveChanged`) and logind's `PrepareForSleep`. **Another app recording**: `pw-dump`, a running `Stream/Input/Audio` that is not Willow's and has no `stream.monitor` (the meters of Settings have it: seen). **The screen stays on**: `Gtk.Application.inhibit` with `IDLE`.
-- **Claude Code's voice**: `kinobu-notify` (standard library only) looks in `voice.json` for `claude_voice`; on, it runs `run.py willow-call EVENT` (`apps/willow_call.py`, `Gio` without GTK) as it runs Gate, and prints the answer that it prints. In auto mode it waits its 4 s before, as today; questions and plans go by here too. `willow-call` calls `Agent(event, json) → s` of `os.kinobu.Voice` (object `/os/kinobu/Voice`), which answers at once with a number; what the person answers comes later, in the signal `Answered(id, json)`, or `Left(id)` when the terminal has to decide. If it is not running, it starts `kinobu-launch voice --card`, which opens no window until there is a card, and ends 60 s after the last one.
+- **Claude Code's voice** (out of 0.6, D30; this and the two that follow are kept for the day that it is looked at again): `kinobu-notify` (standard library only) looks in `voice.json` for `claude_voice`; on, it runs `run.py willow-call EVENT` (`apps/willow_call.py`, `Gio` without GTK) as it runs Gate, and prints the answer that it prints. In auto mode it waits its 4 s before, as today; questions and plans go by here too. `willow-call` calls `Agent(event, json) → s` of `os.kinobu.Voice` (object `/os/kinobu/Voice`), which answers at once with a number; what the person answers comes later, in the signal `Answered(id, json)`, or `Left(id)` when the terminal has to decide. If it is not running, it starts `kinobu-launch voice --card`, which opens no window until there is a card, and ends 60 s after the last one.
   It hears the signals only from the process that it called. No number in 3 s (8 s if it had to be started): it ends with 3, and `notify` goes on with Gate and the notices, as today. Never both: for a question or a permission, the card goes when its `willow-call` is no longer on the bus (given up, the hook ended, the session closed); those of "finished" and "failed" do not need it.
   The hook's `timeout` in `settings.json` goes from 60 to 600 s, and Willow lets go at 590; Gate's own wait for Claude Code stays at 45 s. While a card is up, `sessions()` each second, as `notify.gate` does (AC33).
 - **What is spoken of a session** (V1): the first two sentences of `last_assistant_message`, without Markdown, 200 characters at most. No model sums it up: it costs nothing and nothing is made up.
@@ -149,7 +150,7 @@ One person has to keep it up (the author, 2026-12-18). What makes that possible 
 **Another agent one day** (D3). No layer is made until there is a second one, but this is what it would have to give, in a module of its own beside `claude.py`:
 - Needed: `program()`, `signed_in()`, `Talk` with `ready`, `send`, `interrupt` and `stop` and its events ("text", "tool", "done", "failed"), `ask_once()` for the web, and `sentence()`. The tools, their levels, the cards and the undos stay as they are: they reach it through MCP.
 - If it has it: `mode`, `think`, `limits`, the account and the money. Without them there is no Automatic, no bars and no spent, and nothing else changes.
-- The voice of the agent (part 5) is each agent's own: its hooks, its list of sessions, its terminal. It would be made again for each one.
+- The voice of the agent (V, out of 0.6) is each agent's own: its hooks, its list of sessions, its terminal. It would be made again for each one.
 
 ## How it is tested
 - **Unit**: `willow/` with a pretend `claude` (`tests/unit/pretend_claude.py`, which plays recorded messages), a pretend door and a pretend calendar. Never the real ones.
@@ -163,7 +164,7 @@ One person has to keep it up (the author, 2026-12-18). What makes that possible 
 - The title of the terminal, and `claude agents --json`, may change: V6 then goes to the clipboard and says so.
 - Claude Desktop has not been tried: V is for the terminal until then.
 - What Willow remembers could go out in a search that a page asked for with hidden words: it has only what the person asked to keep, and the search is seen.
-- With 36 tools in place of the 28 of the trial, the cost and the choice of the tool are measured again (T24).
+- With 29 tools, one more than the trial had, the cost and the choice of the tool are measured again (T24).
 
 ## What was asked, and the answer
 | | Answer | For |

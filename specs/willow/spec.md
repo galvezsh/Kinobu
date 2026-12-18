@@ -1,6 +1,15 @@
 # Willow, the hands and the voice of the computer (0.6)
-Status: **approved** (the author, 2026-12-13). Talk first, the Work window on hold ([debate.md](debate.md), [work.md](work.md)).
+Status: **approved** (the author, 2026-12-13), and **cut on 2026-12-18 (D30)**: what is in 0.6 and what waits, just below. Talk first, the Work window on hold ([debate.md](debate.md), [work.md](work.md)).
 How: [plan.md](plan.md). What happens in each moment, case by case: [states.md](states.md). In what order: [tasks.md](tasks.md). What it must answer to what is said: [evals.md](evals.md). Where it starts from: [today.md](today.md).
+
+## What is in 0.6, and what waits (D30)
+This page says all that Willow could be. Not all of it is 0.6:
+
+| | What | Criteria |
+|---|---|---|
+| **0.6** | The talk, the cards and undo; the calendar and the reminders; windows and text; finding, reading, moving, renaming and throwing away files; the memory; Settings with the model in them; a project opened in Claude Code; quicker | AC1 to AC22, AC24, AC26 (in Settings), AC28, AC30, AC35 (opening), AC36 to AC38, AC41 |
+| **Later, if it is missed** (0.6.1 on) | The large window with the past talks and the bars of the plan; repairs and apps; sorting and compressing; asking which calendar; Claude Code's end said aloud | AC23 (its second half), AC25, AC27, AC29 |
+| **Out, not ruled out** | Answering and dictating to Claude Code from Willow | AC31 to AC34, AC39, AC40, and the rest of AC35 |
 
 ## Goal
 Today Willow helps who is starting, and the author stopped using it: it could not even set a reminder for next week. It must be what anyone, professionals included, uses because it is
@@ -210,14 +219,8 @@ The level belongs to each tool, **in the code, never in the prompt**: whatever t
 - AC37: An update brings what it needs, `kinobu remove` takes out everything, the talks and the memory too, and `bash tests/run` is green at each commit.
 - AC38: Every text is in the six languages.
 
-## Order proposed
-Each part leaves a Willow that works and can be tried.
-1. **Ground**: split the file, the tools with their levels, the capsule with its cards and undo, Gate, the sounds and the notices (K1 to K3), B2 of today.md solved, quicker (F1, F2).
-2. **Time** (C): what made the author stop using it.
-3. **The hands** (A, B) and Kinobu's apps (K4 to K6).
-4. **The large window** with the past talks (F3) and the memory (F4).
-5. **The voice of Claude Code** (V), as far as the trial allows. The author values it a lot: with the trial done first, it may go before 3 or 4 if they ask.
-6. **The computer** (E) and what is left of F.
+## Order
+Each part leaves a Willow that works and can be tried: the ground, time (what made the author stop using it), quicker, the hands, what is the person's own (memory, Settings, projects), and the end. One by one, in [tasks.md](tasks.md).
 
 ## Risks
 - What is said near the microphone can be taken for a yes: D6.
@@ -263,6 +266,9 @@ The author, 2026-12-13:
 - D27: Dictating to Claude Code takes **the key twice**: it ends the dictation and shows the last text, and then sends it. What goes is always what was seen.
 - D28: With "it has finished" in sight, **the key speaks to that project**, for a minute; a button of the card turns it to Willow.
 - D29: **Closing Willow with something under way does not stop it**: it ends, and a notice says so; if it has to ask, Gate opens.
+- D30 (2026-12-18): **Smaller, so that one person can keep it up.** It is above all a tool for the author, and it must not rest on what changes without telling. GNOME does not worry them: Ubuntu keeps it still. Claude Code does: what is documented (the headless talk, MCP, the hooks) stays; reading the titles of its terminals and writing in them goes.
+  What waits is optional and comes in later versions (0.6.1 on) if it is missed; what is out is not ruled out, and is to be looked at again.
+- D31 (2026-12-18): with several accounts, the first of GNOME's list that can be written, and the answer says which; Settings changes it. The card of D22 waits (T9).
 
 ## Open questions
 None. Those that come up while building are asked to the author, never guessed.

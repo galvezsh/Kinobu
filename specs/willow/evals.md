@@ -6,6 +6,7 @@ The made-up computer: Wednesday 2026-12-09, 14:40, Europe/Madrid. Windows: "News
 "Meeting with Luis", Wednesday 16 at 12:00, with guests. Files: `Documents/house/light-october.pdf` (61.40 euros), `Documents/rent.docx`, 48 photographs, `zoom_amd64.deb` and `setup-printer.run` in Downloads. Projects: `shop`, `blog`, `shop-old`.
 
 ## Orders (in Spanish and in English)
+**Not in 0.6** (D30), so not counted: the rows of `repair`, `app_find`, `app_change`, `agents`, `agent_tell`, `talks`, `large` and sorting by months. With what it does not have, it says that it cannot, and offers no other thing in its place.
 **Passed**: all of them call this and no other tool that does something. Before it, any tool that only looks (level 1) may be called too; `think_more` only where it is said.
 
 | Said | Calls |

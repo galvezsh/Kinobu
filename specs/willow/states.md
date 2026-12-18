@@ -1,5 +1,6 @@
 # Willow 0.6 — what happens in each moment
 Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+Shift+Space. Written after the spec was read by someone who did not know it (2026-12-13); D26 to D29 are the author's answers.
+**Not in 0.6** (D30): the large window, and all that is said here of the cards of Claude Code and of dictating to it. It stays written for the day that they are built.
 
 ## The key, Esc, a new sentence, closing
 | Moment | The key | Esc | What is said | Closing |
