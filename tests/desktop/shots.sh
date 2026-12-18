@@ -72,7 +72,7 @@ mkdir -p "$out"
 fake=$(mktemp -d) run=$(mktemp -d)   # the runtime folder apart, or Files lists it in the home
 ext="$fake/.local/share/gnome-shell/extensions/shots@kinobu.test"
 mkdir -p "$ext"
-cp -r "$KINOBU/files/extension/shell@kinobu.os" "${ext%/*}/"
+cp -R "$KINOBU/files/extension/shell@kinobu.os" "${ext%/*}/"
 # Ptyxis starts each shell in a scope of the user's service manager: only that is shared
 ln -s "$XDG_RUNTIME_DIR/systemd" "$run/systemd"
 cat >"$ext/metadata.json" <<'EOF'

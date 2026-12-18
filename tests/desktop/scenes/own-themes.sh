@@ -11,6 +11,6 @@ start python3 -I -X utf8 src/kinobu/run.py seasons --edit autumn; sleep 4; shot 
 start python3 -I -X utf8 src/kinobu/run.py seasons --edit nord; sleep 4; shot own-duplicate; stop
 k set autumn
 start python3 -I -X utf8 src/kinobu/run.py seasons; sleep 4; shot own-applied; stop
-mkdir -p ~/.local/share/icons && cp -r /usr/share/icons/DMZ-Black ~/.local/share/icons/My-Cursor 2>/dev/null \
+mkdir -p ~/.local/share/icons && cp -R /usr/share/icons/DMZ-Black ~/.local/share/icons/My-Cursor 2>/dev/null \
     && sed -i 's/^Name=.*/Name=My Cursor/' ~/.local/share/icons/My-Cursor/index.theme
 start python3 -I -X utf8 src/kinobu/run.py seasons --page cursors; sleep 4; shot own-cursors; stop
