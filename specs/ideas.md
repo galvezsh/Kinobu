@@ -21,22 +21,13 @@ Agreed, with its spec: [from-omarchy/](from-omarchy/spec.md). In 0.5.4: the text
 - **Claude Code's own sandbox**, which limits what its commands can touch ([its docs](https://code.claude.com/docs/en/sandboxing)). It needs `bubblewrap`, `socat` and, on Ubuntu, a profile for AppArmor. Kinobu would leave it ready, and the person would turn it on: Kinobu never changes the agents' permissions.
 - **fish as a profile of the terminal**, for who asks for it (D1 of its spec).
 
-## For 0.5 (the author, 2026-12-12)
-
-Built: [cleanup/](cleanup/spec.md), [screen-lock/](screen-lock/spec.md), [installed/](installed/spec.md) (`kinobu list`), [remove/](remove/spec.md), [rollback/](rollback/spec.md) and [face/](face/spec.md) (face unlock).
-
 ## For 0.6 (the author, 2026-12-12): being built in the branch `willow`
 
-The big step of Willow: much more able. Running the AI on the computer itself was left out on 2026-12-13 (D9 of its spec). Since 2026-12-13 it is Talk first ([willow/](willow/spec.md), with what Willow does today in [willow/today.md](willow/today.md)); the window to develop by voice is on hold, not cancelled ([willow/work.md](willow/work.md), and why in [willow/debate.md](willow/debate.md)).
-
-- [ ] **Willow with more responsibility over the computer.** Today its talk runs on Haiku at low effort (`MODES` in `willow/settings.py`; Sonnet at medium with "strong") and the only thing that changes the computer is `kinobu-do`, a short list of small actions. The author finds that it does little. What it may do alone, what waits for a yes and what it never does: in the spec.
+The big step of Willow: [willow/](willow/spec.md).
 
 ## After 0.6 (the author, 2026-12-13)
 
-- [ ] **What was cut from Willow 0.6** (2026-12-18): optional, for 0.6.1 on if it is missed, and what is out but not ruled out. In [willow/tasks.md](willow/tasks.md), "Later, if it is missed" and "Out, not ruled out".
-- [ ] **Willow clicking and typing inside any app** (A4 of its spec), not decided. Seen on 2026-12-18, read and not tried: OpenAI's Skydive (2026-12-14) does it by voice, only on a Mac and not in the European Economic Area; Claude's own is not in its Linux app ([its docs](https://code.claude.com/docs/en/desktop-linux)).
-  On GNOME with Wayland there are free tools that press the real buttons through the accessibility tree, and can do it in a second, hidden GNOME session ([Deskwright](https://pypi.org/project/deskwright/)). To be tried first in the test VM, and never with the person's session unwatched.
-
+- [ ] **What was taken out of Willow 0.6** (2026-12-18), only if it is missed: the list is D33 of [its spec](willow/spec.md), the whole design is in `git show 6717849:specs/willow/`, and for clicking inside any app, in `git show 6717849:specs/ideas.md`.
 - [ ] **One sound, when the computer starts** (asked for and looked into on 2026-12-13; the author leaves it for when Willow is done). The goodbye sound goes: it is heard only when logging out. The welcome one plays on the login screen the first time it appears after turning the computer on, as Windows does, not at each login.
   - It can be done with no new permission: tried in the test VM, [facts.md](facts.md), "A sound on the login screen". A user unit with `ConditionGroup=gdm` and a mark in `/run`.
   - Proposed, to be confirmed before the spec: silent when the computer was left muted (read from `/var/lib/alsa/asound.state`); with automatic login it plays on entering, once per start too; cut short by a very quick login, left so. One sound for the whole computer, as the login screen cannot read a person's home: Seasons keeps one card (on or off, Kinobu's or a file, Listen) and changing it asks for the password (`pkexec`, as Iris does).
@@ -53,7 +44,6 @@ The big step of Willow: much more able. Running the AI on the computer itself wa
 
 The author considered Willow done on 2026-11-19; on 2026-11-26 they asked for the voice agent below. On 2026-11-23 they dropped comparing the powers and the two separate agent settings, and asked for the real check below.
 
-- **Willow drives the full agent by voice** (proposed on 2026-11-26): on hold since 2026-12-13, with all its design in [willow/work.md](willow/work.md). What 0.6 takes from it is Willow's voice for the Claude Code that runs in a terminal (V of [willow/spec.md](willow/spec.md)).
 
 - [ ] A whole conversation, and the real download of the models (about 450 MB): started on 2026-11-23 in a throwaway home and stopped by a cut in the internet (which led to the download fix). The check: a question spoken by the voice worker, transcribed by Handy, answered by Willow's agent and voiced by each engine. Run it again when the connection is good.
 
@@ -69,7 +59,7 @@ The author considered Willow done on 2026-11-19; on 2026-11-26 they asked for th
 - **More agents**, once Claude Code is complete and there is an account of each to test with (the author, 2026-12-12): Codex, then Antigravity CLI (installer, skill, note, subagent, hooks, the approval window and Willow in their headless modes). They were integrated in early 0.1 and taken out to finish one agent first; the facts found for them are in `specs/facts.md`.
 - **The boot menu (GRUB)**: left alone for now (decided on 2026-11-18). A theme and showing Windows would touch the boot, with Secure Boot on; only with a test in a virtual machine first.
 - **Version names.** From 1.0 on, each major version is named after a fruit (`Kinobu v1.0 (Yuzu)`).
-- Willow: more languages, a private mode with a local model (not in 0.6: D9 of [willow/spec.md](willow/spec.md)), and interrupting it by voice while it speaks (it would hear itself without echo cancellation; the stop button, Esc and the shortcut do it today).
+- Willow: more languages, a private mode with a local model (not in 0.6: D9 of its spec), and interrupting it by voice while it speaks (it would hear itself without echo cancellation; the stop button, Esc and the shortcut do it today).
 - A desktop notice when Ubuntu's automatic updates start in the background.
 - [ ] Iris turns on the infrared light of the laptops that need it (`linux-enable-ir-emitter`, see facts.md), if someone finds one that does.
 - [ ] **Passkeys with the face or the fingerprint**, as Windows Hello does on web pages (the author, 2026-12-12). Not possible yet: the Linux desktop has no standard way for browsers to ask for them. [Credentials for Linux](https://fosdem.org/2026/schedule/event/credentials-for-linux-bringing-passkeys-to-linux) (`credentialsd`, a portal) is working on it, unfinished in 2026. Look again when GNOME or Ubuntu ship it. Meanwhile: a phone (the QR code the browser shows), a security key or a password manager.
