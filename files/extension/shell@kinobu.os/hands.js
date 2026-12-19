@@ -65,7 +65,7 @@ export class Hands {
         return JSON.stringify({
             windows: all.filter(window => window !== this._capsule.window).map(window => this._about(window, front)),
             workspace: global.workspace_manager.get_active_workspace_index(), workspaces: global.workspace_manager.n_workspaces,
-            screens: global.display.get_n_monitors(),
+            screens: global.display.get_n_monitors(), turn: this._capsule.turn,
         });
     }
 

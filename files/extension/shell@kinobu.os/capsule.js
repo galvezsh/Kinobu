@@ -30,6 +30,8 @@ export class Capsule {
         this._before = null;        // the window that had it
         this._idle = 0;
         this._over = false;
+        this.turn = 0;              // how many times another window came in front
+        this._last = global.display.focus_window;
         global.display.connectObject(
             'notify::focus-window', () => this._focusChanged(),
             'window-created', (_display, window) => this._born(window),
@@ -150,6 +152,11 @@ export class Capsule {
     // When a window closes or the workspace changes, GNOME gives the keyboard to one that is left, and the capsule is
     // always there. It is not for it, unless there is nothing else
     _focusChanged() {
+        const front = global.display.focus_window;
+        if (front && front !== this.window && front !== this._last) {
+            this._last = front;
+            this.turn++;
+        }
         if (!this.window?.has_focus()) {
             this._allowed = false;
             return;

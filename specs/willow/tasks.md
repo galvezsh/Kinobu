@@ -97,10 +97,11 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Like: `drafts/willow-trials/door@kinobu.test/extension.js`
   - Check: in the VM, each method, and refused to `gdbus` from a terminal; `Type` into a window that is not in front does nothing; `tests/vm/lock.sh` with no complaint
   - Seen in the VM on 2026-12-19: `willow.sh here`, then `willow.sh door`, with the text editor, Files, Ptyxis and (the undo) Chrome. Not tried: an app of X11, where `Type` says no, and two screens
-- [ ] T11 `[high]`: windows and text (AC16, AC17)
+- [x] T11 `[high]`: windows and text (AC16, AC17)
   - Files: `willow/windows.py`
   - Does: `windows`, `window`, `window_close`, `selected`, `write`, `copy`. `write` goes to the window that `selected` read
   - Check: the undo of each; the window in front changed → the one that was read comes back; closed, or another text selected → the clipboard; a terminal → refused; the half of AC2 about windows and text; `[author]` D24: whether the click to close stays
+  - Seen in the VM (2026-12-19): `bash tests/vm/willow.sh windows`, and with the real window and its card. What tells that another window was in front since is the extension's count (`turn` of `Windows`)
 - [ ] T12 `[high]`: finding and reading files (AC14, AC18)
   - Files: `willow/files.py`, `tests/unit/test_willow_files.py`
   - Does: `files_find`, `file_read`; `files.forbidden` and `reachable` are there since T4c (`open` uses them): looked at again here; Word, Excel and LibreOffice with `zipfile`, 50 MB at most once opened; pictures and scanned PDFs as images

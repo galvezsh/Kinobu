@@ -56,12 +56,12 @@ Level as in spec.md. "Voice": whether a yes by voice is enough. Every row has it
 
 | Tool | Inputs | Level | Voice | Undo | On |
 |---|---|---|---|---|---|
-| `windows` | | 1 | | | The door |
-| `window` | `window`, `do`: front, left, right, maximize, minimize, next_workspace, previous_workspace, other_screen | 2 | | Place, size, state and workspace of before | The door |
+| `windows` | | 1, `outside` | | | The door. Each one has a short id, the same for the whole talk (`Desk.named`) |
+| `window` | `window`, `do`: front, left, right, maximize, minimize, next_workspace, previous_workspace, other_screen | 2 | | Place, size, state and workspace of before; several of one order are one undo (`Done.joins`) | The door. `window`: its id, its app's name, `browser`, `terminal` or `front`; if two fit, `Refused` with both |
 | `window_close` | `window` | 3 | no | None | The door (`delete`: an app with something unsaved asks by itself) |
 | `open` | `what`: an app, a folder, a file or an `https` address | 2 (an address with a mark: 3) | `outside`, yes; `private`, no | None | `Gio.DesktopAppInfo`, `Gio.AppInfo.launch_default_for_uri`. A file that runs (`.desktop`, `.AppImage`, those of Windows and Java by name or by kind, any that its app would run, as Wine does, and any with its execute permission and no app of its own; `computer.runs`) → `Refused`. `browser` and `mail` are the person's own; two apps that fit → it says which; an address with a user, a port or a sign that hides where it goes → `Refused` |
-| `selected` | `from`: selection, clipboard | 1, private | | | The door |
-| `write` | `text` | 3 | yes | Ctrl+Z in that window, while it has stayed in front (Willow aside) and for 60 s; later, the text of before goes to the clipboard and it says so | The door; only after `selected`, or where the cursor is if the person asked for it. After `selected`: that window is brought back and the selection read again; another text, or no window → the clipboard. A terminal (`TerminalEmulator` in its `.desktop`) → `Refused`, and it offers `copy` |
+| `selected` | `from`: selection, clipboard | 1, private, `outside` | | | The door. What was read and its window stay in `Desk.read` for one `write` |
+| `write` | `text`, `where`: selected, cursor | 3 | yes | Ctrl+Z in that window, while it has stayed in front (Willow aside) and for 60 s; later, the text of before goes to the clipboard and it says so | The door; only after `selected`, or where the cursor is if the person asked for it. After `selected`: that window is brought back and the selection read again; another text, or no window → the clipboard. A terminal (`TerminalEmulator` in its `.desktop`) → `Refused`, and it offers `copy` |
 | `copy` | `text` | 2 | | The clipboard of before, whatever it was | The door |
 | `screen` | | 1 if the person's sentence has one of `screen_words`, else 3; private, `outside` | yes | | `kinobu-do screenshot`'s function; the picture goes back as an MCP image (JPEG, the long side at 1568 px), and its file does not stay |
 | `files_find` | `words`, `kind`, `folder`, `since`, `until` | 1, private | | | `localsearch`, then names; and what Word, Excel and LibreOffice files say, the newest first, for 2 s at most |

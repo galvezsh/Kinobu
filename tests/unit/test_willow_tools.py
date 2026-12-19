@@ -650,7 +650,11 @@ class TestWords(unittest.TestCase):
                                  "event_at": ("day", "start"), "notice_at": (), "notice_before": ("minutes",),
                                  "notice_time": ("day", "time"), "ask_move": ("title", "when"), "ask_rename": ("title", "new"),
                                  "ask_cancel": ("title", "when"), "ask_which": (), "only_this": (), "all_times": (),
-                                 "what_move": ("title",), "what_rename": ("title",), "what_cancel": ("title",)}.items():
+                                 "what_move": ("title",), "window_front": ("app",), "window_left": ("app",), "window_right": ("app",),
+                                 "window_maximize": ("app",), "window_minimize": ("app",), "window_next_workspace": ("app",),
+                                 "window_previous_workspace": ("app",), "window_other_screen": ("app",), "ask_close": ("title", "app"),
+                                 "what_close": ("title",), "ask_write": ("app",), "ask_replace": ("app",), "ask_copy": (),
+                                 "what_write": ("app",), "did_copy": (), "what_rename": ("title",), "what_cancel": ("title",)}.items():
                 self.assertEqual(sorted(re.findall(r"{(\w+)}", texts[name])), sorted(inside), f"{file.name} {name}")
 
     def test_from_outside(self):

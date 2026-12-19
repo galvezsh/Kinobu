@@ -2,7 +2,6 @@
 their phone (D22)."""
 
 import re
-import threading
 import uuid
 from collections.abc import Callable
 from contextlib import suppress
@@ -22,7 +21,6 @@ if TYPE_CHECKING:
 MOST = 40                                      # appointments told at once
 FARTHEST = timedelta(days=3660)                # a year misheard is not written
 SPAN = timedelta(days=800)                     # the longest time that is looked at
-NAMING = threading.Lock()
 REMINDER = 5                                   # minutes that a reminder of today takes
 HOUR = 60                                      # minutes of an appointment whose length nobody said
 DAY = 24 * 60
@@ -122,13 +120,8 @@ def untaken(calendar: Calendar) -> Refused:
 
 # --- The tools -----------------------------------------------------------------------------------------
 def named(desk: "Desk", time: Time) -> str:
-    """The short name that the model uses for it, the same each time."""
-    with NAMING:
-        key = (time.calendar.uid, time.uid, time.rid)
-        name = next((name for name, one in desk.names.items() if isinstance(one, Time) and (one.calendar.uid, one.uid, one.rid) == key),
-                    f"a{len(desk.names) + 1}")
-        desk.names[name] = time
-        return name
+    """The short name that the model uses for it."""
+    return desk.named("a", (time.calendar.uid, time.uid, time.rid), time)
 
 
 def line(desk: "Desk", time: Time) -> str:
@@ -303,8 +296,8 @@ def remind(desk: "Desk", text: str, when: str = "", minutes: int = 0, here: bool
 # --- What is there already -------------------------------------------------------------------------------
 def found(desk: "Desk", book: Calendars, name: str) -> tuple[Time, list[str]]:
     """An appointment by its short name, as it is now, and its texts. `Refused` if it is not for Willow to change."""
-    time = desk.names.get(name)
-    if not isinstance(time, Time):
+    time = desk.thing(name, Time)
+    if time is None:
         raise Refused(f"There is no appointment {name[:20]!a}: look at the calendar, and use the id that it gives. Nothing was done.")
     if time.calendar.uid not in {one.uid for one in book.all()}:
         raise Refused("That calendar is no longer there. Nothing was done.")

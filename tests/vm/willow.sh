@@ -6,6 +6,7 @@
 #   willow.sh notices MINUTES  one of each in so many minutes; then restart the VM and run `willow.sh came`
 #   willow.sh came             waits for the notices, and says which came
 #   willow.sh here             this working tree in the place of the Kinobu installed there, and the VM started again
+#   willow.sh windows          Willow's tools for the windows and the text, as the model calls them: as `door`
 #   willow.sh door             the extension's door with real windows: after `here`, with GNOME in --unsafe-mode (lock.sh prepare)
 set -Eeuo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -93,6 +94,7 @@ case ${1:-} in
     notices) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_calendar.py notices ${2:?MINUTES}" ;;
     came) came ;;
     here) here ;;
+    windows) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_windows.py" ;;
     door) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_door.py" ;;
-    *) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 2 ;;
+    *) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

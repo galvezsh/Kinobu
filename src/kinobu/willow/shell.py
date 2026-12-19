@@ -64,8 +64,8 @@ class Door:
         return got[0] if got else None
 
     def windows(self) -> dict:
-        """The windows there are, the one that was in front last first, how many workspaces and screens, and which
-        workspace is seen (files/extension/shell@kinobu.os/hands.js)."""
+        """The windows there are, the one that was in front last first, how many workspaces and screens, which
+        workspace is seen, and how many times another window came in front (`turn`) (files/extension/shell@kinobu.os/hands.js)."""
         return json.loads(self.ask("Windows"))
 
     def act(self, window: int, what: str) -> bool:

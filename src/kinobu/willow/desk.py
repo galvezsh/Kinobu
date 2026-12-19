@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
 from kinobu.willow.settings import t
+from kinobu.willow.shell import Door
 from kinobu.willow.tools import ADMIN, ASK, DO, Done, Plan, Refused, Tool, misfit, plain
 
 # What the model is told when a thing was not done
@@ -75,6 +76,7 @@ class Deed:
     undo: Callable[[], str] | None
     detail: str = ""                           # and what else is seen of it
     day: tuple[str, str] | None = None
+    turn: int = 0                              # which order of the person's it is of
 
 
 @dataclass(frozen=True, eq=False)
@@ -85,6 +87,22 @@ class Work:
     level: int                                 # the tool's own: from DO on, it is not stopped halfway
     say: str                                   # what it is, if it is not a question
     cancelled: threading.Event
+
+
+def both(*undos: Callable[[], str]) -> Callable[[], str]:
+    """The undo of several things that are one. `Refused` only if none could be undone."""
+    def undo() -> str:
+        """Each of them."""
+        said, refused = [], []
+        for one in undos:
+            try:
+                said.append(one())
+            except Refused as why:
+                refused.append(str(why))
+        if not said:
+            raise Refused(" ".join(refused))
+        return " ".join((*said, *refused))
+    return undo
 
 
 class Turns:
@@ -118,19 +136,46 @@ class Desk:
         """`ask` is the card of whoever has the windows."""
         self.ask = ask
         self.tools = {tool.name: tool for tool in tools}
-        self.sentence = ""                     # what the person said last, as it was written down
+        self.turn, self._sentence = 0, ""
         self.private = False                   # the two marks of the talk: something of the person's was read,
         self.outside = False                   # or words that are neither ours nor theirs
         self.leaving = False                   # it has said goodbye: to be closed when it goes quiet
         self.think: Callable[[bool], str] = lambda _deep: ""   # the talk's way to a stronger model (claude.Talk.think)
         self.deeds: list[Deed] = []
-        self.names: dict[str, object] = {}     # the short names that a tool gave to long things (an appointment)
+        self.names: dict[str, tuple[object, object]] = {}      # the short names of long things: what each one is, and the thing
+        self.naming = threading.Lock()
+        self.door: Door | None = None          # GNOME's, of whoever has the windows
+        self.read: object = None               # what was selected and read last (windows.Read), until it is written over
         self.turns = Turns()
         self.undoing = threading.Lock()
         self.mine = threading.local()          # `cancelled` of the call of each thread: what takes long looks at it
         self.working: list[Work] = []          # what is being done now
         self.changed: Callable[[], None] = lambda: None   # told each time that something begins or ends, from any thread
         self.orders = 0                        # how many times a new order came in place of an answer
+
+    @property
+    def sentence(self) -> str:
+        """What the person said last, as it was written down."""
+        return self._sentence
+
+    @sentence.setter
+    def sentence(self, words: str) -> None:
+        """Another order."""
+        self.turn += 1
+        self._sentence = words
+
+    def named(self, letter: str, key: object, thing: object) -> str:
+        """The short name that the model uses for something, always the same: its letter and a number."""
+        with self.naming:
+            name = next((name for name, (other, _thing) in self.names.items() if name[0] == letter and other == key), "")
+            name = name or f"{letter}{sum(one[0] == letter for one in self.names) + 1}"
+            self.names[name] = key, thing
+            return name
+
+    def thing(self, name: str, kind: type) -> object:
+        """What has that short name, or None."""
+        thing = self.names.get(name, (None, None))[1]
+        return thing if isinstance(thing, kind) else None
 
     def listed(self) -> list[dict]:
         """The tools, as the model sees them."""
@@ -196,7 +241,13 @@ class Desk:
         if done.outside:
             self.outside = True
         if tool.level >= DO and tool.name != "undo" and not plan.only_looks:     # nor a look that had to ask
-            self.deeds.append(Deed(tool.name, plan.what or plan.say, done.undo, plan.detail, plan.day))
+            deed = Deed(tool.name, done.what or plan.what or plan.say, done.undo, plan.detail, plan.day, self.turn)
+            with self.undoing:
+                last = self.deeds[-1] if self.deeds else None
+                if done.joins and last and (last.name, last.turn) == (deed.name, deed.turn):
+                    self.deeds[-1] = replace(deed, say=f"{last.say} · {deed.say}", undo=both(deed.undo, last.undo))
+                else:
+                    self.deeds.append(deed)
             self.changed()
         return done
 

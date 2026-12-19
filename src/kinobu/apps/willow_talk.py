@@ -13,7 +13,19 @@ from datetime import datetime
 from gi.repository import GLib, GObject
 
 from kinobu.apps.willow_cards import WAIT, Gate
-from kinobu.willow import agenda, claude, computer, projects, settings, settings_tools, states, tools, web
+from kinobu.willow import (
+    agenda,
+    claude,
+    computer,
+    projects,
+    settings,
+    settings_tools,
+    shell,
+    states,
+    tools,
+    web,
+    windows,
+)
 from kinobu.willow.claude import Talk
 from kinobu.willow.desk import Card, Deed, Desk, Work, meant
 from kinobu.willow.hear import MICROPHONE, SPEAKERS, Listener, Sentence, installed, microphone, muted, remove
@@ -28,9 +40,9 @@ MISSES = 3                                     # looks, each 0.5 s, with no micr
 GOODBYE = 0.8                                  # seconds between its last word and its window going
 SENTENCE = re.compile(r"(.+?[.!?…:;])(\s+|$)", re.S)
 # All that Willow can do, and what its window says while it looks
-TOOLS = (*settings_tools.TOOLS, *agenda.TOOLS, *computer.TOOLS, *projects.TOOLS, *web.TOOLS, *tools.TOOLS)
+TOOLS = (*settings_tools.TOOLS, *agenda.TOOLS, *computer.TOOLS, *projects.TOOLS, *web.TOOLS, *windows.TOOLS, *tools.TOOLS)
 LOOKING = {"web_ask": "using_web", "computer": "using_computer", "screen": "looking", "guide": "looking",
-           "key_find": "looking", "calendar": "using_calendar"}
+           "key_find": "looking", "windows": "looking", "selected": "looking", "calendar": "using_calendar"}
 
 
 def now() -> float:
@@ -58,6 +70,7 @@ class Conversation(GObject.Object):
         words, or "permission" without them, for Gate has them."""
         super().__init__()
         self.tell = tell
+        self.door: shell.Door | None = None    # GNOME's, when there is one
         self.config = settings.load()
         self.state, self.line = "closed", ("", "")
         self.open_now, self.since = False, None   # its window; since when it is closed with nothing under way
@@ -557,6 +570,7 @@ class Conversation(GObject.Object):
         claude.spent.begin()
         self.desk = Desk(self.ask, tools.for_mode(TOOLS, self.config["mode"]))
         self.desk.changed = lambda: self.post(self.refresh)
+        self.desk.door = self.door
         self.calls = Calls(self.desk)
         self.new_agent()
 
