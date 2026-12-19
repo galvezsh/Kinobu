@@ -200,9 +200,14 @@ class FakeDconf(Dconf):
         super().__init__(proc, ledger)
         self.db: dict[str, str] = {}
 
-    def read(self, key: str) -> str:
+    def _read(self, key: str) -> str:
         """The value, "" when unset."""
         return self.db.get(key, "")
+
+    def _change(self, changes: dict[str, str | None]) -> None:
+        """Each into the dict: there is no bus."""
+        for path, value in changes.items():
+            self._unset(path) if value is None else self._set(path, value)
 
     def _set(self, key: str, value: str) -> None:
         """Into the dict."""

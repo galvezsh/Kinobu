@@ -16,6 +16,7 @@ from kinobu.engine.step import UPDATE, USER, Block, Change, Heading, Note, Step
 from kinobu.errors import E_LOCK, E_NOT_INSTALLED, E_TOO_OLD, E_USAGE, E_VERIFY, KinobuError
 from kinobu.system import camera
 from kinobu.system.apt import Apt
+from kinobu.system.dconf import Dconf
 from kinobu.system.proc import Result
 from kinobu.ui import checklist as cl
 from kinobu.ui.term import Ui
@@ -308,6 +309,55 @@ class TestFiles(unittest.TestCase):
             self.f.put_lasting(path, "a third", 0o644, user=False)
         self.assertEqual([call.args[1][0] for call in sudo.call_args_list], ["install", "mv"])
         self.assertEqual(steps, ["fsync", "fsync"])
+
+
+class TestSettings(unittest.TestCase):
+    """GNOME's settings, with a pretend dconf command."""
+
+    def setUp(self):
+        """The real Dconf over commands that are only written down."""
+        self.m = Machine()
+        self.addCleanup(self.m.close)
+        self.ran, self.fails = [], False
+        self.dconf = Dconf(mock.Mock(out=lambda argv: {"/a/one": "1"}.get(argv[-1], ""), run=self.ran_one), self.m.sys.ledger)
+
+    def ran_one(self, argv, **how):
+        """Each command, with what it was given."""
+        self.ran.append((argv, how.get("input")))
+        return Result(1 if self.fails and argv[0] == "python3" else 0, "")
+
+    def many(self):
+        """Some changes as one; what is read meanwhile is what will be there."""
+        with self.dconf.together():
+            self.dconf.write("/a/one", "2")
+            self.dconf.write("/b/x/text", "'it\\'s'")
+            self.dconf.reset("/b/x/")
+            self.dconf.write("/b/x/new", "@as []")
+            self.dconf.reset("/a/gone")
+            self.assertEqual([self.dconf.read(key) for key in ("/a/one", "/b/x/text", "/b/x/new", "/a/gone")], ["2", "", "@as []", ""])
+            self.assertEqual(self.ran, [])
+        self.assertEqual(self.dconf.read("/a/one"), "1")                                      # dconf's own again
+
+    def test_together(self):
+        """One command, with every change in GVariant's text; nothing when there is nothing to change."""
+        self.many()
+        self.assertEqual([argv[0] for argv, _text in self.ran], ["python3"])
+        self.assertEqual(self.ran[0][1], "{'/a/one': <2>, '/b/x/': nothing, '/b/x/new': <@as []>, '/a/gone': nothing}")
+        with self.dconf.together():
+            pass
+        self.assertEqual(len(self.ran), 1)
+
+    def test_together_one_by_one(self):
+        """Where it cannot be done as one, each with its command, in order; also what a failure in the middle left waiting."""
+        self.fails = True
+        self.many()
+        self.assertEqual([argv[1:] for argv, _text in self.ran[1:]], [
+            ["write", "/a/one", "2"], ["reset", "-f", "/b/x/"], ["write", "/b/x/new", "@as []"], ["reset", "/a/gone"]])
+        self.ran.clear()
+        with self.assertRaises(OSError), self.dconf.together():
+            self.dconf.write("/a/one", "3")
+            raise OSError
+        self.assertEqual(len(self.ran), 2)
 
 
 class TestMenus(unittest.TestCase):

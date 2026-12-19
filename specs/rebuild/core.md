@@ -21,7 +21,7 @@ src/kinobu/
     files.py                write system/user files only on change, managed blocks, JSON edits
     net.py                  downloads (curl with the 0.3.3 options), resume, SHA-256, JSON GET
     apt.py                  locks, wait, install, candidates, upgrade, keys with fingerprints
-    dconf.py                dconf read/write/reset/dump/load, GVariant string arrays
+    dconf.py                dconf read/write/reset/dump/load, many changes as one (together), GVariant string arrays
     ledger.py               the list of what all of them did to the computer (../installed/)
     __init__.py             System: the parts above, snaps, units, groups, the default browser, npm's folder
   adopt.py, listing.py      the list rebuilt from the computer and kept true; `kinobu list`

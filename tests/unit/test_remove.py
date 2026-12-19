@@ -95,18 +95,18 @@ class TestEverything(RemoveTest):
         self.assertTrue(any("install --no-install-recommends cloud-init" in s for s in self.report.next_steps))
         self.assertEqual([i for i in self.sys.ledger.items()], [])
 
-    def test_the_extensions_go_off_last(self):
-        """No setting is written once the extensions are off: GNOME, which frees theirs then, can stop for ever."""
-        written = []
-        for name in ("_set", "_unset"):
-            real = getattr(self.sys.dconf, name)
-            patch = mock.patch.object(self.sys.dconf, name, lambda key, *value, real=real: written.append(key) or real(key, *value))
-            patch.start()
-            self.addCleanup(patch.stop)
-        run(self.w, REMOVE, self.menu | EVERYTHING)
-        self.assertGreater(len(written), 50)
-        first = next(i for i, key in enumerate(written) if key in desktop.EXTENSION_KEYS)
-        self.assertEqual(set(written[first:]) - set(desktop.EXTENSION_KEYS), set())
+    def test_the_settings_go_back_as_one_change(self):
+        """One change for the extensions and one for all the rest: many, one after the other, can stop GNOME for ever."""
+        real, changes = self.sys.dconf._change, []
+        with mock.patch.object(self.sys.dconf, "_change", lambda change: changes.append(dict(change)) or real(change)), \
+                mock.patch.object(self.sys.dconf, "_set", wraps=self.sys.dconf._set) as one, \
+                mock.patch.object(self.sys.dconf, "_unset", wraps=self.sys.dconf._unset) as other:
+            run(self.w, REMOVE, self.menu | EVERYTHING)
+        self.assertLessEqual(len(changes), 3)
+        self.assertLessEqual(set(changes[0]), set(desktop.EXTENSION_KEYS))
+        self.assertGreater(len(changes[1]), 50)
+        self.assertEqual(one.call_count + other.call_count, sum(map(len, changes)))           # none of them alone
+        self.same_as_before()
 
     def test_the_terminal_colours(self):
         """Kinobu's palette leaves the terminal's profiles, also when Kinobu made them; the person's stays."""

@@ -15,7 +15,6 @@ from kinobu.system.ledger import SYSTEM, USER, Item
 from kinobu.ui.term import tilde
 from kinobu.undo import ordered, stays, undo
 
-WORKSPACE_WALLPAPERS = "/org/gnome/shell/extensions/workspace-wallpapers/workspace-wallpapers"
 GDM_SETTINGS = "/usr/share/gdm/dconf/95-kinobu-login"
 SPLASH = "/usr/share/plymouth/themes/kinobu"
 PTYXIS = "/org/gnome/Ptyxis"
@@ -71,7 +70,8 @@ def part_step(id: str, title: str, pick: Callable[[Ctx], list[Item]], *, root: b
 
     def apply(ctx: Ctx) -> None:
         """Each one, and what must follow."""
-        put_back(ctx, pick(ctx))
+        with ctx.sys.dconf.together():
+            put_back(ctx, pick(ctx))
         if after:
             after(ctx)
 
@@ -85,17 +85,20 @@ def tool(ctx: Ctx, name: str, *args: str, root: bool = False, check: bool = True
 
 # --- 1: the desktop ---
 def desktop_steps(ctx: Ctx):
-    """GNOME's settings, the user's services, the browser and npm's folder. The extensions go off after every other
-    setting: GNOME Shell frees theirs some seconds later, and a setting written just then can stop it for ever
-    (specs/facts.md). The one that gives each workspace its wallpaper writes down those that go back: its list is last."""
-    yield part_step("remove.settings", "GNOME's settings as they were",
-                    lambda c: sorted(things(c, USER, ["setting"], lambda i: i.name not in desktop.EXTENSION_KEYS),
-                                     key=lambda i: i.name == WORKSPACE_WALLPAPERS))
-    yield Step("remove.palettes", "The terminal has its own colours",
-               lambda c: Change("The terminal has its own colours again") if palettes(c) else None,
-               lambda c: [c.sys.dconf.reset(key) for key in palettes(c)] and None)
+    """GNOME's settings, the user's services, the browser and npm's folder. The extensions first, so that none answers to
+    what goes back; and everything in as few changes as can be (Dconf.together)."""
     yield part_step("remove.extensions", "GNOME's list of extensions as it was",
                     lambda c: things(c, USER, ["setting"], lambda i: i.name in desktop.EXTENSION_KEYS))
+    yield part_step("remove.settings", "GNOME's settings as they were",
+                    lambda c: things(c, USER, ["setting"], lambda i: i.name not in desktop.EXTENSION_KEYS))
+
+    def colours(ctx: Ctx) -> None:
+        """Kinobu's palettes out of every profile."""
+        with ctx.sys.dconf.together():
+            for key in palettes(ctx):
+                ctx.sys.dconf.reset(key)
+    yield Step("remove.palettes", "The terminal has its own colours",
+               lambda c: Change("The terminal has its own colours again") if palettes(c) else None, colours)
     yield part_step("remove.units", f"{NAME}'s services of your session", lambda c: things(c, USER, ["unit"]))
     yield part_step("remove.choices", "Your default browser and npm's folder", lambda c: things(c, USER, ["choice"]),
                     optional=True)

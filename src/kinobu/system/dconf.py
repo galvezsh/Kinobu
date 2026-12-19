@@ -1,6 +1,8 @@
 """GNOME settings through dconf paths (the same values gsettings shows), and GVariant helpers."""
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from kinobu.system.ledger import Ledger, merge
 from kinobu.system.proc import Proc
@@ -9,6 +11,17 @@ from kinobu.system.proc import Proc
 SHARED = ("/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions",
           "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings",
           "/org/gnome/desktop/app-folders/folder-children")
+
+# Many changes as one, which the dconf command cannot do with the keys that are reset: what GLib's dconf does, with the
+# changes as a GVariant's text in its input
+CHANGE = """
+import sys
+from gi.repository import Gio, GLib
+changes = GLib.Variant.parse(GLib.VariantType("a{smv}"), sys.stdin.read(), None, None)
+Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
+    "ca.desrt.dconf", "/ca/desrt/dconf/Writer/user", "ca.desrt.dconf.Writer", "Change",
+    GLib.Variant("(ay)", (changes.get_data_as_bytes().get_data(),)), None, Gio.DBusCallFlags.NONE, 10000, None)
+"""
 
 
 def from_gvariant(text: str) -> list[str]:
@@ -46,10 +59,46 @@ class Dconf:
         """The command runner and the list where changes are written down."""
         self.proc = proc
         self.ledger = ledger
+        self.waiting: dict[str, str | None] | None = None        # what together() will write: None in it is a reset
 
     def read(self, key: str) -> str:
         """A key's value as dconf prints it, "" when unset."""
+        for path, value in (self.waiting or {}).items():
+            if path == key or (path.endswith("/") and key.startswith(path) and key not in self.waiting):
+                return value or ""
+        return self._read(key)
+
+    def _read(self, key: str) -> str:
+        """What is in the database."""
         return self.proc.out(["dconf", "read", key]).strip()
+
+    @contextmanager
+    def together(self) -> Iterator[None]:
+        """What is written and reset in here reaches GNOME as one change, at the end: dozens, one after the other, can
+        stop GNOME Shell for ever (specs/facts.md). For what is not written down: a value is read as it was given."""
+        self.waiting = {}
+        try:
+            yield
+        finally:
+            changes, self.waiting = self.waiting, None
+            if changes:
+                self._change(changes)
+
+    def _change(self, changes: dict[str, str | None]) -> None:
+        """All of them as one; one by one where that cannot be."""
+        text = ", ".join(f"'{path}': " + ("nothing" if value is None else f"<{value}>") for path, value in changes.items())
+        if not self.proc.run(["python3", "-I", "-c", CHANGE], input="{" + text + "}", live=False, check=False).ok:
+            for path, value in changes.items():
+                self._unset(path) if value is None else self._set(path, value)
+
+    def _put(self, path: str, value: str | None) -> None:
+        """Write a key, or reset it or a whole folder; inside together(), it waits."""
+        if self.waiting is None:
+            self._unset(path) if value is None else self._set(path, value)
+            return
+        for old in [key for key in self.waiting if key == path or (path.endswith("/") and key.startswith(path))]:
+            del self.waiting[old]
+        self.waiting[path] = value
 
     def theirs(self, key: str) -> bool:
         """True when Kinobu set this key in an earlier run and the user changed it afterwards."""
@@ -61,7 +110,7 @@ class Dconf:
         before = self.read(key)
         if before == value:
             return False
-        self._set(key, value)
+        self._put(key, value)
         self._note(key, before)
         return True
 
@@ -88,7 +137,7 @@ class Dconf:
 
     def reset(self, path: str) -> None:
         """Remove a key, or a whole folder when path ends with /."""
-        self._unset(path)
+        self._put(path, None)
         for item in self.ledger.items("setting"):
             if item.name == path or (path.endswith("/") and item.name.startswith(path)):
                 self.ledger.drop(item)

@@ -95,6 +95,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   approve an agent's `sudo` because the person is sitting there. Only `pam-auth-update` writes `common-auth`, never Kinobu.
 - The author's camera is never read in a test: Iris is tried with a pretend one (the test VM's `v4l2loopback`).
 - What goes to a system folder is root's, never the user's (`files.put`, `install_tree`): root runs part of it.
+- Dozens of GNOME settings written one by one just after extensions go off can stop GNOME Shell for ever (facts.md): `with ctx.sys.dconf.together()`.
 - A file just written is empty after a power cut in the next half a minute. What cannot be empty (the list, a version of Kinobu) is on the disk
   before it takes its place: `files.put_lasting`, `install_tree`.
 - Type hints, a one-line docstring on every function and class; frozen dataclasses for data.
