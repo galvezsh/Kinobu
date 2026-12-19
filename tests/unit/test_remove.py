@@ -5,7 +5,7 @@ from unittest import mock
 
 from kinobu import blocks, check, cli, removal
 from kinobu.adopt import open_list
-from kinobu.blocks import remove
+from kinobu.blocks import desktop, remove
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, Block
 from kinobu.errors import KinobuError
@@ -94,6 +94,19 @@ class TestEverything(RemoveTest):
         self.assertIn("the start-up screen", self.report.reboots)
         self.assertTrue(any("install --no-install-recommends cloud-init" in s for s in self.report.next_steps))
         self.assertEqual([i for i in self.sys.ledger.items()], [])
+
+    def test_the_extensions_go_off_last(self):
+        """No setting is written once the extensions are off: GNOME, which frees theirs then, can stop for ever."""
+        written = []
+        for name in ("_set", "_unset"):
+            real = getattr(self.sys.dconf, name)
+            patch = mock.patch.object(self.sys.dconf, name, lambda key, *value, real=real: written.append(key) or real(key, *value))
+            patch.start()
+            self.addCleanup(patch.stop)
+        run(self.w, REMOVE, self.menu | EVERYTHING)
+        self.assertGreater(len(written), 50)
+        first = next(i for i, key in enumerate(written) if key in desktop.EXTENSION_KEYS)
+        self.assertEqual(set(written[first:]) - set(desktop.EXTENSION_KEYS), set())
 
     def test_the_terminal_colours(self):
         """Kinobu's palette leaves the terminal's profiles, also when Kinobu made them; the person's stays."""

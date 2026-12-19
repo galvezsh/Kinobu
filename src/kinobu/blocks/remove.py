@@ -15,6 +15,7 @@ from kinobu.system.ledger import SYSTEM, USER, Item
 from kinobu.ui.term import tilde
 from kinobu.undo import ordered, stays, undo
 
+WORKSPACE_WALLPAPERS = "/org/gnome/shell/extensions/workspace-wallpapers/workspace-wallpapers"
 GDM_SETTINGS = "/usr/share/gdm/dconf/95-kinobu-login"
 SPLASH = "/usr/share/plymouth/themes/kinobu"
 PTYXIS = "/org/gnome/Ptyxis"
@@ -84,14 +85,17 @@ def tool(ctx: Ctx, name: str, *args: str, root: bool = False, check: bool = True
 
 # --- 1: the desktop ---
 def desktop_steps(ctx: Ctx):
-    """GNOME's settings, the user's services, the browser and npm's folder."""
-    yield part_step("remove.extensions", "GNOME's list of extensions as it was",
-                    lambda c: things(c, USER, ["setting"], lambda i: i.name in desktop.EXTENSION_KEYS))
+    """GNOME's settings, the user's services, the browser and npm's folder. The extensions go off after every other
+    setting: GNOME Shell frees theirs some seconds later, and a setting written just then can stop it for ever
+    (specs/facts.md). The one that gives each workspace its wallpaper writes down those that go back: its list is last."""
     yield part_step("remove.settings", "GNOME's settings as they were",
-                    lambda c: things(c, USER, ["setting"], lambda i: i.name not in desktop.EXTENSION_KEYS))
+                    lambda c: sorted(things(c, USER, ["setting"], lambda i: i.name not in desktop.EXTENSION_KEYS),
+                                     key=lambda i: i.name == WORKSPACE_WALLPAPERS))
     yield Step("remove.palettes", "The terminal has its own colours",
                lambda c: Change("The terminal has its own colours again") if palettes(c) else None,
                lambda c: [c.sys.dconf.reset(key) for key in palettes(c)] and None)
+    yield part_step("remove.extensions", "GNOME's list of extensions as it was",
+                    lambda c: things(c, USER, ["setting"], lambda i: i.name in desktop.EXTENSION_KEYS))
     yield part_step("remove.units", f"{NAME}'s services of your session", lambda c: things(c, USER, ["unit"]))
     yield part_step("remove.choices", "Your default browser and npm's folder", lambda c: things(c, USER, ["choice"]),
                     optional=True)

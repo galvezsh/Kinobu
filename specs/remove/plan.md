@@ -55,7 +55,7 @@ Question: `Press Enter to take it out, or Q to leave everything as it is.`
 
 | Block | Steps, in order |
 |---|---|
-| 1 `Your desktop` *user* | `remove.extensions`: the shared lists of extensions. `remove.settings`: every other `setting`. `remove.palettes`: the terminal's (below). `remove.units`: `user:` units. `remove.choices`: browser, npm. `remove.scroll`: deletes `~/.config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf` and its folder when empty, then `systemctl --user daemon-reload` |
+| 1 `Your desktop` *user* | `remove.settings`: every `setting` but the shared lists of extensions. `remove.palettes`: the terminal's (below). `remove.extensions`: those lists, **after every other setting** (the risk below). `remove.units`: `user:` units. `remove.choices`: browser, npm. `remove.scroll`: deletes `~/.config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf` and its folder when empty, then `systemctl --user daemon-reload` |
 | 2 `Your files` *user* | `remove.look` (`always`): `theme remove`. `remove.shell`: the block of `~/.bashrc`. `remove.agents`: the block and the JSON of Claude Code, the links, the subagent. `remove.files`: the rest of the user's list (`json`, `file`, `tree`, `link`, `extension`). `remove.tools`: `claude`, `uv` |
 | 3 `Programs` | `remove.packages`, `remove.unused` (`always`): APT. `remove.snaps`: one by one, `optional`. `remove.ollama` |
 | 4 `The computer` | `remove.login`: while `login_dir` or `/usr/share/gdm/dconf/95-kinobu-login` is there, `login-screen --remove`. `remove.boot`: while `/usr/share/plymouth/themes/kinobu` is there, `boot-splash --remove`. `remove.system-units`: `system:` and `global:` units. `remove.groups`. `remove.system-files`: `file`, `tree` and `link` of the system's list but the ones under `paths.bin`; then `systemctl daemon-reload` and, if the udev rule went, `udevadm control --reload-rules` |
@@ -123,7 +123,8 @@ The install's own `remove_unneeded` uses it too, so Kinobu can never take a meta
 |---|---|
 | A damaged or edited list deletes what is not Kinobu's | The paths' check; programs only when ticked; APT's guard |
 | The running code deletes itself | It is the last step, everything is imported before; tried in the VM |
-| GNOME keeps the extension in memory until the session ends | The extensions are turned off first, then their folders go; the end asks to log out |
+| GNOME keeps the extension in memory until the session ends | The extensions are turned off, then their folders go; the end asks to log out |
+| GNOME Shell stops for ever when settings are written while it frees the extensions' (facts.md, 2026-12-19) | The extensions go off when no setting is left to write |
 | The power goes out between `login_dir` and the unit | Kinobu's unit already puts Ubuntu's login screen back when Kinobu is not there |
 | Another user keeps hooks and `LD_PRELOAD` to files that are gone | Claude Code shows the hook's error and goes on; the loader ignores a missing library and GNOME starts. The screen names them (AC4) |
 
