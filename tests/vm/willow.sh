@@ -8,6 +8,7 @@
 #   willow.sh here             this working tree in the place of the Kinobu installed there, and the VM started again
 #   willow.sh windows          Willow's tools for the windows and the text, as the model calls them: as `door`
 #   willow.sh files            found and read in its home, with GNOME's own index
+#   willow.sh changes          moved, renamed and thrown away in it, with the real trash and another disk
 #   willow.sh door             the extension's door with real windows: after `here`, with GNOME in --unsafe-mode (lock.sh prepare)
 set -Eeuo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -97,6 +98,12 @@ case ${1:-} in
     here) here ;;
     windows) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_windows.py" ;;
     files) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_files.py" ;;
+    changes) vm push >/dev/null
+             # two more disks, which are the tester's: one like a USB stick, and one where GNOME has no trash
+             root 'umount /media/otro /media/sin 2>/dev/null; mkdir -p /media/otro /media/sin
+                   truncate -s 64M /var/tmp/usb.img; mkfs.vfat /var/tmp/usb.img >/dev/null; mount -o loop,uid=1000 /var/tmp/usb.img /media/otro
+                   mount -t tmpfs -o uid=1000,mode=755 tmpfs /media/sin'
+             inside "python3 ~/kinobu/tests/vm/willow_changes.py" ;;
     door) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_door.py" ;;
-    *) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 2 ;;
+    *) sed -n '2,14s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

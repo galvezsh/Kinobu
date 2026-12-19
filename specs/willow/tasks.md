@@ -107,10 +107,11 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Does: `files_find`, `file_read`; `files.forbidden` and `reachable` are there since T4c (`open` uses them): looked at again here; Word, Excel and LibreOffice with `zipfile`, 50 MB at most once opened; pictures and scanned PDFs as images
   - Check: each line of the list of paths, a link that leads into one, a loop of links, a zip that grows without end, a PDF with no text, a name with strange signs; `localsearch` missing → by name
   - Seen in the VM (2026-12-19): `bash tests/vm/willow.sh files`, with the real index. The reading went to a module of its own, `willow/documents.py`
-- [ ] T13 `[high]`: changing files (AC19)
+- [x] T13 `[high]`: changing files (AC19)
   - Files: the same
   - Does: `files_change` (move, rename, trash), `note_new`, with their undo; the list of the card is made by `prepare` and is exactly what `run` does; `FORBIDDEN` for `paths` and `to`
   - Check: over a folder of its own: a file that came after the card → not touched; a folder with a `.env` inside → the card says how many; to `~/.config/autostart` → refused; a disk with no trash; a taken name, the same file twice, no permission, another disk, stopped halfway (what was done can be undone), undone after a file was changed by hand → said, not touched
+  - Seen in the VM (2026-12-19): `bash tests/vm/willow.sh changes`, with the real trash, a disk like a USB stick and one with no trash. In `willow/file_changes.py`
 
 ## 5. Yours
 - [ ] T18 `[high]`: the memory (AC30)

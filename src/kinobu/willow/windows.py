@@ -289,5 +289,6 @@ TOOLS = (
          "or rewriting it, in its own language unless they ask for another. where: cursor, only if they ask to write something new "
          "where they are. The window shows the text and asks, so do not read it aloud.",
          takes(("text",), text=WORDS, where={"type": "string", "enum": ["selected", "cursor"]}), ASK, write),
-    Tool("copy", "Put text in the clipboard, when the person asks for it.", takes(("text",), text=WORDS), DO, copy),
+    Tool("copy", "Put a text of yours in the clipboard, only when the person asks you to copy it. What they copied is read "
+         "with selected.", takes(("text",), text=WORDS), DO, copy),
 )
