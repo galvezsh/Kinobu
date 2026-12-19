@@ -1,10 +1,14 @@
 """The blocks, alone and in whole runs on a simulated Ubuntu (tests/unit/world.py)."""
 
 import json
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from kinobu import blocks
-from kinobu.blocks import apps, common, context, desktop, own, shortcuts, voice
+from kinobu.blocks import apps, common, context, desktop, own, shell, shortcuts, voice
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import UPDATE, USER, USER_UPDATE
 from kinobu.paths import files_dir
@@ -184,6 +188,52 @@ class TestVoice(unittest.TestCase):
         self.assertTrue(set(voice.PIPER) >= {"en", "es"})
 
 
+class TestTerminal(unittest.TestCase):
+    """files/shell/bashrc.sh in a real bash, with a home and tools of the test's own."""
+
+    TOOLS = {"fzf": "echo 'fzf_ready=yes'", "zoxide": "echo 'z() { :; }'", "eza": "", "batcat": "", "fdfind": ""}
+
+    def ask(self, tools, flags="-ic", **more) -> tuple[list[str], str]:
+        """What a bash that read the block knows, and its errors."""
+        with tempfile.TemporaryDirectory() as home:
+            (Path(home) / "bin").mkdir()
+            for name in tools:
+                tool = Path(home) / "bin" / name
+                tool.write_text(f"#!/bin/sh\n{self.TOOLS[name]}\n")
+                tool.chmod(0o755)
+            (Path(home) / "block").write_text(shell.bashrc_block())
+            known = ('source ~/block; echo "${fzf_ready:-}"; type -t z lt bat fd; alias ll; '
+                     'echo "${FZF_DEFAULT_OPTS-none} ${BAT_THEME-none}"; [[ $(type -t ls) == file ]] && echo "ls as ever"')
+            done = subprocess.run(["/bin/bash", "--norc", flags, known], capture_output=True, text=True, check=False, cwd=home,
+                                  stdin=subprocess.DEVNULL, start_new_session=True,
+                                  env={"HOME": home, "PATH": f"{home}/bin", "LC_ALL": "C", **more})
+        return done.stdout.split("\n"), done.stderr
+
+    def test_tools(self):
+        """With all of them; in an agent's shell, none; a value of the person's own is kept."""
+        usual = ["alias ll='ls -lhav'"]
+        self.assertEqual(self.ask(self.TOOLS)[0][:7], ["yes", "function", "alias", "alias", "alias", *usual, "--color=16 ansi"])
+        self.assertEqual(self.ask(self.TOOLS, "-c")[0][:3], ["", *usual, "none none"])
+        self.assertIn("--height=9 Nord", self.ask(self.TOOLS, FZF_DEFAULT_OPTS="--height=9", BAT_THEME="Nord")[0])
+
+    def test_each_missing(self):
+        """Without one of them, or any, the terminal opens without an error and the others work."""
+        for gone in self.TOOLS:
+            out, errors = self.ask([name for name in self.TOOLS if name != gone])
+            self.assertEqual(out[:5].count("alias") + out[:5].count("function") + out[:1].count("yes"), 4, gone)
+            self.assertNotIn("not found", errors, gone)
+        self.assertNotIn("not found", self.ask([])[1])
+
+    def test_an_update_brings_them(self):
+        """The step is in an install and in an update."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        for mode in (None, UPDATE):
+            if mode:
+                w.ctx.mode = mode
+            self.assertIn("shell.tools", [getattr(step, "id", "") for step in shell.steps(w.ctx)], mode)
+
+
 class TestShortcuts(unittest.TestCase):
     """Kinobu's keys win; the user's own shortcuts keep their names."""
 
@@ -192,6 +242,55 @@ class TestShortcuts(unittest.TestCase):
         self.assertEqual(shortcuts.pretty("<Super><Shift>Page_Up"), "Super + Shift + PgUp")
         self.assertEqual(shortcuts.accel_id("<Super><Primary>Left"), shortcuts.accel_id("<Control><Super>left"))
         self.assertEqual(shortcuts.pretty_all("<Super>q <Alt>F4"), "Super + Q  or  Alt + F4")
+
+    def test_the_rule(self):
+        """What Trail teaches is true of every key, so one that is added later keeps to it (specs/shortcuts, AC6)."""
+        for group, accels, action, target in shortcuts.SHORTCUTS:
+            for mods, key in map(shortcuts.split_accel, accels.split()):
+                if len(key) != 1 or not key.isalpha():
+                    continue
+                said = (accels, action)
+                match sorted(mods):
+                    case ["shift", "super"]:
+                        self.assertEqual(group == "Apps", key not in "sr", said)
+                        self.assertTrue(group == "Apps" or action in ("Screenshot", "Record the screen"), said)
+                    case ["primary", "super"]:
+                        self.assertTrue(target.startswith(("launch:settings ", "launch:themes")), said)
+                    case ["alt", "super"]:
+                        self.assertTrue(action.startswith("Mute"), said)
+
+    def test_no_key_twice(self):
+        """Each key does one thing. The terminal's are its own, and only there."""
+        found = [shortcuts.accel_id(key) for group, accels, *_ in shortcuts.SHORTCUTS if group != "Terminal" for key in accels.split()]
+        self.assertEqual(sorted(found), sorted(set(found)))
+        self.assertEqual({row[0] for row in shortcuts.SHORTCUTS}, set(shortcuts.GROUPS))
+
+    def test_update(self):
+        """From the shortcuts of 0.5.3: the new ones come, each key of a shortcut with a folder of its own, and what the person
+        changed stays."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        w.m.sys.ledger.open(w.m.paths, "0.5.3", True)
+        old = [("Apps", accels.split()[0], action, target) for _group, accels, action, target in shortcuts.SHORTCUTS
+               if target.startswith("launch:")][:11]
+        close = "/org/gnome/desktop/wm/keybindings/close"
+        old += [("Windows", "<Super>q <Alt>F4", "Close window", close),
+                ("Windows", "<Super>h", "Minimise window", "/org/gnome/desktop/wm/keybindings/minimize")]
+        with mock.patch.object(shortcuts, "SHORTCUTS", tuple(old)):
+            run(w)
+        db, path = w.m.sys.dconf.db, shortcuts.custom_path
+        self.assertEqual((db[close], db[path(1) + "binding"], path(1, 1) + "binding" in db), ("['<Super>q', '<Alt>F4']", "'<Super>e'", False))
+        db[path(2) + "binding"] = "'<Super>F8'"                                  # the browser, by them
+        db["/org/gnome/desktop/wm/keybindings/minimize"] = "['<Super>F7']"
+        db["/org/gnome/desktop/wm/keybindings/lower"] = "['<Super>b']"         # on the key that they left free
+        run(w)
+        self.assertEqual(db[close], "['<Super>q', '<Super>w', '<Alt>F4']")
+        self.assertEqual((db[path(1) + "binding"], db[path(1, 1) + "binding"]), ("'<Super>e'", "'<Super><Shift>f'"))
+        self.assertEqual(db[path(1, 1) + "command"], db[path(1) + "command"])
+        self.assertEqual((db[path(2) + "binding"], db["/org/gnome/desktop/wm/keybindings/minimize"]), ("'<Super>F8'", "['<Super>F7']"))
+        self.assertEqual(db["/org/gnome/desktop/wm/keybindings/lower"], "['<Super>b']")
+        self.assertIn("kinobu-1-2/", db[shortcuts.MEDIA + "/custom-keybindings"])
+        self.assertEqual([i for i, always in run(w).applied if not always and "shortcuts" in i], [])
 
     def test_user_shortcut_loses_kinobu_key(self):
         """A custom shortcut on Super+E loses the keys (a warning); one on other keys is kept."""

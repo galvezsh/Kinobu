@@ -391,6 +391,46 @@ class TestRepair(unittest.TestCase):
             getattr(disks, part).update(change)
             self.assertIsNone(repair.Repairer(disks, "sdb1", print).drive, change)
 
+    def test_battery_can_rest(self):
+        """Sprout's row of the battery: only when UPower says that one can stop before it is full."""
+        from gi.repository import GLib
+
+        from kinobu.apps import welcome
+
+        def bus(*devices, fails=False):
+            """UPower with these devices."""
+            def call(_name, path, _interface, method, *_more):
+                """What it answers."""
+                if fails:
+                    raise GLib.Error("no UPower")
+                answer = [str(i) for i in range(len(devices))] if method == "EnumerateDevices" else devices[int(path)]
+                return mock.Mock(unpack=lambda: (answer,))
+            return mock.Mock(call_sync=call)
+        can, cannot = {"ChargeThresholdSupported": True}, {"ChargeThresholdSupported": False}
+        self.assertEqual([welcome.battery_can_rest(b) for b in (bus({}, can), bus({}, cannot), bus({}), bus(), bus(can, fails=True))],
+                         [True, False, False, False, False])
+
+    def test_launch_default(self):
+        """The person's own app, and a notice when there is none or it is gone."""
+        found, gone = {"text/calendar": "cal.desktop", "audio/mpeg": "play.desktop", "text/plain": "old.desktop"}, {"old.desktop"}
+        started = []
+
+        def ran(argv, **_more):
+            """xdg-mime and gtk-launch."""
+            if argv[0] == "xdg-mime":
+                return mock.Mock(stdout=found.get(argv[-1], "") + "\n")
+            started.append(argv[1])
+            return mock.Mock(returncode=int(argv[1] in gone))
+        with mock.patch.object(launch.subprocess, "run", ran), mock.patch.object(launch, "notice", return_value=1) as notice:
+            self.assertEqual([launch.main([what]) for what in ("calendar", "music", "mail", "editor")], [0, 0, 1, 1])
+        self.assertEqual((started, notice.call_count), (["cal.desktop", "play.desktop", "old.desktop"], 2))
+        with mock.patch.object(launch.os, "execvp") as went, mock.patch.object(launch.shutil, "which", lambda name: name), \
+                mock.patch("sys.stderr", io.StringIO()):
+            launch.main(["settings", "sound"])
+            went.assert_called_once_with("gnome-control-center", ["gnome-control-center", "sound"])
+            self.assertEqual((launch.main(["settings", "--x y"]), launch.main(["settings"])), (1, 1))
+            went.assert_called_once()
+
     def test_launch(self):
         """Only a device's name gets to the window."""
         with mock.patch.object(launch, "run_app", return_value=0) as window, mock.patch("sys.stderr", io.StringIO()):

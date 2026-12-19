@@ -1,5 +1,5 @@
 # The keyboard shortcuts, for who comes from Windows, macOS or Omarchy
-Status: **what is added is approved** (the author, 2026-12-18), for 0.5.4; **what would change its place is to be debated**, not decided, and nothing of it is built. One file: it is small.
+Status: **what is added is approved** (the author, 2026-12-18), and is in 0.6.0; **what would change its place is to be debated**, not decided, and nothing of it is built. One file: it is small.
 Read that day: GNOME 50's own keys, Omarchy 4.6's manual (hotkeys), [Apple's list](https://support.apple.com/en-us/102650) and [one of Windows 11](https://www.winhelponline.com/blog/master-list-keyboard-shortcuts-windows-11).
 
 ## Goal
@@ -45,6 +45,6 @@ They go together: each one takes the key that another leaves. With them, a notic
 - Super+L locks.
 
 ## Tasks
-- [ ] T1: AC1 to AC6
+- [x] T1: AC1 to AC6, 2026-12-19. Each key pressed in the VM (`tests/vm/shortcuts.py`), all well; the two that had failed, Super+W and Super+Ctrl+Space, were faults of the trial: it pressed before the window had the keyboard, and read the language where GNOME does not allow it
   - Files: `blocks/shortcuts.py` (a `launch:` gets only its first key today: one custom shortcut for each), `tools/launch.py` (mail, calendar, music, editor, a page of Settings), `files/i18n/*.json` (`trail`), `apps/keys.py` (the group of AC6), `apps/welcome.py`, README.md, the skill
   - Check: unit: **the rule of AC6 holds for every key of `SHORTCUTS`** (one that breaks it later fails there; T, the text from the screen, is of from-omarchy T2: its row names it only if it is in), no key twice, an update from 0.5.3 keeps a key that the person changed, `test_remove.py`; a picture of Trail, light and dark (`shots.sh`); the VM: each key pressed, with and without a default app

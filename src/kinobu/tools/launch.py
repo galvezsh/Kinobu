@@ -1,8 +1,8 @@
 """kinobu-launch: what Kinobu's keyboard shortcuts and launchers open. Apps are found when they are opened,
 so changing the default browser or terminal needs no new setup.
 
-Usage: kinobu-launch terminal|files|browser|monitor|agent|dictation|emoji|keys|welcome|voice|gestures|notices
-                     |themes [page]|repair DEVICE|sound login|logout|user-setup
+Usage: kinobu-launch terminal|files|browser|mail|calendar|music|editor|monitor|agent|dictation|emoji|keys|welcome
+                     |voice|gestures|notices|themes [page]|settings PAGE|repair DEVICE|sound login|logout|user-setup
 """
 
 import os
@@ -19,10 +19,13 @@ from kinobu.paths import ROOT, Paths
 
 APPS = {"keys": "keys", "welcome": "welcome", "themes": "seasons", "gestures": "ripple", "notices": "echo",
         "voice": "willow", "face": "iris"}
+# The person's own app for each of these, by what Settings > Default Apps sets: (content types, what it is called)
+DEFAULTS = {"mail": (("x-scheme-handler/mailto",), "mail"), "calendar": (("text/calendar",), "the calendar"),
+            "music": (("audio/x-vorbis+ogg", "audio/mpeg"), "music"), "editor": (("text/plain",), "text")}
 MONITORS = ("mission-center", "resources", "gnome-system-monitor")
 SOUND_LIMIT = {"login": 10, "logout": 4}    # seconds: the session waits 5 s for the goodbye at most
-USAGE = ("Usage: kinobu-launch terminal|files|browser|monitor|agent|dictation|emoji|keys|welcome|voice|gestures"
-         "|notices|face|themes|repair|sound|user-setup")
+USAGE = ("Usage: kinobu-launch terminal|files|browser|mail|calendar|music|editor|monitor|agent|dictation|emoji|keys|welcome"
+         "|voice|gestures|notices|face|themes|settings|repair|sound|user-setup")
 
 
 def notice(text: str) -> int:
@@ -68,6 +71,27 @@ def terminal(*command: str) -> int:
 def first(*commands: str) -> str | None:
     """The first of these commands that is installed."""
     return next((c for c in commands if shutil.which(c)), None)
+
+
+def default(what: str) -> int:
+    """The person's app for mail, the calendar, music or text. With none, a notice says so."""
+    types, name = DEFAULTS[what]
+    for kind in types:
+        entry = subprocess.run(["xdg-mime", "query", "default", kind], capture_output=True, text=True, check=False).stdout.strip()
+        # It may name one that was uninstalled: then gtk-launch ends with an error
+        if entry and subprocess.run(["gtk-launch", entry], stderr=subprocess.DEVNULL, check=False).returncode == 0:
+            return 0
+    return notice(f"There is no app for {name}: install one, or choose it in Settings > Apps > Default Apps")
+
+
+def settings(page: str) -> int:
+    """A page of Settings."""
+    if not re.fullmatch("[a-z-]+", page):
+        return 1
+    if not shutil.which("gnome-control-center"):
+        return notice("Settings is not installed")
+    os.execvp("gnome-control-center", ["gnome-control-center", page])
+    return 0
 
 
 def agent() -> int:
@@ -148,6 +172,10 @@ def main(argv: list[str]) -> int:
         browser = subprocess.run(["xdg-settings", "get", "default-web-browser"], capture_output=True, text=True,
                                  check=False).stdout.strip()
         os.execvp("gtk-launch", ["gtk-launch", browser])
+    if what in DEFAULTS:
+        return default(what)
+    if what == "settings" and len(argv) > 1:
+        return settings(argv[1])
     if what == "emoji":
         if shutil.which("gnome-characters"):
             os.execvp("gnome-characters", ["gnome-characters"])

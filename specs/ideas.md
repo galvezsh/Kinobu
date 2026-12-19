@@ -16,12 +16,12 @@ Not to be forgotten when it is prepared, with T14 of [rebuild/tasks.md](rebuild/
 
 ## From Omarchy (the author, 2026-12-18)
 
-Agreed, with its spec: [from-omarchy/](from-omarchy/spec.md). In 0.5.4: the text from the screen (Super+Shift+T), a better terminal, files to an Android phone (Packet), and Sprout's page. With it, the new shortcuts: [shortcuts/](shortcuts/spec.md). After 0.6: Kinobu's actions in GNOME's search, and Déjà Dup. Not decided, seen that day:
+Agreed, with its spec: [from-omarchy/](from-omarchy/spec.md). In 0.6.0, a better terminal, Sprout's page and the new shortcuts; in 0.6.1 (0.5.4 was never a version of its own): the text from the screen (Super+Shift+T) and files to an Android phone (Packet). The shortcuts: [shortcuts/](shortcuts/spec.md). Later: Kinobu's actions in GNOME's search, and Déjà Dup. Not decided, seen that day:
 
 - **Claude Code's own sandbox**, which limits what its commands can touch ([its docs](https://code.claude.com/docs/en/sandboxing)). It needs `bubblewrap`, `socat` and, on Ubuntu, a profile for AppArmor. Kinobu would leave it ready, and the person would turn it on: Kinobu never changes the agents' permissions.
 - **fish as a profile of the terminal**, for who asks for it (D1 of its spec).
 
-## For 0.6 (the author, 2026-12-12): being built in the branch `willow`
+## For 0.6 (the author, 2026-12-12): built in a branch of its own, merged on 2026-12-19
 
 The big step of Willow: [willow/](willow/spec.md).
 

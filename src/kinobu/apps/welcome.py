@@ -1,5 +1,5 @@
 # Kinobu welcome tour. Written by Kinobu: rewritten on every run.
-# Seven short pages in one libadwaita window. The first full setup makes it open once (an
+# Eight short pages in one libadwaita window. The first full setup makes it open once (an
 # autostart entry this window deletes when it closes); afterwards it is in the app grid.
 # Arrows or the buttons change page; Esc closes it. Texts: i18n/<language>.json ("welcome").
 import os
@@ -11,7 +11,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from kinobu.paths import Paths  # noqa: E402
 
@@ -140,6 +140,37 @@ def step_row(icon, title, subtitle, command=None):
     return row
 
 
+def battery_can_rest(bus=None):
+    """Whether a battery of this computer can be told to stop before 100 %, as UPower says (what Settings > Power asks too)."""
+    def ask(path, interface, method, *args):
+        """A question to UPower, half a second at most: the window waits for it."""
+        given = GLib.Variant("(" + "s" * len(args) + ")", args) if args else None
+        return bus.call_sync("org.freedesktop.UPower", path, interface, method, given, None,
+                             Gio.DBusCallFlags.NONE, 500, None).unpack()[0]
+    try:
+        bus = bus or Gio.bus_get_sync(Gio.BusType.SYSTEM)
+        for path in ask("/org/freedesktop/UPower", "org.freedesktop.UPower", "EnumerateDevices"):
+            if ask(path, "org.freedesktop.DBus.Properties", "GetAll",
+                   "org.freedesktop.UPower.Device").get("ChargeThresholdSupported"):
+                return True
+    except GLib.Error:
+        pass                                # no UPower, or it does not answer: the row is not shown
+    return False
+
+
+def hidden_widgets():
+    """What the desktop already does and is hard to find."""
+    group = Adw.PreferencesGroup()
+    group.add(step_row("camera-video-symbolic", t("more.record"), t("more.record.sub")))
+    group.add(step_row("network-wireless-symbolic", t("more.wifi"), t("more.wifi.sub"), ["gnome-control-center", "wifi"]))
+    group.add(step_row("multimedia-volume-control-symbolic", t("more.sound"), t("more.sound.sub"),
+                       ["gnome-control-center", "sound"]))
+    if battery_can_rest():
+        group.add(step_row("battery-good-symbolic", t("more.battery"), t("more.battery.sub"),
+                           ["gnome-control-center", "power"]))
+    return [group]
+
+
 def steps_widgets():
     group = Adw.PreferencesGroup()
     mail = "p7.google.mail" if has("geary") else "p7.google.nomail"
@@ -171,6 +202,7 @@ def build(app):
         page("user-desktop-symbolic", t("p4.title"), t("p4.body")),
         page("utilities-terminal-symbolic", t("p5.title"), t("p5.body") + voice, agents_widget()),
         page("input-keyboard-symbolic", t("p6.title"), t("p6.body"), *shortcuts_widgets()),
+        page("system-search-symbolic", t("more.title"), t("more.body"), *hidden_widgets()),
         page("emblem-ok-symbolic", t("p7.title"), t("p7.body"), *steps_widgets()),
     ]
     carousel = Adw.Carousel(allow_scroll_wheel=False, vexpand=True)

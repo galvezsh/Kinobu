@@ -26,12 +26,8 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
   `CONTEXT.md` (git-ignored) and the specs point there. Never put an e-mail address or other
   personal data in a request, a `User-Agent`, a test or a log.
 - They sign commits themselves (GPG): commit only when asked, never push.
-- **Two branches** (the author, 2026-12-13): `dev`, the main one, has the small versions (0.5.2, 0.5.3…); `willow` has 0.6, the new Willow,
-  in a folder of its own beside this one (`git worktree`, `../Kinobu-willow`). Each folder stays in its branch, with its own `CONTEXT.md`.
-  - **Nothing of Willow is changed in `dev`** (`apps/willow*`, `willow/`, `blocks/voice.py`, `tts_worker.py`, its texts): it goes in `willow`. A serious
-    fault of today's Willow is the exception, and then it is also looked at in `willow`, whose code is another.
-  - **Each version that is finished in `dev` is merged into `willow`** (`git merge dev`, there), never left for the end; its `VERSION` stays 0.6.0. What
-    clashes keeps what both want, and `bash tests/run` is green before the commit. Nothing goes from `willow` to `dev` until 0.6 is finished: then, one merge.
+- **One branch, `dev`** (the author, 2026-12-19): everything is built there, in small versions (0.6.1, 0.6.2…), Willow too. The branch `willow`, where 0.6 was
+  built apart, is merged.
 - **Never run `kinobu install`, `kinobu update`, `kinobu user`, `kinobu remove`, `kinobu rollback` or a block against the author's
   computer.** `kinobu check` and `kinobu plan` only read and are safe there. Use the tests (§6).
 - Verify facts (URLs, formats, paths) against official sources; record them in
@@ -115,7 +111,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   (with its key fingerprint) and its file in `files/apt/`.
 - **A package Kinobu itself needs**: in `PROGRAMS` (`catalogue.py`), installed only the first time, not by an update; one
   an update must bring goes also in `ELSEWHERE` and in the block that uses it, with `packages_step`.
-- **A shortcut**: `SHORTCUTS` in `blocks/shortcuts.py`; a `launch:<x>` also needs a case in
+- **A shortcut**: `SHORTCUTS` in `blocks/shortcuts.py`, at its end if it is a `launch:`, and keeping to the rule that Trail teaches (its comment); a `launch:<x>` also needs a case in
   `tools/launch.py`; a clash with a GNOME default goes in `RELEASES`; its text, as it is, in `trail` of `files/i18n/*.json`.
 - **A text or a language**: `files/i18n/<language>.json` (`en.json` has every key).
 - **A block**: its module in `blocks/`, then `ORDER` and the modes in `blocks/__init__.py`.

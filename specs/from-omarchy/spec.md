@@ -1,5 +1,5 @@
 # What Omarchy does well, brought to Kinobu
-Status: **agreed with the author** (2026-12-18), not begun. Part 1 is 0.5.4; part 2, after 0.6. How: [plan.md](plan.md); the steps: [tasks.md](tasks.md).
+Status: **agreed with the author** (2026-12-18), part 1 begun: the terminal and Sprout's page are in 0.6.0, the rest of it goes in 0.6.1 (it was to be 0.5.4, which never was a version of its own); part 2, later. How: [plan.md](plan.md); the steps: [tasks.md](tasks.md).
 What was read: Omarchy's manual and release notes up to 4.6.1, and a dozen opinions of people who moved to it or left it.
 
 ## Goal
@@ -13,7 +13,7 @@ The author's rule: useful and stable, nothing odd that an update breaks.
 - As someone who does not remember where things are, I want to press Super and write what I want.
 
 ## Acceptance criteria
-### Part 1 (0.5.4): text from the screen
+### Part 1 (0.6.1): text from the screen
 - AC1: With **Super+Shift+T** the person marks an area of any screen, and the text in it is copied as it reads, line by line. A notice says so, with its first words.
 - AC2: If there is a QR code in the area, what it says is copied in place of the text. The notice says "QR code copied" and never shows it (it may be a key) nor opens it.
 - AC3: Nothing is found → a notice says so and what was copied before stays. Esc → nothing happens, without a notice.
@@ -45,7 +45,7 @@ The author's rule: useful and stable, nothing odd that an update breaks.
 
 ## Out of scope
 - Web pages as apps: the browser already does it, with its shortcuts and its bookmarks (the author, 2026-12-18).
-- What is left of the Claude plan shown by the system: it is Willow's alone (D32 of `willow/spec.md`, in the branch `willow`).
+- What is left of the Claude plan shown by the system: it is Willow's alone (D32 of [willow/spec.md](../willow/spec.md)).
 - Windows as tiles, add-ons from anyone, agents that do not ask, a kernel or a file manager of our own.
 
 ## Decisions
