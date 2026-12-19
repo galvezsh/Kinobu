@@ -93,14 +93,15 @@ def both(*undos: Callable[[], str]) -> Callable[[], str]:
     """The undo of several things that are one. `Refused` only if none could be undone."""
     def undo() -> str:
         """Each of them."""
-        said, refused = [], []
+        said, refused, outside = [], [], False
         for one in undos:
             try:
                 said.append(one())
             except Refused as why:
                 refused.append(str(why))
+                outside = outside or why.outside
         if not said:
-            raise Refused(" ".join(refused))
+            raise Refused(" ".join(refused), outside)
         return " ".join((*said, *refused))
     return undo
 
@@ -205,6 +206,7 @@ class Desk:
                 # Made again: what was done while it waited may have changed what is true
                 return self.asked(tool, self.prepare(tool, args, plan.level), cancelled)
         except Refused as refused:
+            self.outside = self.outside or refused.outside     # as in `run`: the marks stay before the text goes
             return Done(str(refused))
         except Exception:                      # a fault of ours: the talk goes on, and it is never silent
             traceback.print_exc()

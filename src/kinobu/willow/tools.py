@@ -22,7 +22,12 @@ TYPES = {"string": str, "number": (int, float), "integer": int, "boolean": bool,
 
 
 class Refused(Exception):
-    """It cannot or must not be done, and nothing was touched. The text goes to the model."""
+    """It cannot or must not be done, and nothing was touched. The text goes to the model. `outside`: with words of others in it."""
+
+    def __init__(self, text: str = "", outside: bool = False):
+        """Why."""
+        super().__init__(text)
+        self.outside = outside
 
 
 @dataclass(frozen=True)
