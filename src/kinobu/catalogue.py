@@ -149,14 +149,14 @@ PROGRAMS = (
     # kinobu-do's music and brightness, the login screen's builder, GTK 4 and libadwaita from Python
     Program("support", "What Kinobu's own apps use", "nothing you open by yourself",
             ("playerctl", "brightnessctl", "libgio-2.0-dev-bin", "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1",
-             "gir1.2-gudev-1.0", "ca-certificates", "gnupg", "ubuntu-drivers-common"), True),
+             "gir1.2-gudev-1.0", "gir1.2-ecal-2.0", "ca-certificates", "gnupg", "ubuntu-drivers-common"), True),
 )
 # Face unlock: its package is built on the computer (face.py), with what it needs to run and to be built
 # (and python3-pip, which is the development base's)
 FACE_PACKAGES = ("python3-opencv", "python3-numpy", "libinireader0", "libevdev2", "cmake", "g++", "python3-dev",
                  "python3-setuptools", "python3-wheel")
 # Installed by a block of their own (Handy comes from GitHub), not with the rest of the base
-ELSEWHERE = ("handy", "gir1.2-gudev-1.0", "ca-certificates", "gnupg", "ubuntu-drivers-common")
+ELSEWHERE = ("handy", "gir1.2-gudev-1.0", "gir1.2-ecal-2.0", "ca-certificates", "gnupg", "ubuntu-drivers-common")
 # Browsers that can become the default one, in order of preference: (software id, launcher)
 BROWSERS = (("helium", "helium.desktop"), ("chrome", "google-chrome.desktop"))
 

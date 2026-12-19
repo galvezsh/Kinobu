@@ -47,6 +47,8 @@ class Plan:
     voice_yes: bool | None = None              # False: a yes by voice is not enough
     choices: tuple[str, ...] = ()              # in place of the yes: one of these, with a click
     what: str = ""                             # the thing itself in a few words, when `say` is a question
+    detail: str = ""                           # under it, once done: when it is, how many
+    day: tuple[str, str] | None = None         # the month and the day, if it is of a date
     can_undo: bool = False                     # what asks first says on its card that it can be put back
     only_looks: bool = False                   # a tool that does things, asked this time for something that changes nothing
 

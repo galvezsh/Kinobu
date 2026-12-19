@@ -4,7 +4,7 @@ desktop language, its Python packages through uv)."""
 import json
 import os
 
-from kinobu.blocks.common import render, system_file
+from kinobu.blocks.common import packages_step, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
 from kinobu.paths import ROOT
 
@@ -91,6 +91,7 @@ def steps(ctx: Ctx):
                           lambda c: render("apps/voice.desktop", LAUNCHER=launcher), "Willow is in the app grid")
         yield system_file("voice.icon", str(ctx.paths.icons / "hicolor/scalable/apps/os.kinobu.Voice.svg"),
                           lambda c: render("apps/voice.svg"), "Willow's icon is installed")
+    yield packages_step("voice.calendar", "Willow can read and write the calendar", lambda c: ["gir1.2-ecal-2.0"])
     for name, sha in KOKORO.items():
         yield model_step(name, f"{KOKORO_URL}/{name}", sha)
     for voice, sha in PIPER[language()]:

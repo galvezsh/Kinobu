@@ -116,5 +116,6 @@ Runs (each from its snapshot; the log copied back to the host for review):
    power: a copy that is not on the disk yet comes back as empty files.
 8. `v050` → an update to a copy with another version (`KINOBU_VM_VERSION`) and one more shortcut and file → the route out
    deleted → `kinobu rollback`; again with a syntax error in the newer `cli.py`.
-9. Face unlock: `bash tests/vm/face.sh camera`, then `kinobu install`, which finds the pretend camera, and
+9. Willow and the calendar: `bash tests/vm/willow.sh account`, then `calendar`, and `notices MINUTES` with `came`.
+10. Face unlock: `bash tests/vm/face.sh camera`, then `kinobu install`, which finds the pretend camera, and
    `bash tests/vm/face.sh checks`.

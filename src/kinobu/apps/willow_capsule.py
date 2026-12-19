@@ -221,7 +221,7 @@ class Capsule(Adw.ApplicationWindow):
             self.show_card(Question(plan.what or plan.say, plan.lines, t("card_yes"), self.talk.choose, plan.can_undo,
                                     plan.voice_yes and not self.talk.deaf, plan.choices))
         elif deed:
-            self.show_card(result(deed.say, t(came) if came else "", None if came else self.talk.take_back))
+            self.show_card(result(deed.say, t(came) if came else deed.detail, None if came else self.talk.take_back, deed.day))
         else:
             self.show_card(None)
 

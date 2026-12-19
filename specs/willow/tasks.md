@@ -71,10 +71,11 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Check: the tests of the talk pass pointing at the new place, and unchanged in the rest; the new test fails with a `Gtk` put in `willow/`, with a message of Claude Code's out of `claude.py`, and with a tool that has no row in plan.md or has another level there
 
 ## 2. Time
-- [ ] T8a `[high]`: the calendar, read and written (AC20, AC22, D22)
+- [x] T8a `[high]`: the calendar, read and written (AC20, AC22, D22)
   - Files: `willow/agenda.py`, `catalogue.py`, `blocks/voice.py`, `tests/unit/{pretend_calendar,test_willow_agenda}.py`, `tests/vm/willow.sh`
   - Does: `calendar`, `calendar_add`, `remind` whole; which calendar, without asking: no account → this computer's; one → its own; several → the first of GNOME's list that can be written, and the answer says which (Settings changes it, T18b); "Names and hours that are not said" of states.md; the notice at its time; read back after writing; the package
   - Check: unit, with a pretend EDS: a day with a change of hour, all day, "in twenty minutes" at 23:50, an hour already past, an account that does not take it; the VM with the pretend account of facts.md: made, undone, its notice with everything closed and after a restart; `kinobu update` from 0.5.1 brings the package, and `kinobu remove` takes it
+  - Seen in the VM on 2026-12-19 (facts.md). The package by an update is in `test_blocks.py`; a whole update and a whole removal in the VM are T25b's
 - [ ] T8b `[high]`: the calendar, changed (AC21)
   - Files: the same
   - Does: `calendar_change`; the zone kept; guests refused; "Only this one" and "All" on the card

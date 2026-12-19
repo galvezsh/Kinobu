@@ -1,4 +1,4 @@
-"""Willow's hands on the settings: sound, music, the look, gestures, the radios, a page of Settings, a reminder.
+"""Willow's hands on the settings: sound, music, the look, gestures, the radios, a page of Settings.
 Each thing is done by the code that already did it (`kinobu-do`, Seasons' engine, Ripple) and undone only if
 nobody has changed it since."""
 
@@ -398,26 +398,6 @@ def settings_open(_desk: "Desk", page: str) -> Plan:
     return Plan(lambda _choice: Done(did("settings", page).text), f"{t('did_open')}: {t('settings')}")
 
 
-def remind(_desk: "Desk", text: str, minutes: int) -> Plan:
-    """A notice in some minutes. It does not outlive the session: the calendar's do (T8a)."""
-    text = do.one_line(text)
-    if not text or not 1 <= minutes <= 999:
-        raise Refused("A reminder needs its text, and from 1 to 999 minutes. Nothing was done.")
-
-    def run(_choice: str) -> Done:
-        """Its undo takes only this one."""
-        done = did("remind", str(minutes), text)
-        unit = done.before[-1]
-
-        def undo() -> str:
-            """Not if it has already come, or someone took it."""
-            if not do.ok("systemctl", "--user", "--quiet", "is-active", f"{unit}.timer"):
-                raise Refused("That reminder is no longer waiting. Nothing was touched.")
-            return did(*done.before).text
-        return Done(done.text, undo)
-    return Plan(run, f"{t('did_remind').format(minutes=minutes)}: {text}")
-
-
 WORDS = {"type": "string"}
 TOOLS = (
     Tool("sound", "The volume of the speakers (value: up, down or 0 to 150), or mute and unmute them or the microphone.",
@@ -434,6 +414,4 @@ TOOLS = (
     Tool("settings_open", "Open a page of GNOME's Settings, or of Seasons, where the look is chosen by eye "
          f"({', '.join(do.SEASONS_PAGES)}).",
          takes(("page",), page={"type": "string", "enum": [*do.PANELS, *do.SEASONS_PAGES]}), DO, settings_open),
-    Tool("remind", "A reminder in some minutes (1 to 999), with the person's words for it.",
-         takes(("text", "minutes"), text=WORDS, minutes={"type": "integer"}), DO, remind),
 )

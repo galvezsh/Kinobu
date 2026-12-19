@@ -2,6 +2,7 @@
 refuses. Nothing is really changed: the computer is a pretend one."""
 
 import json
+import re
 import shlex
 import tempfile
 import threading
@@ -116,7 +117,7 @@ class Base(unittest.TestCase):
 
 
 class TestSound(Base):
-    """sound, music, settings_open and remind."""
+    """sound, music and settings_open."""
 
     def test_sound(self):
         """Level 2, with the value of before put back."""
@@ -179,18 +180,6 @@ class TestSound(Base):
         self.assertEqual(self.computer.opened[1][1:], ("themes", "icons"))
         self.refused("settings_open", page="--help")
         self.assertEqual(len(self.computer.opened), 2)
-
-    def test_remind(self):
-        """Level 2; its undo takes that one and no other, and not when it has already come."""
-        self.call("remind", text="tea", minutes=5)
-        first = set(self.computer.timers)
-        self.call("remind", text="wash", minutes=20)
-        self.call("undo")
-        self.assertEqual(self.computer.timers, first)
-        self.computer.timers.clear()
-        self.assertIn("no longer waiting", self.call("undo"))
-        for args in ({"text": " ", "minutes": 5}, {"text": "x", "minutes": 0}, {"text": "x", "minutes": 1000}):
-            self.refused("remind", **args)
 
 
 class TestSetting(Base):
@@ -651,14 +640,16 @@ class TestWords(unittest.TestCase):
     def test_every_title(self):
         """Each one in each language, with what it needs inside."""
         wanted = {*(f"set_{name}" for name in settings_tools.SETTINGS if name != "gesture"),
-                  *(f"did_{what}" for what in (*settings_tools.SOUND, "volume", "play", "pause", "next", "previous", "what",
-                                               "open", "remind")),
+                  *(f"did_{what}" for what in (*settings_tools.SOUND, "volume", "play", "pause", "next", "previous", "what", "open")),
                   *(f"is_{value}" for value in ("on", "off", "dark", "light", "theme", *settings_tools.POWER_MODES)),
                   "ask_wifi_off", "ask_bluetooth_off", "ask_screen", "ask_agent", "screen_words"}
         for file in (files_dir() / "i18n").glob("*.json"):
             texts = json.loads(file.read_text())["voice"]
             self.assertLessEqual(wanted, set(texts), file.name)
-            self.assertIn("{minutes}", texts["did_remind"])
+            for name, inside in {"event_day": ("day",), "event_days": ("day", "days"), "event_hours": ("day", "start", "end"),
+                                 "event_at": ("day", "start"), "notice_at": (), "notice_before": ("minutes",),
+                                 "notice_time": ("day", "time")}.items():
+                self.assertEqual(sorted(re.findall(r"{(\w+)}", texts[name])), sorted(inside), f"{file.name} {name}")
 
     def test_from_outside(self):
         """Nothing in the words closes their marks."""

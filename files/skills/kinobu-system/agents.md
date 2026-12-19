@@ -60,7 +60,7 @@ Willow (Super+Shift+Space) is a small window that listens, or takes what is type
 and tells it in a notice; the talk is kept five minutes and then forgotten. It runs Claude Code headless with a small model and a prompt of its own (none
 of its settings, hooks, skills or memory). It has no shell and no files: only its own tools, which look
 at the computer, the screen and these guides, ask the web, open apps, pages and folders, change the
-sound, the music and the settings, set reminders, undo, and open the agent in a terminal for real work.
+sound, the music and the settings, read the calendar and write in it (the one of the person's GNOME account, or this computer's), set reminders for any day, undo, and open the agent in a terminal for real work.
 What is delicate asks first, on a card of its window with exactly what will be done (in Gate while that window is
 closed): yes or no by voice, with a click, or Enter after a click on it; what goes out after reading something private, only with a click. With no answer in 120 s, locked or asleep, it is not done.
 What it has just done shows its Undo button, if it has one. When it cannot answer it says why (no network, not signed in,

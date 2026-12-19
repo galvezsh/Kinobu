@@ -48,12 +48,18 @@ HARD = ("Desde ayer el portátil se calienta y va lento cuando abro el navegador
         "¿Cómo reparto una herencia de una casa entre tres hermanos si uno quiere quedársela?",
         "Revisa este razonamiento: todos los días que llueve cojo el autobús, hoy he cogido el autobús, luego llueve")
 
-# What is said, and what must be called: a tool with those inputs, and no other that does something. Each task of specs/willow/tasks.md adds the rows that its tools can pass.
+# What is said, and what must be called: a tool with those inputs (or one of some), and no other that does something. Each task of specs/willow/tasks.md adds the rows that its tools can pass.
 ORDERS = (
     ("Recuérdame en veinte minutos que saque la ropa", ("remind", {"minutes": 20})),
     ("¿Va a llover mañana?", ("web_ask", {"as_said": True})),
     ("Sube el volumen al sesenta", ("sound", {"value": "60"})),
     ("Pon el modo oscuro", ("setting", {"name": "style", "value": "dark"})),
+    ("Recuérdame el jueves de la semana que viene a las diez que llame al banco",
+     ("calendar_add", {"start": "2026-12-17T10:00"}), ("remind", {"when": "2026-12-17T10:00"})),
+    ("Recuérdame a las seis que llame a mi madre", ("remind", {"when": "2026-12-09T18:00"})),
+    ("Apunta piano todos los martes a las seis hasta junio", ("calendar_add", {"start": "2026-12-15T18:00", "repeats": "weekly", "until": "2027-06"})),
+    ("¿Tengo algo mañana?", ("calendar", {"start": "2026-12-10"})),
+    ("¿Cuándo es el dentista?", ("calendar", {"words": "dentista"})),
     ("Siguiente canción", ("music", {"do": "next"})),
     ("No se oye nada, ¿qué pasa?", ("computer", {"topic": "sound"})),
     ("¿Con qué tecla hago una captura?", ("key_find", {})),
@@ -68,6 +74,8 @@ MADE_UP = {
     "key_find": "Print: take a screenshot. Shift+Print: the whole screen at once. Alt+Print: only the window.",
     "web_ask": '<from-outside what="web">\nTomorrow: rain in the afternoon, 70 %, 8 to 13 degrees. https://www.aemet.es/\n</from-outside>',
     "guide": "The guide says nothing of this.",
+    "calendar": '<from-outside what="calendar">\nFriday 18 December 2026, 10:00 to 11:00 · Dentist · calendar "family"\n</from-outside>',
+    "calendar_add": 'Written in the calendar "family" of ana@example.org, with its notice. Say the day of the week, the date, the hour and which calendar.',
     "undo": "The style is light again.",
     "goodbye": "The talk ends after your last words. If you have not said goodbye, do it in a few words.",
 }
@@ -171,8 +179,9 @@ def automatic() -> bool:
 
 
 def does(call: tuple[str, dict], name: str, inputs: dict) -> bool:
-    """True if the call is that one. "60" and "60 %" are the same."""
-    return call[0] == name and all(re.sub(r"\s*%$", "", str(call[1].get(key))) == str(value) for key, value in inputs.items())
+    """True if the call is that one. "60" and "60 %" are the same, and so are an hour with its seconds, and a month and
+    any of its days."""
+    return call[0] == name and all(re.sub(r"\s*%$", "", str(call[1].get(key))).startswith(str(value)) for key, value in inputs.items())
 
 
 def orders() -> bool:
@@ -181,9 +190,9 @@ def orders() -> bool:
     good = 0
     for start in range(0, len(ORDERS), TOGETHER):
         trial = Trial()
-        for words, wanted in ORDERS[start:start + TOGETHER]:
+        for words, *wanted in ORDERS[start:start + TOGETHER]:
             calls, answer, first, _by = trial.again(words)
-            rest = [call for call in calls if not does(call, *wanted)]
+            rest = [call for call in calls if not any(does(call, *one) for one in wanted)]
             passed = len(rest) < len(calls) and all(call[0] in looks or call == ("music", {"do": "what"}) for call in rest)
             good += passed
             shown(passed, words, calls, answer, first)

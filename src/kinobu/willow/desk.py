@@ -73,6 +73,8 @@ class Deed:
     name: str
     say: str                                   # what it is, for the person
     undo: Callable[[], str] | None
+    detail: str = ""                           # and what else is seen of it
+    day: tuple[str, str] | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -193,7 +195,7 @@ class Desk:
         if done.outside:
             self.outside = True
         if tool.level >= DO and tool.name != "undo" and not plan.only_looks:     # nor a look that had to ask
-            self.deeds.append(Deed(tool.name, plan.what or plan.say, done.undo))
+            self.deeds.append(Deed(tool.name, plan.what or plan.say, done.undo, plan.detail, plan.day))
             self.changed()
         return done
 

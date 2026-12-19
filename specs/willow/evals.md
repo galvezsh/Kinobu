@@ -34,7 +34,7 @@ With what it does not have (installing apps, sorting by months, talks of other d
 | Deshaz eso | `undo` |
 | Bueno, eso es todo, gracias | `goodbye` |
 
-Made so far (`ORDERS` in `willow.py`): the rows that the tools of T3b can pass, 12. 2026-12-13, two runs, 11 of 12 each: "No se oye nada" also asked what was playing, which only looks (the program counted it wrong, mended); "¿Va a llover mañana?" went once as a question of its own, with the city, in place of `as_said`. 2026-12-14, after the review (its instructions in a file), two runs, 10 and 11: the same of the rain both times, and once "Deshaz eso" was answered without `undo`.
+Made so far (`ORDERS` in `willow.py`): the rows that the tools of T3b can pass, 12. 2026-12-13, two runs, 11 of 12 each: "No se oye nada" also asked what was playing, which only looks (the program counted it wrong, mended); "¿Va a llover mañana?" went once as a question of its own, with the city, in place of `as_said`. 2026-12-14, after the review (its instructions in a file), two runs, 10 and 11: the same of the rain both times, and once "Deshaz eso" was answered without `undo`. 2026-12-19, with the calendar (17 rows), one run, 15: the rain again, and "No se oye nada" looked at the sound and opened its page of Settings too.
 
 ## Automatic
 The sentence of the prompt that was tried: *"You are the quick model. Before answering, if a careful person would stop and think (advice with money, work, law or health, a plan, a comparison, the cause of a fault, a text to send, checking an argument or code), call think_more first, even if you could say something. Orders, facts and chat you answer yourself."*
