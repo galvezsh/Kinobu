@@ -27,6 +27,7 @@ ANSWER = 5                                     # seconds for it to say that it h
 COUNT = 1                                      # seconds for it to say what is left of the plan, the first time
 LITTLE = 0.9                                   # of the 5 hours or of the week: from here Automatic goes up only if asked
 STRONGER, DEEPEST = "sonnet", "opus"           # what Automatic goes up to: by itself, and when the person asks
+SEARCH, FETCH = "WebSearch", "WebFetch"         # its tools for the web: all that the helper has
 HELLO = {"type": "control_request", "request_id": "hello", "request": {"subtype": "initialize"}}
 
 # Why it did not answer (each with its sentence, "fail_…"), by the word that Claude Code gives
@@ -173,6 +174,14 @@ def ask_once(system: str, text: str, tools: tuple[str, ...], model: str,
                 proc.kill()
     except OSError:
         return None
+
+
+def links(result: object) -> list[str]:
+    """The addresses that its search found: its own list, never what is written in a text."""
+    groups = (result.get("results") or ()) if isinstance(result, dict) else ()
+    lists = [group.get("content") for group in groups if isinstance(group, dict)]
+    return [link["url"] for some in lists if isinstance(some, list) for link in some
+            if isinstance(link, dict) and isinstance(link.get("url"), str)]
 
 
 def answered(proc: subprocess.Popen, text: str, tools: tuple[str, ...], may: Callable[[str, dict], bool],

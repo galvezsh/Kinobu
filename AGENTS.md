@@ -142,6 +142,8 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   only (a dash breaks D-Bus paths and `Gio.Settings.sync()` hangs). Never `dconf reset -f /`.
 - **Never play a test sound with a volume of its own** (`canberra-gtk-play --volume`) on a real desktop: PipeWire remembers it for
   every system sound, and they all go silent (2026-12-12). To check a sound without hearing it, use the test VM.
+- **Willow's borders** (`test_willow_borders.py`; specs/willow/plan.md, "Kept easy to change"): no window in `willow/`, what is Claude Code's own only in
+  `claude.py`, and each tool with its row and its level in plan.md.
 - **Willow's evals**: `python3 tests/evals/willow.py [automatic | orders]` after a change of its prompt, of a tool's text or of a
   model; nothing is done on the computer. What passes, and what each run gave: [specs/willow/evals.md](specs/willow/evals.md).
 - **Looking at the desktop**: `bash tests/desktop/shots.sh SCENE OUT_DIR` runs a headless GNOME

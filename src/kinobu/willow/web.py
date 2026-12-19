@@ -13,7 +13,7 @@ from kinobu.willow.tools import ASK, LOOK, Done, Plan, Refused, Tool, from_outsi
 if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
 
-READERS = ("WebSearch", "WebFetch")            # all that the helper has
+READERS = (claude.SEARCH, claude.FETCH)        # all that the helper has
 MODEL = "haiku"
 LONGEST = 1500                                 # characters of an answer
 LONGEST_QUESTION = 400                         # of the model's own: it has to fit on a card, to be read before the yes
@@ -42,15 +42,14 @@ def public(host: str) -> bool:
 
 
 def found(result: object) -> set[str]:
-    """The pages that a search of Claude Code's found: its own list, never what is written in a text."""
+    """The pages that a search found, those of the web."""
     pages = set()
-    for group in (result.get("results") or ()) if isinstance(result, dict) else ():
-        for link in (group.get("content") or ()) if isinstance(group, dict) else ():
-            try:
-                if public(urlsplit(link["url"]).hostname or ""):
-                    pages.add(bare(link["url"]))
-            except (AttributeError, KeyError, TypeError, ValueError):
-                continue
+    for address in claude.links(result):
+        try:
+            if public(urlsplit(address).hostname or ""):
+                pages.add(bare(address))
+        except ValueError:
+            continue
     return pages
 
 
@@ -86,8 +85,8 @@ class Pages:
 
     def may(self, tool: str, inputs: dict) -> bool:
         """Looks at each call before it is done."""
-        if tool != "WebFetch":
-            return tool == "WebSearch"
+        if tool != claude.FETCH:
+            return tool == claude.SEARCH
         address = str(inputs.get("url"))
         return bare(address) in self.known or self.clean and free(address)
 

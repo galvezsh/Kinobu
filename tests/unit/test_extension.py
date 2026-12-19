@@ -158,5 +158,5 @@ class TestDoor(unittest.TestCase):
         """Esc is Willow's only where it does something, and never while the window in front can need it."""
         for moment in states.TAKES_ESC:
             self.assertNotEqual(states.next(moment, "esc"), states.Step("", moment))
-        for moment in ("closed", "paused", "muted", "thinking", "speaking", "doing", "their_question", "their_end"):
+        for moment in ("closed", "paused", "muted", "thinking", "speaking", "doing"):
             self.assertNotIn(moment, states.TAKES_ESC)

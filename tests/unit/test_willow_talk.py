@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Thread
 from unittest import mock
 
-from kinobu.apps import willow, willow_capsule
+from kinobu.apps import willow, willow_capsule, willow_talk
 from kinobu.willow import claude, hear, shell, speak, states
 from kinobu.willow import desk as desks
 from kinobu.willow.desk import Card, Work
@@ -34,11 +34,6 @@ CELLS = {
     "doing": (None, None, None, CLOSED),
     "speaking": (("stop", "listening"), ("hush", "paused"), None, CLOSED),
     "asking": (("answer_card", "asking"), ("refuse", "thinking"), ("answer_card", "asking"), CLOSED),
-    "their_question": (("answer_them", "their_question"), ("leave_them", "closed"), ("answer_them", "their_question"),
-                       ("leave_them", "closed")),
-    "their_end": (("dictate", "dictating"), ("leave_them", "closed"), None, ("leave_them", "closed")),
-    "dictating": (("write_last", "dictated"), ("drop", "their_end"), None, ("drop", "closed")),
-    "dictated": (("send_them", "closed"), ("drop", "their_end"), None, ("drop", "closed")),
 }
 
 
@@ -62,10 +57,10 @@ class TestTable(unittest.TestCase):
 
     def test_somebody_does_it(self):
         """Each thing of the moments that there are today is a method of the talk."""
-        for moment, row in states.TABLE.items():
+        for row in states.TABLE.values():
             for step in row.values():
-                if step.do and not moment.startswith(("their_", "dictat")):
-                    self.assertTrue(callable(getattr(willow.Conversation, step.do)))
+                if step.do:
+                    self.assertTrue(callable(getattr(willow_talk.Conversation, step.do)))
 
 
 class TestWindow(unittest.TestCase):
@@ -198,17 +193,17 @@ class Base(unittest.TestCase):
                             ("microphone", lambda: self.muted["SOURCE"]),
                             ("installed", lambda: self.handy), ("t", lambda key: key), ("remove", mock.Mock()),
                             ("threading", mock.Mock(Thread=self.thread))):
-            self.patch(willow, name, value)
+            self.patch(willow_talk, name, value)
         self.patch(hear, "transcribe", lambda _path: self.heard_as)
         self.patch(hear, "threading", mock.Mock(Thread=self.thread))
-        self.patch(willow.settings, "load", lambda: self.config)
-        self.patch(willow.GLib, "idle_add", lambda func, *args: func(*args))
-        self.patch(willow.GLib, "timeout_add", lambda _ms, func: self.timers.append(func) or len(self.timers))
-        self.patch(willow.GLib, "source_remove", mock.Mock())
+        self.patch(willow_talk.settings, "load", lambda: self.config)
+        self.patch(willow_talk.GLib, "idle_add", lambda func, *args: func(*args))
+        self.patch(willow_talk.GLib, "timeout_add", lambda _ms, func: self.timers.append(func) or len(self.timers))
+        self.patch(willow_talk.GLib, "source_remove", mock.Mock())
         self.patch(claude, "program", lambda: "/usr/bin/claude")
         self.patch(claude, "sentence", lambda reason, until=0: f"No: {reason}. {until}.")
         self.timers, self.threads = [], []
-        self.talk = willow.Conversation(lambda event, text: (self.sounds.append(event), text and self.notices.append(text)))
+        self.talk = willow_talk.Conversation(lambda event, text: (self.sounds.append(event), text and self.notices.append(text)))
         self.addCleanup(self.talk.end)
         self.talk.connect("over", lambda _talk: self.over.append(True))
         for name in ("heard", "said"):
@@ -299,8 +294,6 @@ class TestMoments(Base):
     def test_every_cell(self):
         """The key, Esc and closing, in every moment that there is today."""
         for moment, (key, esc, _sentence, close) in CELLS.items():
-            if moment.startswith(("their_", "dictat")):
-                continue
             for event, cell in (("key", key), ("esc", esc), ("close", close)):
                 if moment == "closed" and event != "key":
                     continue
@@ -378,7 +371,7 @@ class TestMoments(Base):
         self.threads.pop()()
         self.assertEqual((talk.state, talk.agent.send.called), ("paused", False))
         self.speaks("b.wav")
-        willow.remove.assert_called_with("b.wav")
+        willow_talk.remove.assert_called_with("b.wav")
         self.assertEqual((talk.state, self.threads), ("paused", []))
 
     def test_muted(self):
@@ -605,7 +598,7 @@ class Called(Base):
         """A queue for what comes from the other threads."""
         super().setUp()
         self.posted, window = queue.SimpleQueue(), threading.current_thread()
-        self.patch(willow.GLib, "idle_add", lambda func, *args: func(*args) if threading.current_thread() is window
+        self.patch(willow_talk.GLib, "idle_add", lambda func, *args: func(*args) if threading.current_thread() is window
                    else self.posted.put(lambda: func(*args)))
 
     def window(self):

@@ -450,7 +450,7 @@ class TestWillowSettings(unittest.TestCase):
         """Whatever the mode, the file has a power that 0.5 knows, and nothing unknown is lost."""
         for mode, power in (("automatic", "quick"), ("quick", "quick"), ("balanced", "strong"), ("deep", "strong"),
                             ("custom", "quick")):
-            config = self.load({"mode": mode, "power": "smart", "later": 1})
+            config = self.load({"mode": mode, "power": "smart", "later": 1, "keep_talks": False})
             self.assertEqual(config["mode"], mode)
             self.settings.save(config)
             saved = json.loads(self.file.read_text())

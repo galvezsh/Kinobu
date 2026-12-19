@@ -13,7 +13,7 @@ from kinobu.willow import settings  # noqa: E402
 from kinobu.willow.settings import ENGINES, t, voices_for  # noqa: E402
 
 if TYPE_CHECKING:
-    from kinobu.apps.willow import Conversation
+    from kinobu.apps.willow_talk import Conversation
 
 
 def power_shown(config: dict) -> str:

@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Thread
 from unittest import mock
 
-from kinobu.apps import willow
+from kinobu.apps import willow_talk
 from kinobu.tools import launch
 from kinobu.willow import hear
 from tests.unit.test_willow_talk import Base
@@ -339,7 +339,7 @@ class TestCannotHear(Base):
 
     def gone(self):
         """It is looked for until it is taken for gone, and not before."""
-        for _ in range(willow.MISSES):
+        for _ in range(willow_talk.MISSES):
             self.talk.look()
             self.assertEqual(self.talk.deaf, "")
         self.talk.look()
@@ -370,7 +370,7 @@ class TestCannotHear(Base):
     def test_its_button(self):
         """With no microphone it mutes nothing: it would be the speakers."""
         talk = self.be("listening")
-        with mock.patch.object(willow.subprocess, "run") as run:
+        with mock.patch.object(willow_talk.subprocess, "run") as run:
             talk.mute(True)
             self.assertEqual(run.call_args.args[0], ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "1"])
             run.reset_mock()
@@ -397,7 +397,7 @@ class TestCannotHear(Base):
         self.muted["SOURCE"] = None
         self.due("look")
         self.assertEqual(talk.deaf, "")
-        for _ in range(willow.MISSES):
+        for _ in range(willow_talk.MISSES):
             self.assertEqual(talk.deaf, "")
             self.threads.pop()()
             self.due("look")
@@ -409,7 +409,7 @@ class TestCannotHear(Base):
         self.threads.clear()
         self.muted["SOURCE"] = False
         talk.look()
-        with mock.patch.object(willow, "microphone", return_value=None):
+        with mock.patch.object(willow_talk, "microphone", return_value=None):
             old()
         self.assertEqual(talk.deaf, "")
         self.due("look")
@@ -428,7 +428,7 @@ class TestCannotHear(Base):
         talk.look()
         self.assertIsNot(talk.ear, old)
         self.assertEqual((old.did[-1], talk.words, talk.state, talk.ear.on), ("stop", None, "listening", True))
-        for misses in range(2, willow.MISSES + 2):
+        for misses in range(2, willow_talk.MISSES + 2):
             self.assertEqual(talk.deaf, "")
             talk.ear.lost = True
             talk.look()

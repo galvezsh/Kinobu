@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from kinobu.apps import willow, willow_cards
+from kinobu.apps import willow_cards, willow_talk
 from kinobu.paths import files_dir
 from kinobu.willow import claude, prompt, server, settings, tools
 from kinobu.willow.claude import Event, Talk
@@ -167,7 +167,7 @@ class TestAutomatic(Base):
 
     def asks(self, talk, sentence="¿Qué me conviene más?", **inputs):
         """The model calls think_more, through the desk: what it is told."""
-        desk = Desk(lambda *_: "nobody", willow.TOOLS)
+        desk = Desk(lambda *_: "nobody", willow_talk.TOOLS)
         desk.think, desk.sentence = talk.think, sentence
         return desk.call("think_more", {"why": "x", **inputs}, threading.Event())
 
@@ -263,7 +263,7 @@ class TestAutomatic(Base):
     def test_a_chosen_model(self):
         """The tool and its sentence are not there; chosen halfway, the talk goes on with it and nobody goes up."""
         for mode in ("automatic", "quick", "balanced", "deep", "custom"):
-            names = [tool.name for tool in tools.for_mode(willow.TOOLS, mode)]
+            names = [tool.name for tool in tools.for_mode(willow_talk.TOOLS, mode)]
             self.assertEqual("think_more" in names, mode == "automatic")
             self.assertEqual("think_more" in prompt.talk({**settings.load(), "mode": mode}), mode == "automatic")
         talk = self.talk([init(), DONE], [init(), DONE])
@@ -472,11 +472,11 @@ class TestPrompt(Base):
 
     def test_every_tool_is_there(self):
         """All that Willow could do in 0.5 has its tool, and no name is there twice."""
-        names = [tool.name for tool in willow.TOOLS]
+        names = [tool.name for tool in willow_talk.TOOLS]
         self.assertEqual(sorted(names), sorted(set(names)))
         self.assertLessEqual({"open", "computer", "screen", "guide", "key_find", "web_ask", "sound", "music", "setting", "settings_open",
                               "remind", "agent_open", "undo", "goodbye"}, set(names))
-        self.assertLessEqual(set(willow.LOOKING), set(names))
+        self.assertLessEqual(set(willow_talk.LOOKING), set(names))
 
 
 class TestGate(unittest.TestCase):
