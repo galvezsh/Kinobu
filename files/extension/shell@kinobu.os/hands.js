@@ -253,12 +253,11 @@ export class Hands {
         await this._back;
         if (!await this._ready(id, true))
             return false;
-        const before = await this._content();
-        if (!await this._ready(id, true))
+        const before = await this._content(), told = await this._beforeCursor();
+        if (!await this._ready(id, true))      // the last thing that waits: the keys go where it has just looked
             return false;
         this._lent = [text, before];
         St.Clipboard.get_default().set_text(CLIPBOARD, text);
-        const told = await this._beforeCursor();
         this._keys('paste');
         this._wrote = [text, told];
         this._back = this._giveBack();
@@ -277,7 +276,8 @@ export class Hands {
     async press(id, what) {
         if (!['enter', 'undo', 'next-tab'].includes(what) || !await this._ready(id, false))
             return false;
-        if (what === 'undo' && !stillThere(...this._wrote ?? ['', null], await this._beforeCursor()))
+        // Looking takes a moment: after it, again whether it is the one in front
+        if (what === 'undo' && (!stillThere(...this._wrote ?? ['', null], await this._beforeCursor()) || !await this._ready(id, false)))
             return false;
         this._keys(what);
         return true;
