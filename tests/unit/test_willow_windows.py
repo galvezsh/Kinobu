@@ -4,7 +4,7 @@ import threading
 import unittest
 from unittest import mock
 
-from kinobu.willow import tools, windows
+from kinobu.willow import settings, tools, windows
 from kinobu.willow.desk import Desk
 from kinobu.willow.shell import NoDoor
 from kinobu.willow.tools import ASK, DO, LOOK
@@ -308,7 +308,7 @@ class TestText(Base):
                 self.call("selected")
                 self.yes = happens
                 self.assertIn("NOT written", self.call("write", text="x"))
-                self.assertEqual((self.gnome.typed, self.gnome.clip, self.desk.deeds[-1].say), ([], "x", tools.t("did_copy")))
+                self.assertEqual((self.gnome.typed, self.gnome.clip, self.desk.deeds[-1].say), ([], "x", settings.t("did_copy")))
                 self.call("undo")
                 self.assertEqual(self.gnome.clip, "before")
         self.setUp()

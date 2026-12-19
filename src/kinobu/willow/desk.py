@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
-from kinobu.willow.settings import t
+from kinobu.willow import settings
 from kinobu.willow.shell import Door
 from kinobu.willow.tools import ADMIN, ASK, DO, Done, Plan, Refused, Tool, misfit, plain
 
@@ -29,13 +29,13 @@ Ask = Callable[[Plan, threading.Event], str]
 NOISES = frozenset("m mm mmm mhm hm hmm ah eh uh uhm um oh ejem ahem".split())
 
 
-def meant(sentence: str) -> str:
+def meant(sentence: str, lang: str = "") -> str:
     """What a sentence is to the card in sight: "yes" or "no" only if the whole of it is one of those of the
-    language (i18n: `yes_words`, `no_words`); "" if it has no words; if not, "else"."""
+    desktop's language, or of `lang`, the one they speak (i18n: `yes_words`, `no_words`); "" if it has no words; if not, "else"."""
     if all(plain(word) in NOISES for word in re.findall(r"\w+", sentence)):
         return ""
     for answer in ("no", "yes"):
-        if plain(sentence) in {plain(one) for one in t(f"{answer}_words").split(",")}:
+        if plain(sentence) in {plain(one) for some in settings.words(f"{answer}_words", lang) for one in some.split(",") if one}:
             return answer
     return "else"
 
@@ -138,6 +138,7 @@ class Desk:
         self.ask = ask
         self.offer(tools)
         self.turn, self.heard = 0, ("", "", "")    # `heard`: their last three sentences, the last one at the end
+        self.language = settings.LANG          # the one they speak: their words for a yes, for remembering…
         self.private = False                   # the two marks of the talk: something of the person's was read,
         self.outside = False                   # or words that are neither ours nor theirs
         self.leaving = False                   # it has said goodbye: to be closed when it goes quiet

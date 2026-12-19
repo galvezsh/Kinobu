@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from kinobu.willow.settings import t
+from kinobu.willow.settings import words
 
 if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
@@ -121,9 +121,9 @@ def plain(name: str) -> str:
     return re.sub(r"[\W_]", "", "".join(one for one in unicodedata.normalize("NFKD", name) if not unicodedata.combining(one))).lower()
 
 
-def has_word(sentence: str, words: str) -> bool:
-    """True if the person said one of these words, whole. They are separated by spaces, as in i18n."""
-    return not {plain(word) for word in re.findall(r"\w+", sentence)}.isdisjoint(map(plain, words.split()))
+def has_word(sentence: str, *lists: str) -> bool:
+    """True if the person said one of the words of these lists, whole. They are separated by spaces, as in i18n."""
+    return not {plain(word) for word in re.findall(r"\w+", sentence)}.isdisjoint(plain(word) for some in lists for word in some.split())
 
 
 def from_outside(what: str, text: str) -> str:
@@ -149,7 +149,7 @@ def goodbye(desk: "Desk") -> Plan:
 def think_more(desk: "Desk", why: str, deep: bool = False) -> Plan:
     """A stronger model goes on with this turn. The strongest one, only if the person asked for it in so many words.
     `why` makes the model think of it, and is not used."""
-    deep = deep and has_word(desk.sentence, t("deep_words"))
+    deep = deep and has_word(desk.sentence, *words("deep_words", desk.language))
     return Plan(lambda _choice: Done(desk.think(deep)))
 
 

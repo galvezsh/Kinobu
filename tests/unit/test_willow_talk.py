@@ -11,7 +11,7 @@ from threading import Thread
 from unittest import mock
 
 from kinobu.apps import willow, willow_capsule, willow_menu, willow_talk
-from kinobu.willow import claude, hear, memory, shell, speak, states
+from kinobu.willow import claude, hear, languages, memory, settings, shell, speak, states
 from kinobu.willow import desk as desks
 from kinobu.willow.desk import Card, Work
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, plain, takes
@@ -152,14 +152,15 @@ class Voice:
 
     def __init__(self, *_):
         """Silent."""
-        self.said, self.pending, self.failed, self.closed, self.trimmed = [], 0, False, False, 0
+        self.said, self.pending, self.failed, self.closed, self.trimmed, self.by = [], 0, False, False, 0, []
 
     def warm(self, _engine, _voice):
         """Nothing to load."""
 
-    def say(self, text, _engine, _voice):
-        """One more sentence being spoken."""
+    def say(self, text, engine, voice, lang="es"):
+        """One more sentence being spoken, and by whom."""
         self.said.append(text)
+        self.by.append((engine, voice, lang))
         self.pending += 1
 
     def busy(self):
@@ -198,6 +199,7 @@ class Base(unittest.TestCase):
         self.patch(hear, "transcribe", lambda _path: self.heard_as)
         self.patch(hear, "threading", mock.Mock(Thread=self.thread))
         self.patch(willow_talk.settings, "load", lambda: self.config)
+        self.patch(willow_talk.settings, "LANG", "es")
         self.patch(willow_talk.GLib, "idle_add", lambda func, *args: func(*args))
         self.patch(willow_talk.GLib, "timeout_add", lambda _ms, func: self.timers.append(func) or len(self.timers))
         self.patch(willow_talk.GLib, "source_remove", mock.Mock())
@@ -1048,7 +1050,7 @@ class TestWords(unittest.TestCase):
     def test_spanish(self):
         """The whole sentence, without capitals nor signs."""
         texts = json.loads((ROOT / "files/i18n/es.json").read_text())["voice"]
-        with mock.patch.object(desks, "t", texts.get):
+        with mock.patch.object(settings, "TEXTS", texts):
             for said, what in (("Sí.", "yes"), ("¡Sí, sí!", "yes"), ("Sí, por favor.", "yes"), ("VALE", "yes"), ("No.", "no"), ("No, gracias", "no"),
                                ("Sí, pero mañana.", "else"), ("noche", "else"), ("Si no llueve", "else"), ("No, mejor el jueves", "else"),
                                ("", ""), ("...", ""), ("Mm.", ""), ("Eh, ah", "")):
@@ -1061,6 +1063,85 @@ class TestWords(unittest.TestCase):
             yes, no = ({plain(one) for one in texts[name].split(",")} for name in ("yes_words", "no_words"))
             self.assertTrue(len(yes) > 5 and len(no) > 5 and "" not in yes | no, path.name)
             self.assertFalse(yes & no or (yes | no) & desks.NOISES, path.name)
+
+    def test_two_languages(self):
+        """Those of the desktop and those of the language they speak; of a third one, no. No yes of one is a no of another."""
+        every = {path.stem: json.loads(path.read_text())["voice"] for path in (ROOT / "files/i18n").glob("*.json")}
+        with mock.patch.object(settings, "TEXTS", every["es"]):
+            for said, lang, what in (("Yes, please.", "en", "yes"), ("Sí", "en", "yes"), ("Never mind", "en", "no"), ("Yes", "es", "else"), ("Oui", "en", "else"),
+                                     ("Yes, but tomorrow", "en", "else"), ("Sí", "", "yes"), ("Sí", "ca", "yes")):
+                self.assertEqual(desks.meant(said, lang), what, (said, lang))
+        lists = {(name, one): {plain(word) for word in texts[f"{one}_words"].split(",")} for name, texts in every.items() for one in ("yes", "no")}
+        for (name, one), words in lists.items():
+            for (other, two), theirs in lists.items():
+                self.assertFalse(one != two and words & theirs, (name, other))
+
+
+class TestLanguages(unittest.TestCase):
+    """Which language something is in, and who says it."""
+
+    SAID = {"es": ("¿Qué hora es?", "Pon el modo oscuro", "Recuérdame en veinte minutos que saque la ropa", "Claro, te lo apunto para mañana.", "Ya está en el calendario."),
+            "en": ("What time is it?", "Turn the volume up to sixty", "Remind me in twenty minutes to take the clothes out", "It is half past two in Tokyo.", "How are you?"),
+            "fr": ("Quelle heure est-il ?", "Il va pleuvoir demain dans l'après-midi.", "Mets le son à soixante et ouvre le navigateur"),
+            "de": ("Wie spät ist es?", "Morgen wird es am Nachmittag regnen.", "Öffne bitte den Ordner mit den Bildern"),
+            "it": ("Che ore sono?", "Domani piove nel pomeriggio, prendi l'ombrello con te.", "Apri la cartella dei documenti"),
+            "pt": ("Que horas são?", "Amanhã vai chover durante a tarde.", "Abre a pasta dos documentos e diz o que tem")}
+
+    def test_told(self):
+        """Each sentence, whatever was spoken before."""
+        for lang, sentences in self.SAID.items():
+            for said in sentences:
+                for before in (*self.SAID, "ca"):
+                    self.assertEqual(languages.spoken(said, before), lang, (said, before))
+
+    def test_in_doubt(self):
+        """With a word, a name or a title of another language inside, the one before."""
+        for said in ("", "Ok", "Spotify", "20:30", "No", "Vale", "Abre Firefox", "Pon The Final Countdown", "En inglés se dice \"good morning\".",
+                     "Lo he escrito así: \"Hello, I am sorry, but I will not be able to go tomorrow.\""):
+            self.assertEqual(languages.spoken(said, "es"), "es", said)
+        for said in ("Ok", "No", "Sevilla", "Done.", "Open Documentos"):
+            self.assertEqual(languages.spoken(said, "en"), "en", said)
+
+    def test_voices(self):
+        """The chosen one for the desktop's language and its own; for another, one of Kokoro's, of its gender if there is."""
+        with mock.patch.object(settings, "LANG", "es"):
+            for engine, voice, lang, who in (("kokoro", "em_santa", "es", ("kokoro", "em_santa")), ("piper", "davefx", "es", ("piper", "davefx")),
+                                             ("piper", "davefx", "en", ("kokoro", "am_michael")), ("kokoro", "ef_dora", "en", ("kokoro", "af_heart")),
+                                             ("kokoro", "em_santa", "fr", ("kokoro", "ff_siwis")), ("kokoro", "em_santa", "it", ("kokoro", "im_nicola")),
+                                             ("kokoro", "ef_dora", "pt", ("kokoro", "pf_dora")), ("kokoro", "em_santa", "de", None)):
+                self.assertEqual(settings.voice_in({"engine": engine, "voice": voice}, lang), who, (voice, lang))
+        with mock.patch.object(settings, "LANG", "de"):           # with no voice of its own, English ones
+            self.assertEqual(settings.voices_for("kokoro")[0][0], "af_heart")
+            for lang in ("de", "en"):
+                self.assertEqual(settings.voice_in({"engine": "piper", "voice": "joe"}, lang), ("piper", "joe"))
+        for lang, kokoro, piper in (("fr", "ff_siwis", "joe"), ("it", "if_sara", "joe"), ("pt", "pf_dora", "joe"), ("es", "em_santa", "davefx")):
+            with mock.patch.object(settings, "LANG", lang):
+                self.assertEqual((settings.voices_for("kokoro")[0][0], settings.voices_for("piper")[0][0]), (kokoro, piper))
+
+
+class TestCapsule(unittest.TestCase):
+    """What its window does with each moment, without drawing it."""
+
+    def test_the_button_to_stop(self):
+        """There only where the key stops something; gone, it does not leave the keyboard to the one beside it."""
+        self.assertEqual(states.STOPS, ("writing", "thinking", "looking", "speaking"))
+        for state in (*states.TABLE, ):
+            if state in ("closed", "talking"):
+                continue
+            for has in (True, False):
+                capsule = mock.Mock()
+                capsule.talk.told.return_value = ("", "")
+                capsule.get_focus.return_value = capsule.halt if has else capsule.mic
+                willow_capsule.Capsule.on_state(capsule, mock.Mock(told=lambda: ("", ""), mic_muted=False), state)
+                capsule.halt.set_visible.assert_called_once_with(state in states.STOPS)
+                self.assertEqual(capsule.set_focus.called, has and state not in states.STOPS, state)
+
+    def test_a_long_question(self):
+        """Its end while it is being said, its beginning afterwards."""
+        for words, at in ((mock.Mock(), 500), (None, 0)):
+            place = mock.Mock(get_upper=lambda: 500)
+            willow_capsule.Capsule.on_longer(mock.Mock(talk=mock.Mock(words=words)), place)
+            place.set_value.assert_called_once_with(at)
 
 
 class TestTurns(Base):
@@ -1156,6 +1237,28 @@ class TestTurns(Base):
         self.says("done")
         self.quiet()
         self.assertEqual(talk.told()[1], "sub_listening")
+
+    def test_their_language(self):
+        """The answer is said by a voice of its language, sentence by sentence; what is ours, by the one chosen. Their yes is understood."""
+        talk = self.be("listening")
+        talk.order("What time is it in Tokyo?")
+        self.assertEqual(talk.desk.language, "en")
+        self.assertEqual(talk.agent.send.call_args[0][0], "(Note from the app: the person speaks English now: answer in English.)\nWhat time is it in Tokyo?")
+        self.says("text", "Half past two. It is already tomorrow there. ")
+        self.assertEqual(talk.speaker.by, [("kokoro", "af_heart", "en")] * 2)
+        self.says("failed", "network")
+        self.assertEqual(talk.speaker.by[-1], ("kokoro", "ef_dora", "es"))
+        talk.order("Ok")                       # it does not tell
+        self.assertEqual((talk.desk.language, talk.tongue, talk.agent.send.call_args[0][0]), ("en", "en", "Ok"))
+        with mock.patch.object(self.talk, "before", {1}), mock.patch.object(willow_talk, "t", lambda _key: "Hecho."):
+            self.says("done")                  # "it is done", which is ours
+        self.assertEqual(talk.speaker.by[-1], ("kokoro", "ef_dora", "es"))
+        talk.order("¿Y cómo se dice eso en alemán?")
+        self.says("text", "Se dice así. Das ist nicht mein Haus, es ist sehr alt. ")
+        self.assertEqual((talk.speaker.said[-1], talk.speaker.by[-1], talk.tongue), ("Se dice así.", ("kokoro", "ef_dora", "es"), "de"))
+        self.says("done")
+        talk.new_talk()
+        self.assertEqual(talk.desk.language, "es")
 
     def test_voice_sample(self):
         """The settings' sample of a voice is not heard by the microphone either, and is not for now in an answer."""

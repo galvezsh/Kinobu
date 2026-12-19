@@ -32,7 +32,8 @@ from kinobu.willow import (
 from kinobu.willow.claude import Talk
 from kinobu.willow.desk import Card, Deed, Desk, Work, meant
 from kinobu.willow.hear import MICROPHONE, SPEAKERS, Listener, Sentence, installed, microphone, muted, remove
-from kinobu.willow.prompt import gender_note
+from kinobu.willow.languages import spoken
+from kinobu.willow.prompt import gender_note, language_note
 from kinobu.willow.server import Calls
 from kinobu.willow.settings import ENGINES, t
 from kinobu.willow.speak import Speaker, unspoken
@@ -105,6 +106,7 @@ class Conversation(GObject.Object):
         self.unheard = False                   # it has said that it understood nothing
         self.voiceless = False                 # it has said that its voice does not start
         self.answer, self.spoken, self.note = "", 0, ""
+        self.tongue = settings.LANG            # the language of the last sentence of the answer
         self.mic_muted, self.sound_muted = False, False
         self.looks, self.looking = 0, False    # how many times `look` has been; whether `look_apart` is on its way
         self.misses = 0                        # how many looks in a row found no microphone, or it went away by itself
@@ -530,6 +532,7 @@ class Conversation(GObject.Object):
         self.answer, self.spoken, self.note = "", 0, ""
         self.hushed = self.leaving = self.fresh = False
         self.desk.sentence, self.desk.leaving = text, False
+        self.desk.language = self.tongue = spoken(text, self.desk.language)
         self.seen, self.deed, self.undone = set(self.desk.deeds), None, ""
         self.before = set(self.seen)
         self.emit("heard", text)
@@ -546,6 +549,9 @@ class Conversation(GObject.Object):
             self.agent_manner = self.config["persona"]
             notes.append(f"the person asks you to talk like this from now on, which wins over your manner: {self.agent_manner}"
                          if self.agent_manner else "the person no longer asks for another manner of talking: go back to your own")
+        if (lang := spoken(text, self.agent_language)) != self.agent_language:
+            self.agent_language = lang
+            notes.append(language_note(lang))
         if self.by_hand:                       # only the tools' names: the rest may have words of others
             notes.append(f"the person has undone with a button what you did with {', '.join(self.by_hand)}")
             self.by_hand = []
@@ -592,6 +598,7 @@ class Conversation(GObject.Object):
         agent = self.agent = Talk(self.config, self.calls.config, tell)
         self.desk.think = agent.think
         self.agent_voice, self.agent_manner, self.timed = self.config["voice"], self.config["persona"], now()
+        self.agent_language = settings.LANG
 
     def post(self, func: Callable[[], object]) -> None:
         """To the window's thread, in its order."""
@@ -674,7 +681,7 @@ class Conversation(GObject.Object):
 
     def on_answer(self, text: str) -> None:
         """Something said to the card. Anything but a whole yes or no is a no to it, and the next order."""
-        answer = meant(text)
+        answer = meant(text, self.desk.language)
         if text:
             self.card_note = ""
         if answer == "yes" and not self.asked.plan.voice_yes:
@@ -749,7 +756,7 @@ class Conversation(GObject.Object):
         self.touched()
         if not (why or self.answer.strip() or self.desk.leaving):       # it ended without a word: never in silence
             if set(self.desk.deeds) != self.before:
-                self.answer = t("it_is_done")
+                self.answer, self.tongue = t("it_is_done"), settings.LANG
                 self.emit("said", self.answer)
             else:
                 why = t("no_answer")
@@ -757,7 +764,7 @@ class Conversation(GObject.Object):
         if why:
             self.answer = f"{self.answer.strip()}\n{why}".strip()
             self.emit("said", self.answer)
-            self.say(why)
+            self.say(why, settings.LANG)
         self.leaving = self.desk.leaving and not why
         if self.leaving:
             self.listening = False
@@ -794,18 +801,22 @@ class Conversation(GObject.Object):
             self.say(self.answer[self.spoken:])
             self.spoken = len(self.answer)
 
-    def say(self, sentence: str) -> None:
-        """One more sentence of the answer aloud; not with a card, which has its own words."""
+    def say(self, sentence: str, lang: str = "") -> None:
+        """One more sentence of the answer aloud, in its own language; not with a card, which has its own words."""
+        self.tongue = lang or spoken(unspoken(sentence), self.tongue)
         if not (self.hushed or self.asked):
-            self.aloud(sentence)
+            self.aloud(sentence, self.tongue)
 
-    def aloud(self, text: str) -> None:
-        """Aloud, sentence by sentence, if there is somebody and a voice to say it."""
+    def aloud(self, text: str, lang: str = "") -> None:
+        """Aloud, sentence by sentence, if there is somebody and a voice to say it. `lang`: the desktop's, unless it is told."""
         if not self.open_now or self.away or self.sound_muted or not self.config["aloud"] or self.config["engine"] not in ENGINES:
+            return
+        lang = lang or settings.LANG
+        if not (voice := settings.voice_in(self.config, lang)):       # nobody speaks it: it is only written
             return
         for sentence in re.split(r"(?<=[.!?])\s+", text):
             if sentence := unspoken(sentence):
-                self.speaker.say(sentence, self.config["engine"], self.config["voice"])
+                self.speaker.say(sentence, *voice, lang)
 
     def on_play(self, env: list[float]) -> None:
         """A sentence begins to sound."""

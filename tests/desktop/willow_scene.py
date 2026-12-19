@@ -22,6 +22,9 @@ from kinobu.willow.settings import DEFAULTS, EFFORTS, t  # noqa: E402
 PHOTOS = ("2026-10\tIMG_2041.jpg, IMG_2042.jpg, IMG_2050.jpg…\t19 fotos", "2026-11\tIMG_2107.jpg, captura-mapa.png…\t22 fotos",
           "2026-12\tIMG_2188.jpg, IMG_2190.jpg…\t7 fotos")
 LONG = " ".join(["Ubuntu 26.04 trae GNOME 50, y con él las ventanas se mueven mejor entre pantallas."] * 9) + " https://ubuntu.com/desktop"
+ASKED = ("Tengo que preparar una reunión con el equipo el jueves por la mañana, y antes de eso quiero repasar los gastos del mes, hablar con Marta de "
+         "lo del presupuesto y dejar enviada la propuesta al cliente de Sevilla. ¿Cómo me organizo el miércoles para que me dé tiempo a todo?")
+MORE = " Y por la tarde tengo que recoger a los niños a las cinco, que el coche está en el taller y me han cambiado la cita del médico."
 # name → the moment, what was heard, what it says, its card
 SCENES = {
     "event": ("listening", "Apúntame una revisión con Marta el jueves a las diez", "Apuntado para este jueves a las diez.",
@@ -41,6 +44,9 @@ SCENES = {
                "papeles de la casa, así que recuérdame que salga con tiempo, que lleve el carné y la "
                "escritura, y que llame antes a mi hermana por si quiere venir", "", None),
     "thinking": ("thinking", "¿Qué tiempo hará mañana en la sierra si salgo temprano?", "", None),
+    "long": ("thinking", ASKED, "", None),
+    "longest": ("thinking", ASKED + MORE * 4, "", None),
+    "longest-saying": ("listening", ASKED + MORE * 4, "", None),
     "speaking": ("speaking", "¿Qué trae Ubuntu de nuevo?", LONG, None),
     "menu": ("listening", "Apúntame una revisión con Marta el jueves a las diez", "Apuntado para este jueves a las diez.", None),
     "examples": ("listening", "", "", None),
@@ -138,7 +144,7 @@ class Pretend(GObject.Object):
 def show(app, name):
     """The capsule in that scene."""
     state, heard, said, card = SCENES[name]
-    app.saying = name == "saying"
+    app.saying = name.endswith("saying")
     talk = Pretend(app, state, not heard)
     capsule = Capsule(app, talk, lambda: None)
     talk.emit("heard", heard)

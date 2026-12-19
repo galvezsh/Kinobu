@@ -34,6 +34,8 @@ TABLE: dict[str, dict[str, Step]] = {
                "close": CLOSE},                # its own card
 }
 
+STOPS = tuple(moment for moment, steps in TABLE.items() if steps.get("key", Step("", "")).do == "stop")    # the button to stop is there
+
 
 def next(moment: str, event: str, muted: bool = False) -> Step:
     """What "key", "esc", "sentence" or "close" do now. Muted, where it would listen it says so instead."""

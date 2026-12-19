@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+from functools import lru_cache
 
 from gi.repository import GLib
 
@@ -11,16 +12,18 @@ from kinobu.apps.i18n import language, texts
 CONFIG = os.path.join(GLib.get_user_config_dir(), "kinobu", "voice.json")
 
 # Voice engines, lightest first: id -> (name, tier key, [(voice id, label key)])
-# Voices: (id, label key, f/m, language). Each language shows its own, English for the rest.
+# Voices: (id, label key, f/m, language). Each language shows its own, English for the rest. Kokoro's are all in one file
 ENGINES = {
     "piper": ("Piper", "tier_piper", [("davefx", "v_davefx", "m", "es"), ("joe", "v_joe", "m", "en"),
                                       ("kristin", "v_kristin", "f", "en")]),
     "kokoro": ("Kokoro", "tier_kokoro", [("em_santa", "v_santa", "m", "es"), ("ef_dora", "v_dora", "f", "es"),
                                          ("em_alex", "v_alex", "m", "es"), ("af_heart", "v_heart", "f", "en"),
                                          ("af_bella", "v_bella", "f", "en"), ("am_michael", "v_michael", "m", "en"),
-                                         ("am_fenrir", "v_fenrir", "m", "en")]),
+                                         ("am_fenrir", "v_fenrir", "m", "en"), ("ff_siwis", "v_siwis", "f", "fr"),
+                                         ("if_sara", "v_sara", "f", "it"), ("im_nicola", "v_nicola", "m", "it"),
+                                         ("pf_dora", "v_dora", "f", "pt"), ("pm_alex", "v_alex", "m", "pt"),
+                                         ("pm_santa", "v_santa", "m", "pt")]),
 }
-VOICE_LANGS = {"es", "en"}               # languages with their own voices so far
 # How Willow answers: mode -> (model, effort). "custom" is the person's own pair. Automatic is Quick
 # that passes on by itself what is beyond it (`claude.Talk.think`)
 MODES = {"automatic": ("haiku", "low"), "quick": ("haiku", "low"), "balanced": ("sonnet", "medium"),
@@ -45,10 +48,32 @@ def t(key: str) -> str:
     return TEXTS.get(key, key)
 
 
+@lru_cache
+def texts_of(lang: str) -> dict[str, str]:
+    """Willow's texts in another language."""
+    return texts("voice", lang)
+
+
+def words(key: str, lang: str) -> tuple[str, str]:
+    """A list of words that the person may say, in the desktop language and in the one they are speaking."""
+    return t(key), texts_of(lang).get(key, "")
+
+
 def voices_for(engine: str) -> list[tuple[str, str]]:
     """(voice id, label) pairs of an engine in the desktop language."""
-    lang = LANG if LANG in VOICE_LANGS else "en"
-    return [(v, t(label)) for v, label, _g, vl in ENGINES[engine][2] if vl in (lang, "*")]
+    voices = ENGINES[engine][2]
+    lang = LANG if LANG in {vl for *_, vl in voices} else "en"
+    return [(v, t(label)) for v, label, _g, vl in voices if vl == lang]
+
+
+def voice_in(config: dict, lang: str) -> tuple[str, str] | None:
+    """(engine, voice) to say something in that language: the one chosen if it is the desktop's or the voice's own; if not, one of
+    Kokoro's, which is always there, of the same gender if it has it. None if nobody speaks it."""
+    chosen, kokoro = config["voice"], ENGINES["kokoro"][2]
+    if lang == LANG or any(v == chosen and vl == lang for _name, _tier, voices in ENGINES.values() for v, _l, _g, vl in voices):
+        return config["engine"], chosen
+    own = sorted((g != ("f" if female(chosen) else "m"), n, v) for n, (v, _l, g, vl) in enumerate(kokoro) if vl == lang)
+    return ("kokoro", own[0][2]) if own else None
 
 
 def female(voice: str) -> bool:

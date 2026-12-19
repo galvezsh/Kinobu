@@ -127,12 +127,14 @@ The level belongs to each tool, **in the code, never in the prompt**: whatever t
 - AC5: Super+Alt+K mutes the microphone with any of Willow's windows open: it goes grey and says so, and nothing is recorded.
 - AC6: With no network, without Claude Code, without being signed in, with the plan spent, if Willow's tools do not start, or in the other cases of states.md ("Why it is silent"), it says which it is, in plain words, and what to do. Never silence, never a wait of more than 20 s without a word.
 - AC7: Esc drops what is being said; with nothing being said, it closes the capsule. Closed with something under way, that is finished and told in a notice (D29).
+- AC42: What was heard is read whole up to some six lines, and from there on it is scrolled: its end while it is being said, its beginning afterwards. A button, there only while Willow writes down, thinks, looks or speaks, stops it and listens, as the key does.
+- AC43: The answer is in the language of what was said, whatever the desktop's is, and is said by a voice of that language. With no voice for it (German), it is only written. A word that does not tell ("ok") changes nothing. The texts of the window and its cards stay in the desktop's.
 
 **What it may do**
 - AC8: Each tool has its level in the code. A level 3 or 4 tool does nothing before the card's yes, whatever the model, a page or a document says; a level 5 thing has no tool.
 - AC9: The card shows the exact action and its whole list (from the tenth line on, scrolled), never the model's words. The question is said aloud by the code. Of what Willow does not read, inside a folder of the list, it says how many there are and not their names.
 - AC10: No answer in 120 s, Esc, closing Willow, locking the screen or a new order instead of a yes count as no. The model is told which, and that nothing was done.
-- AC11: Only a sentence that is whole a yes or a no of the list of that language answers a card by voice. "Sí, pero mañana" is a new order, so a no.
+- AC11: Only a sentence that is whole a yes or a no of the list of the desktop's language, or of the one they are speaking, answers a card by voice. "Sí, pero mañana" is a new order, so a no.
 - AC12: "Undo that", or the card's button, puts back the last thing done. If it changed since (the file moved again, the appointment edited), or it has no undo, it is said and nothing is touched.
 - AC13: With Willow's card not in sight, the question comes in Gate, with the same list; never both.
 - AC14: Keys, keyrings, browsers' profiles, `.env` files and what plan.md lists are never read, listed, opened, moved nor written into, not by a link that leads to them either.
@@ -202,6 +204,7 @@ The author, 2026-12-13:
 - D31 (2026-12-18): with several accounts, the first of GNOME's list that can be written, and the answer says which; Settings changes it.
 - D32 (2026-12-18): what is left of the Claude plan is shown by Willow and by nothing else of the system, as a line in its Settings (T18b).
 - D33 (2026-12-18): **what was optional or discarded is not in these pages any more**, so that nothing old is read as if it were to be built: the Work window; the large window with the past talks and the bars of the plan; Claude Code's voice, and answering and dictating to it; repairs and apps; sorting and compressing files; asking which calendar; mail, tasks at an hour, and clicking inside any app. The numbers that are missing here (criteria, decisions, tasks) were theirs. If one is missed, it is an idea again, and its design is in `git show 6717849:specs/willow/`.
+- D34 (2026-12-19): **it answers in the language that is spoken to it** (AC43): there are people with the desktop in English who speak Spanish. **There is always more than one way of doing a thing**: a key and a button too (AC42), for who does not know the keys. Which model answers is not shown: who wants to be sure chooses it in Settings.
 
 ## Open questions
 None. Those that come up while building are asked to the author, never guessed.

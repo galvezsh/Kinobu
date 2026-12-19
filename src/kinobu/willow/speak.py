@@ -68,13 +68,13 @@ class Speaker:
 
     def warm(self, engine: str, voice: str) -> None:
         """Loads a voice before it is needed."""
-        self.texts.put(("warm", engine, voice, None, self.turn))
+        self.texts.put(("warm", engine, voice, None, self.turn, LANG))
 
-    def say(self, text: str, engine: str, voice: str) -> None:
+    def say(self, text: str, engine: str, voice: str, lang: str = LANG) -> None:
         """One more sentence, after those waiting."""
         with self.lock:
             self.pending += 1
-        self.texts.put(("say", engine, voice, text, self.turn))
+        self.texts.put(("say", engine, voice, text, self.turn, lang))
 
     def busy(self) -> bool:
         """True while something is left to say."""
@@ -121,7 +121,7 @@ class Speaker:
         """Sentences into sound, on its own thread."""
         count = 0
         while True:
-            kind, engine, voice, text, turn = self.texts.get()
+            kind, engine, voice, text, turn, lang = self.texts.get()
             if turn != self.turn:
                 continue
             try:
@@ -130,7 +130,7 @@ class Speaker:
                     continue
                 count += 1
                 out = os.path.join(self.folder, f"say-{count}.wav")
-                answer = self.request({"engine": engine, "voice": voice, "lang": LANG,
+                answer = self.request({"engine": engine, "voice": voice, "lang": lang,
                                        "text": text, "out": out})
                 if "out" in answer:
                     self.failed = False

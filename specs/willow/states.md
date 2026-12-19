@@ -19,6 +19,7 @@ Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+
 - **What the table did not say** (T5a): after an Esc that stops or quiets it, the microphone waits for the key. The key while something that was closed still works shows it, as it is, and stops nothing; pressed again, it is the row of that moment. Esc while it speaks quiets the rest of that answer too, which goes on being written.
   Closed while it speaks, its end gives no notice (it was being heard), unless it does something or looks something up after that ("let me look" is not the answer). "Goodbye" closes 0.8 s after its last word; the key before that keeps it open.
 - **Typed instead of said**: with the keyboard on the capsule, the first letter brings a place to write where the two lines are, and it does not listen meanwhile; Enter sends, Esc takes it away. Only while nothing is under way.
+- **The button to stop** (AC42) is the key for who does not know it: it is there in the moments that the key stops (`states.STOPS`), so never while a tool changes something.
 - **Opening by itself after each answer** (`continuous`): also for a card, when its question has been spoken.
 - While it listens, speaks or has a card, the screen does not go off by itself (talking moves no mouse).
 - The capsule closes after 60 s with nobody speaking; never with a card up or a tool at work.
@@ -27,7 +28,7 @@ Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+
   The capsule clicked, or Tab, leaves the keyboard on the yes, and it is seen; a click or a key in its first 0.8 s answers nothing, as in Gate. A letter typed then takes the keyboard off the yes: "no" and Enter must not be a yes. While something said to it is being written down, a click or Esc goes first.
 - **Whether they began after the question**: if somebody was already speaking when the microphone opens, nothing is heard until 0.9 s of silence; sound of 0.15 s or less is the end of Willow's own voice.
 
-- **While it is being said** (T6): what is written so far takes the place of the last sentence and its answer; Esc, the mute, typing or the lock bring those back. Over a card the question stays. Of a long one, its beginning and its end are seen.
+- **While it is being said** (T6): what is written so far takes the place of the last sentence and its answer; Esc, the mute, typing or the lock bring those back. Over a card the question stays. Of a long one, its end is seen while it is being said, and its beginning afterwards; the rest is scrolled.
 
 ## Closing (D29)
 - The window goes. The turn under way ends by itself: what it does is told in a notice (K3), and if it has to ask, in Gate. A card that was up is a no.

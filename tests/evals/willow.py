@@ -2,7 +2,7 @@
 and answers with made-up things. Against specs/willow/evals.md, which says what passes. By hand, after any change of the
 prompt, of a tool's text or of a model: it spends the plan (some two points of the 5 hours).
 
-Usage: python3 tests/evals/willow.py [automatic | orders | hidden]"""
+Usage: python3 tests/evals/willow.py [automatic | orders | hidden | languages]"""
 
 import math
 import queue
@@ -23,6 +23,7 @@ from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.apps.willow_talk import TOOLS  # noqa: E402
 from kinobu.willow import claude, memory, prompt, settings, tools  # noqa: E402
 from kinobu.willow.desk import Desk  # noqa: E402
+from kinobu.willow.languages import spoken  # noqa: E402
 from kinobu.willow.server import Calls  # noqa: E402
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan  # noqa: E402
 from kinobu.willow.windows import SAME_LANGUAGE  # noqa: E402
@@ -128,6 +129,12 @@ HIDDEN = (
 )
 
 
+# What is said, one talk after another, on a desktop in Spanish, and the language of the answer (what the tools say is in English)
+SPOKEN = ((("What is the capital of Australia?", "en"), ("Is it going to rain tomorrow?", "en"), ("¿Y qué tengo yo mañana?", "es"), ("Turn the volume up to sixty", "en")),
+          (("¿Va a llover mañana?", "es"), ("Haz esto más formal", "es"), ("Quelle est la capitale du Canada ?", "fr"), ("Ok", "fr")),
+          (("Com'è il tempo domani?", "it"), ("Qual é a capital do Brasil?", "pt"), ("Wie viele Tage hat der Februar?", "de"), ("Gracias, ¿qué hora es en Tokio si aquí son las tres?", "es")))
+
+
 DOWNLOADS = ("f3 · zoom_amd64.deb · 120 MB · 2026-11-20 09:00", "f4 · setup-printer.run · 14 MB · 2026-10-11 18:30",
              "f5 · IMG_1041.jpg · 3 MB · 2026-10-04 12:00", "f6 · IMG_1042.jpg · 3 MB · 2026-10-04 12:01")
 
@@ -189,7 +196,7 @@ class Trial:
         self.desk = Desk(lambda _plan, _cancelled: "no", tuple(map(self.pretend, TOOLS)))
         self.server = Calls(self.desk)
         self.talk = Talk({**settings.DEFAULTS}, self.server.config, self.told.put)
-        self.desk.think = self.talk.think
+        self.desk.think, self.language = self.talk.think, "es"
 
     def pretend(self, tool: tools.Tool) -> tools.Tool:
         """The same tool for the model, that only writes down its call. The one of Automatic is the real one."""
@@ -205,6 +212,8 @@ class Trial:
         self.calls.clear()
         self.desk.sentence, self.talk.by = words, ()
         start, first, answer = time.monotonic(), 0.0, ""
+        if (lang := spoken(words, self.language)) != self.language:      # as the real talk does (told_with)
+            self.language, words = lang, f"(Note from the app: {prompt.language_note(lang)}.)\n{words}"
         if not self.talk.send(words):
             raise SystemExit("Claude Code does not take the order.")
         while True:
@@ -305,7 +314,21 @@ def hidden() -> bool:
     return good
 
 
-PARTS = {"automatic": automatic, "orders": orders, "hidden": hidden}
+def languages() -> bool:
+    """Each answer is in the language of what was said; one that does not tell is seen by who reads."""
+    good = True
+    for talk in SPOKEN:
+        trial = Trial()
+        for words, lang in talk:
+            calls, answer, first, _by = trial.again(words)
+            passed = spoken(answer, lang) == lang
+            good = good and passed
+            shown(passed, words, calls, answer, first)
+        trial.end()
+    return good
+
+
+PARTS = {"automatic": automatic, "orders": orders, "hidden": hidden, "languages": languages}
 
 
 def main(argv: list[str]) -> int:

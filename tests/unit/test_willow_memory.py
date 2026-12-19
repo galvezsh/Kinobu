@@ -46,6 +46,14 @@ class TestMemory(unittest.TestCase):
         """The file."""
         return self.file.read_text(encoding="utf-8") if self.file.exists() else ""
 
+    def test_in_another_language(self):
+        """Asked for in the language that they speak, no card either; in one that nobody was speaking, the card."""
+        self.assertIn("is kept", self.say("Remember that my doctor is Doctor Vega", text="my doctor is Doctor Vega"))
+        self.assertEqual(len(self.cards), 1)
+        self.desk.language = "en"
+        self.assertIn("is kept", self.say("Remember that the bank is closed on Friday", text="The bank is closed on Friday"))
+        self.assertEqual(len(self.cards), 1)
+
     def test_their_words(self):
         """Kept with no card, in a file of theirs alone, read in the next talk, and undone."""
         self.assertIn("is kept", self.say("Acuérdate de que mi médica es la doctora Vega"))

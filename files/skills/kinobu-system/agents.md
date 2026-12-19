@@ -56,7 +56,7 @@ notify-send --app-name="Claude Code" --icon=utilities-terminal "✅ <project fol
 
 ## Willow, the voice assistant
 
-Willow (Super+Shift+Space) is a small window that listens, or takes what is typed on it. The same key stops it; Esc closes it while it listens. Closed while it works, it ends
+Willow (Super+Shift+Space) is a small window that listens, or takes what is typed on it. The same key, or the button beside the microphone, stops it; Esc closes it while it listens. It answers in the language that it is spoken to, whatever the desktop's is. Closed while it works, it ends
 and tells it in a notice; the talk is kept five minutes and then forgotten. It runs Claude Code headless with a small model and a prompt of its own (none
 of its settings, hooks, skills or memory). It has no shell: only its own tools, which look
 at the computer, the screen and these guides, ask the web, open apps, pages and folders, change the

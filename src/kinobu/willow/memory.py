@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from gi.repository import GLib
 
 from kinobu.willow.files import launch
-from kinobu.willow.settings import t
+from kinobu.willow.settings import t, words
 from kinobu.willow.tools import ASK, DO, Done, Plan, Refused, Tool, has_word, plain, takes
 
 if TYPE_CHECKING:
@@ -69,10 +69,10 @@ def show() -> None:
 def theirs(desk: "Desk", text: str) -> bool:
     """True if it is the person who asks for it, in their words: their sentence says so, and every word was in their last two,
     but those that say nothing by themselves ("is", "my"). What a page or a file wants is never so, nor a "no" of the model's."""
-    small = {plain(word) for word in t("small_words").split()}
+    small = {plain(word) for some in words("small_words", desk.language) for word in some.split()}
     heard = {plain(word) for sentence in desk.heard[-2:] for word in re.findall(r"\w+", sentence)}
     wanted = {plain(word) for word in re.findall(r"\w+", text)} - small
-    return has_word(desk.sentence, t("remember_words")) and wanted <= heard
+    return has_word(desk.sentence, *words("remember_words", desk.language)) and wanted <= heard
 
 
 def changed(why: OSError) -> Refused:

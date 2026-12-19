@@ -14,6 +14,7 @@ from gi.repository import Adw, Gdk, GLib, Gsk, Gtk, Pango  # noqa: E402
 from kinobu.apps.willow_cards import Question, result  # noqa: E402
 from kinobu.apps.willow_menu import menu  # noqa: E402
 from kinobu.apps.willow_orb import Sphere  # noqa: E402
+from kinobu.willow import states  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.speak import URL  # noqa: E402
 
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
     from kinobu.willow.tools import Plan
 
 WIDTH = 620
+HEARD = 108                                    # px of what was heard: some six lines; from there on it is scrolled
 CSS = """
 window.kinobu-capsule { border-radius: 26px; }
 .kinobu-capsule .kinobu-answer { padding: 18px 20px 16px; border-bottom: 1px solid color-mix(in srgb, currentColor 9%, transparent); }
@@ -111,15 +113,17 @@ class Capsule(Adw.ApplicationWindow):
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.talk = talk
 
-        self.heard = Gtk.Label(xalign=0, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END, margin_bottom=8, visible=False,
-                               css_classes=["dim-label", "kinobu-heard"])
+        self.heard = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, css_classes=["dim-label", "kinobu-heard"])
+        self.asked = Gtk.ScrolledWindow(child=self.heard, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
+                                        max_content_height=HEARD, margin_bottom=8, visible=False)
+        self.asked.get_vadjustment().connect("changed", lambda place: GLib.idle_add(self.on_longer, place))     # once it is placed
         self.said = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True, css_classes=["kinobu-said"])
         self.long = Gtk.ScrolledWindow(child=self.said, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
                                        max_content_height=270)
         self.card = Adw.Bin(margin_top=14, visible=False)
         self.plan, self.done = None, (None, "")   # what it has: the question, or else what was done
         self.above = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["kinobu-answer"], visible=False)
-        for part in (self.heard, self.long, self.card):
+        for part in (self.asked, self.long, self.card):
             self.above.append(part)
 
         self.sphere, self.wave = Sphere(52), Wave()
@@ -137,13 +141,16 @@ class Capsule(Adw.ApplicationWindow):
         self.middle = Gtk.Stack(hexpand=True, hhomogeneous=False)
         self.middle.add_named(lines, "lines")
         self.middle.add_named(self.entry, "entry")
+        self.halt = icon_button("media-playback-stop-symbolic", t("halt"))
+        self.halt.connect("clicked", lambda *_: talk.happens("key"))
+        self.halt.set_visible(False)
         self.mic = icon_button("audio-input-microphone-symbolic", t("mute"))
         self.mic.connect("clicked", lambda *_: talk.mute(not talk.mic_muted))
         self.menu = Gtk.MenuButton(icon_name="view-more-symbolic", tooltip_text=t("menu"), valign=Gtk.Align.CENTER, css_classes=["flat"],
                                    direction=Gtk.ArrowType.UP, popover=menu(talk, show_settings))
         self.menu.update_property([Gtk.AccessibleProperty.LABEL], [t("menu")])
         bar = Gtk.Box(spacing=12, css_classes=["kinobu-bar"])
-        for part in (orb, self.middle, self.wave, self.mic, self.menu):
+        for part in (orb, self.middle, self.wave, self.halt, self.mic, self.menu):
             bar.append(part)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=WIDTH)
@@ -177,15 +184,20 @@ class Capsule(Adw.ApplicationWindow):
     def on_heard(self, _talk: "Conversation", text: str) -> None:
         """What the person said; with nothing said, only the lower part."""
         self.heard.set_label(t("quoted").format(text=text))
-        self.heard.set_visible(bool(text))     # while it is being said, its end is what matters
-        self.heard.set_ellipsize(Pango.EllipsizeMode.START if self.talk.words else Pango.EllipsizeMode.END)
+        self.asked.set_visible(bool(text))
+        self.on_longer(self.asked.get_vadjustment())
         self.above.set_visible(bool(text))
+
+    def on_longer(self, place: Gtk.Adjustment) -> bool:
+        """What does not fit: while it is being said, its end is what matters; once said, it is read from the beginning."""
+        place.set_value(place.get_upper() if self.talk.words else 0)
+        return False
 
     def on_said(self, _talk: "Conversation", text: str) -> None:
         """The answer so far. It may come with nothing said before: why it cannot answer."""
         self.said.set_markup(linked(text))
         self.long.set_visible(bool(text))
-        self.heard.set_margin_bottom(8 if text else 0)
+        self.asked.set_margin_bottom(8 if text else 0)
         if text:
             self.above.set_visible(True)
 
@@ -200,6 +212,9 @@ class Capsule(Adw.ApplicationWindow):
         self.title.set_label(title)
         self.sub.set_label(sub)
         self.wave.set_visible(state not in ("paused", "muted"))
+        if state not in states.STOPS and self.get_focus() is self.halt:
+            self.set_focus(None)               # gone, the keyboard would pass to the button beside it
+        self.halt.set_visible(state in states.STOPS)
         self.mic.set_icon_name("microphone-sensitivity-muted-symbolic" if talk.mic_muted else "audio-input-microphone-symbolic")
         name = t("unmute" if talk.mic_muted else "mute")
         self.mic.set_tooltip_text(name)
