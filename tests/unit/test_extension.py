@@ -118,6 +118,14 @@ class TestRules(unittest.TestCase):
             self.assertEqual(self.call("clipboardKind", kinds), kept)
 
 
+    def test_still_there(self):
+        """Ctrl+Z only if what is before the cursor is what was written, as far as the app tells."""
+        self.assertTrue(self.call("stillThere", "uno", "lo de antes", "lo de antes"))          # a GTK app, with nothing done since
+        for written, before, there in (("uno\ndos", "antes uno\ndos", True), ("uno\ndos", "dos", True), ("uno", "uno y más", False), ("uno", "", False),
+                                       ("uno", None, True), ("a  b", "x a\u00a0b", True), ("uno", "otra cosa", False), ("", "x", True)):
+            self.assertEqual(self.call("stillThere", written, "nada", before), there, (written, before))
+
+
 class TestDoor(unittest.TestCase):
     """The calls of Willow to the extension, with a bus that only writes them down."""
 

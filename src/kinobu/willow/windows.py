@@ -89,7 +89,7 @@ def chosen(desk: "Desk", there: dict, which: str) -> dict:
             return found[0]
         if found:
             raise Refused("More than one window is that one; use the id:\n" + from_outside(
-                "windows", "\n".join(described(desk, one, there) for one in found)) + "\nNothing was done.")
+                "windows", "\n".join(described(desk, one, there) for one in found)) + "\nNothing was done.", outside=True)
     raise Refused("There is no such window: look at them with windows. Nothing was done.")
 
 
@@ -213,6 +213,9 @@ def write(desk: "Desk", text: str, where: str = "selected") -> Plan:
     if where == "selected" and read is None:
         raise Refused("Nothing selected was read in this talk: call selected first, or, only if the person asked to write where "
                       "the cursor is, use where: cursor. Nothing was done.")
+    if read and len(read.text) > MOST:         # what it did not see would go with the rest
+        raise Refused(f"What is selected has more than the {MOST} characters that you read, so nothing is put in its place. Nothing was "
+                      "done: the person can select a shorter part, or you can give the text with copy.")
     with reaching(desk) as door:
         there = door.windows()
     target = next((one for one in there["windows"] if read.window and one["id"] == read.window["id"]), None) if read else front(there)
@@ -255,8 +258,8 @@ def front_now(door: Door, number: int) -> bool:
 
 
 def unwriting(desk: "Desk", number: int, turn: int, before: str) -> Callable[[], str]:
-    """The undo of what was written: one Ctrl+Z, while it is sure that it takes back that and nothing else. If not, the text
-    of before goes to the clipboard."""
+    """The undo of what was written: one Ctrl+Z, while it is sure that it takes back that and nothing else (the door also looks
+    that nothing was typed after it, where the app tells GNOME). If not, the text of before goes to the clipboard."""
     end = time.monotonic() + ONE_UNDO
 
     def undo() -> str:

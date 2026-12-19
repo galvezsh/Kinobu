@@ -8,11 +8,12 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {clipboardKind, halfOf} from './rules.js';
+import {clipboardKind, halfOf, stillThere} from './rules.js';
 
 const KEPT = 5;             // clipboards of before, the last ones
 const WAIT = 1000, STEP = 20;       // ms for the window in front to say that it takes text
 const LENT = 1000;          // ms that an app has to take what is pasted, before the clipboard is given back
+const TELLS = 300;            // ms for an app to tell what is before its cursor
 const KEYS = {
     'enter': [Clutter.KEY_Return],
     'undo': [Clutter.KEY_Control_L, Clutter.KEY_z],
@@ -257,7 +258,9 @@ export class Hands {
             return false;
         this._lent = [text, before];
         St.Clipboard.get_default().set_text(CLIPBOARD, text);
+        const told = await this._beforeCursor();
         this._keys('paste');
+        this._wrote = [text, told];
         this._back = this._giveBack();
         return true;
     }
@@ -274,8 +277,22 @@ export class Hands {
     async press(id, what) {
         if (!['enter', 'undo', 'next-tab'].includes(what) || !await this._ready(id, false))
             return false;
+        if (what === 'undo' && !stillThere(...this._wrote ?? ['', null], await this._beforeCursor()))
+            return false;
         this._keys(what);
         return true;
+    }
+
+    // The text before the cursor in the window in front, or null if its app does not tell GNOME. With the keyboard just
+    // given back, it takes a moment
+    async _beforeCursor() {
+        for (let ms = 0; ms < TELLS; ms += STEP) {
+            const [text, cursor] = Main.inputMethod.currentFocus ? Main.inputMethod.getSurroundingText() : [];
+            if (typeof text === 'string')
+                return [...text].slice(0, cursor).join('');
+            await this._pause(STEP);
+        }
+        return null;
     }
 
     _keys(what) {

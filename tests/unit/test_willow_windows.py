@@ -172,7 +172,9 @@ class TestWindows(Base):
         self.nothing(self.call("window", window="gimp", do="left"), "no such window")
         self.nothing(self.call("window", window="", do="left"), "no such window")
         self.gnome.all.append(self.gnome.window(44, "Text Editor", "org.gnome.TextEditor", "other.txt"))
+        self.desk.outside = False
         said = self.call("window", window="text editor", do="left")
+        self.assertTrue(self.desk.outside)     # their titles were told
         self.assertIn("More than one", said)
         self.assertIn("w4 · Text Editor · other.txt", said)
         self.assertEqual(self.desk.deeds, [])
@@ -272,6 +274,13 @@ class TestText(Base):
         self.assertIn("call selected first", self.call("write", text="z"))
         self.assertEqual(len(self.gnome.typed), 1)
         self.assertIn("no text", self.call("write", text=" "))
+
+    def test_too_long(self):
+        """What the model did not read is never written over."""
+        self.gnome.text = "a" * (windows.MOST + 1)
+        self.call("selected")
+        self.nothing(self.call("write", text="corto"), "more than the 20000 characters")
+        self.assertEqual(self.cards, [])
 
     def test_comes_back(self):
         """Another window in front meanwhile: the one that was read comes."""

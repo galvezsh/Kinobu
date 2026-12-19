@@ -104,6 +104,16 @@ def main() -> int:
     said = call("write", text=" Un saludo.", where="cursor")
     ok("where the cursor is", "is written" in said and soon(lambda: content() == AFTER + " Un saludo."), (said, door.selected()))
 
+    content()
+    call("selected")
+    call("write", text="De Willow.")
+    time.sleep(0.5)
+    keys("x")
+    said = call("undo")
+    ok("typed after it: no Ctrl+Z", "NOT taken out" in said and content() == "De Willow.x", (said, door.selected()))
+    door.copy(AFTER)
+    keys("Control_L", "v")
+
     front("Ptyxis")
     said = call("write", text="echo no", where="cursor")
     ok("never in a terminal", "does not write in a terminal" in said, said)
