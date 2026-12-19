@@ -15,7 +15,7 @@ One commit each, with its tests, its texts in the six languages, the documents, 
 - [ ] T4: Packet (AC12, AC13)
   - Files: `system/` (a `flatpak` beside `snap`), `catalogue.py`, `blocks/apps.py`, `adopt.py`, `undo.py`, `listing.py`, README.md
   - Check: unit; `test_remove.py`; the VM: chosen, updated, listed, taken out with its runtime; not chosen → no Flatpak on the computer. `[author]`: with their Android phone, a photo and a 1 GB file, both ways, three times; Bluetooth off; after a suspend
-- [ ] T5: Sprout's page (AC14)
+- [x] T5: Sprout's page (AC14), 2026-12-19: `tests/desktop/scenes/sprout.sh`
   - Files: `apps/welcome.py`, `files/i18n/*.json`
   - Check: `shots.sh`, light and dark; a computer without a battery, and with one that cannot be limited (`ChargeThresholdSupported` of UPower)
 

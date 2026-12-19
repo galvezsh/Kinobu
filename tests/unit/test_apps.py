@@ -391,6 +391,25 @@ class TestRepair(unittest.TestCase):
             getattr(disks, part).update(change)
             self.assertIsNone(repair.Repairer(disks, "sdb1", print).drive, change)
 
+    def test_battery_can_rest(self):
+        """Sprout's row of the battery: only when UPower says that one can stop before it is full."""
+        from gi.repository import GLib
+
+        from kinobu.apps import welcome
+
+        def bus(*devices, fails=False):
+            """UPower with these devices."""
+            def call(_name, path, _interface, method, *_more):
+                """What it answers."""
+                if fails:
+                    raise GLib.Error("no UPower")
+                answer = [str(i) for i in range(len(devices))] if method == "EnumerateDevices" else devices[int(path)]
+                return mock.Mock(unpack=lambda: (answer,))
+            return mock.Mock(call_sync=call)
+        can, cannot = {"ChargeThresholdSupported": True}, {"ChargeThresholdSupported": False}
+        self.assertEqual([welcome.battery_can_rest(b) for b in (bus({}, can), bus({}, cannot), bus({}), bus(), bus(can, fails=True))],
+                         [True, False, False, False, False])
+
     def test_launch_default(self):
         """The person's own app, and a notice when there is none or it is gone."""
         found, gone = {"text/calendar": "cal.desktop", "audio/mpeg": "play.desktop", "text/plain": "old.desktop"}, {"old.desktop"}
