@@ -58,12 +58,13 @@ notify-send --app-name="Claude Code" --icon=utilities-terminal "✅ <project fol
 
 Willow (Super+Shift+Space) is a small window that listens, or takes what is typed on it. The same key stops it; Esc closes it while it listens. Closed while it works, it ends
 and tells it in a notice; the talk is kept five minutes and then forgotten. It runs Claude Code headless with a small model and a prompt of its own (none
-of its settings, hooks, skills or memory). It has no shell and no files: only its own tools, which look
+of its settings, hooks, skills or memory). It has no shell: only its own tools, which look
 at the computer, the screen and these guides, ask the web, open apps, pages and folders, change the
-sound, the music and the settings, read the calendar, write in it and move or cancel what is there, asking first (the one of the person's GNOME account, or this computer's), set reminders for any day, undo, and open the agent in a terminal for real work.
+sound, the music and the settings, move, bring and close windows, read the selected text and write in its place (never in a terminal), find and read files, move, rename and throw them away (to the trash) and write notes, read the calendar, write in it and move or cancel what is there, asking first (the one of the person's GNOME account, or this computer's), set reminders for any day, undo, and open the agent in a terminal for real work, in a project found by its name (a folder with git or a `CLAUDE.md`, three levels down from the home one), also going on with its last talk.
+It never reads nor touches hidden folders, keys nor `.env` files.
 What is delicate asks first, on a card of its window with exactly what will be done (in Gate while that window is
 closed): yes or no by voice, with a click, or Enter after a click on it; what goes out after reading something private, only with a click. With no answer in 120 s, locked or asleep, it is not done.
 What it has just done shows its Undo button, if it has one. When it cannot answer it says why (no network, not signed in,
-the plan spent…). It keeps nothing about the user. Settings: `~/.config/kinobu/voice.json` (`mode`:
-automatic, which is quick and passes what needs thought to a stronger model by itself, quick, balanced, deep, or custom with `custom`: `model` and `effort`; `pay`: plan or key, for who has both; `persona`) or its settings (the button with three dots). Voices and models: `~/.local/share/kinobu/voice/`. If it
+the plan spent…). Of the user it keeps only what they ask it to remember, in `~/.config/kinobu/willow-memory.md`: plain lines that they can read and edit (its menu opens it); Claude Code's own memory is another thing. Settings: `~/.config/kinobu/voice.json` (`mode`:
+automatic, which is quick and passes what needs thought to a stronger model by itself, quick, balanced, deep, or custom with `custom`: `model` and `effort`; `pay`: plan or key, for who has both; `persona`; `aloud`: false, only in writing; `calendar`: where it writes) or its settings (the button with three dots, which also turns its voice off and shows what it can be asked). Voices and models: `~/.local/share/kinobu/voice/`. If it
 stays silent, check the voice engine in its settings and the sound mute.

@@ -210,6 +210,7 @@ class TestOneUser(RemoveTest):
 
     def test_only_the_home(self):
         """Nothing outside the home changes, no password is asked, and the mark is there (AC1, AC16)."""
+        self.w.m.write(f"{HOME}/.config/kinobu/willow-memory.md", "- what Willow was asked to remember\n")
         before = state_of(self.w)
         self.sys.proc.calls.clear()
         run(self.w, REMOVE_USER, BY_DEFAULT)

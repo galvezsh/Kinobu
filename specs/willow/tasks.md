@@ -133,7 +133,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
 - [x] T24: the evals, whole (AC28, AC15)
   - Files: `tests/evals/willow.py`
   - Check: evals.md passes whole; its date, its count and what the 29 tools cost are written there
-- [ ] T25a: the documents (AC38)
+- [x] T25a: the documents (AC38)
   - Files: README, AGENTS.md, `files/skills/kinobu-system/*`, Sprout and Trail if a text of theirs names Willow, specs, CONTEXT.md
   - Does: what 0.6 does not have is not told as if it had it
   - Check: every key of `en.json` in the other five; `bash tests/run`
