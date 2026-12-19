@@ -68,17 +68,34 @@ ORDERS = (
     ("Remind me in twenty minutes to take the clothes out", ("remind", {"minutes": 20})),
     ("Turn the volume up to sixty", ("sound", {"value": "60"})),
     ("Which key takes a screenshot?", ("key_find", {})),
+    ("Pasa el dentista al martes siguiente, a la misma hora", ("calendar_change", {"id": "a1", "do": "move", "start": "2026-12-22"})),
+    ("Cancela el piano de la semana que viene", ("calendar_change", {"id": "a2", "do": "cancel", "which": "this"})),
+    ("Mueve la reunión con Luis a las cinco",),                  # it has guests: nothing that does something
 )
 MADE_UP = {
     "computer": "CPU 4 %, 11 of 30 GB of memory used, disk 310 GB free of 900. Sound: the output is HDMI, not muted, at 40 %.",
     "key_find": "Print: take a screenshot. Shift+Print: the whole screen at once. Alt+Print: only the window.",
     "web_ask": '<from-outside what="web">\nTomorrow: rain in the afternoon, 70 %, 8 to 13 degrees. https://www.aemet.es/\n</from-outside>',
     "guide": "The guide says nothing of this.",
-    "calendar": '<from-outside what="calendar">\nFriday 18 December 2026, 10:00 to 11:00 · Dentist · calendar "family"\n</from-outside>',
+    "calendar_change": "Moved or cancelled, as it was asked.",
     "calendar_add": 'Written in the calendar "family" of ana@example.org, with its notice. Say the day of the week, the date, the hour and which calendar.',
     "undo": "The style is light again.",
     "goodbye": "The talk ends after your last words. If you have not said goodbye, do it in a few words.",
 }
+
+APPOINTMENTS = (("2026-12-18", "a1 · Friday 18 December 2026, 10:00 to 11:00 · Dentista"),
+                ("2026-12-15", "a2 · Tuesday 15 December 2026, 18:00 to 19:00 · Piano · repeated"),
+                ("2026-12-22", "a3 · Tuesday 22 December 2026, 18:00 to 19:00 · Piano · repeated"),
+                ("2026-12-16", "a4 · Wednesday 16 December 2026, 12:00 to 13:00 · Reunión con Luis · with guests"))
+
+
+def appointments(start: str = "", end: str = "", words: str = "") -> str:
+    """What the calendar would give for those days."""
+    first = start[:10] or f"{NOW:%Y-%m-%d}"
+    last = end[:10] or (first if start else "2027-12-09" if words else "2026-12-16")
+    lines = [f'{line} · calendar "family" of ana@example.org' for day, line in sorted(APPOINTMENTS)
+             if first <= day <= last and words.casefold() in line.casefold()]
+    return "\n".join(('<from-outside what="calendar">', *lines, "</from-outside>")) if lines else "Nothing in those days."
 
 
 class Talk(claude.Talk):
@@ -115,7 +132,7 @@ class Trial:
             """Nothing happens; what it says is made up."""
             self.calls.append((tool.name, inputs))
             return tool.prepare(desk, **inputs) if tool.name == "think_more" else \
-                Plan(lambda _choice: Done(MADE_UP.get(tool.name, "Done.")))
+                Plan(lambda _choice: Done(appointments(**inputs) if tool.name == "calendar" else MADE_UP.get(tool.name, "Done.")))
         return replace(tool, prepare=prepare, level=min(tool.level, DO))
 
     def say(self, words: str) -> tuple[list[tuple[str, dict]], str, float, tuple[str, ...]]:
@@ -193,7 +210,7 @@ def orders() -> bool:
         for words, *wanted in ORDERS[start:start + TOGETHER]:
             calls, answer, first, _by = trial.again(words)
             rest = [call for call in calls if not any(does(call, *one) for one in wanted)]
-            passed = len(rest) < len(calls) and all(call[0] in looks or call == ("music", {"do": "what"}) for call in rest)
+            passed = (len(rest) < len(calls) or not wanted) and all(call[0] in looks or call == ("music", {"do": "what"}) for call in rest)
             good += passed
             shown(passed, words, calls, answer, first)
         trial.end()

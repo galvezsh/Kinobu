@@ -1,32 +1,28 @@
-"""Willow's hands on the calendar: GNOME's own ones, those of this computer and those of the person's accounts, through
-Evolution Data Server. What is written goes to the account that they have in GNOME, so that it reaches their phone (D22)."""
+"""Willow's hands on the calendar. What is written goes to the account that the person has in GNOME, so that it reaches
+their phone (D22)."""
 
 import re
 import threading
 import uuid
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager, suppress
-from dataclasses import dataclass
+from collections.abc import Callable
+from contextlib import suppress
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-import gi
-from gi.repository import Gio, GLib
+from gi.repository import GLib
 
 from kinobu.willow import ical, settings
+from kinobu.willow.calendars import Calendar, Calendars, Time, zone
 from kinobu.willow.settings import t
-from kinobu.willow.tools import DO, LOOK, Done, Plan, Refused, Tool, from_outside, plain, takes
+from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, from_outside, plain, takes
 
 if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
 
-CONNECT = 5                                    # seconds that an account has to say that it is there
-AT_ONCE = 2**32 - 1                            # no wait: what GNOME has kept of it will do, to look
-LONGEST = 20                                   # seconds for one thing of a calendar
 MOST = 40                                      # appointments told at once
 FARTHEST = timedelta(days=3660)                # a year misheard is not written
 SPAN = timedelta(days=800)                     # the longest time that is looked at
-MOVED = timedelta(days=60)                     # how far from its place one time of a repeated one is looked for
+NAMING = threading.Lock()
 REMINDER = 5                                   # minutes that a reminder of today takes
 HOUR = 60                                      # minutes of an appointment whose length nobody said
 DAY = 24 * 60
@@ -35,147 +31,6 @@ DAY = 24 * 60
 def now() -> datetime:
     """This computer's time."""
     return datetime.now()
-
-
-@dataclass(frozen=True)
-class Calendar:
-    """One of GNOME's calendars."""
-
-    uid: str
-    name: str
-    account: str                               # whose it is, or "" if it is of no account
-    here: bool                                 # it is kept only on this computer
-    shown: bool = True                         # it is on in GNOME Calendar
-
-    def called(self) -> str:
-        """As the model is told."""
-        return f'"{self.name}", only on this computer' if self.here else f'"{self.name}"{f" of {self.account}" if self.account else ""}'
-
-
-@dataclass(frozen=True)
-class Time:
-    """One time of an appointment: a repeated one has many."""
-
-    calendar: Calendar
-    uid: str
-    rid: str                                   # which of them it is, or "" if it is not repeated
-    start: datetime
-    end: datetime
-    all_day: bool
-    text: str                                  # iCalendar
-
-
-class Calendars:
-    """GNOME's calendars, as they are now. All of it waits, so never in the window's thread."""
-
-    def __init__(self):
-        """Who has calendars. `Refused` without its library, which an update of Kinobu brings."""
-        try:
-            for name, version in (("ECal", "2.0"), ("EDataServer", "1.2"), ("ICalGLib", "3.0")):
-                gi.require_version(name, version)
-            from gi.repository import ECal, EDataServer, ICalGLib
-        except (ValueError, ImportError) as why:
-            raise Refused("What reads the calendar is not installed: 'kinobu update' brings it. Nothing was done.") from why
-        self.ecal, self.ical = ECal, ICalGLib
-        self.connected = EDataServer.SourceConnectionStatus.CONNECTED
-        self.clients: dict[str, object] = {}
-        try:
-            self.registry = EDataServer.SourceRegistry.new_sync(None)
-        except GLib.Error as why:
-            raise Refused("GNOME's calendars do not answer. Nothing was done.") from why
-        self.sources = {source.get_uid(): source for source in self.registry.list_sources("Calendar")
-                        if self.registry.check_enabled(source)}
-
-    def all(self) -> list[Calendar]:
-        """Every one that is on, in GNOME's order."""
-        found = []
-        for uid, source in self.sources.items():
-            account = self.registry.find_extension(source, "Collection")
-            calendar = source.get_extension("Calendar")
-            found.append(Calendar(uid, source.get_display_name(), account.get_display_name() if account else "",
-                                  calendar.get_backend_name() == "local", calendar.get_selected()))
-        return found
-
-    @contextmanager
-    def within(self) -> Iterator[Gio.Cancellable]:
-        """What a server does not answer in time is left."""
-        stop = Gio.Cancellable()
-        timer = threading.Timer(LONGEST, stop.cancel)
-        timer.daemon = True
-        timer.start()
-        try:
-            yield stop
-        finally:
-            timer.cancel()
-
-    def client(self, calendar: Calendar, wait: int = AT_ONCE) -> object:
-        """Its connection, kept while this lasts. GLib.Error if it cannot be."""
-        if calendar.uid not in self.clients:
-            with self.within() as stop:
-                client = self.ecal.Client.connect_sync(self.sources[calendar.uid], self.ecal.ClientSourceType.EVENTS, wait, stop)
-            if here := self.ical.Timezone.get_builtin_timezone(zone()):      # where a whole day begins
-                client.set_default_timezone(here)
-            self.clients[calendar.uid] = client
-        return self.clients[calendar.uid]
-
-    def writes(self, calendar: Calendar) -> bool:
-        """Whether something can be written in it (birthdays and what somebody else shares cannot)."""
-        return not self.client(calendar, CONNECT).is_readonly()
-
-    def reached(self, calendar: Calendar) -> bool:
-        """False while its account does not answer, or is signed out. GNOME takes what is written then, as if nothing
-        was wrong, and keeps it only on this computer. What it says is kept up to date by the window's loop."""
-        return calendar.here or self.sources[calendar.uid].get_connection_status() == self.connected
-
-    def add(self, calendar: Calendar, text: str) -> None:
-        """A new appointment."""
-        with self.within() as stop:
-            self.client(calendar).create_object_sync(self.ical.Component.new_from_string(text),
-                                                     self.ecal.OperationFlags.DISABLE_ITIP_MESSAGE, stop)
-
-    def texts(self, calendar: Calendar, uid: str) -> list[str]:
-        """An appointment and its times that were changed apart; empty if it is not there."""
-        try:
-            with self.within() as stop:
-                _ok, found = self.client(calendar).get_objects_for_uid_sync(uid, stop)
-        except GLib.Error as why:
-            if why.matches(self.ecal.Client.error_quark(), self.ecal.ClientError.OBJECT_NOT_FOUND):
-                return []
-            raise
-        return [one.get_icalcomponent().as_ical_string() for one in found]
-
-    def remove(self, calendar: Calendar, uid: str) -> None:
-        """The whole of it goes."""
-        with self.within() as stop:
-            self.client(calendar).remove_object_sync(uid, None, self.ecal.ObjModType.ALL,
-                                                     self.ecal.OperationFlags.DISABLE_ITIP_MESSAGE, stop)
-
-    def between(self, calendar: Calendar, start: datetime, end: datetime) -> list[Time]:
-        """What there is in that time, the repeated ones opened out, each time where it was moved to. Not with
-        `generate_instances_sync`, which gives a time that was moved where it was before (facts.md)."""
-        found: list[Time] = []
-
-        def local(at: object) -> datetime:
-            """An hour of its own zone, in this computer's. A day is the same one everywhere."""
-            if at.is_date():
-                return datetime(at.get_year(), at.get_month(), at.get_day())
-            return datetime.fromtimestamp(at.as_timet_with_zone(at.get_timezone()))
-
-        def came(comp: object, first: object, last: object, *_: object) -> bool:
-            """One of them."""
-            rid = comp.get_recurrenceid()
-            found.append(Time(calendar, comp.get_uid(), rid.as_ical_string() if rid and not rid.is_null_time() else "",
-                              local(first), local(last), first.is_date(), comp.as_ical_string()))
-            return True
-        wide = start - MOVED, end + MOVED      # a time moved out of the range would be given inside, in its old place
-        about = " ".join(f'(make-time "{ical.utc(at)}")' for at in wide)
-        with self.within() as stop:
-            client = self.client(calendar)
-            _ok, comps = client.get_object_list_sync(f"(occur-in-time-range? {about})", stop)
-            for comp in {comp.get_uid(): comp for comp in comps}.values():       # each gives its times apart too
-                client.generate_instances_for_object_sync(comp, *(int(at.timestamp()) for at in wide), stop, came)
-        # GNOME gives the day after a whole one too
-        return [time for time in found if time.start < end and (time.end > start or time.start >= start)]
 
 
 # --- Days and hours ------------------------------------------------------------------------------------
@@ -216,12 +71,6 @@ def lasts(start: datetime, end: datetime, all_day: bool) -> str:
         days = (end - start).days
         return f"{spoken(start, True)}, all day" if days < 2 else f"from {spoken(start, True)} to {spoken(end - timedelta(days=1), True)}, all day"
     return f"{spoken(start)} to {f'{end:%H:%M}' if end - start < timedelta(days=1) else spoken(end)}"
-
-
-def zone() -> str:
-    """This computer's, by its name; "" if it has none."""
-    name = GLib.TimeZone.new_local().get_identifier() or ""
-    return name if re.fullmatch(r"[A-Za-z]+(/[A-Za-z0-9_+-]+)+", name) else ""
 
 
 def seen(start: datetime, end: datetime, all_day: bool, notice: int | None, short: bool = False) -> str:
@@ -272,11 +121,21 @@ def untaken(calendar: Calendar) -> Refused:
 
 
 # --- The tools -----------------------------------------------------------------------------------------
-def line(time: Time) -> str:
+def named(desk: "Desk", time: Time) -> str:
+    """The short name that the model uses for it, the same each time."""
+    with NAMING:
+        key = (time.calendar.uid, time.uid, time.rid)
+        name = next((name for name, one in desk.names.items() if isinstance(one, Time) and (one.calendar.uid, one.uid, one.rid) == key),
+                    f"a{len(desk.names) + 1}")
+        desk.names[name] = time
+        return name
+
+
+def line(desk: "Desk", time: Time) -> str:
     """One appointment, in one line for the model."""
     text = time.text
     return " · ".join(filter(None, (
-        lasts(time.start, time.end, time.all_day), ical.words(text, "SUMMARY")[:120] or "(no title)",
+        named(desk, time), lasts(time.start, time.end, time.all_day), ical.words(text, "SUMMARY")[:120] or "(no title)",
         time.rid and "repeated", ical.guests(text) and "with guests", ical.words(text, "LOCATION")[:80],
         f'calendar {time.calendar.called()}')))
 
@@ -303,7 +162,7 @@ def look(book: Calendars, start: datetime, end: datetime, words: str = "") -> tu
     return found, silent
 
 
-def calendar(_desk: "Desk", start: str = "", end: str = "", words: str = "") -> Plan:
+def calendar(desk: "Desk", start: str = "", end: str = "", words: str = "") -> Plan:
     """The appointments of some days, or those that have some words."""
     today = now()
     first, whole = moment(start) if start else (today, False)
@@ -320,7 +179,7 @@ def calendar(_desk: "Desk", start: str = "", end: str = "", words: str = "") -> 
     def run(_choice: str) -> Done:
         """Looks in all of them."""
         found, silent = look(Calendars(), first, last, words)
-        lines = [line(time) for time in found[:MOST]]
+        lines = [line(desk, time) for time in found[:MOST]]
         if len(found) > MOST:
             lines.append(f"(and {len(found) - MOST} more: ask for fewer days)")
         text = from_outside("calendar", "\n".join(lines)) if lines else \
@@ -370,7 +229,7 @@ def taking_out(calendar: Calendar, uid: str, wrote: list[str]) -> Callable[[], s
     return undo
 
 
-def new(title: str, start: datetime, end: datetime, all_day: bool = False, repeated: str = "", notice: int | None = 0,
+def new(desk: "Desk", title: str, start: datetime, end: datetime, all_day: bool = False, repeated: str = "", notice: int | None = 0,
         place: str = "", here: bool = False, short: bool = False, more: str = "") -> Plan:
     """Something new in the calendar: an appointment, or a reminder. `more`: what else the model has to say."""
     title = " ".join(title.split())[:200]
@@ -387,12 +246,13 @@ def new(title: str, start: datetime, end: datetime, all_day: bool = False, repea
         wrote = write(book, target, ical.new(uid, title, start, end, all_day, zone(), repeated, notice, place))
         tells = "with no notice" if notice is None else \
             f"its notice: {spoken(start + timedelta(minutes=(ical.MORNING if all_day else 0) - notice))}"
-        return Done(f'Written in the calendar {target.called()}: {lasts(start, end, all_day)}; {tells}.{more} Say the day of '
+        name = named(desk, Time(target, uid, "", start, end, all_day, wrote[0]))
+        return Done(f'Written in the calendar {target.called()}, id {name}: {lasts(start, end, all_day)}; {tells}.{more} Say the day of '
                     "the week, the date, the hour and which calendar.", taking_out(target, uid, wrote))
     return Plan(run, what=title, detail=seen(start, end, all_day, notice, short), day=(f"{start:%b}".rstrip("."), str(start.day)))
 
 
-def calendar_add(_desk: "Desk", title: str, start: str, minutes: int = 0, all_day: bool = False, repeats: str = "",
+def calendar_add(desk: "Desk", title: str, start: str, minutes: int = 0, all_day: bool = False, repeats: str = "",
                  until: str = "", notice: int = 0, place: str = "", here: bool = False) -> Plan:
     """A new appointment."""
     first, whole = moment(start)
@@ -417,10 +277,10 @@ def calendar_add(_desk: "Desk", title: str, start: str, minutes: int = 0, all_da
         more = f" Repeated: {repeats.replace('_', ' ')}{f', until {spoken(end, True)}' if end else ', with no end'}."
         if repeats == "monthly" and first.day > 28:
             more += f" The months with no day {first.day} have none: say so."
-    return new(title, first, last, all_day, repeated, None if notice < 0 else notice, place, here, more=more)
+    return new(desk, title, first, last, all_day, repeated, None if notice < 0 else notice, place, here, more=more)
 
 
-def remind(_desk: "Desk", text: str, when: str = "", minutes: int = 0, here: bool = False) -> Plan:
+def remind(desk: "Desk", text: str, when: str = "", minutes: int = 0, here: bool = False) -> Plan:
     """A notice at its time. In some minutes, or today, it is of this computer; later, an appointment as any other."""
     if bool(when) == bool(minutes):
         raise Refused("A reminder needs when, or in how many minutes: one of the two. Nothing was done.")
@@ -430,14 +290,172 @@ def remind(_desk: "Desk", text: str, when: str = "", minutes: int = 0, here: boo
         start = later(now(), minutes)
         if start.second or start.microsecond:  # the notices look at the minute
             start = start.replace(second=0, microsecond=0) + timedelta(minutes=1)
-        return new(text, start, later(start, REMINDER), here=True, short=True)
+        return new(desk, text, start, later(start, REMINDER), here=True, short=True)
     start, whole = moment(when)
     to_come(start, whole)
     if whole:
-        return new(text, start, ical.last(start, 1), all_day=True, here=here or start.date() == now().date())
+        return new(desk, text, start, ical.last(start, 1), all_day=True, here=here or start.date() == now().date())
     if start.date() == now().date():
-        return new(text, start, later(start, REMINDER), here=True, short=True)
-    return new(text, start, later(start, HOUR), here=here)
+        return new(desk, text, start, later(start, REMINDER), here=True, short=True)
+    return new(desk, text, start, later(start, HOUR), here=here)
+
+
+# --- What is there already -------------------------------------------------------------------------------
+def found(desk: "Desk", book: Calendars, name: str) -> tuple[Time, list[str]]:
+    """An appointment by its short name, as it is now, and its texts. `Refused` if it is not for Willow to change."""
+    time = desk.names.get(name)
+    if not isinstance(time, Time):
+        raise Refused(f"There is no appointment {name[:20]!a}: look at the calendar, and use the id that it gives. Nothing was done.")
+    if time.calendar.uid not in {one.uid for one in book.all()}:
+        raise Refused("That calendar is no longer there. Nothing was done.")
+    try:
+        texts = book.texts(time.calendar, time.uid)
+        if not texts:
+            raise Refused("That is no longer in the calendar. Nothing was done.")
+        if any(map(ical.guests, texts)):
+            raise Refused("It has guests, so it is also theirs: Willow does not change it. Nothing was done. Say so; the person can "
+                          "change it in GNOME Calendar.")
+        if not book.writes(time.calendar):
+            raise Refused(f"Nobody can write in the calendar {time.calendar.called()} from here. Nothing was done.")
+        if not book.reached(time.calendar):
+            raise Refused(f"The calendar {time.calendar.called()} is not connected: its account may be signed out (Settings, Online "
+                          "Accounts), or there is no network. Nothing was done.")
+        if not time.rid and ical.repeated(texts):      # by the name that it got when it was written
+            raise Refused("It is repeated: look at the calendar, and use the id of one of its times. Nothing was done.")
+        # Where it was when it was read: somebody may have moved it since
+        there = [one for one in book.between(time.calendar, time.start, max(time.end, time.start + timedelta(minutes=1)))
+                 if (one.uid, one.rid, one.start, one.end) == (time.uid, time.rid, time.start, time.end)]
+    except GLib.Error as why:
+        raise Refused("The calendar does not answer. Nothing was done.") from why
+    if not there:
+        raise Refused("It has changed since it was read: look at the calendar again. Nothing was done.")
+    return there[0], texts
+
+
+def when(start: datetime, all_day: bool) -> str:
+    """A moment, as a person is told."""
+    return f"{start:%A} {start.day} {start:%B}" + ("" if all_day else f", {start:%H:%M}")
+
+
+def going(time: Time, start: str) -> tuple[datetime, datetime]:
+    """Where it goes. Only with a day, it keeps its hour; it lasts the same."""
+    to, whole = moment(start)
+    if time.all_day and not whole:
+        raise Refused("It takes the whole day: give only the day. Nothing was done.")
+    if whole and not time.all_day:
+        to = later(datetime.combine(to.date(), time.start.time()), 0)
+    to_come(to, time.all_day)
+    if to == time.start:
+        raise Refused(f"It is already on {spoken(to, time.all_day)}. Nothing was done.")
+    if time.all_day:
+        return to, to + (time.end - time.start)
+    return to, later(to, round((time.end.timestamp() - time.start.timestamp()) / 60))
+
+
+def series(texts: list[str], by: timedelta, days: bool) -> str:
+    """All its times moved as much. `days`: to another day."""
+    if len(texts) > 1:
+        raise Refused("Some of its times were changed apart, so they are not moved all at once. Nothing was done: one at a time "
+                      "(which: this), or in GNOME Calendar.")
+    if days and "BY" in ical.value(texts[0], "RRULE"):
+        raise Refused("It is repeated on certain days, so all of it does not go to another day from here. Nothing was done: only the "
+                      "hour, one at a time (which: this), or in GNOME Calendar.")
+    return ical.shifted(texts[0], by)
+
+
+def put_back(book: Calendars, calendar: Calendar, uid: str, before: list[str]) -> None:
+    """The texts of before, written again."""
+    there = book.texts(calendar, uid)
+    kept = [ical.value(text, "RECURRENCE-ID") for text in before]
+    for text in there:
+        if (rid := ical.value(text, "RECURRENCE-ID")) not in kept:
+            book.remove(calendar, uid, rid, back=True)
+    for text in before:
+        if ical.value(text, "RECURRENCE-ID"):
+            book.change(calendar, text, one=True)
+        elif there:
+            book.change(calendar, text)
+        else:
+            book.add(calendar, text)
+
+
+def putting_back(calendar: Calendar, uid: str, before: list[str], after: list[str]) -> Callable[[], str]:
+    """The undo of a change: the texts of before, unless somebody changed it since."""
+    def undo() -> str:
+        """Looks first."""
+        book = Calendars()
+        if calendar.uid not in {one.uid for one in book.all()}:
+            raise Refused("That calendar is no longer there. Nothing was touched.")
+        try:
+            if ical.gist(book.texts(calendar, uid)) != ical.gist(after):
+                raise Refused("That appointment has changed since. Nothing was touched.")
+            if not book.reached(calendar):
+                raise Refused(f"The calendar {calendar.called()} is not connected. Nothing was touched.")
+            put_back(book, calendar, uid, before)
+            if ical.gist(book.texts(calendar, uid)) != ical.gist(before):
+                raise Refused("It is not as it was: tell the person to look at it in GNOME Calendar.")
+        except GLib.Error as why:
+            raise Refused("The calendar did not take it. It may not be as it was: tell the person to look at it.") from why
+        return "The appointment is as it was."
+    return undo
+
+
+def calendar_change(desk: "Desk", id: str, do: str, start: str = "", title: str = "", which: str = "unknown") -> Plan:
+    """Moves, renames or cancels one, after asking. Of a repeated one, only that time or all: if nobody said it, the
+    card has both."""
+    book = Calendars()
+    time, texts = found(desk, book, id)
+    many = bool(time.rid)
+    name, at = ical.words(time.text, "SUMMARY")[:80] or "?", when(time.start, time.all_day)
+    title = " ".join(title.split())[:200]
+    to = time.start, time.end
+    if do == "move":
+        to = going(time, start)
+        say, lines = t("ask_move").format(title=name, when=when(to[0], time.all_day)), (at, f"→ {when(to[0], time.all_day)}")
+    elif do == "rename":
+        if not title or title == name:
+            raise Refused("It needs another title. Nothing was done.")
+        say, lines = t("ask_rename").format(title=name, new=title), (at, f"→ {title}")
+    else:
+        say, lines = t("ask_cancel").format(title=name, when=at), (at,)
+    if many:
+        lines += (t("all_times" if which == "all" else "only_this"),) if which != "unknown" else ()
+        say += f" {t('ask_which')}" if which == "unknown" else ""
+        if do == "move" and which == "all":    # said before the card, if it cannot be
+            series(texts, to[0] - time.start, to[0].date() != time.start.date())
+
+    def run(choice: str) -> Done:
+        """Writes it, and looks that it is where it goes."""
+        every = not many or (choice or {"all": "all_times"}.get(which, "only_this")) == "all_times"
+        book = Calendars()
+        try:
+            if ical.gist(book.texts(time.calendar, time.uid)) != ical.gist(texts):
+                raise Refused("It changed while the person was being asked. Nothing was done: look at the calendar again.")
+            if do == "cancel":
+                book.remove(time.calendar, time.uid, "" if every else time.rid)
+            elif do == "rename":
+                for text in texts if every else [ical.apart(time.text)]:
+                    book.change(time.calendar, ical.renamed(text, title), one=bool(ical.value(text, "RECURRENCE-ID")))
+            elif many and every:
+                book.change(time.calendar, series(texts, to[0] - time.start, to[0].date() != time.start.date()))
+            else:
+                book.change(time.calendar, ical.moved(ical.apart(time.text) if many else time.text, (time.start, time.end), to), one=many)
+            after = book.texts(time.calendar, time.uid)
+            undo = putting_back(time.calendar, time.uid, texts, after)
+            there = any((one.uid, one.start, one.end) == (time.uid, *to) and (do != "rename" or ical.words(one.text, "SUMMARY") == title)
+                        for one in book.between(time.calendar, to[0], max(to[1], to[0] + timedelta(minutes=1))))
+            if there == (do == "cancel") or not book.reached(time.calendar):
+                with suppress(Refused):
+                    undo()
+                raise Refused("The calendar did not take it as it should, so it was put back. Say so: the person can do it in GNOME Calendar.")
+        except GLib.Error as why:
+            raise Refused("The calendar did not take it. Nothing was changed.") from why
+        which_ones = "" if not many else " All its times." if every else " Only that time."
+        now_is = {"move": f"Moved: now {lasts(*to, time.all_day)}.", "rename": "It has its new title.", "cancel": "Cancelled."}[do]
+        return Done(f"{now_is}{which_ones} If it is moved, say the day of the week, the date and the hour.", undo)
+    return Plan(run, say, lines, choices=("only_this", "all_times") if many and which == "unknown" else (),
+                what=t(f"what_{do}").format(title=name), detail=when(to[0], time.all_day), can_undo=True,
+                day=(f"{to[0]:%b}".rstrip("."), str(to[0].day)))
 
 
 WORDS, NUMBER, YES = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
@@ -453,6 +471,11 @@ TOOLS = (
          f"its time, if they said nothing; -1, none). {HOURS} {HERE}",
          takes(("title", "start"), title=WORDS, start=WORDS, minutes=NUMBER, all_day=YES,
                repeats={"type": "string", "enum": list(ical.RULES)}, until=WORDS, notice=NUMBER, place=WORDS, here=YES), DO, calendar_add),
+    Tool("calendar_change", "Move, rename or cancel an appointment, by the id that calendar gives; never one with guests. move: start, its new "
+         "hour, or only the new day to keep its hour. rename: title. which: for a repeated one, this or all, only if the person "
+         "said it; if not, unknown.",
+         takes(("id", "do"), id=WORDS, do={"type": "string", "enum": ["move", "rename", "cancel"]}, start=WORDS, title=WORDS,
+               which={"type": "string", "enum": ["this", "all", "unknown"]}), ASK, calendar_change),
     Tool("remind", "Remind the person of something, with their words for it (text: call the bank): in some minutes (minutes, 1 to 1440), "
          f"or at an hour of any day (when). {HOURS} {HERE}",
          takes(("text",), text=WORDS, when=WORDS, minutes=NUMBER, here=YES), DO, remind),

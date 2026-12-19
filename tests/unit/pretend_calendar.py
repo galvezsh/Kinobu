@@ -1,4 +1,4 @@
-"""Pretend calendars in place of GNOME's (kinobu.willow.agenda.Calendars): the same orders over a dict."""
+"""Pretend calendars in place of GNOME's (kinobu.willow.calendars.Calendars): the same orders over a dict."""
 
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from gi.repository import Gio, GLib
 
 from kinobu.willow import ical
-from kinobu.willow.agenda import Calendar, Time
+from kinobu.willow.calendars import Calendar, Time
 
 HERE = Calendar("system-calendar", "Personal", "", True)
 BIRTHDAYS = Calendar("birthdays", "Birthdays", "", False)
@@ -70,10 +70,25 @@ class Book:
         self.fails(calendar)
         return list(self.kept[calendar.uid].get(uid, ()))
 
-    def remove(self, calendar: Calendar, uid: str) -> None:
-        """It goes."""
+    def change(self, calendar: Calendar, text: str, one: bool = False) -> None:
+        """The whole of it, or one of its times, which is kept apart."""
         self.fails(calendar)
-        del self.kept[calendar.uid][uid]
+        texts = self.kept[calendar.uid][ical.value(text, "UID")]
+        rid = ical.value(text, "RECURRENCE-ID") if one else ""
+        texts[:] = ical.first([*(old for old in texts if ical.value(old, "RECURRENCE-ID") != rid), text])
+        if calendar.uid in self.deaf:
+            texts[:] = [old.replace("T100000", "T000000") for old in texts]
+
+    def remove(self, calendar: Calendar, uid: str, rid: str = "", back: bool = False) -> None:
+        """It goes, or one of its times does."""
+        self.fails(calendar)
+        texts = self.kept[calendar.uid][uid]
+        if not rid:
+            del self.kept[calendar.uid][uid]
+            return
+        texts[:] = [old for old in texts if ical.value(old, "RECURRENCE-ID") != rid]
+        if not back:
+            texts[0] = texts[0].replace("RRULE", f"EXDATE;TZID=Europe/Madrid:{rid}\r\nRRULE", 1)
 
     def between(self, calendar: Calendar, start: datetime, end: datetime) -> list[Time]:
         """Opens out those of each week."""
@@ -81,9 +96,19 @@ class Book:
         found = []
         for uid, texts in self.kept[calendar.uid].items():
             (first, whole), (last, _day) = read(texts[0], "DTSTART"), read(texts[0], "DTEND")
+            apart = {ical.value(text, "RECURRENCE-ID"): text for text in texts[1:]}
+            gone = [said for name, _with, said in ical.own(texts[0]) if name == "EXDATE"]
             for week in range(60 if ical.value(texts[0], "RRULE") else 1):
-                at, to = first + timedelta(weeks=week), last + timedelta(weeks=week)
+                at, to, text = first + timedelta(weeks=week), last + timedelta(weeks=week), texts[0]
+                rid = f"{at:%Y%m%d}" if whole else f"{at:%Y%m%dT%H%M%S}"
+                if rid in gone:
+                    continue
+                if rid in apart:
+                    text = apart[rid]
+                    at, to = read(text, "DTSTART")[0], read(text, "DTEND")[0]
+                elif ical.value(text, "RRULE"):
+                    # As GNOME gives each one: with its own hours
+                    text = ical.shifted(text, timedelta(weeks=week)).replace("RRULE", f"RECURRENCE-ID;TZID=Europe/Madrid:{rid}\r\nRRULE")
                 if at < end and to > start:
-                    rid = f"{at:%Y%m%dT%H%M%S}" if ical.value(texts[0], "RRULE") else ""
-                    found.append(Time(calendar, uid, rid, at, to, whole, texts[0]))
+                    found.append(Time(calendar, uid, rid if ical.value(texts[0], "RRULE") else "", at, to, whole, text))
         return found

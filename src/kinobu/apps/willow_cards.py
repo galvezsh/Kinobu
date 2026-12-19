@@ -22,7 +22,6 @@ from kinobu.willow.tools import Plan  # noqa: E402
 WAIT = 120                                     # seconds from when it is in sight; then, nobody answered
 READY = 800                                    # ms before a button of a question answers
 LONGEST = 300                                  # px of a list: nine lines; from the tenth on it is scrolled
-ANSWERS = {"allow": "yes", "deny": "no"}
 
 
 def listed(lines: tuple[str, ...]) -> str:
@@ -49,16 +48,17 @@ class Gate:
         except OSError:
             return "nobody"
         try:
-            return self.show(plan.say, whole, gone)
+            return self.show(plan.say, whole, gone, plan.choices)
         finally:
             Path(whole).unlink(missing_ok=True)
 
-    def show(self, question: str, whole: str, gone: Callable[[], bool]) -> str:
+    def show(self, question: str, whole: str, gone: Callable[[], bool], choices: tuple[str, ...] = ()) -> str:
         """The window, with the list that is in the file `whole`."""
+        answers = {"deny": "no", **({str(n): one for n, one in enumerate(choices, 1)} or {"allow": "yes"})}
         texts = {"agent": t("app"), "question": t("card_asks"), "detail-file": whole, "title": t("app"),
                  "allow": t("card_yes"), "deny": t("card_no"), "countdown": t("card_countdown")}
         argv = [sys.executable, "-I", "-X", "utf8", str(RUN), "gate", f"--timeout={WAIT}",
-                *(f"--{name}={text}" for name, text in texts.items())]      # "=": a text may begin with a dash
+                *(f"--{name}={text}" for name, text in texts.items()), *(f"--choice={t(one)}" for one in choices)]      # "=": a text may begin with a dash
         with self.lock:
             if self.closed:
                 return "nobody"
@@ -70,7 +70,7 @@ class Gate:
         try:
             while not gone():
                 try:
-                    return ANSWERS.get(window.communicate(timeout=0.2)[0].strip(), "nobody")
+                    return answers.get(window.communicate(timeout=0.2)[0].strip(), "nobody")
                 except subprocess.TimeoutExpired:
                     continue
             return ""

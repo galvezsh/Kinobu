@@ -1,6 +1,6 @@
 # Kinobu approval window. Written by Kinobu: rewritten on every run.
 # kinobu-notify opens it when Claude Code asks for a permission, and Willow for its questions while its own window is not
-# in sight. It prints "allow" or "deny"; closing it, Esc, "In terminal" or the countdown print nothing, so the agent's own
+# in sight. It prints "allow" (or the number of one of its choices) or "deny"; closing it, Esc, "In terminal" or the countdown print nothing, so the agent's own
 # prompt in the terminal decides. "In terminal" also brings that terminal to the front. Every text comes translated from kinobu-notify.
 import argparse
 import sys
@@ -37,6 +37,7 @@ def parse(argv=None):
     p.add_argument("--timeout", type=int, default=45)
     p.add_argument("--terminal-app", default="")   # the agent's terminal (app id), for "In terminal"
     p.add_argument("--detail-file", default="")    # a long detail
+    p.add_argument("--choice", action="append", default=[])    # in place of "allow", a button each: it prints which, from 1
     args = p.parse_args(argv)
     if args.detail_file:                           # if it cannot be read, no window: a yes must be to the whole of it
         args.detail = Path(args.detail_file).read_text(encoding="utf-8")
@@ -114,7 +115,8 @@ def build(app, args):
     box.append(countdown)
 
     buttons = Gtk.Box(spacing=10, homogeneous=True, margin_top=4)
-    for label, answer, css in ((args.allow, "allow", "kinobu-allow"),
+    yeses = [(label, str(number), "kinobu-allow") for number, label in enumerate(args.choice, 1)]
+    for label, answer, css in (*(yeses or [(args.allow, "allow", "kinobu-allow")]),
                                (args.terminal, "", "kinobu-terminal"),
                                (args.deny, "deny", "kinobu-deny")):
         if not label:                          # Willow has no terminal to go to

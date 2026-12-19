@@ -8,9 +8,9 @@ import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
-from kinobu.willow import agenda, ical, settings, tools
+from kinobu.willow import agenda, calendars, ical, settings, tools
 from kinobu.willow.desk import Desk
-from kinobu.willow.tools import DO, LOOK
+from kinobu.willow.tools import ASK, DO, LOOK
 from tests.unit.pretend_calendar import BIRTHDAYS, FAMILY, HERE, OTHER, WORK, Book, read
 
 
@@ -338,6 +338,194 @@ class TestLook(Base):
         self.assertIn("10 more", self.call("calendar", start="2026-12-11"))
 
 
+class TestChange(Base):
+    """calendar_change."""
+
+    def setUp(self):
+        """A dentist and a piano that is repeated, in the account, with a card that says yes."""
+        super().setUp()
+        self.put(FAMILY)
+        self.cards, self.yes = [], "yes"
+        self.desk.ask = self.card
+        self.book.add(FAMILY, ical.new("d", "Dentist", datetime(2026, 12, 18, 10), datetime(2026, 12, 18, 10, 30), zone="Europe/Madrid"))
+        self.book.add(FAMILY, ical.new("p", "Piano", datetime(2026, 12, 8, 18), datetime(2026, 12, 8, 19), False, "Europe/Madrid",
+                                       "FREQ=WEEKLY;UNTIL=20270629T215959Z"))
+        self.before = {uid: ical.gist(texts) for uid, texts in self.book.kept["f"].items()}
+
+    def card(self, plan, _cancelled):
+        """The person in front of it."""
+        self.cards.append(plan)
+        return self.yes
+
+    def name(self, start, words):
+        """The id that the model gets."""
+        return next(line.split(" · ")[0] for line in self.call("calendar", start=start).splitlines() if words in line)
+
+    def seen(self, start, end="2027-07-30"):
+        """The days and hours there are, of the piano."""
+        return [f"{time.start:%m-%d %H:%M}" for time in
+                sorted(self.book.between(FAMILY, datetime.fromisoformat(start), datetime.fromisoformat(end)), key=lambda time: time.start)
+                if time.uid == "p"]
+
+    def undone(self):
+        """Its undo leaves everything as it was."""
+        self.assertIn("as it was", self.call("undo"))
+        self.assertEqual({uid: ical.gist(texts) for uid, texts in self.book.kept["f"].items()}, self.before)
+
+    def test_move(self):
+        """Level 3; its zone and its length kept; with only the day, its hour."""
+        name = self.name("2026-12-18", "Dentist")
+        plan = self.desk.prepare(self.desk.tools["calendar_change"], {"id": name, "do": "move", "start": "2026-12-22"})
+        self.assertEqual((plan.level, plan.voice_yes, plan.choices, plan.can_undo, plan.day), (ASK, True, (), True, ("Dec", "22")))
+        self.assertIn("Dentist", plan.say)
+        self.assertIn("Tuesday 22 December 2026, 10:00 to 10:30", self.call("calendar_change", id=name, do="move", start="2026-12-22"))
+        self.assertIn("DTSTART;TZID=Europe/Madrid:20261222T100000\r\nDTEND;TZID=Europe/Madrid:20261222T103000", self.book.kept["f"]["d"][0])
+        self.undone()
+        self.call("calendar_change", id=name, do="move", start="2026-12-18T17:15")
+        self.undone()
+        for start in ("2026-12-18T10:00", "2026-12-01", "", "x"):
+            self.refused("calendar_change", id=name, do="move", start=start)
+        self.yes = "no"
+        self.assertIn("said no", self.refused("calendar_change", id=name, do="move", start="2026-12-22"))
+
+    def test_rename_and_cancel(self):
+        """Both undone; a title that is missing is not written."""
+        name = self.name("2026-12-18", "Dentist")
+        self.call("calendar_change", id=name, do="rename", title="Doctor; now")
+        self.assertIn("Doctor; now", self.call("calendar", start="2026-12-18"))
+        self.undone()
+        self.refused("calendar_change", id=name, do="rename")
+        self.assertIn("Cancelled", self.call("calendar_change", id=name, do="cancel"))
+        self.assertNotIn("Dentist", self.call("calendar", start="2026-12-18"))
+        self.assertIn("no longer in the calendar", self.refused("calendar_change", id=name, do="cancel"))
+        self.undone()
+
+    def test_one_time(self):
+        """Only that one, of a repeated one."""
+        name = self.name("2026-12-15", "Piano")
+        self.call("calendar_change", id=name, do="move", which="this", start="2026-12-16T17:00")
+        self.assertEqual(self.seen("2026-12-08", "2026-12-25"), ["12-08 18:00", "12-16 17:00", "12-22 18:00"])
+        self.undone()
+        self.call("calendar_change", id=name, do="cancel", which="this")
+        self.assertEqual(self.seen("2026-12-08", "2026-12-25"), ["12-08 18:00", "12-22 18:00"])
+        self.undone()
+        self.call("calendar_change", id=name, do="rename", which="this", title="Exam")
+        self.assertIn("Exam", self.call("calendar", start="2026-12-15"))
+        self.assertIn("Piano", self.call("calendar", start="2026-12-22"))
+        self.undone()
+
+    def test_all(self):
+        """Every time; not to another day if its rule has days, nor with times apart."""
+        name = self.name("2026-12-15", "Piano")
+        self.call("calendar_change", id=name, do="move", which="all", start="2026-12-16T19:30")
+        self.assertEqual(self.seen("2026-12-08", "2026-12-25"), ["12-09 19:30", "12-16 19:30", "12-23 19:30"])
+        self.assertIn("UNTIL=20270630T232959Z", self.book.kept["f"]["p"][0])
+        self.undone()
+        self.call("calendar_change", id=name, do="cancel", which="all")
+        self.assertEqual(self.seen("2026-12-08"), [])
+        self.undone()
+        kept = self.book.kept["f"]["p"]
+        kept[0] = kept[0].replace("FREQ=WEEKLY", "FREQ=WEEKLY;BYDAY=TU")
+        name = self.name("2026-12-15", "Piano")
+        cards = len(self.cards)
+        self.assertIn("certain days", self.refused("calendar_change", id=name, do="move", which="all", start="2026-12-16"))
+        self.assertEqual(len(self.cards), cards)
+        self.call("calendar_change", id=name, do="move", which="all", start="2026-12-15T19:30")
+        self.call("undo")
+        self.call("calendar_change", id=name, do="cancel", which="this")
+        self.call("calendar_change", id=self.name("2026-12-22", "Piano"), do="rename", which="this", title="Exam")
+        self.assertIn("changed apart", self.refused("calendar_change", id=self.name("2026-12-29", "Piano"), do="move", which="all",
+                                                    start="2026-12-29T19:30"))
+        before = ical.gist(kept)
+        self.call("calendar_change", id=self.name("2026-12-29", "Piano"), do="cancel", which="all")
+        self.call("undo")
+        self.assertEqual(ical.gist(self.book.kept["f"]["p"]), before)
+
+    def test_unknown(self):
+        """Nobody said it: both are on the card, for a click, and what is pressed is what is done."""
+        name = self.name("2026-12-15", "Piano")
+        for answer, left in (("only_this", ["12-08 18:00", "12-22 18:00"]), ("all_times", [])):
+            self.yes = answer
+            self.call("calendar_change", id=name, do="cancel")
+            self.assertEqual((self.cards[-1].choices, self.cards[-1].voice_yes), (("only_this", "all_times"), False))
+            self.assertEqual(self.seen("2026-12-08", "2026-12-25"), left)
+            self.undone()
+        self.yes = "yes"
+        self.assertIn("Nobody", self.refused("calendar_change", id=name, do="cancel"))
+
+    def test_guests(self):
+        """Read, and never changed."""
+        kept = self.book.kept["f"]["d"]
+        kept[0] = kept[0].replace("SUMMARY", "ATTENDEE;CN=Luis:mailto:luis@example.org\r\nSUMMARY")
+        name = self.name("2026-12-18", "with guests")
+        for do in ("move", "cancel", "rename"):
+            self.assertIn("guests", self.refused("calendar_change", id=name, do=do, start="2026-12-22", title="x"))
+        self.assertEqual(self.cards, [])
+
+    def test_not_ours(self):
+        """A name that nobody gave, a birthday, an account that is signed out, or a calendar that is gone."""
+        name = self.name("2026-12-18", "Dentist")
+        for other in ("a99", "", "Dentist"):
+            self.refused("calendar_change", id=other, do="cancel")
+        self.book.kept["birthdays"]["b"] = [ical.new("b", "Ana", datetime(2026, 12, 10), datetime(2026, 12, 11), True)]
+        self.assertIn("Nobody can write", self.refused("calendar_change", id=self.name("2026-12-10", "Ana"), do="cancel"))
+        self.book.far.add("f")
+        self.assertIn("not connected", self.refused("calendar_change", id=name, do="cancel"))
+        self.book.broken.add("f")
+        self.refused("calendar_change", id=name, do="cancel")
+        self.book.calendars.pop("f")
+        self.assertIn("no longer there", self.refused("calendar_change", id=name, do="cancel"))
+
+    def test_changed_meanwhile(self):
+        """Moved by hand since it was read, or while the card was up."""
+        name = self.name("2026-12-18", "Dentist")
+        kept = self.book.kept["f"]["d"]
+        whole = kept[0]
+        kept[0] = whole.replace("T100000", "T090000")
+        self.assertIn("look at the calendar again", self.refused("calendar_change", id=name, do="cancel"))
+        kept[0] = whole
+        self.desk.ask = lambda *_: kept.__setitem__(0, whole.replace("SUMMARY:", "SUMMARY:Dr ")) or "yes"
+        self.assertIn("while the person", self.call("calendar_change", id=name, do="cancel"))
+        self.assertIn("d", self.book.kept["f"])
+
+    def test_changed_after(self):
+        """Edited elsewhere after the change: the undo says so and touches nothing."""
+        self.call("calendar_change", id=self.name("2026-12-18", "Dentist"), do="move", start="2026-12-22")
+        kept = self.book.kept["f"]["d"]
+        kept[0] = kept[0].replace("SUMMARY:Dentist", "SUMMARY:Doctor")
+        after = list(kept)
+        self.assertIn("changed since", self.call("undo"))
+        self.assertEqual(kept, after)
+
+    def test_not_taken(self):
+        """What lands elsewhere is put back, and it is said."""
+        self.book.deaf.add("f")
+        self.assertIn("put back", self.refused_text("calendar_change", id=self.name("2026-12-18", "Dentist"), do="move", start="2026-12-22"))
+
+    def refused_text(self, tool, /, **args):
+        """What it says, with nothing kept as done."""
+        said = self.call(tool, **args)
+        self.assertEqual(self.desk.deeds, [])
+        return said
+
+    def test_written_here(self):
+        """The id of what was just written; of a repeated one, that of one of its times is needed."""
+        said = self.call("calendar_add", title="Bank", start="2026-12-21T09:00")
+        name = said.split("id ")[1].split(":")[0]
+        self.assertIn("22 December", self.call("calendar_change", id=name, do="move", start="2026-12-22"))
+        self.assertEqual(self.name("2026-12-22", "Bank"), name)
+        said = self.call("calendar_add", title="Bins", start="2026-12-21T09:00", repeats="weekly")
+        self.assertIn("repeated", self.refused("calendar_change", id=said.split("id ")[1].split(":")[0], do="cancel"))
+
+    def test_whole_day(self):
+        """It goes to another day, whole."""
+        self.book.add(FAMILY, ical.new("t", "Trip", datetime(2026, 12, 20), datetime(2026, 12, 22), True))
+        name = self.name("2026-12-20", "Trip")
+        self.refused("calendar_change", id=name, do="move", start="2026-12-23T10:00")
+        self.call("calendar_change", id=name, do="move", start="2026-12-23")
+        self.assertIn("DTSTART;VALUE=DATE:20261223\r\nDTEND;VALUE=DATE:20261225", self.book.kept["f"]["t"][0])
+
+
 class TestText(unittest.TestCase):
     """iCalendar as others write it."""
 
@@ -350,13 +538,38 @@ class TestText(unittest.TestCase):
         self.assertFalse(ical.guests(text))
         self.assertEqual(ical.gist([text]), ical.gist([text.replace("DESCRIPTION:no", "DESCRIPTION:other")]))
 
+    def test_zones(self):
+        """Another hour in the zone that it had: a known one, with a path before it, in UTC, with none, and one of nobody."""
+        was, to = (datetime(2026, 12, 17, 10), datetime(2026, 12, 17, 11)), (datetime(2027, 7, 1, 12), datetime(2027, 7, 1, 13))
+        with mock.patch.dict(os.environ, TZ="Europe/Madrid"):
+            time.tzset()
+            for start, said in ((";TZID=Europe/Madrid:20261217T100000", ";TZID=Europe/Madrid:20270701T120000"),
+                                (";TZID=America/New_York:20261217T040000", ";TZID=America/New_York:20270701T060000"),
+                                (';TZID="/freeassociation.sourceforge.net/Europe/London":20261217T090000',
+                                 ';TZID="/freeassociation.sourceforge.net/Europe/London":20270701T110000'),
+                                (":20261217T090000Z", ":20270701T100000Z"), (":20261217T100000", ":20270701T120000"),
+                                (";TZID=Romance Standard Time:20261217T100000", ";TZID=Romance Standard Time:20270701T120000")):
+                text = f"BEGIN:VEVENT\r\nDTSTART{start}\r\nDURATION:PT1H\r\nX-A:b\r\nEND:VEVENT\r\n"
+                self.assertEqual(ical.moved(text, was, to), f"BEGIN:VEVENT\r\nDTSTART{said}\r\nDURATION:PT1H\r\nX-A:b\r\nEND:VEVENT\r\n")
+        time.tzset()
+
+    def test_series(self):
+        """What was taken out of it goes with it; one time keeps which one it was."""
+        text = ("BEGIN:VEVENT\r\nDTSTART;TZID=Europe/Madrid:20261215T180000\r\nEXDATE;TZID=Europe/Madrid:20261222T180000,20261229T180000\r\n"
+                "RRULE:FREQ=WEEKLY;UNTIL=20270629T160000Z\r\nRECURRENCE-ID:20261215T170000Z\r\nEND:VEVENT\r\n")
+        later = ical.shifted(text, timedelta(days=1, hours=1))
+        self.assertIn(":20261223T190000,20261230T190000\r\nRRULE:FREQ=WEEKLY;UNTIL=20270630T170000Z", later)
+        one = ical.apart(text)
+        self.assertIn("RECURRENCE-ID;TZID=Europe/Madrid:20261215T180000", one)
+        self.assertFalse(ical.repeated([one]))
+
     def test_no_zone(self):
         """A computer with no zone of a name writes in UTC."""
-        with mock.patch.object(agenda.GLib, "TimeZone") as made:
+        with mock.patch.object(calendars.GLib, "TimeZone") as made:
             for name, zone in (("UTC", ""), ("Europe/Madrid", "Europe/Madrid"), ("America/Argentina/Buenos_Aires",) * 2, ("/etc/localtime", ""),
                                (None, "")):
                 made.new_local.return_value.get_identifier.return_value = name
-                self.assertEqual(agenda.zone(), zone)
+                self.assertEqual(calendars.zone(), zone)
         at = datetime(2026, 12, 17, 10)
         self.assertRegex(ical.new("u", "x", at, at + timedelta(hours=1)), r"DTSTART:2026121\dT\d{6}Z")
 

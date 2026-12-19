@@ -509,6 +509,15 @@ class TestGate(unittest.TestCase):
         self.assertEqual(self.list, "600uno\n--dos")        # only the person can read it
         self.assertNotIn("--dos", " ".join(self.argv))
 
+    def test_choices(self):
+        """A button each in place of the yes; what it prints is which."""
+        plan = Plan(lambda _choice: Done("x"), "?", choices=("only_this", "all_times"))
+        for printed, answer in (("1", "only_this"), ("2", "all_times"), ("3", "nobody"), ("allow", "nobody"), ("deny", "no")):
+            self.assertEqual(self.ask(f"print({printed!r})", plan), answer)
+        from kinobu.apps import gate
+        with mock.patch.object(gate.Path, "read_text", lambda *_args, **_more: ""):
+            self.assertEqual(len(gate.parse(self.argv[2:]).choice), 2)
+
     def test_gate_takes_them(self):
         """The real one reads those arguments, and has no button for a terminal. Without its list there is no window."""
         from kinobu.apps import gate

@@ -76,10 +76,11 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Does: `calendar`, `calendar_add`, `remind` whole; which calendar, without asking: no account → this computer's; one → its own; several → the first of GNOME's list that can be written, and the answer says which (Settings changes it, T18b); "Names and hours that are not said" of states.md; the notice at its time; read back after writing; the package
   - Check: unit, with a pretend EDS: a day with a change of hour, all day, "in twenty minutes" at 23:50, an hour already past, an account that does not take it; the VM with the pretend account of facts.md: made, undone, its notice with everything closed and after a restart; `kinobu update` from 0.5.1 brings the package, and `kinobu remove` takes it
   - Seen in the VM on 2026-12-19 (facts.md). The package by an update is in `test_blocks.py`; a whole update and a whole removal in the VM are T25b's
-- [ ] T8b `[high]`: the calendar, changed (AC21)
-  - Files: the same
+- [x] T8b `[high]`: the calendar, changed (AC21)
+  - Files: the same, `willow/{calendars,ical,desk}.py`, `apps/{gate,willow_cards}.py`
   - Does: `calendar_change`; the zone kept; guests refused; "Only this one" and "All" on the card
   - Check: unit: a repeated one, only one time, all, unknown → both on the card; an appointment of an unknown zone; edited elsewhere after the change → undo says so and touches nothing; the VM: moved, cancelled, undone
+  - Seen in the VM on 2026-12-19, in the account and in this computer's calendar: moved, renamed and cancelled, one time and all of them, each undone; and Gate with a button for each choice
 
 ## 3. Quick
 - [ ] T24b: the time until the voice (AC4), **not to be skipped**

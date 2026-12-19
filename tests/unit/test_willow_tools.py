@@ -648,7 +648,9 @@ class TestWords(unittest.TestCase):
             self.assertLessEqual(wanted, set(texts), file.name)
             for name, inside in {"event_day": ("day",), "event_days": ("day", "days"), "event_hours": ("day", "start", "end"),
                                  "event_at": ("day", "start"), "notice_at": (), "notice_before": ("minutes",),
-                                 "notice_time": ("day", "time")}.items():
+                                 "notice_time": ("day", "time"), "ask_move": ("title", "when"), "ask_rename": ("title", "new"),
+                                 "ask_cancel": ("title", "when"), "ask_which": (), "only_this": (), "all_times": (),
+                                 "what_move": ("title",), "what_rename": ("title",), "what_cancel": ("title",)}.items():
                 self.assertEqual(sorted(re.findall(r"{(\w+)}", texts[name])), sorted(inside), f"{file.name} {name}")
 
     def test_from_outside(self):

@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.expanduser("~/kinobu/src"))
@@ -77,6 +78,45 @@ def calendar() -> None:
     ok("undone with everything else in its place", "Taken out" in call("undo"))
 
 
+def changes() -> None:
+    """Moved, renamed, cancelled, one time and all of them, in the account and here; each one undone."""
+    def name(start: str, words: str) -> str:
+        """Its id."""
+        return next((line.split(" · ")[0] for line in call("calendar", start=start).splitlines() if words in line), "none")
+
+    def days() -> list[str]:
+        """Those of the piano."""
+        book = agenda.Calendars()
+        return [f"{one.start:%d %H:%M}" for where in book.all() for one in
+                sorted(book.between(where, datetime.now(), datetime.now() + timedelta(days=40)), key=lambda one: one.start) if "Piano" in one.text]
+
+    for here in (False, True):
+        clean()
+        where = "here" if here else "account"
+        call("calendar_add", title="Dentist", start=day(9, "10:00"), here=here)
+        call("calendar_add", title="Piano", start=day(3, "18:00"), repeats="weekly", until=day(30), here=here)
+        before, piano = days(), day(10)
+        trials: tuple[tuple[str, dict[str, object], Callable[[], bool]], ...] = (
+                ("moved", {"id": name(day(9), "Dentist"), "do": "move", "start": day(12)}, lambda: "10:00 to 11:00 · Dentist" in call("calendar", start=day(12))),
+                ("renamed", {"id": name(day(9), "Dentist"), "do": "rename", "title": "Doctor, ñ"}, lambda: "Doctor, ñ" in call("calendar", start=day(9))),
+                ("cancelled", {"id": name(day(9), "Dentist"), "do": "cancel"}, lambda: "Dentist" not in call("calendar", start=day(9))),
+                ("one time moved", {"id": name(piano, "Piano"), "do": "move", "start": day(11, "19:00"), "which": "this"},
+                 lambda before=before: days() == [before[0], f"{day(11)[-2:]} 19:00", *before[2:]]),
+                ("one time renamed", {"id": name(piano, "Piano"), "do": "rename", "title": "Piano exam", "which": "this"},
+                 lambda piano=piano: "Piano exam" in call("calendar", start=piano) and "· Piano ·" in call("calendar", start=day(17))),
+                ("one time cancelled", {"id": name(piano, "Piano"), "do": "cancel", "which": "this"}, lambda before=before: days() == [before[0], *before[2:]]),
+                ("all moved", {"id": name(piano, "Piano"), "do": "move", "start": day(11, "19:00"), "which": "all"},
+                 lambda: days() == [f"{day(n)[-2:]} 19:00" for n in (4, 11, 18, 25)]),
+                ("all cancelled", {"id": name(piano, "Piano"), "do": "cancel", "which": "all"}, lambda: not days()))
+        for what, args, good in trials:
+            said = call("calendar_change", **args)
+            ok(f"{where}: {what}", good(), f"{said}\n{days()}")
+            said = call("undo")
+            ok(f"{where}: {what}, undone", "as it was" in said and days() == before and "10:00 to 11:00 · Dentist" in call("calendar", start=day(9)),
+               f"{said}\n{before}\n{days()}")
+    clean()
+
+
 def connected() -> None:
     """Waits for the account to answer."""
     end = time.monotonic() + 60
@@ -106,5 +146,6 @@ if __name__ == "__main__":
         notices(int(sys.argv[2]))
     else:
         calendar()
+        changes()
         print("All of it passed" if not failed else f"{failed} failed")
         sys.exit(bool(failed))

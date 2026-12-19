@@ -3,7 +3,9 @@
 Hours are datetimes of this computer with no zone; in the text each one goes with its own (`TZID`)."""
 
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 MORNING = 9 * 60                               # minutes of the day when the notice of an all-day one comes
 WEEK = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
@@ -63,17 +65,24 @@ def new(uid: str, title: str, start: datetime, end: datetime, all_day: bool = Fa
     return "\r\n".join((*lines, "END:VEVENT", ""))
 
 
-def own(text: str) -> list[tuple[str, str, str]]:
-    """Its lines, whole: (name, what goes with it, value). Not those of its notices."""
-    found, inside = [], 0
+def edited(text: str, change: Callable[[str, str, str], str | None]) -> str:
+    """The same text with each of its own lines as `change(name, what goes with it, value)` gives it, and without those
+    that come back as None. Its notices stay as they are."""
+    kept, inside = [], 0
     for line in re.sub(r"\r?\n[ \t]", "", text).splitlines():
         m = re.match(r'([A-Za-z0-9-]+)((?:;(?:[^":;]|"[^"]*")*)*):(.*)', line)
-        if not m:
-            continue
-        name = m.group(1).upper()
+        name = m.group(1).upper() if m else ""
         inside += (name == "BEGIN") - (name == "END")
-        if inside == 1 and name not in ("BEGIN", "END"):
-            found.append((name, m.group(2), m.group(3)))
+        new = change(name, m.group(2), m.group(3)) if inside == 1 and name not in ("", "BEGIN", "END") else line
+        if new is not None:
+            kept.append(new)
+    return "\r\n".join((*kept, ""))
+
+
+def own(text: str) -> list[tuple[str, str, str]]:
+    """Its lines, whole: (name, what goes with it, value). Not those of its notices."""
+    found: list[tuple[str, str, str]] = []
+    edited(text, lambda *line: found.append(line))
     return found
 
 
@@ -101,3 +110,79 @@ def gist(texts: list[str]) -> list[list[tuple[str, str]]]:
 def last(start: datetime, days: int) -> datetime:
     """The day after the last one of something that takes whole days."""
     return start + timedelta(days=days)
+
+
+# --- An appointment that changes: whatever is not changed stays as it was written, its zone above all ------------------
+def zone_of(given: str) -> ZoneInfo | None:
+    """The zone that goes with an hour, if it is one of those that are known by their place. Evolution writes a path
+    before it; others have names of their own."""
+    m = re.search(r'TZID="?[^";]*?([A-Z][A-Za-z_]+(?:/[A-Za-z0-9_+-]+)+)(?=[";]|$)', given)
+    try:
+        return ZoneInfo(m.group(1)) if m else None
+    except (OSError, ValueError):
+        return None
+
+
+def again(name: str, given: str, said: str, at: datetime, was: datetime) -> str:
+    """A line with another hour, in the zone that it had. `at` and `was`: the new one and the old one in this computer's.
+    In a zone that nobody knows, it is moved as much as it is here."""
+    if "T" not in said:
+        return f"{name}{given}:{at:%Y%m%d}"
+    if said.endswith("Z"):
+        return f"{name}{given}:{utc(at)}"
+    there = zone_of(given)
+    hour = at.astimezone(there) if there else datetime.fromisoformat(said) + (at - was)
+    return f"{name}{given}:{hour:%Y%m%dT%H%M%S}"
+
+
+def moved(text: str, was: tuple[datetime, datetime], to: tuple[datetime, datetime]) -> str:
+    """With another beginning and another end. One that says how long it is, instead of its end, keeps it."""
+    hours = {"DTSTART": (to[0], was[0]), "DTEND": (to[1], was[1])}
+    return edited(text, lambda name, given, said: again(name, given, said, *hours[name]) if name in hours else f"{name}{given}:{said}")
+
+
+def shifted(text: str, by: timedelta) -> str:
+    """A repeated one with all its times moved as much: its first one, those that were taken out, and its last day."""
+    def after(one: str) -> str:
+        """A day or an hour, later."""
+        at = datetime.fromisoformat(one.removesuffix("Z")) + by
+        return f"{at:%Y%m%dT%H%M%S}{'Z' * one.endswith('Z')}" if "T" in one else f"{at:%Y%m%d}"
+
+    def change(name: str, given: str, said: str) -> str:
+        """Each line with days in it."""
+        if name in ("DTSTART", "DTEND", "EXDATE", "RDATE"):
+            said = ",".join("/".join(after(part) if re.match(r"\d", part) else part for part in one.split("/")) for one in said.split(","))
+        elif name == "RRULE":
+            said = re.sub(r"(?<=UNTIL=)[0-9TZ]+", lambda m: after(m.group()), said)
+        return f"{name}{given}:{said}"
+    return edited(text, change)
+
+
+def renamed(text: str, title: str) -> str:
+    """With another title."""
+    return edited(text, lambda name, given, said: f"SUMMARY:{escaped(title)}" if name == "SUMMARY" else f"{name}{given}:{said}")
+
+
+def apart(text: str) -> str:
+    """One time of a repeated one, to be changed without the others: it keeps which one it was, in the zone of its hour."""
+    given = next((given for name, given, _said in own(text) if name == "DTSTART"), "")
+    there = zone_of(given)
+
+    def change(name: str, with_it: str, said: str) -> str | None:
+        """It is not repeated by itself."""
+        if name in ("RRULE", "RDATE", "EXDATE", "EXRULE"):
+            return None
+        if name == "RECURRENCE-ID" and said.endswith("Z") and there:
+            return f"{name}{given}:{datetime.fromisoformat(said).astimezone(there):%Y%m%dT%H%M%S}"
+        return f"{name}{with_it}:{said}"
+    return edited(text, change)
+
+
+def repeated(texts: list[str]) -> bool:
+    """True if it has more than one time."""
+    return len(texts) > 1 or any(name in ("RRULE", "RDATE") for text in texts for name, _given, _said in own(text))
+
+
+def first(texts: list[str]) -> list[str]:
+    """The same, with the appointment itself before its times apart."""
+    return sorted(texts, key=lambda text: bool(value(text, "RECURRENCE-ID")))

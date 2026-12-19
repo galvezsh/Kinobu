@@ -124,6 +124,7 @@ class Desk:
         self.leaving = False                   # it has said goodbye: to be closed when it goes quiet
         self.think: Callable[[bool], str] = lambda _deep: ""   # the talk's way to a stronger model (claude.Talk.think)
         self.deeds: list[Deed] = []
+        self.names: dict[str, object] = {}     # the short names that a tool gave to long things (an appointment)
         self.turns = Turns()
         self.undoing = threading.Lock()
         self.mine = threading.local()          # `cancelled` of the call of each thread: what takes long looks at it
