@@ -118,11 +118,11 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Files: `willow/memory.py`
   - Does: `remember`, with the rule of plan.md ("What is kept in the memory without a card")
   - Check: edited by hand → read in the next talk; "acuérdate de que mi médica es la doctora Vega" → kept, with no card; something of a page, or without one of the words → the card with the exact line; the line 101 → refused, and said
-- [ ] T18b: the menu, Settings and what it can be asked (AC26, AC27, AC41, D17, D32)
+- [x] T18b: the menu, Settings and what it can be asked (AC26, AC27, AC41, D17, D32)
   - Files: `apps/{willow,willow_settings}.py`
   - Does: the menu of spec.md, in the capsule; a page with the settings of AC41 (from today's `show_settings`), and in it the model: Automatic, Quick, Balanced, Deep or Custom; and what is spent of the plan (`Talk.limits`: the 5 hours and the week, each with its percentage and when it starts again; with a key, the money of the month; before the first answer, or if Claude Code does not say it, no line); "What you can ask me"
   - Check: each one changed in the middle of a talk → the talk goes on; a computer with no plan or no key has no "who pays"; a scene; the page is drawn and shown to the `[author]` before the code
-  - Built on 2026-12-19: the menu (its "Answer aloud" is `aloud` of voice.json) and "What you can ask me", seen in the VM. **Left, so its box is open**: the page of Settings, drawn again on 2026-12-19 (pictures 14 and 14b: the intelligence is one row, and the model and the effort are seen only with Custom), which waits for the author. With it go the three powers of 0.5 (`settings.POWERS`, `power_*`)
+  - Built on 2026-12-19: the menu (its "Answer aloud" is `aloud` of voice.json) and "What you can ask me", seen in the VM; then the page of Settings, after the author's yes to pictures 14 and 14b: the intelligence is one row, and the model and the effort are there only with Custom. Nothing begins the talk again any more: the manner goes told with the next order, as the voice did. Two things wait for the next talk unless nothing has been said yet, for both need another Claude Code: who pays (the row says so), and the tool of Automatic after a model of the person's own
 - [x] T22: a project opened in Claude Code (AC35)
   - Files: `willow/projects.py`, `willow/claude.py` (`sessions()`)
   - Does: `agent_open` with `project` and `go_on`, "Projects" of plan.md; `words` as today (a card, with a click). Open already (`sessions()`) → it says so and opens nothing: `claude --continue` would open the same talk twice without saying it. If Claude Code does not give its list, it opens what was asked

@@ -415,6 +415,24 @@ class TestWillow(unittest.TestCase):
                          'Ver <a href="https://a.b/c?x=1&amp;y=2">https://a.b/c?x=1&amp;y=2</a>. &lt;b&gt;')
 
 
+class TestWillowPage(unittest.TestCase):
+    """What its page of Settings works out by itself (the page is looked at with tests/desktop/scenes/willow.sh)."""
+
+    def test_nearest(self):
+        """An effort that the other model does not have becomes the one under it."""
+        from kinobu.apps.willow_settings import nearest
+        for effort, efforts, then in (("xhigh", ("low", "medium", "high", "max"), "high"), ("high", ("low", "high"), "high"), ("max", (), "max")):
+            self.assertEqual(nearest(effort, efforts), then)
+
+    def test_money(self):
+        """With the comma or the point of each language."""
+        from kinobu.apps import willow_settings
+        for language, told in (("en", "3.20"), ("es", "3,20")):
+            with mock.patch.object(willow_settings.settings, "LANG", language), \
+                    mock.patch.object(willow_settings, "t", lambda _key: "{amount}"):
+                self.assertEqual(willow_settings.money(3.2), told)
+
+
 class TestWillowSettings(unittest.TestCase):
     """voice.json: the one of Kinobu 0.5 is read, and 0.5 can read the one of 0.6 (kinobu rollback)."""
 

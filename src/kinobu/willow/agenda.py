@@ -92,14 +92,38 @@ def seen(start: datetime, end: datetime, all_day: bool, notice: int | None, shor
 
 
 # --- Which calendar ------------------------------------------------------------------------------------
+def in_order(book: Calendars) -> tuple[list[Calendar], list[Calendar]]:
+    """Those of the accounts that the person has in GNOME, and this computer's: the first that can be written is the one
+    that Willow takes by itself."""
+    every = book.all()
+    return (sorted((one for one in every if one.account), key=lambda one: (one.account, one.name != one.account)),
+            sorted((one for one in every if one.here), key=lambda one: one.uid != "system-calendar"))
+
+
+def places() -> list[Calendar]:
+    """Those that can be written, in that order, for Settings; none if GNOME does not say. One whose account does not answer
+    is there only if it is the one chosen. It waits for them."""
+    try:
+        book = Calendars()
+    except Refused:
+        return []
+    picked, found = settings.load()["calendar"], []
+    for calendar in (one for part in in_order(book) for one in part):
+        try:
+            if book.writes(calendar):
+                found.append(calendar)
+        except GLib.Error:
+            if calendar.uid == picked:
+                found.append(calendar)
+    return found
+
+
 def chosen(book: Calendars, here: bool = False, wait: int = CONNECT) -> Calendar:
     """Where what is new goes: the one of Settings; if not, that of the account the person has in GNOME (the one called
     as the account, or its first; of several accounts, the first that can be written); with none, this computer's."""
-    every = book.all()
-    own = sorted((one for one in every if one.here), key=lambda one: one.uid != "system-calendar")
-    theirs = sorted((one for one in every if one.account), key=lambda one: (one.account, one.name != one.account))
+    theirs, own = in_order(book)
     picked = settings.load()["calendar"]
-    first = [one for one in every if one.uid == picked]
+    first = [one for one in book.all() if one.uid == picked]
     for calendar in own if here else (*first, *theirs, *own):
         try:
             if book.writes(calendar, wait):

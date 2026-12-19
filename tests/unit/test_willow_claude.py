@@ -344,6 +344,22 @@ class TestWhoPays(Base):
         self.order(self.talk([init(), self.cost(0.01)]))
         self.assertEqual((self.spent.talk, self.spent.month(), self.file.exists()), (0, 0, False))
 
+    def test_the_payer(self):
+        """As its Claude Code says; nothing with nobody signed in, nor before it says."""
+        for account, who in ((PLAN, "plan"), (KEY, "key"), ({"tokenSource": "none"}, ""), ({}, "")):
+            talk = self.talk([init(), DONE], account=account)
+            self.order(talk)
+            self.assertEqual(talk.payer(), who)
+
+    def test_models(self):
+        """Those it has, with their efforts in order; what comes in another shape is left out."""
+        said = [{"value": "default", "displayName": "Default"}, {"value": "opus", "displayName": "Opus 5.5", "supportedEffortLevels": ["high", "low", "odd"]},
+                {"value": "old", "overflow": True}, {"displayName": "x"}, 3]
+        self.assertEqual(claude.models_of({"response": {"models": said}}),
+                         [claude.Model("opus", "Opus 5.5", ("low", "high")), claude.Model("old", "old", (), True)])
+        for none in ({}, {"response": None}, {"response": {"models": "x"}}):
+            self.assertEqual(claude.models_of(none), [])
+
     def test_a_broken_count(self):
         """What is not a count is as if it were not there."""
         self.file.parent.mkdir()
@@ -372,6 +388,11 @@ class TestWhoPays(Base):
             settings.save({**settings.load(), "pay": pay})
             with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "made-up"}):
                 self.assertEqual("ANTHROPIC_API_KEY" in claude.surroundings(), goes, (pay, signed))
+        for said, key, both in (({"loggedIn": True, "subscriptionType": "pro"}, True, True), ({"loggedIn": True}, True, False),
+                                ({"loggedIn": False}, True, False), ({"loggedIn": True, "subscriptionType": "pro"}, False, False)):
+            program.write_text(f"#!/bin/sh\necho '{json.dumps(said)}'\n")
+            with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "made-up"} if key else {}):
+                self.assertEqual(claude.has_both(), both, (said, key))
         program.write_text("#!/bin/sh\necho no\n")             # it does not say: never charged by mistake
         self.assertTrue(claude.signed_in({}))
 

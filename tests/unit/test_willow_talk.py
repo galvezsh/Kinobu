@@ -186,7 +186,8 @@ class Base(unittest.TestCase):
         """All of it pretended. The texts are their names."""
         self.clock, self.muted, self.heard_as, self.notices = 1000.0, {"SOURCE": False, "SINK": False}, "¿Qué hora es?", []
         self.sounds, self.handy = [], True
-        self.config = {"engine": "kokoro", "voice": "ef_dora", "continuous": True, "mode": "automatic", "idle_close": 60, "aloud": True}
+        self.config = {"engine": "kokoro", "voice": "ef_dora", "continuous": True, "mode": "automatic", "idle_close": 60, "aloud": True,
+                       "persona": "", "pay": "plan", "calendar": "", "custom": {"model": "haiku", "effort": "high"}}
         self.agents, self.over, self.shown = [], [], []
         for name, value in (("now", lambda: self.clock), ("Listener", Ear), ("Speaker", Voice), ("Calls", mock.Mock()),
                             ("Gate", mock.Mock()), ("Talk", self.agent), ("muted", lambda _speakers: self.muted["SINK"]),
@@ -217,7 +218,7 @@ class Base(unittest.TestCase):
 
     def agent(self, *_):
         """Another Claude Code."""
-        self.agents.append(mock.Mock(think=lambda _deep: ""))
+        self.agents.append(mock.Mock(think=lambda _deep: "", limits={}))
         return self.agents[-1]
 
     def thread(self, target, args=(), **_):
@@ -578,16 +579,60 @@ class TestClosing(Base):
         self.assertEqual(self.over, [True])
 
     def test_settings_changed(self):
-        """Another talk, but not before this turn ends."""
+        """The talk goes on with them: the model at once, the manner and the voice told with the next order."""
+        self.patch(willow_talk.settings, "save", lambda config: self.saved.append(dict(config)))
+        self.saved = []
         talk = self.be("thinking")
         agent, desk = talk.agent, talk.desk
-        talk.renew()
-        self.assertIs(talk.agent, agent)
+        talk.change(mode="deep")
+        talk.change(mode="custom", custom={"model": "opus", "effort": "max"})
+        self.assertEqual(agent.mode.call_count, 2)
+        for other in ({"persona": "Breve"}, {"pay": "key"}, {"calendar": "w"}, {"continuous": False}):
+            talk.change(**other)
+            self.assertEqual({**self.saved[-1], **other}, self.saved[-1])
+        self.assertEqual(agent.mode.call_count, 2)
         self.says("done")
         self.quiet()
-        self.assertIsNot(talk.desk, desk)
-        agent.stop.assert_called_once()
-        self.assertEqual((talk.told()[1], talk.fresh), ("restarted", True))
+        self.assertEqual((talk.agent, talk.desk, talk.fresh), (agent, desk, False))
+        talk.order("Otra")
+        self.assertIn("talk like this from now on, which wins over your manner: Breve", agent.send.call_args[0][0])
+        talk.order("Otra")
+        self.assertEqual(agent.send.call_args[0][0], "Otra")
+        talk.change(persona="")
+        talk.order("Otra")
+        self.assertIn("go back to your own", agent.send.call_args[0][0])
+        agent.stop.assert_not_called()
+
+    def test_settings_changed_before_a_word(self):
+        """With nothing said, who pays and Automatic's tool count at once: another Claude Code, and nothing is lost."""
+        self.patch(willow_talk.settings, "save", lambda _config: None)
+        talk = self.be("listening")
+        self.assertTrue(talk.fresh)
+        for other, again in (({"mode": "deep"}, True), ({"mode": "quick"}, False), ({"mode": "automatic"}, True), ({"pay": "key"}, True),
+                             ({"pay": "key"}, False), ({"persona": "Breve"}, False)):
+            agent = talk.agent
+            talk.change(**other)
+            self.assertEqual(talk.agent is not agent, again, other)
+            self.assertEqual(agent.stop.called, again)
+            self.assertEqual("think_more" in talk.desk.tools, talk.config["mode"] == "automatic")
+        self.assertEqual(talk.state, "listening")
+
+    def test_what_is_left(self):
+        """Known from a talk to the next, until it starts again; with a key, nothing."""
+        self.patch(willow_talk.settings, "save", lambda _config: None)
+        talk, soon = self.be("listening"), time.time() + 600
+        talk.agent.limits.update(five_hour=(.3, soon), seven_day=(.5, time.time() - 1))
+        talk.agent.payer.return_value = "plan"
+        self.assertEqual(talk.left(), {"five_hour": (.3, soon)})
+        talk.change(mode="deep")
+        talk.agent.payer.return_value = ""
+        self.assertEqual(talk.left(), {})
+        talk.agent.payer.return_value = "plan"
+        self.assertEqual(talk.left(), {"five_hour": (.3, soon)})
+        talk.agent.limits["five_hour"] = (.4, soon)
+        self.assertEqual(talk.left(), {"five_hour": (.4, soon)})
+        talk.agent.payer.return_value = "key"
+        self.assertEqual(talk.left(), {})
 
 
 class Called(Base):

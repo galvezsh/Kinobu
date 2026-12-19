@@ -95,7 +95,8 @@ class Conversation(GObject.Object):
         self.hushed = False                    # the rest of this answer is not said
         self.leaving = False                   # it has said goodbye
         self.unseen = False                    # out of sight before its answer, or something was done since: to be told
-        self.stale = False                     # its settings changed: another talk as soon as this turn ends
+        self.agent: Talk | None = None
+        self.known: dict[str, tuple[float, int]] = {}    # what is gone of the plan, as the talks before this one knew it
         self.held = 0                          # windows of its own that are open (the menu, the settings): it does not close by itself
         self.fresh = True                      # nothing said in this talk yet
         self.words: Sentence | None = None     # what is being said, or written down
@@ -187,8 +188,6 @@ class Conversation(GObject.Object):
             return
         self.state = self.moment()
         if self.state in states.REST:
-            if self.stale:
-                self.new_talk()
             if self.leaving and "leave" not in self.timers:
                 self.later("leave", GOODBYE, self.leave)
         if self.ear:
@@ -543,6 +542,10 @@ class Conversation(GObject.Object):
         if gender_note(self.config["voice"]) != gender_note(self.agent_voice):
             notes.append(f"the voice changed; from now on speak of yourself in the {gender_note(self.config['voice'])} form")
             self.agent_voice = self.config["voice"]
+        if self.config["persona"] != self.agent_manner:
+            self.agent_manner = self.config["persona"]
+            notes.append(f"the person asks you to talk like this from now on, which wins over your manner: {self.agent_manner}"
+                         if self.agent_manner else "the person no longer asks for another manner of talking: go back to your own")
         if self.by_hand:                       # only the tools' names: the rest may have words of others
             notes.append(f"the person has undone with a button what you did with {', '.join(self.by_hand)}")
             self.by_hand = []
@@ -563,11 +566,10 @@ class Conversation(GObject.Object):
     # ---- what is answered --------------------------------------------------------------------
     def new_talk(self) -> None:
         """Nothing said, nothing read and nothing to undo."""
-        if self.stale or self.since is not None:
+        if self.agent:
             self.agent.stop()
             self.calls.close()
-            self.note = t("restarted") if self.stale else ""
-            self.stale, self.fresh, self.answer, self.sentence = False, True, "", ""
+            self.note, self.fresh, self.answer, self.sentence = "", True, "", ""
             self.emit("heard", "")
             self.emit("said", "")
             self.emit("did", None, "")
@@ -584,9 +586,11 @@ class Conversation(GObject.Object):
         def tell(event: claude.Event) -> None:
             """From its own thread."""
             self.post(lambda: self.on_event(agent, event))
+        if self.agent:
+            self.known.update(self.agent.limits)
         agent = self.agent = Talk(self.config, self.calls.config, tell)
         self.desk.think = agent.think
-        self.agent_voice, self.timed = self.config["voice"], now()
+        self.agent_voice, self.agent_manner, self.timed = self.config["voice"], self.config["persona"], now()
 
     def post(self, func: Callable[[], object]) -> None:
         """To the window's thread, in its order."""
@@ -836,7 +840,21 @@ class Conversation(GObject.Object):
         self.held = max(0, self.held + (1 if on else -1))
         self.emit("state", self.state)
 
-    def renew(self) -> None:
-        """Its power or its manner changed: another talk, once this turn ends."""
-        self.stale = True
-        self.refresh()
+    def change(self, **chosen: object) -> None:
+        """The person changed a setting: it is kept, and the talk goes on with it. Who pays, and Automatic after a model of
+        their own, need another Claude Code: at once if nothing has been said yet, or else from the next talk on."""
+        before = dict(self.config)
+        self.config.update(chosen)
+        settings.save(self.config)
+        another = any((before[name] == value) != (self.config[name] == value) for name, value in (("pay", "key"), ("mode", "automatic")))
+        if another and self.fresh and not self.under_way():
+            self.new_talk()
+            self.refresh()
+        elif "mode" in chosen or "custom" in chosen:
+            self.agent.mode(self.config)
+
+    def left(self) -> dict[str, tuple[float, int]]:
+        """What has gone of each part of the plan (0 to 1), and until when: what this talk knows, or one before it. With a
+        key, nothing."""
+        known = {**self.known, **self.agent.limits} if self.agent.payer() == "plan" else {}
+        return {name: (gone, until) for name, (gone, until) in known.items() if until > time.time()}

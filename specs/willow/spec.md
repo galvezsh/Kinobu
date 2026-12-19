@@ -194,7 +194,7 @@ The author, 2026-12-13:
 - D17: What the menu has.
 - D18: Willow uses Gate, the sounds, the notices and the rest of Kinobu's apps, with no code written twice (K).
 - D19: The microphone has its button and its key to mute it, as today (F8).
-- D21: **Paid with the plan or with an API key**, as the person has Claude Code; both are fine. With a plan and a key at once, the plan, and a setting changes it: a key has no limit, it charges what is used. With the key, Settings says what has been spent this month.
+- D21: **Paid with the plan or with an API key**, as the person has Claude Code; both are fine. With a plan and a key at once, the plan, and a setting changes it, from the next talk on if this one has begun: a key has no limit, it charges what is used. With the key, Settings says what has been spent this month.
 - D22: **Appointments go to the calendar of the account that the person has in GNOME**, so that they reach the phone, and the answer says which one. With no account, to the one of this computer. With several, D31. (GNOME's own "default" is always the one of this computer: F2.)
   stays in the menu, and Sprout tells it too.
 - D24: Closing a window asks for a click, because it cannot be undone. **To be looked at again with the author when it can be tried** (T11): they are not sure of it.

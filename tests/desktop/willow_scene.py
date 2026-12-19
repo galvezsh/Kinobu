@@ -3,6 +3,7 @@ no Claude Code. Usage: python3 tests/desktop/willow_scene.py SCENE   (see SCENES
 
 import math
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "src"))
@@ -10,11 +11,13 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "src"))
 import gi
 
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, GObject  # noqa: E402
+from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
-from kinobu.apps import willow_cards, willow_menu  # noqa: E402
+from kinobu.apps import willow_cards, willow_menu, willow_settings  # noqa: E402
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
-from kinobu.willow.settings import DEFAULTS, t  # noqa: E402
+from kinobu.willow.calendars import Calendar  # noqa: E402
+from kinobu.willow.claude import Model  # noqa: E402
+from kinobu.willow.settings import DEFAULTS, EFFORTS, t  # noqa: E402
 
 PHOTOS = ("2026-10\tIMG_2041.jpg, IMG_2042.jpg, IMG_2050.jpg…\t19 fotos", "2026-11\tIMG_2107.jpg, captura-mapa.png…\t22 fotos",
           "2026-12\tIMG_2188.jpg, IMG_2190.jpg…\t7 fotos")
@@ -41,8 +44,33 @@ SCENES = {
     "speaking": ("speaking", "¿Qué trae Ubuntu de nuevo?", LONG, None),
     "menu": ("listening", "Apúntame una revisión con Marta el jueves a las diez", "Apuntado para este jueves a las diez.", None),
     "examples": ("listening", "", "", None),
+    "settings": ("paused", "", "", None),
+    "settings-plan": ("paused", "", "", None),     # its end, with a plan
+    "settings-key": ("paused", "", "", None),      # its end, with a key
+    "settings-both": ("paused", "", "", None),     # Custom, with a plan and a key
+    "settings-ways": ("paused", "", "", None),     # the list of the first row
     "paused": ("paused", "Gracias", "De nada.", None),
 }
+
+
+MODELS = [Model("opus", "Opus 5.5", EFFORTS), Model("sonnet", "Sonnet 5.5", EFFORTS), Model("haiku", "Haiku 5.5", EFFORTS),
+          Model("claude-opus-5", "Opus 5", EFFORTS, True)]
+CALENDARS = [Calendar("a", "ana@ejemplo.com", "ana@ejemplo.com", False), Calendar("b", "Familia", "ana@ejemplo.com", False),
+             Calendar("system-calendar", "Personal", "", True)]
+
+
+class Agent:
+    """What Claude Code says of itself."""
+
+    models = MODELS
+
+    def __init__(self, who):
+        """Who pays."""
+        self.who = who
+
+    def payer(self):
+        """The plan or a key."""
+        return self.who
 
 
 class Pretend(GObject.Object):
@@ -57,6 +85,15 @@ class Pretend(GObject.Object):
         self.app, self.state, self.fresh, self.mic_muted, self.frame = app, state, fresh, state == "muted", 0
         self.config = dict(DEFAULTS)
         self.deaf, self.words = "", state == "listening" and app.saying
+
+    def change(self, **chosen):
+        """Only here: nothing is kept."""
+        self.config.update(chosen)
+
+    def left(self):
+        """Of the plan."""
+        now = time.time()
+        return {"five_hour": (.34, now + 2 * 3600), "seven_day": (.21, now + 4 * 86400)} if self.agent.who == "plan" else {}
 
     def told(self):
         """As the real one, with nothing of its own."""
@@ -113,6 +150,37 @@ def show(app, name):
         GLib.timeout_add(700, lambda: capsule.menu.popup() and False)
     if name == "examples":
         willow_menu.show_examples(talk)
+    if name.startswith("settings"):
+        settings(talk, name)
+
+
+def settings(talk, name):
+    """Its page, with what the person would have."""
+    talk.agent = Agent("key" if name == "settings-key" else "plan")
+    if name == "settings-both":
+        talk.config.update(mode="custom", custom={"model": "sonnet", "effort": "high"})
+    willow_settings.claude.has_both = lambda: name == "settings-both"
+    willow_settings.claude.spent.month = lambda: 3.2
+    willow_settings.agenda.places = lambda: CALENDARS
+    dialog = willow_settings.show(talk)
+
+    def find(kind, widget=dialog):
+        """The first of these in the page."""
+        child = None if isinstance(widget, kind) else widget.get_first_child()
+        while child:
+            if found := find(kind, child):
+                return found
+            child = child.get_next_sibling()
+        return widget if isinstance(widget, kind) else None
+
+    def then():
+        """Once it is on the screen."""
+        if name == "settings-ways":
+            find(Adw.ComboRow).activate()
+        elif name in ("settings-plan", "settings-key"):
+            place = find(Gtk.ScrolledWindow).get_vadjustment()
+            place.set_value(place.get_upper())
+    GLib.timeout_add(900, lambda: then() and False)
 
 
 if __name__ == "__main__":

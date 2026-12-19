@@ -189,6 +189,20 @@ class TestWhere(Base):
         self.add()
         self.only(FAMILY)
 
+    def test_places(self):
+        """Those of Settings: the first is the one that Willow takes by itself; what cannot be written is not there."""
+        self.put(OTHER, FAMILY, WORK)
+        self.assertEqual(agenda.places(), [FAMILY, WORK, OTHER, HERE])
+        self.book.closed.add("f")
+        self.book.broken.add("o")
+        self.assertEqual(agenda.places(), [WORK, HERE])
+        self.config["calendar"] = "o"          # it does not answer now, but it is the one chosen
+        self.assertEqual(agenda.places(), [WORK, OTHER, HERE])
+        self.put()
+        self.assertEqual(agenda.places(), [HERE])
+        self.patch(agenda, "Calendars", mock.Mock(side_effect=tools.Refused("no")))
+        self.assertEqual(agenda.places(), [])
+
     def test_not_taken(self):
         """The account does not answer, or says yes and it is not there: nothing is done, and this computer's is offered."""
         for how in ("broken", "deaf", "far"):

@@ -28,6 +28,8 @@ COUNT = 1                                      # seconds for it to say what is l
 LITTLE = 0.9                                   # of the 5 hours or of the week: from here Automatic goes up only if asked
 STRONGER, DEEPEST = "sonnet", "opus"           # what Automatic goes up to: by itself, and when the person asks
 SEARCH, FETCH = "WebSearch", "WebFetch"         # its tools for the web: all that the helper has
+WINDOWS = {"five_hour": "hours", "seven_day": "week"}     # the parts of a plan, and what they are called here
+KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 HELLO = {"type": "control_request", "request_id": "hello", "request": {"subtype": "initialize"}}
 
 # Why it did not answer (each with its sentence, "fail_…"), by the word that Claude Code gives
@@ -72,30 +74,61 @@ def surroundings() -> dict[str, str]:
     """The environment of Willow's own processes. A key there would be charged without a word, plan or not: it stays
     only if the person said so, or if it is all that they have. And an "@" before a path, in the words that go, would
     put that file in front of the model with no tool at all."""
-    keys = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
-    without = {name: value for name, value in os.environ.items() if name not in keys}
+    without = keyless()
     with_key = len(without) < len(os.environ) and (settings.load()["pay"] == "key" or not signed_in(without))
     return {**(os.environ if with_key else without),
             "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1"}
 
 
+def keyless() -> dict[str, str]:
+    """This environment with no key in it."""
+    return {name: value for name, value in os.environ.items() if name not in KEYS}
+
+
+def login(env: dict[str, str]) -> dict:
+    """What Claude Code says of its account with this environment; nothing if it does not say."""
+    path = program()
+    try:
+        return unpacked(subprocess.run([path, "auth", "status", "--json"], env=env, stdin=subprocess.DEVNULL, timeout=10,
+                                       capture_output=True, check=False).stdout) if path else {}
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+
+
 def signed_in(env: dict[str, str]) -> bool:
     """True if Claude Code has an account with this environment. In doubt, yes: a key is never charged by mistake."""
-    path = program()
-    if not path:
-        return True
-    try:
-        status = subprocess.run([path, "auth", "status", "--json"], env=env, stdin=subprocess.DEVNULL, timeout=10,
-                                capture_output=True, check=False).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return True
-    return unpacked(status).get("loggedIn") is not False
+    return login(env).get("loggedIn") is not False
+
+
+def has_both() -> bool:
+    """True with a plan and a key at once: only then there is something to choose. It waits for Claude Code."""
+    without = keyless()
+    return len(without) < len(os.environ) and bool(login(without).get("subscriptionType"))
 
 
 # --- Who pays (D21) -------------------------------------------------------------------------------------
 def paid_by(account: dict) -> str:
     """"plan", or "key" when what is used is charged. `account`: what Claude Code says of it in its answer to HELLO."""
     return "plan" if account.get("subscriptionType") else "key"
+
+
+@dataclass(frozen=True)
+class Model:
+    """One of those that Claude Code has."""
+
+    id: str
+    name: str
+    efforts: tuple[str, ...] = ()              # none: it thinks as it thinks
+    old: bool = False                          # it keeps it apart, under the others
+
+
+def models_of(answer: dict) -> list[Model]:
+    """The models in the answer to HELLO, but "default", which is one of the others."""
+    said = (answer.get("response") or {}).get("models")
+    return [Model(one["value"], str(one.get("displayName") or one["value"]),
+                  tuple(effort for effort in settings.EFFORTS if effort in (one.get("supportedEffortLevels") or ())), bool(one.get("overflow")))
+            for one in (said if isinstance(said, list) else ())
+            if isinstance(one, dict) and isinstance(one.get("value"), str) and one["value"] not in ("", "default")]
 
 
 def account_of(answer: dict) -> dict:
@@ -238,13 +271,15 @@ def offline() -> bool:
     return Gio.NetworkMonitor.get_default().get_connectivity() != Gio.NetworkConnectivity.FULL
 
 
+def starts(text: str, until: int) -> str:
+    """One of the texts that say when the plan starts again, "…_today" or "…_day"."""
+    now, then = GLib.DateTime.new_now_local(), GLib.DateTime.new_from_unix_local(until)
+    return t(f"{text}_today" if now.get_ymd() == then.get_ymd() else f"{text}_day").format(day=then.format("%A"), hour=then.format("%H:%M"))
+
+
 def sentence(reason: str, until: int = 0) -> str:
     """What the person is told when there is no answer, and what they can do. `until`: when the plan starts again."""
-    if reason == "spent" and until:
-        now, then = GLib.DateTime.new_now_local(), GLib.DateTime.new_from_unix_local(until)
-        today = now.get_ymd() == then.get_ymd()
-        return t("fail_spent_today" if today else "fail_spent_day").format(day=then.format("%A"), hour=then.format("%H:%M"))
-    return t(f"fail_{reason}")
+    return starts("fail_spent", until) if reason == "spent" and until else t(f"fail_{reason}")
 
 
 @dataclass(frozen=True)
@@ -275,6 +310,7 @@ class Talk:
         self.config, self.up = config, ""      # the mode, and the model that Automatic went up to, until the turn ends
         self.asked: dict[str, queue.Queue] = {}   # the changes whose answer somebody waits for
         self.account: dict = {}                # who it is, as it says itself
+        self.models: list[Model] = []          # those that it has, as it says itself
         self.limits: dict[str, tuple[float, int]] = {}   # "five_hour", "seven_day": what went (0 to 1), and until when
         self.counted = threading.Event()       # it has said them, or a turn has ended without them
         self.cost = 0.0                        # dollars of this process, as it counts them
@@ -344,6 +380,11 @@ class Talk:
         except queue.Empty:
             return NOT_UP
         return UP + (f" Say too that {max(0, round(100 - gone * 100))} % of the plan is left." if gone >= LITTLE else "")
+
+    def payer(self) -> str:
+        """"plan" or "key"; "" while it has not said who it is, or with nobody signed in."""
+        somebody = self.account.get("apiKeySource") or self.account.get("tokenSource") != "none"
+        return paid_by(self.account) if self.account and somebody else ""
 
     def gone(self) -> float:
         """How much of the plan is spent, 0 to 1: the fuller of the 5 hours and the week. With a key, nothing."""
@@ -475,7 +516,7 @@ class Talk:
         """What it says to something that was asked of it."""
         number = response.get("request_id")
         if number == HELLO["request_id"]:
-            self.account = account_of(response)
+            self.account, self.models = account_of(response), models_of(response)
         elif waiting := self.asked.pop(number, None):
             waiting.put(response.get("subtype") == "success")
 
