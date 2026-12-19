@@ -5,10 +5,11 @@ import json
 import random
 import re
 import tarfile
+from dataclasses import replace
 
 from kinobu import NAME, VERSION
 from kinobu.blocks.apps import JAVA_DIR
-from kinobu.blocks.common import render, user_file
+from kinobu.blocks.common import packages_step, render, user_file
 from kinobu.blocks.services import ydotool_retry
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
 
@@ -17,6 +18,7 @@ OMB_THEME = "powerbash10k"
 OMB_PLUGINS = ["git"]
 OMB_COMPLETIONS = ["git", "ssh"]
 OMB_ALIASES = ["general"]
+TERMINAL_TOOLS = ("fzf", "zoxide", "eza", "bat", "btop", "tealdeer")     # used by files/shell/bashrc.sh, each if it is there
 SHELL_ALIASES = {"ll": "ls -lhav"}      # loaded after Oh My Bash, so they win
 NERD_FONT_VERSION = "v3.5.1"
 NERD_FONT_ARCHIVE = "UbuntuSans"       # https://github.com/ryanoasis/nerd-fonts/releases
@@ -81,6 +83,12 @@ def bashrc_block() -> str:
     return render("shell/bashrc.sh", APP_NAME=NAME, JAVA_DIR=JAVA_DIR, OMB_THEME=OMB_THEME,
                   OMB_PLUGINS=" ".join(OMB_PLUGINS), OMB_COMPLETIONS=" ".join(OMB_COMPLETIONS),
                   OMB_ALIASES=" ".join(OMB_ALIASES), ALIAS_LINES=aliases).rstrip("\n")
+
+
+def tools_step() -> Step:
+    """What ~/.bashrc uses when it is there; an update brings it too."""
+    return replace(packages_step("shell.tools", "The terminal's tools are there", lambda c: list(TERMINAL_TOOLS)),
+                   optional=True, hint="run Kinobu again later: the terminal works the same without them")
 
 
 def bashrc_step() -> Step:
@@ -258,6 +266,8 @@ def picture_step() -> Step:
 
 def steps(ctx: Ctx):
     """The block's steps, or its update form."""
+    yield Heading("Terminal tools (fzf, zoxide, eza, bat, btop, tldr)")
+    yield tools_step()
     if ctx.updating:
         yield Heading("Shell profile (.bashrc)")
         yield bashrc_step()

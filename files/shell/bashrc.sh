@@ -20,6 +20,18 @@ fi
 
 # Aliases
 @ALIAS_LINES@
+# Only where a person types, and each one only if it is installed: Ctrl+R finds what was typed before, Ctrl+T puts a file's
+# path in the line, `z some` goes to a folder visited before, `lt` shows a folder as a tree. cd, ls and cat stay as they were
+if [[ $- == *i* ]]; then
+    export FZF_DEFAULT_OPTS="${FZF_DEFAULT_OPTS---color=16}" BAT_THEME="${BAT_THEME-ansi}"   # the terminal's own colours
+    if command -v fzf &>/dev/null; then eval "$(fzf --bash 2>/dev/null)"; fi
+    if command -v zoxide &>/dev/null; then eval "$(zoxide init bash)"; fi
+    if command -v eza &>/dev/null; then alias lt='eza --tree --level=2'; fi
+    # Ubuntu gives these two another name
+    if command -v batcat &>/dev/null && ! command -v bat &>/dev/null; then alias bat=batcat; fi
+    if command -v fdfind &>/dev/null && ! command -v fd &>/dev/null; then alias fd=fdfind; fi
+fi
+
 # ff: fastfetch in the theme's accent: the centre of the rings, the name and the keys take it,
 # and the rings carry a faint tint of it. The theme engine writes the colours of each mode
 # (~/.local/state/kinobu/terminal-dark and -light), legible on the terminal's background; without

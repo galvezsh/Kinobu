@@ -9,7 +9,7 @@ One commit each, with its tests, its texts in the six languages, the documents, 
 - [ ] T2: the text from the screen (AC1 to AC5)
   - Files: `apps/screen_text.py`, `run.py`, `tools/launch.py`, `blocks/shortcuts.py`, `blocks/own.py`, `catalogue.py`, `files/i18n/*.json`
   - Check: unit, with a pretend portal: text, QR, both, nothing, Esc, tesseract missing or failing → in all of them no picture is left; the VM: a text in each language; `kinobu update` brings the packages; `test_remove.py`
-- [ ] T3: the terminal (AC6 to AC11)
+- [ ] T3: the terminal (AC6 to AC11). **Built on 2026-12-19**, without `ble.sh`; tried with Ubuntu's packages unpacked in a folder. Left, so its box is open: the VM (the time of ten terminals, an update and `remove`), and `ble.sh`
   - Files: `files/shell/bashrc.sh`, `blocks/shell.py`, `catalogue.py`, `blocks/shortcuts.py` (listed only)
   - Check: unit: the block written, each tool missing; the VM: Ctrl+R, `z`, the prompt's time before and after (ten terminals), an agent's shell with the `ls` of always; `test_remove.py`. Apart, `ble.sh` with Oh My Bash: in only if AC9 is met and nothing breaks in an hour of use; if not, it is written in facts.md and left
 - [ ] T4: Packet (AC12, AC13)

@@ -65,6 +65,8 @@ SHORTCUTS = (
     ("Terminal", "<Primary><Shift>v", "Paste", ""),
     ("Terminal", "<Primary><Shift>f", "Search", ""),
     ("Terminal", "<Primary><Shift>a", "Select all", ""),
+    ("Terminal", "<Primary>r", "Find what you typed before", ""),                          # fzf, files/shell/bashrc.sh
+    ("Terminal", "<Primary>t", "Put a file in the line", ""),
     ("Terminal", "<Primary>Page_Up <Primary>Page_Down", "Previous / next tab", ""),
     ("Terminal", "<Alt>1", "Go to tab 1–9", ""),
     ("Terminal", "<Primary>question", "All terminal shortcuts", ""),

@@ -12,7 +12,7 @@ from kinobu.errors import KinobuError
 from tests.unit.fake import HOME
 from tests.unit.world import World
 
-EVERYTHING = {"cli", "devbase", "gnomeapps", "geary", "helpers", "handy", "java", "uv", "extensions", "looks", "support"}
+EVERYTHING = {"cli", "terminal", "devbase", "gnomeapps", "geary", "helpers", "handy", "java", "uv", "extensions", "looks", "support"}
 BY_DEFAULT = {"extensions", "looks", "support"}
 UBUNTU = {"/usr/local", "/usr/local/bin", "/usr/local/lib", "/usr/local/share", "/etc/systemd", "/etc/systemd/user",
           "/etc/systemd/user/graphical-session.target.wants",

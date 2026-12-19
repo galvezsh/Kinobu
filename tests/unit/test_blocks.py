@@ -1,11 +1,14 @@
 """The blocks, alone and in whole runs on a simulated Ubuntu (tests/unit/world.py)."""
 
 import json
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from kinobu import blocks
-from kinobu.blocks import apps, common, context, desktop, own, shortcuts, voice
+from kinobu.blocks import apps, common, context, desktop, own, shell, shortcuts, voice
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import UPDATE, USER, USER_UPDATE
 from kinobu.paths import files_dir
@@ -182,6 +185,52 @@ class TestVoice(unittest.TestCase):
     def test_language(self):
         """Voices exist for the languages offered; others fall back to English."""
         self.assertTrue(set(voice.PIPER) >= {"en", "es"})
+
+
+class TestTerminal(unittest.TestCase):
+    """files/shell/bashrc.sh in a real bash, with a home and tools of the test's own."""
+
+    TOOLS = {"fzf": "echo 'fzf_ready=yes'", "zoxide": "echo 'z() { :; }'", "eza": "", "batcat": "", "fdfind": ""}
+
+    def ask(self, tools, flags="-ic", **more) -> tuple[list[str], str]:
+        """What a bash that read the block knows, and its errors."""
+        with tempfile.TemporaryDirectory() as home:
+            (Path(home) / "bin").mkdir()
+            for name in tools:
+                tool = Path(home) / "bin" / name
+                tool.write_text(f"#!/bin/sh\n{self.TOOLS[name]}\n")
+                tool.chmod(0o755)
+            (Path(home) / "block").write_text(shell.bashrc_block())
+            known = ('source ~/block; echo "${fzf_ready:-}"; type -t z lt bat fd; alias ll; '
+                     'echo "${FZF_DEFAULT_OPTS-none} ${BAT_THEME-none}"; [[ $(type -t ls) == file ]] && echo "ls as ever"')
+            done = subprocess.run(["/bin/bash", "--norc", flags, known], capture_output=True, text=True, check=False, cwd=home,
+                                  stdin=subprocess.DEVNULL, start_new_session=True,
+                                  env={"HOME": home, "PATH": f"{home}/bin", "LC_ALL": "C", **more})
+        return done.stdout.split("\n"), done.stderr
+
+    def test_tools(self):
+        """With all of them; in an agent's shell, none; a value of the person's own is kept."""
+        usual = ["alias ll='ls -lhav'"]
+        self.assertEqual(self.ask(self.TOOLS)[0][:7], ["yes", "function", "alias", "alias", "alias", *usual, "--color=16 ansi"])
+        self.assertEqual(self.ask(self.TOOLS, "-c")[0][:3], ["", *usual, "none none"])
+        self.assertIn("--height=9 Nord", self.ask(self.TOOLS, FZF_DEFAULT_OPTS="--height=9", BAT_THEME="Nord")[0])
+
+    def test_each_missing(self):
+        """Without one of them, or any, the terminal opens without an error and the others work."""
+        for gone in self.TOOLS:
+            out, errors = self.ask([name for name in self.TOOLS if name != gone])
+            self.assertEqual(out[:5].count("alias") + out[:5].count("function") + out[:1].count("yes"), 4, gone)
+            self.assertNotIn("not found", errors, gone)
+        self.assertNotIn("not found", self.ask([])[1])
+
+    def test_an_update_brings_them(self):
+        """The step is in an install and in an update."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        for mode in (None, UPDATE):
+            if mode:
+                w.ctx.mode = mode
+            self.assertIn("shell.tools", [getattr(step, "id", "") for step in shell.steps(w.ctx)], mode)
 
 
 class TestShortcuts(unittest.TestCase):
