@@ -208,6 +208,8 @@ def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
                 folder.mkdir()
                 made.append(folder)
     except OSError as error:
+        for folder in reversed(made):
+            folder.rmdir()
         raise Refused(f"That folder could not be made: {why(error)}. Nothing was moved.") from error
     for step in steps:
         try:
@@ -216,7 +218,7 @@ def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
             if step.to is None:
                 place = thrown(step.path)
             else:
-                if step.to.parent.resolve(strict=True) != step.to.parent or forbidden(step.to):
+                if not step.to.parent.is_dir() or step.to.parent.resolve() != step.to.parent or forbidden(step.to):
                     raise Not("where it goes changed since")
                 place = step.to if not os.path.lexists(step.to) else free(step.to.with_name(step.name), step.path.is_dir())
                 try:

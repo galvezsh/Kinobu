@@ -237,6 +237,27 @@ class TestChange(Base):
         self.assertIn("2 of 2 are back", self.call("undo"))
         self.assertEqual(self.tree(), before)
 
+    def test_where_it_goes_is_gone(self):
+        """The folder went away while it was asked: that is what is said, not that the file is missing."""
+        paths = self.put("Descargas/a.txt", "Fotos/x")
+        self.meanwhile = lambda: shutil.rmtree(self.home / "Fotos")
+        self.assertIn("a.txt: where it goes changed since", self.change("move", paths[:1], str(self.home / "Fotos")))
+        self.assertTrue(Path(paths[0]).exists())
+
+    def test_folder_half_made(self):
+        """A new folder inside another new one that cannot be made: the first one does not stay behind."""
+        paths, before = self.put("Descargas/a.txt"), self.tree()
+        real = Path.mkdir
+
+        def mkdir(path, *args, **more):
+            """The disk fills up with the second one."""
+            if path.name == "playa":
+                raise OSError(28, "No space left on device")
+            real(path, *args, **more)
+        with mock.patch.object(Path, "mkdir", mkdir):
+            self.assertIn("Nothing was moved", self.change("move", paths, str(self.home / "viajes/playa")))
+        self.assertEqual(self.tree(), {**before, "Descargas/a.txt": "Descargas/a.txt"})
+
     @unittest.skipIf(os.getuid() == 0, "root may write anywhere")
     def test_no_permission(self):
         """Said, nothing done, and the folder that was made for it goes."""
