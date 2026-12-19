@@ -10,12 +10,15 @@ from kinobu.system.dconf import from_gvariant, gv_string, to_gvariant
 
 MEDIA = "/org/gnome/settings-daemon/plugins/media-keys"
 # (group, accelerators, action, target). The first accelerator is the main one. target: "launch:<what>"
-# (kinobu-launch), a dconf key, or "" (GNOME's own, only listed)
+# (kinobu-launch), a dconf key, or "" (GNOME's own, only listed). A new "launch:" goes at the end: its place among
+# them is its name in GNOME's settings, where the person may have given another key to one of before.
+# The rule that Trail teaches (apps/keys.py, RULES; specs/shortcuts): Super+Shift + letter opens an app, and with S and R
+# takes something from the screen; Super+Ctrl + letter, a page of Settings; Super+Alt + letter, mute.
 SHORTCUTS = (
     ("Apps", "<Super>Return", "Terminal (maximised)", "launch:terminal"),
-    ("Apps", "<Super>e", "File manager", "launch:files"),
-    ("Apps", "<Super>b", "Web browser", "launch:browser"),
-    ("Apps", "<Super><Shift>Return", "AI agent in a terminal", "launch:agent"),
+    ("Apps", "<Super>e <Super><Shift>f", "File manager", "launch:files"),
+    ("Apps", "<Super>b <Super><Shift>b", "Web browser", "launch:browser"),
+    ("Apps", "<Super><Shift>Return <Super><Shift>a", "AI agent in a terminal", "launch:agent"),
     ("Apps", "<Primary><Shift>Escape", "System monitor", "launch:monitor"),
     ("Apps", "<Super>space", "Voice dictation (Handy)", "launch:dictation"),
     ("Apps", "<Super><Shift>space", "Talk to Willow (voice assistant)", "launch:voice"),
@@ -28,12 +31,14 @@ SHORTCUTS = (
     ("System", "<Super>n", "Notifications", "/org/gnome/shell/keybindings/toggle-message-tray"),
     ("System", "<Super>v", "Clipboard history", "/org/gnome/shell/extensions/clipboard-indicator/toggle-menu"),
     ("System", "<Super><Shift>s Print", "Screenshot", "/org/gnome/shell/keybindings/show-screenshot-ui"),
+    ("System", "<Super><Shift>r <Primary><Shift><Alt>r", "Record the screen", "/org/gnome/shell/keybindings/show-screen-recording-ui"),
+    ("System", "<Super><Primary>space", "Change the keyboard's language", ""),             # in RELEASES
     ("System", "<Super>l", "Lock screen", f"{MEDIA}/screensaver"),
     ("System", "<Super>k", "Show this shortcut list", "launch:keys"),
     ("System", "<Super>F1", "Help: the welcome tour (Sprout)", "launch:welcome"),
     ("System", "<Super>", "Activities overview", ""),
     ("System", "<Super>a", "All apps", ""),
-    ("Windows", "<Super>q <Alt>F4", "Close window", "/org/gnome/desktop/wm/keybindings/close"),
+    ("Windows", "<Super>q <Super>w <Alt>F4", "Close window", "/org/gnome/desktop/wm/keybindings/close"),
     ("Windows", "<Super>f", "Full screen", "/org/gnome/desktop/wm/keybindings/toggle-fullscreen"),
     ("Windows", "<Super>h", "Minimise window", "/org/gnome/desktop/wm/keybindings/minimize"),
     ("Windows", "<Super>d", "Show desktop", "/org/gnome/desktop/wm/keybindings/show-desktop"),
@@ -63,12 +68,23 @@ SHORTCUTS = (
     ("Terminal", "<Primary>Page_Up <Primary>Page_Down", "Previous / next tab", ""),
     ("Terminal", "<Alt>1", "Go to tab 1–9", ""),
     ("Terminal", "<Primary>question", "All terminal shortcuts", ""),
+    ("Apps", "<Super><Shift>e", "Mail", "launch:mail"),
+    ("Apps", "<Super><Shift>c", "Calendar", "launch:calendar"),
+    ("Apps", "<Super><Shift>m", "Music", "launch:music"),
+    ("Apps", "<Super><Shift>n", "Text editor", "launch:editor"),
+    ("Settings", "<Super><Primary>a", "Sound", "launch:settings sound"),
+    ("Settings", "<Super><Primary>b", "Bluetooth", "launch:settings bluetooth"),
+    ("Settings", "<Super><Primary>n", "Network", "launch:settings network"),
+    ("Settings", "<Super><Primary>d", "Displays", "launch:settings display"),
+    ("Settings", "<Super><Primary>p", "Power", "launch:settings power"),
+    ("Settings", "<Super><Primary>t", "Themes (Seasons)", "launch:themes"),
 )
+GROUPS = ("Apps", "System", "Settings", "Windows", "Workspaces", "Terminal")        # as they are listed
 # GNOME defaults that clash with the shortcuts above: (dconf key, new value)
 RELEASES = (
     ("/org/gnome/shell/keybindings/focus-active-notification", "@as []"),          # was Super+N
     (f"{MEDIA}/help", "@as []"),                                                   # GNOME Help, was Super+F1
-    ("/org/gnome/desktop/wm/keybindings/switch-input-source", "['XF86Keyboard']"),  # was Super+Space
+    ("/org/gnome/desktop/wm/keybindings/switch-input-source", "['<Super><Primary>space', 'XF86Keyboard']"),  # was Super+Space
     ("/org/gnome/desktop/wm/keybindings/switch-input-source-backward", "['<Shift>XF86Keyboard']"),
     ("/desktop/ibus/panel/emoji/hotkey", "['<Super>semicolon']"),                  # IBus emoji, was Super+. too
     ("/org/gnome/shell/extensions/dash-to-dock/shortcut", "@as []"),               # dock numbers, was Super+Q
@@ -113,9 +129,10 @@ def accel_id(accel: str) -> str:
 
 
 # --- dconf values ---
-def custom_path(n: int) -> str:
-    """Kinobu's own custom shortcut folder (its namespace keeps the user's own)."""
-    return f"{MEDIA}/custom-keybindings/{APP_ID}-{n}/"
+def custom_path(n: int, key: int = 0) -> str:
+    """Kinobu's own custom shortcut folder (its namespace keeps the user's own). GNOME gives each one a single key: the
+    others of the same shortcut have their own folder."""
+    return f"{MEDIA}/custom-keybindings/{APP_ID}-{n}{f'-{key + 1}' if key else ''}/"
 
 
 def wanted(ctx: Ctx) -> dict[str, str]:
@@ -123,14 +140,17 @@ def wanted(ctx: Ctx) -> dict[str, str]:
     values = dict(RELEASES)
     launcher = ctx.paths.command("kinobu-launch")
     ours: list[str] = []
+    launched = 0
     for _, accels, action, target in SHORTCUTS:
         keys = accels.split()
         if target.startswith("launch:"):
-            path = custom_path(len(ours))
-            values[path + "name"] = gv_string(action)
-            values[path + "command"] = gv_string(f"{launcher} {target[7:]}")
-            values[path + "binding"] = gv_string(keys[0])
-            ours.append(path)
+            for which, key in enumerate(keys):
+                path = custom_path(launched, which)
+                values[path + "name"] = gv_string(action)
+                values[path + "command"] = gv_string(f"{launcher} {target[7:]}")
+                values[path + "binding"] = gv_string(key)
+                ours.append(path)
+            launched += 1
         elif target:
             values[target] = to_gvariant(keys)
     kept = [p for p in from_gvariant(ctx.sys.dconf.read(f"{MEDIA}/custom-keybindings")) if f"/{APP_ID}-" not in p]
@@ -143,14 +163,26 @@ def keys(ctx: Ctx) -> list[str]:
     return list(wanted(ctx))
 
 
+def missing(ctx: Ctx) -> dict[str, str]:
+    """What is not as the table says. A key that the person changed after Kinobu set it is theirs; the list of the custom
+    ones is not: it has theirs too, and Kinobu's are put next to them."""
+    shared = f"{MEDIA}/custom-keybindings"
+    return {key: value for key, value in wanted(ctx).items()
+            if ctx.sys.dconf.read(key) != value and (key == shared or not ctx.sys.dconf.theirs(key))}
+
+
 def taken(ctx: Ctx) -> list[tuple[str, list[str], list[str]]]:
     """Other bindings that use one of Kinobu's keys: (dconf key, keys kept, keys lost)."""
-    owned, targets = {}, set()
+    owned, targets, launched = {}, set(), 0
     for _, accels, action, target in SHORTCUTS:
-        if target:
-            owned.update({accel_id(a): action for a in accels.split()})
-            if target.startswith("/"):
-                targets.add(target)
+        if target.startswith("launch:"):
+            owned.update({accel_id(a): action for which, a in enumerate(accels.split())
+                          if not ctx.sys.dconf.theirs(custom_path(launched, which) + "binding")})
+            launched += 1
+        elif target:
+            targets.add(target)
+            if not ctx.sys.dconf.theirs(target):
+                owned.update({accel_id(a): action for a in accels.split()})
     found = []
     for folder in KEY_FOLDERS:
         section = ""
@@ -191,8 +223,7 @@ def free_keys(c: Ctx) -> None:
 
 def apply_shortcuts(c: Ctx) -> None:
     """Write the table, drop Kinobu's old custom shortcuts beyond it, free the keys."""
-    values = wanted(c)
-    for key, value in values.items():
+    for key, value in missing(c).items():
         c.sys.dconf.write(key, value)
     n = sum(1 for s in SHORTCUTS if s[3].startswith("launch:"))
     while c.sys.dconf.read(custom_path(n) + "binding"):
@@ -203,7 +234,8 @@ def apply_shortcuts(c: Ctx) -> None:
 
 def cheat_sheet() -> str:
     """The Super+K window's data: group, keys and action, one shortcut per line."""
-    return "".join(f"{group}\t{pretty_all(accels)}\t{action}\n" for group, accels, action, _ in SHORTCUTS)
+    rows = sorted(SHORTCUTS, key=lambda row: GROUPS.index(row[0]))
+    return "".join(f"{group}\t{pretty_all(accels)}\t{action}\n" for group, accels, action, _ in rows)
 
 
 def shortcuts_step() -> Step:
@@ -211,7 +243,7 @@ def shortcuts_step() -> Step:
 
     def check(c: Ctx) -> Change | None:
         """Any value different, or a key used elsewhere → a change."""
-        if any(c.sys.dconf.read(k) != v for k, v in wanted(c).items()) or taken(c):
+        if missing(c) or taken(c):
             return Change(f"{len(SHORTCUTS)} shortcuts ready (Super+K shows them all)")
         return None
 

@@ -45,6 +45,6 @@ They go together: each one takes the key that another leaves. With them, a notic
 - Super+L locks.
 
 ## Tasks
-- [ ] T1: AC1 to AC6
+- [ ] T1: AC1 to AC6. **Built on 2026-12-19**; left, so its box is open: the VM, each key pressed
   - Files: `blocks/shortcuts.py` (a `launch:` gets only its first key today: one custom shortcut for each), `tools/launch.py` (mail, calendar, music, editor, a page of Settings), `files/i18n/*.json` (`trail`), `apps/keys.py` (the group of AC6), `apps/welcome.py`, README.md, the skill
   - Check: unit: **the rule of AC6 holds for every key of `SHORTCUTS`** (one that breaks it later fails there; T, the text from the screen, is of from-omarchy T2: its row names it only if it is in), no key twice, an update from 0.5.3 keeps a key that the person changed, `test_remove.py`; a picture of Trail, light and dark (`shots.sh`); the VM: each key pressed, with and without a default app

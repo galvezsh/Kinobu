@@ -4,6 +4,7 @@ import json
 import re
 import unittest
 
+from kinobu.apps.keys import REMEMBER, RULES
 from kinobu.blocks.shortcuts import cheat_sheet
 from kinobu.paths import ROOT
 
@@ -57,7 +58,7 @@ class TestTranslations(unittest.TestCase):
     def test_every_shortcut_in_trail(self):
         """What Trail shows is translated by its English text: a shortcut added without its text is missed here."""
         trail = json.loads((FILES / "i18n/en.json").read_text())["trail"]
-        lines = [line.split("\t") for line in cheat_sheet().splitlines()]
+        lines = [[REMEMBER, *rule] for rule in RULES] + [line.split("\t") for line in cheat_sheet().splitlines()]
         shown = {text for group, _, action in lines for text in (group, action)}
         keys = {word for _, keys, _ in lines for word in keys.split(" ")}
         self.assertEqual(shown - set(trail), set())

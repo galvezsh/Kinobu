@@ -391,6 +391,27 @@ class TestRepair(unittest.TestCase):
             getattr(disks, part).update(change)
             self.assertIsNone(repair.Repairer(disks, "sdb1", print).drive, change)
 
+    def test_launch_default(self):
+        """The person's own app, and a notice when there is none or it is gone."""
+        found, gone = {"text/calendar": "cal.desktop", "audio/mpeg": "play.desktop", "text/plain": "old.desktop"}, {"old.desktop"}
+        started = []
+
+        def ran(argv, **_more):
+            """xdg-mime and gtk-launch."""
+            if argv[0] == "xdg-mime":
+                return mock.Mock(stdout=found.get(argv[-1], "") + "\n")
+            started.append(argv[1])
+            return mock.Mock(returncode=int(argv[1] in gone))
+        with mock.patch.object(launch.subprocess, "run", ran), mock.patch.object(launch, "notice", return_value=1) as notice:
+            self.assertEqual([launch.main([what]) for what in ("calendar", "music", "mail", "editor")], [0, 0, 1, 1])
+        self.assertEqual((started, notice.call_count), (["cal.desktop", "play.desktop", "old.desktop"], 2))
+        with mock.patch.object(launch.os, "execvp") as went, mock.patch.object(launch.shutil, "which", lambda name: name), \
+                mock.patch("sys.stderr", io.StringIO()):
+            launch.main(["settings", "sound"])
+            went.assert_called_once_with("gnome-control-center", ["gnome-control-center", "sound"])
+            self.assertEqual((launch.main(["settings", "--x y"]), launch.main(["settings"])), (1, 1))
+            went.assert_called_once()
+
     def test_launch(self):
         """Only a device's name gets to the window."""
         with mock.patch.object(launch, "run_app", return_value=0) as window, mock.patch("sys.stderr", io.StringIO()):
