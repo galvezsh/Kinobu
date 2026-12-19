@@ -116,6 +116,6 @@ Runs (each from its snapshot; the log copied back to the host for review):
    power: a copy that is not on the disk yet comes back as empty files.
 8. `v050` → an update to a copy with another version (`KINOBU_VM_VERSION`) and one more shortcut and file → the route out
    deleted → `kinobu rollback`; again with a syntax error in the newer `cli.py`.
-9. Willow and the calendar: `bash tests/vm/willow.sh account`, then `calendar` (written, changed, each thing undone), and `notices MINUTES` with `came`. The extension's door with real windows: `here` (this tree in the place of what is installed, and a restart), then `windows` (Willow's tools for the windows and the text), `door`.
+9. Willow and the calendar: `bash tests/vm/willow.sh account`, then `calendar` (written, changed, each thing undone), and `notices MINUTES` with `came`. The extension's door with real windows: `here` (this tree in the place of what is installed, and a restart), then `files` (found with GNOME's index, and read), `windows` (Willow's tools for the windows and the text), `door`.
 10. Face unlock: `bash tests/vm/face.sh camera`, then `kinobu install`, which finds the pretend camera, and
    `bash tests/vm/face.sh checks`.

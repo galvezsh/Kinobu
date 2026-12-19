@@ -7,6 +7,7 @@
 #   willow.sh came             waits for the notices, and says which came
 #   willow.sh here             this working tree in the place of the Kinobu installed there, and the VM started again
 #   willow.sh windows          Willow's tools for the windows and the text, as the model calls them: as `door`
+#   willow.sh files            found and read in its home, with GNOME's own index
 #   willow.sh door             the extension's door with real windows: after `here`, with GNOME in --unsafe-mode (lock.sh prepare)
 set -Eeuo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -95,6 +96,7 @@ case ${1:-} in
     came) came ;;
     here) here ;;
     windows) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_windows.py" ;;
+    files) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_files.py" ;;
     door) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_door.py" ;;
-    *) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 2 ;;
+    *) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

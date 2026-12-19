@@ -102,10 +102,11 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Does: `windows`, `window`, `window_close`, `selected`, `write`, `copy`. `write` goes to the window that `selected` read
   - Check: the undo of each; the window in front changed → the one that was read comes back; closed, or another text selected → the clipboard; a terminal → refused; the half of AC2 about windows and text; `[author]` D24: whether the click to close stays
   - Seen in the VM (2026-12-19): `bash tests/vm/willow.sh windows`, and with the real window and its card. What tells that another window was in front since is the extension's count (`turn` of `Windows`)
-- [ ] T12 `[high]`: finding and reading files (AC14, AC18)
+- [x] T12 `[high]`: finding and reading files (AC14, AC18)
   - Files: `willow/files.py`, `tests/unit/test_willow_files.py`
   - Does: `files_find`, `file_read`; `files.forbidden` and `reachable` are there since T4c (`open` uses them): looked at again here; Word, Excel and LibreOffice with `zipfile`, 50 MB at most once opened; pictures and scanned PDFs as images
   - Check: each line of the list of paths, a link that leads into one, a loop of links, a zip that grows without end, a PDF with no text, a name with strange signs; `localsearch` missing → by name
+  - Seen in the VM (2026-12-19): `bash tests/vm/willow.sh files`, with the real index. The reading went to a module of its own, `willow/documents.py`
 - [ ] T13 `[high]`: changing files (AC19)
   - Files: the same
   - Does: `files_change` (move, rename, trash), `note_new`, with their undo; the list of the card is made by `prepare` and is exactly what `run` does; `FORBIDDEN` for `paths` and `to`

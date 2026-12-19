@@ -16,7 +16,7 @@ from kinobu.apps import ripple_settings as ripple
 from kinobu.apps import theme as engine
 from kinobu.paths import files_dir
 from kinobu.tools import do
-from kinobu.willow import computer, files, projects, settings_tools, tools
+from kinobu.willow import computer, documents, files, projects, settings_tools, tools
 from kinobu.willow.desk import Desk
 from kinobu.willow.tools import ASK, DO, LOOK
 
@@ -569,7 +569,7 @@ class TestComputer(Base):
 
         def shot():
             """A large picture."""
-            big = computer.GdkPixbuf.Pixbuf.new(computer.GdkPixbuf.Colorspace.RGB, False, 8, 3200, 2000)
+            big = documents.GdkPixbuf.Pixbuf.new(documents.GdkPixbuf.Colorspace.RGB, False, 8, 3200, 2000)
             big.fill(0x336699FF)
             big.savev(str(file), "png", [], [])
             return do.Did(str(file))
@@ -586,7 +586,7 @@ class TestComputer(Base):
             self.assertEqual(self.desk.answer("screen", {}, threading.Event()).pictures, ())
         self.assertEqual((self.desk.private, self.desk.outside, file.exists()), (True, True, False))
         self.assertEqual(done.pictures[0][:3], b"\xff\xd8\xff")
-        small = computer.GdkPixbuf.PixbufLoader()
+        small = documents.GdkPixbuf.PixbufLoader()
         small.write(done.pictures[0])
         small.close()
         self.assertEqual((small.get_pixbuf().get_width(), small.get_pixbuf().get_height()), (1568, 980))

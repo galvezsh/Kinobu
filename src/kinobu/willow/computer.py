@@ -9,23 +9,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import gi
+from gi.repository import Gio, GLib
 
-gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import GdkPixbuf, Gio, GLib  # noqa: E402
-
-from kinobu.paths import Paths  # noqa: E402
-from kinobu.tools import do  # noqa: E402
-from kinobu.willow.files import reachable  # noqa: E402
-from kinobu.willow.settings import t  # noqa: E402
-from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, from_outside, has_word, plain, takes  # noqa: E402
-from kinobu.willow.web import said, site  # noqa: E402
+from kinobu.paths import Paths
+from kinobu.tools import do
+from kinobu.willow.documents import picture
+from kinobu.willow.files import own_folder, reachable
+from kinobu.willow.settings import t
+from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, from_outside, has_word, plain, takes
+from kinobu.willow.web import said, site
 
 if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
 
 LONGEST = 6000                                 # characters of one answer about the computer
-WIDEST = 1568                                  # px of a picture's long side: more is thrown away by the model
 
 
 # --- Opening ---------------------------------------------------------------------------------------
@@ -33,8 +30,6 @@ RUNS = (".desktop", ".appimage", ".run", ".exe", ".msi", ".bat", ".cmd", ".com",
 PROGRAMS = ("application/x-desktop", "application/x-executable", "application/x-sharedlib", "application/x-pie-executable",
             "application/x-msdownload", "application/x-ms-dos-executable", "application/vnd.microsoft.portable-executable")
 RUNNERS = ("wine", "java", "mono", "bottles", "lutris", "playonlinux")      # apps that "open" a file by running it
-FOLDERS = {"desktop": "DESKTOP", "documents": "DOCUMENTS", "downloads": "DOWNLOAD", "music": "MUSIC", "pictures": "PICTURES",
-           "public": "PUBLIC_SHARE", "templates": "TEMPLATES", "videos": "VIDEOS"}
 NO_MENU = {"trail": "keys", "sprout": "welcome"}
 DEFAULTS = {"browser": "x-scheme-handler/https", "webbrowser": "x-scheme-handler/https", "mail": "x-scheme-handler/mailto"}
 
@@ -85,15 +80,6 @@ def place(what: str) -> Plan:
         launch(path.as_uri())
         return Done("It is open.")
     return Plan(run, f"{t('did_open')}: {path.name}", (str(path),))
-
-
-def own_folder(what: str) -> str | None:
-    """The path of Downloads, Documents…, called in English or as this computer calls it."""
-    for name, key in FOLDERS.items():
-        path = GLib.get_user_special_dir(getattr(GLib.UserDirectory, f"DIRECTORY_{key}"))
-        if path and Path(path) != Path.home() and plain(what) in (name, plain(Path(path).name)):
-            return path
-    return None
 
 
 def find_app(what: str) -> Gio.AppInfo:
@@ -149,6 +135,8 @@ def opened(command: str, name: str) -> Done:
 def open_(desk: "Desk", what: str) -> Plan:
     """Says by itself which of the four it is."""
     what = what.strip()
+    if found := desk.thing(what, Path):        # one of files_find
+        return place(str(found))
     if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", what):
         return address(desk, what)
     if what.startswith(("/", "~")):
@@ -249,17 +237,6 @@ def computer(_desk: "Desk", topic: str) -> Plan:
 
 
 # --- The screen, the guides and the keys --------------------------------------------------------------
-def picture(path: str) -> bytes:
-    """A picture's file as a JPEG that is no larger than the model sees."""
-    try:
-        _kind, width, height = GdkPixbuf.Pixbuf.get_file_info(path)
-        wide = min(1, WIDEST / max(width, height, 1))
-        image = GdkPixbuf.Pixbuf.new_from_file_at_size(path, max(1, round(width * wide)), max(1, round(height * wide)))
-        return bytes(image.save_to_bufferv("jpeg", ["quality"], ["85"])[1])
-    except GLib.Error as error:
-        raise Refused(f"The picture cannot be read: {error.message}") from error
-
-
 def screen(desk: "Desk") -> Plan:
     """The whole screen. Looked at without a word only if the person spoke of it."""
     def run(_choice: str) -> Done:
@@ -303,7 +280,7 @@ def key_find(_desk: "Desk", words: str) -> Plan:
 WORDS = {"type": "string"}
 TOOLS = (
     Tool("open", "Open an app by its name (or browser, mail), a folder (downloads, documents, pictures… or its whole path), "
-         "a file by its whole path, or a page by its whole https:// address.", takes(("what",), what=WORDS), DO, open_),
+         "a file by its id or its whole path, or a page by its whole https:// address.", takes(("what",), what=WORDS), DO, open_),
     Tool("computer", "Look at the state of this computer: summary, disk, memory, battery, network, sound, graphics, updates "
          "that wait, errors (failed services and the log), processes (what uses the processor and the memory) or kinobu "
          "(its check and what it installed).", takes(("topic",), topic={"type": "string", "enum": list(TOPICS)}), LOOK, computer),
