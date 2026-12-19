@@ -97,6 +97,7 @@ def show(ui: Ui, ctx: Ctx, other_users: list[str]) -> None:
             f"Its look, shortcuts and settings: GNOME goes back to how it was before {NAME}",
             "Its login screen, start-up screen and sounds" if whole else "",
             "Its part in Claude Code and in the terminal",
+            "What you asked Willow to remember" if ctx.sys.files.exists(ctx.paths.config / "willow-memory.md") else "",
             f"Programs: {', '.join(going)}" if going else ""]
     stays = ["Your documents and projects: none of them is touched",
              f"Programs: {', '.join(staying)}, with their updates" if staying else "",

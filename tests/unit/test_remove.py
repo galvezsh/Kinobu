@@ -9,6 +9,7 @@ from kinobu.blocks import remove
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, Block
 from kinobu.errors import KinobuError
+from kinobu.willow import memory
 from tests.unit.fake import HOME
 from tests.unit.world import World
 
@@ -297,6 +298,14 @@ class TestTheCommand(RemoveTest):
         self.assertEqual(self.asked[-1].desc, "1 theme, 2 pictures")
         self.assertIn("ana also uses Kinobu here", self.sys.output())
         self.assertNotIn("luis", self.sys.output())
+        self.assertNotIn("Willow to remember", self.sys.output())
+
+    def test_the_memory_is_named(self):
+        """What Willow remembers goes with Kinobu: the screen says so before anything changes."""
+        self.w.m.real(f"{HOME}/.config/kinobu/{memory.PLACE.name}").write_text("- x\n")
+        self.enter = [True, False]
+        self.assertEqual(self.command("remove"), cli.EXIT_CANCELLED)
+        self.assertIn("What you asked Willow to remember", self.sys.output())
 
     def test_leaving_it(self):
         """Q at any point: nothing has changed; no terminal: it says so."""
