@@ -139,4 +139,6 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Check: every key of `en.json` in the other five; `bash tests/run`
 - [ ] T25b: the whole (AC36, AC37)
   - Check: the VM: an install from `clean`, an update from `v050`, `kinobu rollback`, `kinobu remove` (compared with `clean`); `git diff` read against each criterion and each line of states.md, with `/effort xhigh`
+  - **Run in the VM on 2026-12-19**: `clean` → install (40 minutes, no warning; `plan` then changes nothing); `v050` → update (the calendar's package comes, the voice and the manner of 0.5 stay, `plan` changes nothing) → rollback (0.5.0 reads the settings of 0.6: AC36) → update again → `remove` with everything ticked: nothing of Willow stays, compared with `clean` (AC37). Then the windows, the text and the projects once more, with the code of the second review
+  - Left, so its box is open: the reading at xhigh
 - [ ] T26 `[author]`: their voice for some days, their Google account, VS Code
