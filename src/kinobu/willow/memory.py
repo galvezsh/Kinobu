@@ -67,10 +67,11 @@ def show() -> None:
 
 
 def theirs(desk: "Desk", text: str) -> bool:
-    """True if it is the person who asks for it, in their words: their sentence says so, and each long word and each
-    number was in their last two. What a page or a file wants is never so."""
+    """True if it is the person who asks for it, in their words: their sentence says so, and every word was in their last two,
+    but those that say nothing by themselves ("is", "my"). What a page or a file wants is never so, nor a "no" of the model's."""
+    small = {plain(word) for word in t("small_words").split()}
     heard = {plain(word) for sentence in desk.heard[-2:] for word in re.findall(r"\w+", sentence)}
-    wanted = {plain(word) for word in re.findall(r"\w+", text) if len(word) >= 5 or re.search(r"\d", word)}
+    wanted = {plain(word) for word in re.findall(r"\w+", text)} - small
     return has_word(desk.sentence, t("remember_words")) and wanted <= heard
 
 

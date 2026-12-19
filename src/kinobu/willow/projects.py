@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
 
 DEEP = 3                                       # folders down from the home one where a project is looked for
+AT_ONCE = 30                                   # seconds in which it says that there was no talk, the question of trust too
 MOST = 40                                      # names of projects that are told
 
 
@@ -102,12 +103,13 @@ def chosen(name: str) -> Path:
 
 
 def command(path: str, folder: Path | None, go_on: bool, first: str) -> str:
-    """What the terminal runs, for bash. With no talk to go on with, Claude Code ends at once: then, a new one."""
+    """What the terminal runs, for bash. With no talk to go on with, Claude Code ends at once with a 1: then, a new one. Never
+    after a real talk that ended badly: it would do it all again."""
     new = shlex.join([path, first] if first else [path])
     go = "cd" if folder is None else f"cd -- {shlex.quote(str(folder))}"
     if not go_on:
         return f"{go} && exec {new}"
-    return f"{go} && {{ {shlex.join(claude.again(path, first))} || exec {new}; }}"
+    return f"{go} && {{ {shlex.join(claude.again(path, first))}; [ $? = 1 ] && [ $SECONDS -lt {AT_ONCE} ] && exec {new}; }}"
 
 
 def agent_open(desk: "Desk", project: str = "", go_on: bool = False, words: str = "") -> Plan:

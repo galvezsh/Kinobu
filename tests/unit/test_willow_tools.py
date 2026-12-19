@@ -657,7 +657,7 @@ class TestComputer(Base):
             return shlex.split(self.computer.opened[0][3])[2]
         self.assertEqual(ran(project="shop"), f"cd -- {self.home}/web/shop && exec /opt/claude")
         self.assertEqual(ran(project="el blog".removeprefix("el ")), f"cd -- '{self.home}/a/b/Mi blog' && exec /opt/claude")
-        self.assertEqual(ran(project="Cocina", go_on=True), f"cd -- {self.home}/cocina && {{ /opt/claude --continue || exec /opt/claude; }}")
+        self.assertEqual(ran(project="Cocina", go_on=True), f"cd -- {self.home}/cocina && {{ /opt/claude --continue; [ $? = 1 ] && [ $SECONDS -lt 30 ] && exec /opt/claude; }}")
         self.assertEqual(ran(project="two/notes"), f"cd -- {self.home}/two/notes && exec /opt/claude")
         self.assertIn("two/notes\nweb", self.refused("agent_open", project="nada").replace("three/notes\n", ""))
         self.assertTrue(self.desk.outside)
@@ -676,7 +676,7 @@ class TestComputer(Base):
         self.desk.sentence = "La de shop"
         plan = self.plan("agent_open", project="shop", go_on=True, words="arregla el pie de la web")
         self.assertEqual((plan.level, plan.lines[0], plan.lines[1].endswith("web/shop")), (ASK, "arregla el pie de la web", True))
-        self.assertIn("--continue 'arregla el pie de la web' || exec /opt/claude 'arregla", ran(project="shop", go_on=True, words="arregla el pie de la web"))
+        self.assertIn("--continue 'arregla el pie de la web'; [ $? = 1 ] && [ $SECONDS -lt 30 ] && exec /opt/claude 'arregla", ran(project="shop", go_on=True, words="arregla el pie de la web"))
         self.desk.sentence = "Sigue con la shop."
         self.assertIn("with no words", self.refused("agent_open", project="shop", go_on=True, words="sigue con la shop"))
         self.patch(claude, "program", lambda: None)
@@ -699,7 +699,7 @@ class TestWords(unittest.TestCase):
                                  "event_at": ("day", "start"), "notice_at": (), "notice_before": ("minutes",),
                                  "notice_time": ("day", "time"), "ask_move": ("title", "when"), "ask_rename": ("title", "new"),
                                  "ask_cancel": ("title", "when"), "ask_which": (), "only_this": (), "all_times": (),
-                                 "what_move": ("title",), "ask_move_one": ("name", "to"), "ask_move_many": ("count", "to"),
+                                 "what_move": ("title",), "what_half": ("title",), "ask_move_one": ("name", "to"), "ask_move_many": ("count", "to"),
                                  "ask_rename_one": ("name", "to"), "ask_trash_one": ("name",), "ask_trash_many": ("count",),
                                  "what_move_one": ("name", "to"), "what_move_many": ("count", "to"), "what_rename_one": ("name",),
                                  "what_trash_one": ("name",), "what_trash_many": ("count",), "files_new_folder": ("name",),
