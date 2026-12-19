@@ -288,6 +288,22 @@ class TestChange(Base):
             self.assertIn("no permission to take all", self.change("move", [str(folder)], "documents"))
             self.assertFalse(to.exists())
 
+    def test_another_disk_taken(self):
+        """A folder that comes there meanwhile, with the same name, is somebody else's: it is not touched."""
+        self.put("viaje/a.txt")
+        folder, to = self.home / "viaje", self.home / "Documentos/viaje"
+
+        def late(*_args):
+            """It comes between the first try and the copy."""
+            (to / "suyo").mkdir(parents=True)
+            raise error(Gio.IOErrorEnum.WOULD_RECURSE)
+        gio = mock.Mock(io_error_quark=Gio.io_error_quark, IOErrorEnum=Gio.IOErrorEnum)
+        gio.File.new_for_path.return_value.move.side_effect = late
+        self.patch(file_changes, "Gio", gio)
+        self.assertIn("something else has its name there", self.change("move", [str(folder)], "documents"))
+        self.assertTrue((to / "suyo").is_dir())
+        self.assertTrue((folder / "a.txt").exists())
+
     def test_undone_late(self):
         """What somebody touched since is left alone, and said; the rest goes back."""
         paths = self.put("Descargas/a.txt", "Descargas/b.txt", "Descargas/c.txt", "Descargas/d.txt")

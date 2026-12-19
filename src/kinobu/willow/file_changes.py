@@ -87,6 +87,8 @@ def moved(path: Path, to: Path) -> None:
             raise Not("there is no permission to take all of it away from where it is") from error
         try:
             shutil.copytree(path, to, symlinks=True)
+        except FileExistsError as failure:     # it came meanwhile: it is somebody else's, and nothing was copied yet
+            raise Not("something else has its name there now") from failure
         except (OSError, shutil.Error) as failure:
             shutil.rmtree(to, ignore_errors=True)
             raise Not("not all of it could be copied to the other disk") from failure
