@@ -4,6 +4,7 @@ refuses. Nothing is really changed: the computer is a pretend one."""
 import json
 import re
 import shlex
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -19,6 +20,8 @@ from kinobu.tools import do
 from kinobu.willow import claude, computer, documents, files, projects, settings_tools, tools
 from kinobu.willow.desk import Desk
 from kinobu.willow.tools import ASK, DO, LOOK
+
+BACKGROUND = do.background                     # the real one: the tests put a pretend one in its place
 
 
 class Computer:
@@ -81,7 +84,7 @@ class Base(unittest.TestCase):
         """Nothing of the real computer can be changed from here."""
         self.computer, self.cards, self.yes = Computer(), [], "yes"
         for name, fake in (("ok", self.computer.ok), ("out", self.computer.out), ("need", mock.Mock()),
-                           ("background", lambda *argv: self.computer.opened.append(argv))):
+                           ("background", lambda *argv, **_how: self.computer.opened.append(argv))):
             self.patch(do, name, fake)
         self.patch(do, "has_bluetooth", lambda: True)
         self.patch(do.shutil, "which", lambda name: f"/usr/bin/{name}")
@@ -613,6 +616,22 @@ class TestComputer(Base):
         self.assertIn("Super + E", self.call("key_find", words="cohete"))
         (place / "shortcuts.tsv").unlink()
         self.refused("key_find", words="x")
+
+    def test_a_terminal_that_was_closing(self):
+        """Asked while its last window closes, Ptyxis ends with an error and opens nothing: it is asked once more. One that
+        stays open, or ends later, is not."""
+        for code, times in ((1, 2), (0, 1), (subprocess.TimeoutExpired("ptyxis", 5), 1)):
+            child = mock.Mock()
+            child.wait.side_effect = [code]
+            with mock.patch.object(do.subprocess, "Popen", return_value=child) as started:
+                BACKGROUND("ptyxis", "-x", "claude", again=True)
+                for thread in [one for one in threading.enumerate() if one.name == "again"]:
+                    thread.join(5)
+            self.assertEqual([call.args[0] for call in started.call_args_list], [("ptyxis", "-x", "claude")] * times)
+        with mock.patch.object(do, "background") as asked:
+            self.patch(projects, "agent_path", lambda: "/opt/claude")
+            self.call("agent_open")
+        self.assertEqual(asked.call_args.kwargs, {"again": True})
 
     def test_agent_open(self):
         """A terminal; its first words are only the person's, seen before and sent with a click."""

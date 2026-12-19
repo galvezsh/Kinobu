@@ -132,9 +132,9 @@ def agent_open(desk: "Desk", project: str = "", go_on: bool = False, words: str 
         """In its folder, wherever Willow was started."""
         shell = command(path, folder, go_on, first)
         if shutil.which("ptyxis"):
-            do.background("ptyxis", "--new-window", "-x", shlex.join(["bash", "-lc", shell]))
+            do.background("ptyxis", "--new-window", "-x", shlex.join(["bash", "-lc", shell]), again=True)
         else:
-            do.background("gnome-terminal", "--", "bash", "-lc", shell)
+            do.background("gnome-terminal", "--", "bash", "-lc", shell, again=True)
         where = "" if folder is None else f" in the project {folder.name[:80]!a}"
         talk = ", with its last talk there (a new one if there was none)" if go_on else ""
         return Done(f"{agent_name()} is open in a terminal{where}{talk}" + (", at work on it." if first else ", with nothing said to it: "

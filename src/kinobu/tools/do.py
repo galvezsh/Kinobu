@@ -8,8 +8,10 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,6 +28,7 @@ SWITCHES = {
     "wifi": ("enabled", "disabled", "nmcli", "radio", "wifi"),
     "bluetooth": ("Powered: yes", "Powered: no", "bluetoothctl", "show"),
 }
+AT_ONCE = 5                                    # seconds in which a program that fails never opened its window
 SINK, SOURCE = "@DEFAULT_AUDIO_SINK@", "@DEFAULT_AUDIO_SOURCE@"
 A_MICROPHONE = r'media\.class = "Audio/(Source|Duplex)'     # in what `wpctl inspect` says of one
 LONGEST = 10                                   # seconds for a command: some wait for ever for what is not there
@@ -95,10 +98,22 @@ def on_off(value: str) -> bool:
     return value == "on"
 
 
-def background(*argv: str) -> None:
-    """Start something that outlives this command."""
-    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
+def background(*argv: str, again: bool = False) -> None:
+    """Start something that outlives this command. `again`: once more if it fails at once, as an app does when it is
+    asked for a window while its last one closes (only for who lives on to see it, as Willow does)."""
+    def start() -> subprocess.Popen:
+        """Apart from this command."""
+        return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                start_new_session=True)
+
+    def watch() -> None:
+        """Its first seconds: one that goes on, or that ends well, has opened it."""
+        with suppress(subprocess.TimeoutExpired):
+            if child.wait(AT_ONCE):
+                start()
+    child = start()
+    if again:
+        threading.Thread(target=watch, name="again", daemon=True).start()
 
 
 def theme_cmd() -> str:
