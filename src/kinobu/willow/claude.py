@@ -16,7 +16,7 @@ from typing import Any
 
 from gi.repository import Gio, GLib
 
-from kinobu.willow import prompt, settings
+from kinobu.willow import memory, prompt, settings
 from kinobu.willow.server import folder, packed, unpacked
 from kinobu.willow.settings import agent_path, t
 
@@ -270,7 +270,7 @@ class Talk:
                 "--strict-mcp-config", "--allowedTools", "mcp__willow", "--disable-slash-commands",
                 "--setting-sources", "", "--no-session-persistence"]
         try:
-            self.prompt = prompt_file(prompt.talk(config))
+            self.prompt = prompt_file(prompt.talk(config, memory.lines()))
             self.proc = subprocess.Popen([*args, "--system-prompt-file", self.prompt.name], stdin=subprocess.PIPE,
                                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=folder(), env=surroundings())
         except OSError:

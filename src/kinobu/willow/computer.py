@@ -14,7 +14,7 @@ from gi.repository import Gio, GLib
 from kinobu.paths import Paths
 from kinobu.tools import do
 from kinobu.willow.documents import picture
-from kinobu.willow.files import own_folder, reachable
+from kinobu.willow.files import launch, own_folder, reachable
 from kinobu.willow.settings import t
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, from_outside, has_word, plain, takes
 from kinobu.willow.web import said, site
@@ -32,14 +32,6 @@ PROGRAMS = ("application/x-desktop", "application/x-executable", "application/x-
 RUNNERS = ("wine", "java", "mono", "bottles", "lutris", "playonlinux")      # apps that "open" a file by running it
 NO_MENU = {"trail": "keys", "sprout": "welcome"}
 DEFAULTS = {"browser": "x-scheme-handler/https", "webbrowser": "x-scheme-handler/https", "mail": "x-scheme-handler/mailto"}
-
-
-def launch(uri: str) -> None:
-    """Opens an address or a file with its app."""
-    try:
-        Gio.AppInfo.launch_default_for_uri(uri, None)
-    except GLib.Error as error:
-        raise Refused(f"It could not be opened: {error.message}") from error
 
 
 def address(desk: "Desk", what: str) -> Plan:

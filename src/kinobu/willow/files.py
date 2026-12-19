@@ -71,6 +71,14 @@ def reach(desk: "Desk", text: str) -> Path:
     return reachable(str(desk.thing(text.strip(), Path) or text))
 
 
+def launch(uri: str) -> None:
+    """Opens an address or a file with its app."""
+    try:
+        Gio.AppInfo.launch_default_for_uri(uri, None)
+    except GLib.Error as error:
+        raise Refused(f"It could not be opened: {error.message}") from error
+
+
 # --- Finding -------------------------------------------------------------------------------------------
 LISTED = 100                                   # files that the model is told of
 LOOKED = 3.0                                   # seconds going through the folders

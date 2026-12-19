@@ -12,7 +12,7 @@ from unittest import mock
 
 from kinobu.apps import willow_cards, willow_talk
 from kinobu.paths import files_dir
-from kinobu.willow import claude, prompt, server, settings, tools
+from kinobu.willow import claude, memory, prompt, server, settings, tools
 from kinobu.willow.claude import Event, Talk
 from kinobu.willow.desk import Desk
 from kinobu.willow.tools import ASK, Done, Plan
@@ -64,6 +64,7 @@ class Base(unittest.TestCase):
         self.home = Path(folder.name)
         for patch in (mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": folder.name}),
                       mock.patch.object(settings, "CONFIG", str(self.home / "voice.json")),
+                      mock.patch.object(memory, "PLACE", self.home / "willow-memory.md"),
                       mock.patch.object(settings, "LANG", "es")):
             patch.start()
             self.addCleanup(patch.stop)

@@ -1,0 +1,165 @@
+"""What Willow remembers of the person from one talk to the next: only what they ask it to, in a text file of theirs, a line
+each, that they can read and change by hand."""
+
+import os
+import re
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from gi.repository import GLib
+
+from kinobu.willow.files import launch
+from kinobu.willow.settings import t
+from kinobu.willow.tools import ASK, DO, Done, Plan, Refused, Tool, has_word, plain, takes
+
+if TYPE_CHECKING:
+    from kinobu.willow.desk import Desk
+
+PLACE = Path(GLib.get_user_config_dir()) / "kinobu" / "willow-memory.md"
+MOST = 100                                     # lines; more would be read on every talk for nothing
+LONGEST = 300                                  # characters of one
+MARK = re.compile(r"\s*[-*•]\s+")              # what a line of a list begins with
+
+
+def read() -> list[str]:
+    """The file as it is, in lines; none if there is no file."""
+    try:
+        return PLACE.read_text(encoding="utf-8", errors="surrogateescape").splitlines()
+    except FileNotFoundError:
+        return []
+
+
+def said(line: str) -> str:
+    """What a line remembers, or "" if it is a title or a hole."""
+    return "" if line.lstrip().startswith("#") else MARK.sub("", line, count=1).strip()
+
+
+def lines() -> list[str]:
+    """What it remembers, for the model."""
+    try:
+        kept = [said(line).encode(errors="surrogateescape").decode(errors="replace")[:LONGEST] for line in read() if said(line)]
+    except OSError:
+        return []
+    return kept[:MOST]
+
+
+def write(text: list[str]) -> None:
+    """The file, whole or as it was, that only the person can read. Where it is a link, what it leads to."""
+    place = PLACE.resolve()
+    place.parent.mkdir(parents=True, exist_ok=True)
+    number, other = tempfile.mkstemp(dir=place.parent)                 # 0600
+    try:
+        with open(number, "w", encoding="utf-8", errors="surrogateescape") as file:
+            file.writelines(f"{line}\n" for line in text)
+        os.replace(other, place)
+    except OSError:
+        Path(other).unlink(missing_ok=True)
+        raise
+
+
+def theirs(desk: "Desk", text: str) -> bool:
+    """True if it is the person who asks for it, in their words: their sentence says so, and each long word and each
+    number was in their last two. What a page or a file wants is never so."""
+    heard = {plain(word) for sentence in desk.heard for word in re.findall(r"\w+", sentence)}
+    wanted = {plain(word) for word in re.findall(r"\w+", text) if len(word) >= 5 or re.search(r"\d", word)}
+    return has_word(desk.sentence, t("remember_words")) and wanted <= heard
+
+
+def changed(why: OSError) -> Refused:
+    """It could not be written."""
+    return Refused(f"The memory could not be written: {why.strerror}. Nothing was done.")
+
+
+def keep(desk: "Desk", text: str) -> Plan:
+    """One more line."""
+    if any(plain(said(line)) == plain(text) for line in read()):
+        return Plan(lambda _choice: Done("It was already kept."), level=DO, only_looks=True)
+
+    def run(_choice: str) -> Done:
+        """At the end. Full: it says so, with the file open."""
+        now = read()
+        if sum(bool(said(line)) for line in now) >= MOST:
+            launch(PLACE.as_uri())
+            raise Refused(f"The memory is full: it has {MOST} lines. Its file is open, for the person to take some out. Nothing was kept.")
+        try:
+            write([*now, f"- {text}"])
+        except OSError as error:
+            raise changed(error) from error
+        return Done("It is kept, for this talk and the next ones.", lambda: without(text))
+    return plan(desk, "remember", text, run)
+
+
+def without(text: str) -> str:
+    """The undo of keeping: that line goes, wherever it is now."""
+    now = read()
+    if (line := f"- {text}") not in now:
+        raise Refused("That line was changed by hand since. Nothing was touched.")
+    now.remove(line)
+    try:
+        write(now)
+    except OSError as error:
+        raise changed(error) from error
+    return "It is no longer kept."
+
+
+def forget(desk: "Desk", text: str) -> Plan:
+    """The line that is meant goes."""
+    now = read()
+    wanted = [plain(word) for word in re.findall(r"\w+", text) if len(word) > 2]
+    tests = (lambda line: plain(said(line)) == plain(text), lambda line: all(word in plain(said(line)) for word in wanted))
+    found = next((some for fits in tests if wanted and (some := [line for line in now if said(line) and fits(line)])), [])
+    if len(found) != 1:
+        there = "\n".join(some for line in found or now if (some := said(line))) or "(nothing)"
+        raise Refused(("More than one line is that one" if found else "Nothing like that is kept") + f". There is:\n{there}\nNothing was done.")
+    line = found[0]
+
+    def run(_choice: str) -> Done:
+        """Only that one."""
+        there = read()
+        if line not in there:
+            raise Refused("That line was changed by hand meanwhile. Nothing was done.")
+        place = there.index(line)
+        try:
+            write(there[:place] + there[place + 1:])
+        except OSError as error:
+            raise changed(error) from error
+
+        def undo() -> str:
+            """Where it was."""
+            since = read()
+            try:
+                write([*since[:place], line, *since[place:]])
+            except OSError as error:
+                raise changed(error) from error
+            return "It is kept again."
+        return Done("It is forgotten.", undo)
+    return plan(desk, "forget", said(line), run)
+
+
+def plan(desk: "Desk", what: str, text: str, run: Callable[[str], Done]) -> Plan:
+    """With no card if it is what the person said; with the exact line on one if not."""
+    title = t(f"what_{what}").format(text=text)
+    if theirs(desk, text):
+        return Plan(run, title)
+    return Plan(run, t(f"ask_{what}"), (text,), level=ASK, what=title, can_undo=True)
+
+
+def remember(desk: "Desk", do: str, text: str) -> Plan:
+    """Keeps a line, or takes one out."""
+    text = re.sub(r"[\x00-\x1f\x7f]", "", " ".join(text.split()))
+    text = MARK.sub("", text, count=1).lstrip("# ")
+    if not text or len(text) > LONGEST:
+        raise Refused(f"What is kept is one short sentence, {LONGEST} characters at most. Nothing was done.")
+    try:
+        return (keep if do == "keep" else forget)(desk, text)
+    except OSError as error:
+        raise Refused(f"The memory could not be read: {error.strerror}. Nothing was done.") from error
+
+
+TOOLS = (
+    Tool("remember", "Keep something about the person for the next talks, or forget it, only when they ask you to. text: one short "
+         "sentence with the very words that they said. Not for something to be done at some time: that is remind.",
+         takes(("do", "text"), do={"type": "string", "enum": ["keep", "forget"]}, text={"type": "string"}), DO, remember),
+)

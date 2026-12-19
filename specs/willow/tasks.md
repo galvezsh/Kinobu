@@ -114,7 +114,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Seen in the VM (2026-12-19): `bash tests/vm/willow.sh changes`, with the real trash, a disk like a USB stick and one with no trash. In `willow/file_changes.py`
 
 ## 5. Yours
-- [ ] T18 `[high]`: the memory (AC30)
+- [x] T18 `[high]`: the memory (AC30)
   - Files: `willow/memory.py`
   - Does: `remember`, with the rule of plan.md ("What is kept in the memory without a card")
   - Check: edited by hand → read in the next talk; "acuérdate de que mi médica es la doctora Vega" → kept, with no card; something of a page, or without one of the words → the card with the exact line; the line 101 → refused, and said
