@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from gi.repository import GLib
 
 from kinobu.willow import ical, settings
-from kinobu.willow.calendars import Calendar, Calendars, Time, zone
+from kinobu.willow.calendars import AT_ONCE, CONNECT, Calendar, Calendars, Time, zone
 from kinobu.willow.settings import t
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, from_outside, plain, takes
 
@@ -92,7 +92,7 @@ def seen(start: datetime, end: datetime, all_day: bool, notice: int | None, shor
 
 
 # --- Which calendar ------------------------------------------------------------------------------------
-def chosen(book: Calendars, here: bool = False) -> Calendar:
+def chosen(book: Calendars, here: bool = False, wait: int = CONNECT) -> Calendar:
     """Where what is new goes: the one of Settings; if not, that of the account the person has in GNOME (the one called
     as the account, or its first; of several accounts, the first that can be written); with none, this computer's."""
     every = book.all()
@@ -102,7 +102,7 @@ def chosen(book: Calendars, here: bool = False) -> Calendar:
     first = [one for one in every if one.uid == picked]
     for calendar in own if here else (*first, *theirs, *own):
         try:
-            if book.writes(calendar):
+            if book.writes(calendar, wait):
                 return calendar
         except GLib.Error as why:
             raise untaken(calendar) from why
@@ -146,7 +146,7 @@ def look(book: Calendars, start: datetime, end: datetime, words: str = "") -> tu
     found, silent = [], []
     target = settings.load()["calendar"]
     with suppress(Refused):                    # where it writes is looked at too, also if GNOME Calendar does not show it
-        target = chosen(book).uid
+        target = chosen(book, wait=AT_ONCE).uid          # what GNOME has kept will do, to look
     for calendar in book.all():
         if calendar.shown or calendar.uid == target:
             try:
@@ -241,9 +241,12 @@ def new(desk: "Desk", title: str, start: datetime, end: datetime, all_day: bool 
         raise Refused("It needs its words. Nothing was done.")
     uid = str(uuid.uuid4())
     at_its_time = start + timedelta(minutes=ical.MORNING if all_day else 0)
-    if notice is not None and at_its_time <= now():      # one of today that takes the whole day
+    late = notice is not None and at_its_time - timedelta(minutes=notice) <= now()
+    if late and repeated:                      # the next ones have theirs
+        more += " The notice of this first time is already past: they come from the next one on. Say so."
+    elif late and at_its_time <= now():        # one of today that takes the whole day
         notice, more = None, f"{more} It has no notice: that of a whole day comes at 9:00, which is already past. Say so."
-    elif notice and at_its_time - timedelta(minutes=notice) <= now():
+    elif late:
         notice, more = 0, f"{more} That notice would be already past, so it comes at its time."
 
     def run(_choice: str) -> Done:
@@ -251,7 +254,7 @@ def new(desk: "Desk", title: str, start: datetime, end: datetime, all_day: bool 
         book = Calendars()
         target = chosen(book, here)
         wrote = write(book, target, ical.new(uid, title, start, end, all_day, zone(), repeated, notice, place))
-        tells = "with no notice" if notice is None else \
+        tells = "with no notice" if notice is None else "with its notice" if late and repeated else \
             f"its notice: {spoken(start + timedelta(minutes=(ical.MORNING if all_day else 0) - notice))}"
         name = named(desk, Time(target, uid, "", start, end, all_day, wrote[0]))
         return Done(f'Written in the calendar {target.called()}, id {name}: {lasts(start, end, all_day)}; {tells}.{more} Say the day of '
@@ -416,13 +419,15 @@ def not_taken(book: Calendars, time: Time, before: list[str]) -> Done:
     with suppress(GLib.Error, Refused):
         now_there = book.texts(time.calendar, time.uid)
         if ical.gist(now_there) != ical.gist(before) and book.reached(time.calendar):
+            now_there = None                   # nobody knows, if this stops halfway
             put_back(book, time.calendar, time.uid, before)
             now_there = book.texts(time.calendar, time.uid)
     if now_there is not None and ical.gist(now_there) == ical.gist(before):
         raise Refused("The calendar did not take it, and it is as it was. Say so: the person can do it in GNOME Calendar.")
     return Done("It was NOT done as it should, and it could not be put back: the calendar changes what it is given, or stopped answering. The appointment "
                 "may be changed, or half changed, on this computer, and not in the account. Tell the person to look at it, or to ask "
-                "you to undo it when there is connection.", putting_back(time.calendar, time.uid, before, now_there))
+                "you to undo it when there is connection.", putting_back(time.calendar, time.uid, before, now_there),
+                what=t("what_half").format(title=ical.words(time.text, "SUMMARY")[:80] or "?"))
 
 
 def calendar_change(desk: "Desk", id: str, do: str, start: str = "", title: str = "", which: str = "unknown") -> Plan:

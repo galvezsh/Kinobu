@@ -233,6 +233,15 @@ class TestWhere(Base):
         self.at(2026, 12, 9, 8, 0)
         self.assertIn("09:00", self.call("remind", text="call the bank", when="2026-12-09"))
 
+    def test_repeated_late(self):
+        """The first notice is past: the next ones come as they were asked for."""
+        for more in ({"start": "2026-12-09", "all_day": True, "repeats": "yearly"}, {"start": "2026-12-09T15:00", "repeats": "weekly", "notice": 60}):
+            self.book.kept["system-calendar"].clear()
+            said = self.call("calendar_add", title="x", **more)
+            self.assertIn("from the next one on", said)
+            self.assertIn("VALARM", next(iter(self.book.kept["system-calendar"].values()))[0])
+        self.assertIn("-PT60M", next(iter(self.book.kept["system-calendar"].values()))[0].replace("-PT1H", "-PT60M"))
+
     def test_gone_meanwhile(self):
         """The account goes while it is written: GNOME says that it did it, and keeps it here alone. It is taken out."""
         self.put(FAMILY)
@@ -576,10 +585,30 @@ class TestChange(Base):
                 said = self.call("calendar_change", id=name, do="move", start="2026-12-22")
                 self.book.change = real
                 self.assertIn("could not be put back", said)
+                deed = self.desk.deeds[-1]     # its card does not say that it was moved
+                self.assertEqual((deed.say, deed.detail, deed.day), (agenda.t("what_half").format(title="Dentist"), "", None))
                 self.assertIn("Nothing was touched" if how == "far" else "did not take it", self.call("undo"))
                 getattr(self.book, how).clear()
                 self.assertIn("as it was", self.call("undo"))
                 self.name("2026-12-18", "Dentist")
+
+    def test_stopped_putting_back(self):
+        """What puts it back stops halfway too: the undo does not take that for somebody's change."""
+        self.call("calendar_change", id=self.name("2026-12-15", "Piano"), do="move", start="2026-12-16T18:00", which="this")
+        before, real, times = [list(texts) for texts in self.book.kept["f"].values()], self.book.change, []
+
+        def some(calendar, text, one=False):
+            """The first is written, the second is not; then one is put back, and no more."""
+            times.append(text)
+            if len(times) in (2, 4):
+                raise GLib.Error.new_literal(Gio.io_error_quark(), "no", Gio.IOErrorEnum.TIMED_OUT)
+            real(calendar, text, one)
+        self.book.change = some
+        said = self.call("calendar_change", id=self.name("2026-12-22", "Piano"), do="rename", title="Violin", which="all")
+        self.assertIn("could not be put back", said)
+        self.book.change = real
+        self.assertIn("as it was", self.call("undo"))
+        self.assertEqual([ical.gist(texts) for texts in self.book.kept["f"].values()], [ical.gist(texts) for texts in before])
 
     def test_half_renamed(self):
         """One text of a repeated one is written and the next is not: all as it was."""

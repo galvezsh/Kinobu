@@ -107,9 +107,9 @@ class Calendars:
             self.clients[calendar.uid] = client
         return self.clients[calendar.uid]
 
-    def writes(self, calendar: Calendar) -> bool:
+    def writes(self, calendar: Calendar, wait: int = CONNECT) -> bool:
         """Whether something can be written in it (birthdays and what somebody else shares cannot)."""
-        return not self.client(calendar, CONNECT).is_readonly()
+        return not self.client(calendar, wait).is_readonly()
 
     def reached(self, calendar: Calendar) -> bool:
         """False while its account does not answer, or is signed out. GNOME takes what is written then, as if nothing

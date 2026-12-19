@@ -243,7 +243,8 @@ class Desk:
         if done.outside:
             self.outside = True
         if tool.level >= DO and tool.name != "undo" and not plan.only_looks:     # nor a look that had to ask
-            deed = Deed(tool.name, done.what or plan.what or plan.say, done.undo, plan.detail, plan.day, self.turn)
+            deed = Deed(tool.name, done.what or plan.what or plan.say, done.undo, "" if done.what else plan.detail,
+                        None if done.what else plan.day, self.turn)
             with self.undoing:
                 last = self.deeds[-1] if self.deeds else None
                 if done.joins and last and (last.name, last.turn) == (deed.name, deed.turn):
@@ -287,4 +288,6 @@ class Desk:
                 raise Refused(f"The last thing done ({deed.name}) cannot be undone. Nothing was touched.")
             text = deed.undo()                 # changed since: Refused, and it stays in the list
             self.deeds.remove(deed)
+            if "<from-outside" in (text or ""):        # the names of what could not go back
+                self.outside = True
             return text

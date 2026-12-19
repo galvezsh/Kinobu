@@ -50,7 +50,7 @@ class Book:
         """It is off in GNOME Calendar."""
         self.calendars[calendar.uid] = replace(calendar, shown=False)
 
-    def writes(self, calendar: Calendar) -> bool:
+    def writes(self, calendar: Calendar, _wait: int = 0) -> bool:
         """Not the birthdays."""
         self.fails(calendar)
         return calendar.uid not in self.closed
