@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "src"))
 import gi
 
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, GObject  # noqa: E402
+from gi.repository import Adw, Gio, GLib, GObject  # noqa: E402
 
 from kinobu.apps import willow_cards, willow_menu  # noqa: E402
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
@@ -117,6 +117,6 @@ def show(app, name):
 
 if __name__ == "__main__":
     scene = sys.argv[1] if sys.argv[1:] else "event"
-    program = Adw.Application(application_id="os.kinobu.VoiceScene")
+    program = Adw.Application(application_id="os.kinobu.Voice", flags=Gio.ApplicationFlags.NON_UNIQUE)   # its place, by the extension
     program.connect("activate", show, scene)
     program.run([])

@@ -3,6 +3,7 @@
 # shellcheck shell=bash disable=SC2154  # start, stop, shot and $KINOBU come from shots.sh
 cd "$KINOBU" || exit 1
 mkdir -p "$XDG_CONFIG_HOME/gtk-4.0"
+gnome-extensions enable shell@kinobu.os
 sleep 3
 for look in dark:forest light:meadow; do
     python3 -I -X utf8 src/kinobu/run.py theme css kinobu --palette "${look#*:}" >"$XDG_CONFIG_HOME/gtk-4.0/gtk.css"

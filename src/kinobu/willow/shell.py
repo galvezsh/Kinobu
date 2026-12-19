@@ -41,10 +41,6 @@ class Door:
             self.wants_esc = take
             self.call("Esc", take)
 
-    def focus(self, capsule: bool) -> None:
-        """The keyboard to the capsule, or back to the window that had it."""
-        self.call("Focus", capsule)
-
     def call(self, method: str, on: bool) -> None:
         """Asked without waiting: in their order, and nothing here depends on the answer."""
         if self.here:

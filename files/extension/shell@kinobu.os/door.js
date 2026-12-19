@@ -23,7 +23,6 @@ const INTERFACE = `<node><interface name="${NAME}">
     <method name="Copy"><arg type="s" name="text" direction="in"/></method>
     <method name="Type"><arg type="u" name="window" direction="in"/><arg type="s" name="text" direction="in"/><arg type="b" name="done" direction="out"/></method>
     <method name="Press"><arg type="u" name="window" direction="in"/><arg type="s" name="key" direction="in"/><arg type="b" name="done" direction="out"/></method>
-    <method name="Focus"><arg type="b" name="capsule" direction="in"/></method>
     <method name="Esc"><arg type="b" name="take" direction="in"/></method>
     <signal name="Escaped"/>
 </interface></node>`;
@@ -118,10 +117,6 @@ export class Door {
 
     PressAsync([window, key], call) {
         this._answer(call, () => this._hands.press(window, key), 'b');
-    }
-
-    FocusAsync([capsule], call) {
-        this._answer(call, () => this._capsule.focus(capsule));
     }
 
     // --- Esc, which Willow asks for only at the moments when it is for it ---

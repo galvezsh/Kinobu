@@ -26,8 +26,7 @@ const isCapsule = window => window.get_wm_class() === APP && window.get_title() 
 export class Capsule {
     constructor() {
         this.window = null;
-        this._allowed = false;      // it was clicked, or Willow asked for the keyboard
-        this._before = null;        // the window that had it
+        this._allowed = false;      // it was clicked
         this._idle = 0;
         this._over = false;
         this.turn = 0;              // how many times another window came in front
@@ -136,17 +135,10 @@ export class Capsule {
     }
 
     // --- the keyboard ---
-    // The capsule's, or back to the window of before
-    focus(capsule) {
-        if (!this.window || capsule === this.window.has_focus())
-            return;
-        if (capsule) {
-            this._before = global.display.focus_window;
-            this._allowed = true;
-            Main.activateWindow(this.window);
-        } else {
-            this._giveBack(this._before);
-        }
+    // Back to the window of before, if the capsule has it
+    giveBack() {
+        if (this.window?.has_focus())
+            this._others()[0]?.focus(global.get_current_time());
     }
 
     // When a window closes or the workspace changes, GNOME gives the keyboard to one that is left, and the capsule is
@@ -169,8 +161,8 @@ export class Capsule {
     _later() {
         this._idle ||= GLib.idle_add(GLib.PRIORITY_HIGH, () => {        // before the next key
             this._idle = 0;
-            if (!this._allowed && this.window?.has_focus())
-                this._giveBack();
+            if (!this._allowed)
+                this.giveBack();
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -186,13 +178,6 @@ export class Capsule {
         const front = global.display.focus_window;
         if (!front || front !== this.window)
             return front;
-        const others = this._others();
-        return others.find(window => window === this._before) ?? others[0] ?? null;
-    }
-
-    _giveBack(before = null) {
-        const others = this._others();
-        (others.find(window => window === before) ?? others[0])?.focus(global.get_current_time());
-        this._before = null;
+        return this._others()[0] ?? null;
     }
 }

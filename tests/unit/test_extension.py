@@ -146,7 +146,6 @@ class TestDoor(unittest.TestCase):
     def test_without_the_extension(self):
         """Nothing is asked, and nothing breaks."""
         self.door.esc(True)
-        self.door.focus(True)
         self.assertEqual(self.asked(), [])
 
     def test_esc(self):

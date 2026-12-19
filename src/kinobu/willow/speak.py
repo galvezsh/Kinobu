@@ -18,7 +18,6 @@ from gi.repository import GLib
 
 from kinobu.willow.settings import LANG
 
-SAMPLES = os.path.join(GLib.get_user_data_dir(), "kinobu", "voice", "samples")
 # Web addresses: shown in the window (to copy or click) but never read aloud
 URL = re.compile(r"(?:https?://|www\.)[^\s<>\"']+[^\s<>\"'.,;:!?)\]]", re.I)
 MODELS = os.path.join(GLib.get_user_data_dir(), "kinobu", "voice", "models")
@@ -29,12 +28,6 @@ TTS_ENV = [UV, "run", "-q", "--no-project", "--python", "3.12", "--with", "kokor
            str(Path(__file__).parents[1] / "apps" / "tts_worker.py"), MODELS]
 # With what uv already has: every ten minutes it asks the network again, and one that does not answer takes 45 s to fail
 TTS_HERE = [*TTS_ENV[:2], "--offline", *TTS_ENV[2:]]
-
-
-def sample(engine: str, voice: str) -> str | None:
-    """A recorded sample of this voice (the demo's first answer), or None."""
-    path = os.path.join(SAMPLES, f"{engine}-{voice}.wav")
-    return path if os.path.isfile(path) else None
 
 
 def envelope(path: str, step: float = 0.02) -> tuple[list[float], float]:

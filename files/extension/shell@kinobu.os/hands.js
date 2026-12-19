@@ -234,7 +234,7 @@ export class Hands {
         const window = this._find(id);
         if (!window || this._capsule.front !== window)
             return false;
-        this._capsule.focus(false);
+        this._capsule.giveBack();
         for (let ms = 0; ms < WAIT; ms += STEP) {
             if (this._alone() && window.has_focus() && (!text || Main.inputMethod.currentFocus))
                 return true;
