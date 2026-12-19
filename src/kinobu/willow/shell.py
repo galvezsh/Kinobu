@@ -1,11 +1,17 @@
 """What Willow asks of GNOME and hears from it. The door of Kinobu's extension (files/extension/shell@kinobu.os/door.js) is
 what only GNOME can do for Willow: it is not there without the extension, nor with the screen locked."""
 
+import json
 from collections.abc import Callable
 
 from gi.repository import Gio, GLib
 
 NAME, PATH = "os.kinobu.Shell", "/os/kinobu/Shell"
+WAIT = 5000                                    # ms for an answer
+
+
+class NoDoor(Exception):
+    """GNOME cannot be asked: without Kinobu's extension, with the screen locked, or it did not answer."""
 
 
 class Door:
@@ -44,6 +50,61 @@ class Door:
         if self.here:
             self.bus.call(NAME, PATH, NAME, method, GLib.Variant("(b)", (on,)), None, Gio.DBusCallFlags.NO_AUTO_START,
                           -1, None, None)
+
+    # --- the windows and the text of the person: asked and waited for, also from another thread. `NoDoor` if it cannot be
+    def ask(self, method: str, kind: str = "", *args: object) -> object:
+        """What GNOME answers to it. `kind`: what it is given, as D-Bus calls it."""
+        if not self.here:
+            raise NoDoor(method)
+        try:
+            got = self.bus.call_sync(NAME, PATH, NAME, method, GLib.Variant(f"({kind})", args) if kind else None, None,
+                                     Gio.DBusCallFlags.NO_AUTO_START, WAIT, None).unpack()
+        except GLib.Error as why:
+            raise NoDoor(method) from why
+        return got[0] if got else None
+
+    def windows(self) -> dict:
+        """The windows there are, the one that was in front last first, how many workspaces and screens, and which
+        workspace is seen (files/extension/shell@kinobu.os/hands.js)."""
+        return json.loads(self.ask("Windows"))
+
+    def act(self, window: int, what: str) -> bool:
+        """front, left, right, maximize, minimize, next_workspace, previous_workspace, other_screen, close. False: it is
+        not there, or cannot do that."""
+        return self.ask("Act", "us", window, what)
+
+    def put(self, was: dict) -> bool:
+        """A window as it was, as `windows` told it."""
+        return self.ask("Put", "us", was["id"], json.dumps(was))
+
+    def selected(self) -> str:
+        """The text that was selected last, in whatever app."""
+        return self.ask("Selected")
+
+    def clipboard(self) -> str:
+        """The text that was copied last; "" if it is something else."""
+        return self.ask("Clipboard")
+
+    def keep(self) -> int:
+        """Keeps what is in the clipboard, whatever it is: the number to give it back with."""
+        return self.ask("Keep")
+
+    def give(self, kept: int) -> bool:
+        """The clipboard of before. False: it is not kept any more."""
+        return self.ask("Give", "u", kept)
+
+    def copy(self, text: str) -> None:
+        """Text to the clipboard."""
+        self.ask("Copy", "s", text)
+
+    def type(self, window: int, text: str) -> bool:
+        """Text where its cursor is, in the place of what is selected. False, and nothing is done, if it is not the window
+        in front, or nothing in it takes text."""
+        return self.ask("Type", "us", window, text)
+
+    def press(self, window: int, key: str) -> bool:
+        """enter, undo or next-tab, only in the window in front."""
+        return self.ask("Press", "us", window, key)
 
     def close(self) -> None:
         """Nothing more is asked."""

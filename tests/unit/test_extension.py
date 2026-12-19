@@ -105,6 +105,18 @@ class TestRules(unittest.TestCase):
         self.assertEqual(self.call("capsulePlace", fixed, screen, size, 0), [2410, 738])
         self.assertEqual(self.call("capsulePlace", area, screen, size | {"height": 2000}, 0)[1], 32)   # its top is seen
 
+    def test_half_of(self):
+        """The two halves make the whole, also of an odd width."""
+        area = {"x": 1920, "y": 32, "width": 1601, "height": 868}
+        self.assertEqual(self.call("halfOf", area, "left"), [1920, 32, 800, 868])
+        self.assertEqual(self.call("halfOf", area, "right"), [2720, 32, 801, 868])
+
+    def test_clipboard_kind(self):
+        """A picture before its address, files before their names, and whatever there is if it is nothing known."""
+        for kinds, kept in ((["text/html", "image/png"], "image/png"), (["text/plain", "x-special/gnome-copied-files"], "x-special/gnome-copied-files"),
+                            (["text/html", "text/plain;charset=utf-8"], "text/plain;charset=utf-8"), (["audio/x"], "audio/x"), ([], None)):
+            self.assertEqual(self.call("clipboardKind", kinds), kept)
+
 
 class TestDoor(unittest.TestCase):
     """The calls of Willow to the extension, with a bus that only writes them down."""
@@ -143,6 +155,28 @@ class TestDoor(unittest.TestCase):
         self.went()
         self.came()
         self.assertEqual(self.asked(), [("Esc", False)])
+
+    def test_asked(self):
+        """Waited for; `NoDoor` without the extension, with the screen locked, and when GNOME does not answer."""
+        was = {"id": 7, "place": [0, 0, 800, 600]}
+        calls = {"windows": (), "act": (7, "left"), "put": (was,), "selected": (), "clipboard": (), "keep": (), "give": (1,),
+                 "copy": ("ñ",), "type": (7, "ñ"), "press": (7, "undo")}
+        for name, args in calls.items():
+            with self.assertRaises(shell.NoDoor):
+                getattr(self.door, name)(*args)
+        self.bus.call_sync.assert_not_called()
+        self.came()
+        self.bus.call_sync.return_value.unpack.return_value = ('{"windows": []}',)
+        self.assertEqual(self.door.windows(), {"windows": []})
+        self.bus.call_sync.return_value.unpack.return_value = (True,)
+        self.assertTrue(self.door.put(was))
+        self.assertEqual(json.loads(self.bus.call_sync.call_args.args[4].unpack()[1]), was)
+        self.bus.call_sync.return_value.unpack.return_value = ()
+        self.assertIsNone(self.door.copy("ñ"))
+        self.bus.call_sync.side_effect = shell.GLib.Error("gone")
+        for name, args in calls.items():
+            with self.assertRaises(shell.NoDoor):
+                getattr(self.door, name)(*args)
 
     def test_escaped(self):
         """One that was on its way when Esc was given back is of nobody."""

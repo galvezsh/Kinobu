@@ -9,9 +9,20 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Capsule} from './capsule.js';
+import {Hands} from './hands.js';
 
 const NAME = 'os.kinobu.Shell', PATH = '/os/kinobu/Shell', WILLOW = 'os.kinobu.Voice';
 const INTERFACE = `<node><interface name="${NAME}">
+    <method name="Windows"><arg type="s" name="windows" direction="out"/></method>
+    <method name="Act"><arg type="u" name="window" direction="in"/><arg type="s" name="what" direction="in"/><arg type="b" name="done" direction="out"/></method>
+    <method name="Put"><arg type="u" name="window" direction="in"/><arg type="s" name="was" direction="in"/><arg type="b" name="done" direction="out"/></method>
+    <method name="Selected"><arg type="s" name="text" direction="out"/></method>
+    <method name="Clipboard"><arg type="s" name="text" direction="out"/></method>
+    <method name="Keep"><arg type="u" name="kept" direction="out"/></method>
+    <method name="Give"><arg type="u" name="kept" direction="in"/><arg type="b" name="done" direction="out"/></method>
+    <method name="Copy"><arg type="s" name="text" direction="in"/></method>
+    <method name="Type"><arg type="u" name="window" direction="in"/><arg type="s" name="text" direction="in"/><arg type="b" name="done" direction="out"/></method>
+    <method name="Press"><arg type="u" name="window" direction="in"/><arg type="s" name="key" direction="in"/><arg type="b" name="done" direction="out"/></method>
     <method name="Focus"><arg type="b" name="capsule" direction="in"/></method>
     <method name="Esc"><arg type="b" name="take" direction="in"/></method>
     <signal name="Escaped"/>
@@ -25,6 +36,7 @@ export class Door {
         this._down = false;         // it is being pressed
         this._giving = 0;           // it is given back when it is let go
         this._capsule = new Capsule();
+        this._hands = new Hands(this._capsule);
         this._object = Gio.DBusExportedObject.wrapJSObject(INTERFACE, this);
         this._object.export(Gio.DBus.session, PATH);
         global.display.connectObject('accelerator-activated', (_display, action) => this._pressed(action),
@@ -40,6 +52,7 @@ export class Door {
         this._freeEsc();
         global.display.disconnectObject(this);
         this._object.unexport();
+        this._hands.destroy();
         this._capsule.destroy();
     }
 
@@ -51,18 +64,60 @@ export class Door {
         this._name ||= Gio.bus_own_name_on_connection(Gio.DBus.session, NAME, Gio.BusNameOwnerFlags.NONE, null, null);
     }
 
-    _answer(call, act) {
+    // `kind`: what it gives back, as D-Bus calls it
+    async _answer(call, act, kind = '') {
         if (call.get_sender() !== this._willow) {
             call.return_dbus_error('org.freedesktop.DBus.Error.AccessDenied', 'Only Willow');
             return;
         }
         try {
-            act();
-            call.return_value(null);
+            const got = await act();
+            call.return_value(kind ? new GLib.Variant(`(${kind})`, [got]) : null);
         } catch (e) {
             console.error(`Kinobu: ${call.get_method_name()}: ${e}`);
             call.return_dbus_error('org.freedesktop.DBus.Error.Failed', `${e}`);
         }
+    }
+
+    // --- the windows and the text of the person (hands.js) ---
+    WindowsAsync(_nothing, call) {
+        this._answer(call, () => this._hands.windows(), 's');
+    }
+
+    ActAsync([window, what], call) {
+        this._answer(call, () => this._hands.act(window, what), 'b');
+    }
+
+    PutAsync([window, was], call) {
+        this._answer(call, () => this._hands.put(window, was), 'b');
+    }
+
+    SelectedAsync(_nothing, call) {
+        this._answer(call, () => this._hands.selected(), 's');
+    }
+
+    ClipboardAsync(_nothing, call) {
+        this._answer(call, () => this._hands.clipboard(), 's');
+    }
+
+    KeepAsync(_nothing, call) {
+        this._answer(call, () => this._hands.keep(), 'u');
+    }
+
+    GiveAsync([kept], call) {
+        this._answer(call, () => this._hands.give(kept), 'b');
+    }
+
+    CopyAsync([text], call) {
+        this._answer(call, () => this._hands.copy(text));
+    }
+
+    TypeAsync([window, text], call) {
+        this._answer(call, () => this._hands.type(window, text), 'b');
+    }
+
+    PressAsync([window, key], call) {
+        this._answer(call, () => this._hands.press(window, key), 'b');
     }
 
     FocusAsync([capsule], call) {

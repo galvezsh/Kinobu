@@ -5,17 +5,40 @@
 #   willow.sh calendar         made, read, changed and undone in it and in this computer's calendar
 #   willow.sh notices MINUTES  one of each in so many minutes; then restart the VM and run `willow.sh came`
 #   willow.sh came             waits for the notices, and says which came
+#   willow.sh here             this working tree in the place of the Kinobu installed there, and the VM started again
+#   willow.sh door             the extension's door with real windows: after `here`, with GNOME in --unsafe-mode (lock.sh prepare)
 set -Eeuo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 vm() { bash "$here/vm.sh" "$@"; }
 session='export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus LANG=es_ES.UTF-8'
 inside() { vm ssh "$session; $1"; }
 
-account() {
+# As root in the VM
+root() {
     # shellcheck source=/dev/null
-    (source "${KINOBU_VM_DIR:-$HOME/VMs/Kinobu-test}/private.env"
-     printf '%s\n' "$KINOBU_VM_PASSWORD" 'apt-get install -y -q gir1.2-ecal-2.0 radicale; systemctl disable --now radicale') \
-        | vm ssh "sudo -S -p '' bash -s" >/dev/null 2>&1
+    (source "${KINOBU_VM_DIR:-$HOME/VMs/Kinobu-test}/private.env" && printf '%s\n%s\n' "$KINOBU_VM_PASSWORD" "$1") \
+        | vm ssh "sudo -S -p '' bash -s"
+}
+
+here() {
+    vm push >/dev/null
+    root 'cd /usr/local/share
+          rsync -a --delete /home/*/kinobu/src/ kinobu/current/src/ && rsync -a /home/*/kinobu/files/ kinobu/current/files/
+          rsync -a --delete /home/*/kinobu/files/extension/shell@kinobu.os/ gnome-shell/extensions/shell@kinobu.os/
+          chown -R root:root kinobu/current/ gnome-shell/extensions/shell@kinobu.os'
+    local before; before=$(vm ssh cat /proc/sys/kernel/random/boot_id)
+    inside 'gsettings set org.gnome.shell disable-user-extensions false'      # GNOME turns them all off when it has gone down
+    # Without the pretend account, whose password asks for the keyring in front of everything, nor reports of an earlier fall
+    vm ssh 'rm -f ~/.config/goa-1.0/accounts.conf ~/.local/share/keyrings/*'
+    root 'rm -f /var/crash/*; sync; nohup systemctl reboot >/dev/null 2>&1 &' || true
+    until [[ $(timeout 5 bash "$here/vm.sh" ssh cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo "$before") != "$before" ]]; do sleep 1; done
+    until inside 'gdbus wait --session --timeout 60 os.kinobu.Shell' 2>/dev/null; do sleep 1; done
+    # What opens by itself with the session
+    vm ssh 'pkill -x geary; pkill -f "[g]nome-initial-setup"; pkill -f "[r]un.py"; true'
+}
+
+account() {
+    root 'apt-get install -y -q gir1.2-ecal-2.0 radicale; systemctl disable --now radicale' >/dev/null 2>&1
     vm push >/dev/null
     inside 'bash -s' <<'VM'
 mkdir -p ~/rad && printf 'ana:pretend\n' >~/rad/users
@@ -69,5 +92,7 @@ case ${1:-} in
     calendar) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_calendar.py calendar" ;;
     notices) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_calendar.py notices ${2:?MINUTES}" ;;
     came) came ;;
-    *) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 2 ;;
+    here) here ;;
+    door) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_door.py" ;;
+    *) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

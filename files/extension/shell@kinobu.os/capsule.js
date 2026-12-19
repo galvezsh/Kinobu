@@ -168,9 +168,23 @@ export class Capsule {
         });
     }
 
-    _giveBack(before = null) {
-        const others = global.display.get_tab_list(Meta.TabList.NORMAL_ALL, global.workspace_manager.get_active_workspace())
+    // The other windows that are seen, the one that was in front last first
+    _others() {
+        return global.display.get_tab_list(Meta.TabList.NORMAL_ALL, global.workspace_manager.get_active_workspace())
             .filter(window => window !== this.window && !window.minimized);
+    }
+
+    // The window in front, for whoever does not count the capsule
+    get front() {
+        const front = global.display.focus_window;
+        if (!front || front !== this.window)
+            return front;
+        const others = this._others();
+        return others.find(window => window === this._before) ?? others[0] ?? null;
+    }
+
+    _giveBack(before = null) {
+        const others = this._others();
         (others.find(window => window === before) ?? others[0])?.focus(global.get_current_time());
         this._before = null;
     }

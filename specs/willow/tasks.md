@@ -91,11 +91,12 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Built on 2026-12-19, plugged in: 2.4 and 2.5 s in the middle without a tool, 3.2 with one (facts.md). **Left, so its box is open**: the same on battery, and the author's word. If it is not enough, a long first sentence said by clauses: it changes how the voice sounds, and there are two samples for them to hear
 
 ## 4. The hands
-- [ ] T10 `[high]`: the rest of the door (AC16, AC17)
-  - Files: `files/extension/shell@kinobu.os/door.js`, `willow/shell.py`, `tests/unit/test_extension.py`
+- [x] T10 `[high]`: the rest of the door (AC16, AC17)
+  - Files: `files/extension/shell@kinobu.os/{door,hands,rules,capsule}.js`, `tests/vm/{willow.sh,willow_door.py}`, `willow/shell.py`, `tests/unit/test_extension.py`
   - Does: the other methods of plan.md; `NoDoor` with the extension off, the screen locked or another GNOME
   - Like: `drafts/willow-trials/door@kinobu.test/extension.js`
   - Check: in the VM, each method, and refused to `gdbus` from a terminal; `Type` into a window that is not in front does nothing; `tests/vm/lock.sh` with no complaint
+  - Seen in the VM on 2026-12-19: `willow.sh here`, then `willow.sh door`, with the text editor, Files, Ptyxis and (the undo) Chrome. Not tried: an app of X11, where `Type` says no, and two screens
 - [ ] T11 `[high]`: windows and text (AC16, AC17)
   - Files: `willow/windows.py`
   - Does: `windows`, `window`, `window_close`, `selected`, `write`, `copy`. `write` goes to the window that `selected` read

@@ -67,3 +67,15 @@ export function capsulePlace(area, monitor, size, dock) {
     const bottom = Math.min(area.y + area.height, monitor.y + monitor.height - dock) - MARGIN;
     return [area.x + Math.floor((area.width - size.width) / 2), Math.max(area.y, bottom - size.height)];
 }
+
+// One half of a screen's work area, the two of them without a gap nor a pixel over
+export function halfOf({x, y, width, height}, side) {
+    const half = Math.floor(width / 2);
+    return side === 'left' ? [x, y, half, height] : [x + half, y, width - half, height];
+}
+
+// Which of the kinds that the clipboard offers is kept, to be given back: only one can be
+export function clipboardKind(kinds) {
+    return ['image/png', 'x-special/gnome-copied-files', 'text/uri-list', 'text/plain;charset=utf-8', 'UTF8_STRING', 'text/plain']
+        .find(kind => kinds.includes(kind)) ?? kinds[0] ?? null;
+}
