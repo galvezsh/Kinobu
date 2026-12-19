@@ -8,6 +8,8 @@ import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
+from gi.repository import Gio, GLib
+
 from kinobu.willow import agenda, calendars, ical, settings, tools
 from kinobu.willow.desk import Desk
 from kinobu.willow.tools import ASK, DO, LOOK
@@ -197,6 +199,40 @@ class TestWhere(Base):
             self.add(here=True)
             self.only(HERE)
 
+    def test_left_here(self):
+        """The account goes while it is written, and the copy of this computer does not go either: not said to be written."""
+        self.put(FAMILY)
+        add = self.book.add
+
+        def going(*args):
+            """Written, and then nothing."""
+            add(*args)
+            self.book.far.add("f")
+            self.book.remove = mock.Mock(side_effect=GLib.Error.new_literal(Gio.io_error_quark(), "no", Gio.IOErrorEnum.TIMED_OUT))
+        self.book.add = going
+        said = self.call("calendar_add", title="x", start="2026-12-17T10:00")
+        self.assertIn("a copy may be left", said)
+        self.assertEqual(self.desk.deeds, [])
+
+    def test_undone_far(self):
+        """Without its account it is not taken out only from here."""
+        self.put(FAMILY)
+        self.call("calendar_add", title="x", start="2026-12-17T10:00")
+        self.book.far.add("f")
+        self.assertIn("is not connected", self.call("undo"))
+        self.book.far.clear()
+        self.assertIn("Taken out", self.call("undo"))
+
+    def test_today_all_day(self):
+        """Its notice, at 9:00, is past: a reminder asks for the hour, an appointment says that it has none."""
+        self.assertIn("ask at what time", self.refused("remind", text="call the bank", when="2026-12-09"))
+        said = self.call("calendar_add", title="x", start="2026-12-09", all_day=True, notice=30)
+        self.assertIn("with no notice", said)
+        self.assertIn("already past", said)
+        self.assertNotIn("VALARM", next(iter(self.book.kept["system-calendar"].values()))[0])
+        self.at(2026, 12, 9, 8, 0)
+        self.assertIn("09:00", self.call("remind", text="call the bank", when="2026-12-09"))
+
     def test_gone_meanwhile(self):
         """The account goes while it is written: GNOME says that it did it, and keeps it here alone. It is taken out."""
         self.put(FAMILY)
@@ -326,6 +362,11 @@ class TestLook(Base):
         self.assertNotIn("Dentist", self.call("calendar", start="2026-12-18"))
         self.config["calendar"] = "w"
         self.assertIn("Dentist", self.call("calendar", start="2026-12-18"))
+        self.config["calendar"] = ""           # nobody chose: the one that it would choose by itself
+        self.book.hide(FAMILY)
+        self.call("calendar_add", title="Escrita", start="2026-12-18T12:00")
+        self.assertIn("Escrita", self.call("calendar", start="2026-12-18"))
+        self.config["calendar"] = "f"
         for how in ("broken", "far"):
             getattr(self.book, how).add("f")
             self.assertIn("may be missing", self.call("calendar"))
@@ -499,8 +540,70 @@ class TestChange(Base):
 
     def test_not_taken(self):
         """What lands elsewhere is put back, and it is said."""
-        self.book.deaf.add("f")
-        self.assertIn("put back", self.refused_text("calendar_change", id=self.name("2026-12-18", "Dentist"), do="move", start="2026-12-22"))
+        real = self.book.change
+
+        def once(*args, **more):
+            """The first time, elsewhere."""
+            self.book.deaf.add("f")
+            real(*args, **more)
+            self.book.deaf.clear()
+            self.book.change = real
+        before = {uid: list(texts) for uid, texts in self.book.kept["f"].items()}
+        self.book.change = once
+        self.assertIn("as it was", self.refused_text("calendar_change", id=self.name("2026-12-18", "Dentist"), do="move", start="2026-12-22"))
+        self.assertEqual({uid: list(texts) for uid, texts in self.book.kept["f"].items()}, before)
+
+    def test_not_put_back(self):
+        """The account goes, or the calendar stops answering, while it is written: never said that it is as it was, and the undo
+        stays for when it is back."""
+        real = self.book.change
+        for how in ("far", "broken"):
+            with self.subTest(how=how):
+                name = self.name("2026-12-18", "Dentist")
+
+                def going(*args, how=how, **more):
+                    """Written, and then nothing."""
+                    real(*args, **more)
+                    getattr(self.book, how).add("f")
+                self.book.change = going
+                said = self.call("calendar_change", id=name, do="move", start="2026-12-22")
+                self.book.change = real
+                self.assertIn("could not be put back", said)
+                self.assertIn("Nothing was touched" if how == "far" else "did not take it", self.call("undo"))
+                getattr(self.book, how).clear()
+                self.assertIn("as it was", self.call("undo"))
+                self.name("2026-12-18", "Dentist")
+
+    def test_half_renamed(self):
+        """One text of a repeated one is written and the next is not: all as it was."""
+        self.call("calendar_change", id=self.name("2026-12-15", "Piano"), do="move", start="2026-12-16T18:00", which="this")
+        before, real, times = [list(texts) for texts in self.book.kept["f"].values()], self.book.change, []
+
+        def second(calendar, text, one=False):
+            """The second one fails."""
+            times.append(text)
+            if len(times) == 2:
+                raise GLib.Error.new_literal(Gio.io_error_quark(), "no", Gio.IOErrorEnum.TIMED_OUT)
+            real(calendar, text, one)
+        self.book.change = second
+        said = self.call("calendar_change", id=self.name("2026-12-22", "Piano"), do="rename", title="Violin", which="all")
+        self.assertIn("it is as it was", said)
+        self.assertGreater(len(times), 2)
+        self.assertEqual([[ical.gist([text]) for text in texts] for texts in self.book.kept["f"].values()],
+                         [[ical.gist([text]) for text in texts] for texts in before])
+
+    def test_no_title(self):
+        """One that had none gets it."""
+        self.book.add(FAMILY, ical.new("z", "Nada", datetime(2026, 12, 21, 9), datetime(2026, 12, 21, 10)).replace("SUMMARY:Nada\r\n", ""))
+        self.call("calendar_change", id=self.name("2026-12-21", "(no title)"), do="rename", title="Dentist")
+        self.name("2026-12-21", "Dentist")
+        self.assertIn("as it was", self.call("undo"))
+        self.name("2026-12-21", "(no title)")
+
+    def test_signs_inside(self):
+        """Other signs of a new line are part of the words, and stay."""
+        text = ical.new("z", "Nada", datetime(2026, 12, 21, 9), datetime(2026, 12, 21, 10)).replace("SUMMARY", "DESCRIPTION:one\u2028two\x0bthree\x85\r\nSUMMARY")
+        self.assertIn("DESCRIPTION:one\u2028two\x0bthree\x85\r\n", ical.renamed(text, "Otra"))
 
     def refused_text(self, tool, /, **args):
         """What it says, with nothing kept as done."""

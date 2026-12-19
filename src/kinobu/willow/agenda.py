@@ -109,12 +109,13 @@ def chosen(book: Calendars, here: bool = False) -> Calendar:
     raise Refused("There is no calendar that can be written. Nothing was done.")
 
 
-def untaken(calendar: Calendar) -> Refused:
-    """It could not be written there."""
+def untaken(calendar: Calendar, left: bool = False) -> Refused:
+    """It could not be written there. `left`: it may be in what this computer keeps of that calendar."""
     if calendar.here:
-        return Refused("This computer's calendar did not take it. It is not written.")
+        return Refused(f"This computer's calendar did not take it. {'It may be written all the same: look.' if left else 'It is not written.'}")
+    part = "It is not in the account, but a copy may be left on this computer, which GNOME may send later" if left else "It is not written"
     return Refused(f"The calendar {calendar.called()} did not take it: the account may be signed out (Settings, Online Accounts) or "
-                   "there is no network. It is not written. Say so, and offer to write it in this computer's calendar, which "
+                   f"there is no network. {part}. Say so, and offer to write it in this computer's calendar, which "
                    "the phone does not see: if the person wants it, the same again with here: true.")
 
 
@@ -138,6 +139,8 @@ def look(book: Calendars, start: datetime, end: datetime, words: str = "") -> tu
     did not answer, or whose account is not there."""
     found, silent = [], []
     target = settings.load()["calendar"]
+    with suppress(Refused):                    # where it writes is looked at too, also if GNOME Calendar does not show it
+        target = chosen(book).uid
     for calendar in book.all():
         if calendar.shown or calendar.uid == target:
             try:
@@ -191,15 +194,15 @@ def write(book: Calendars, calendar: Calendar, text: str) -> list[str]:
         raise untaken(calendar)
     with suppress(GLib.Error):                 # it may have been written, though the answer did not come
         book.add(calendar, text)
-    back: list[str] = []
+    left = True                                # it is not known, until it is looked at
     with suppress(GLib.Error):
         back = book.texts(calendar, uid)
-        if back and not book.reached(calendar):      # its account went meanwhile
+        if back and book.reached(calendar):
+            return back
+        if back:                               # its account went meanwhile
             book.remove(calendar, uid)
-            back = []
-    if not back:
-        raise untaken(calendar)
-    return back
+        left = False
+    raise untaken(calendar, left)
 
 
 def taking_out(calendar: Calendar, uid: str, wrote: list[str]) -> Callable[[], str]:
@@ -213,6 +216,8 @@ def taking_out(calendar: Calendar, uid: str, wrote: list[str]) -> Callable[[], s
                 raise Refused("That is no longer in the calendar. Nothing was touched.")
             if ical.gist(there) != ical.gist(wrote):
                 raise Refused("That appointment has changed since. Nothing was touched.")
+            if not book.reached(calendar):     # GNOME would take it out only here, and the phone would still have it
+                raise Refused(f"The calendar {calendar.called()} is not connected. Nothing was touched.")
             book.remove(calendar, uid)
         except GLib.Error as why:
             raise Refused("The calendar did not let it be taken out. It is still there.") from why
@@ -229,7 +234,10 @@ def new(desk: "Desk", title: str, start: datetime, end: datetime, all_day: bool 
     if not title:
         raise Refused("It needs its words. Nothing was done.")
     uid = str(uuid.uuid4())
-    if notice and start - timedelta(minutes=notice - (ical.MORNING if all_day else 0)) <= now():
+    at_its_time = start + timedelta(minutes=ical.MORNING if all_day else 0)
+    if notice is not None and at_its_time <= now():      # one of today that takes the whole day
+        notice, more = None, f"{more} It has no notice: that of a whole day comes at 9:00, which is already past. Say so."
+    elif notice and at_its_time - timedelta(minutes=notice) <= now():
         notice, more = 0, f"{more} That notice would be already past, so it comes at its time."
 
     def run(_choice: str) -> Done:
@@ -287,6 +295,8 @@ def remind(desk: "Desk", text: str, when: str = "", minutes: int = 0, here: bool
     start, whole = moment(when)
     to_come(start, whole)
     if whole:
+        if start + timedelta(minutes=ical.MORNING) <= now():
+            raise Refused("A reminder of today with no hour comes at 9:00, which is already past. Nothing was done: ask at what time.")
         return new(desk, text, start, ical.last(start, 1), all_day=True, here=here or start.date() == now().date())
     if start.date() == now().date():
         return new(desk, text, start, later(start, REMINDER), here=True, short=True)
@@ -372,15 +382,15 @@ def put_back(book: Calendars, calendar: Calendar, uid: str, before: list[str]) -
             book.add(calendar, text)
 
 
-def putting_back(calendar: Calendar, uid: str, before: list[str], after: list[str]) -> Callable[[], str]:
-    """The undo of a change: the texts of before, unless somebody changed it since."""
+def putting_back(calendar: Calendar, uid: str, before: list[str], after: list[str] | None) -> Callable[[], str]:
+    """The undo of a change: the texts of before, unless somebody changed it since. `after`: None if nobody knows how it was left."""
     def undo() -> str:
         """Looks first."""
         book = Calendars()
         if calendar.uid not in {one.uid for one in book.all()}:
             raise Refused("That calendar is no longer there. Nothing was touched.")
         try:
-            if ical.gist(book.texts(calendar, uid)) != ical.gist(after):
+            if after is not None and ical.gist(book.texts(calendar, uid)) != ical.gist(after):
                 raise Refused("That appointment has changed since. Nothing was touched.")
             if not book.reached(calendar):
                 raise Refused(f"The calendar {calendar.called()} is not connected. Nothing was touched.")
@@ -391,6 +401,22 @@ def putting_back(calendar: Calendar, uid: str, before: list[str], after: list[st
             raise Refused("The calendar did not take it. It may not be as it was: tell the person to look at it.") from why
         return "The appointment is as it was."
     return undo
+
+
+def not_taken(book: Calendars, time: Time, before: list[str]) -> Done:
+    """A change that the calendar did not take as it should: the texts of before are put back, and if they cannot be, it is
+    said, with the undo for later. `Refused`: it is all as it was."""
+    now_there: list[str] | None = None
+    with suppress(GLib.Error, Refused):
+        now_there = book.texts(time.calendar, time.uid)
+        if ical.gist(now_there) != ical.gist(before) and book.reached(time.calendar):
+            put_back(book, time.calendar, time.uid, before)
+            now_there = book.texts(time.calendar, time.uid)
+    if now_there is not None and ical.gist(now_there) == ical.gist(before):
+        raise Refused("The calendar did not take it, and it is as it was. Say so: the person can do it in GNOME Calendar.")
+    return Done("It was NOT done as it should, and it could not be put back: the calendar changes what it is given, or stopped answering. The appointment "
+                "may be changed, or half changed, on this computer, and not in the account. Tell the person to look at it, or to ask "
+                "you to undo it when there is connection.", putting_back(time.calendar, time.uid, before, now_there))
 
 
 def calendar_change(desk: "Desk", id: str, do: str, start: str = "", title: str = "", which: str = "unknown") -> Plan:
@@ -424,6 +450,9 @@ def calendar_change(desk: "Desk", id: str, do: str, start: str = "", title: str 
         try:
             if ical.gist(book.texts(time.calendar, time.uid)) != ical.gist(texts):
                 raise Refused("It changed while the person was being asked. Nothing was done: look at the calendar again.")
+        except GLib.Error as why:
+            raise Refused("The calendar does not answer. Nothing was changed.") from why
+        try:
             if do == "cancel":
                 book.remove(time.calendar, time.uid, "" if every else time.rid)
             elif do == "rename":
@@ -438,11 +467,9 @@ def calendar_change(desk: "Desk", id: str, do: str, start: str = "", title: str 
             there = any((one.uid, one.start, one.end) == (time.uid, *to) and (do != "rename" or ical.words(one.text, "SUMMARY") == title)
                         for one in book.between(time.calendar, to[0], max(to[1], to[0] + timedelta(minutes=1))))
             if there == (do == "cancel") or not book.reached(time.calendar):
-                with suppress(Refused):
-                    undo()
-                raise Refused("The calendar did not take it as it should, so it was put back. Say so: the person can do it in GNOME Calendar.")
-        except GLib.Error as why:
-            raise Refused("The calendar did not take it. Nothing was changed.") from why
+                return not_taken(book, time, texts)
+        except GLib.Error:                     # the first of several texts may be written already
+            return not_taken(book, time, texts)
         which_ones = "" if not many else " All its times." if every else " Only that time."
         now_is = {"move": f"Moved: now {lasts(*to, time.all_day)}.", "rename": "It has its new title.", "cancel": "Cancelled."}[do]
         return Done(f"{now_is}{which_ones} If it is moved, say the day of the week, the date and the hour.", undo)

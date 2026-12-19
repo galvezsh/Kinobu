@@ -62,7 +62,8 @@ The model works out the date, with these rules in the text of the tool; the code
 | "In twenty minutes" | Always this computer's calendar, also over midnight |
 | "At six", already past | The next six o'clock, and the answer says the day |
 | "At six", both to come | The first of the two that falls between 7:00 and 23:00, and the answer says it |
-| An appointment without its length | 60 minutes; its notice, at its time. All day: at 9:00 of that day |
+| An appointment without its length | 60 minutes; its notice, at its time. All day: at 9:00 of that day; today after 9:00, a reminder asks for the hour, and an appointment says that it has no notice |
+| The calendar does not take a change, or only half of it | What was there is put back, and it says so. If it cannot be put back, it says that it may be half done, and the undo stays |
 | A repeated one, not said whether only that time | The card has "Only this one", "All" and "No" |
 | The account does not take it (signed out, no network) | Read back after writing: if it is not there, it says so and offers this computer's calendar (`here`). Never written there by itself: they would look for it on the phone |
 | A disk without a trash | `Refused`: it is said, nothing is thrown away |

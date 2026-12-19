@@ -65,11 +65,16 @@ def new(uid: str, title: str, start: datetime, end: datetime, all_day: bool = Fa
     return "\r\n".join((*lines, "END:VEVENT", ""))
 
 
+def lines(text: str) -> list[str]:
+    """Its lines, whole. Only those that end as its rules say: what is pasted from a page may have other signs of a new line inside."""
+    return re.split(r"\r?\n", re.sub(r"\r?\n[ \t]", "", text).rstrip("\r\n"))
+
+
 def edited(text: str, change: Callable[[str, str, str], str | None]) -> str:
     """The same text with each of its own lines as `change(name, what goes with it, value)` gives it, and without those
     that come back as None. Its notices stay as they are."""
     kept, inside = [], 0
-    for line in re.sub(r"\r?\n[ \t]", "", text).splitlines():
+    for line in lines(text):
         m = re.match(r'([A-Za-z0-9-]+)((?:;(?:[^":;]|"[^"]*")*)*):(.*)', line)
         name = m.group(1).upper() if m else ""
         inside += (name == "BEGIN") - (name == "END")
@@ -160,6 +165,8 @@ def shifted(text: str, by: timedelta) -> str:
 
 def renamed(text: str, title: str) -> str:
     """With another title."""
+    if not any(name == "SUMMARY" for name, _given, _said in own(text)):      # it had none
+        text = re.sub(r"(?m)^BEGIN:VEVENT\r?$", "BEGIN:VEVENT\r\nSUMMARY:", text, count=1)
     return edited(text, lambda name, given, said: f"SUMMARY:{escaped(title)}" if name == "SUMMARY" else f"{name}{given}:{said}")
 
 
