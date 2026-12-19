@@ -83,5 +83,5 @@ Read the task, what it points at in [plan.md](plan.md) and its files; the criter
 - [ ] T12: the documents (AC33)
   - Files: README, AGENTS.md (§1, §3, §4: what runs as root for Willow), `files/skills/kinobu-system/{software,desktop}.md`, Sprout and Trail if they name Willow, `specs/ideas.md`, CONTEXT.md
 - [ ] T13 `[high]`: the whole (AC33)
-  - Check: the VM: an install from `clean`, an update from 0.6, `kinobu rollback` to it (Willow works, and nothing points to what is not there), `kinobu remove` compared with `clean`, `tests/vm/care.sh`; the change read against each criterion, with `/effort xhigh`
+  - Check: the VM: an install from `clean`, an update from 0.6, `kinobu rollback` to it (Willow works, and nothing points to what is not there), `kinobu remove` compared with `clean`, `tests/vm/care.sh`; **all of Willow**, 0.6 and this, read against each criterion of both specs and each line of states.md, with `/effort xhigh` (the author, 2026-12-19)
 - [ ] T14 `[author]`: some days with it, and, better still, somebody who has never used Linux in front of it, with no help

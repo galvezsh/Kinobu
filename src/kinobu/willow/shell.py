@@ -99,7 +99,7 @@ class Door:
         return self.ask("Type", "us", window, text)
 
     def press(self, window: int, key: str) -> bool:
-        """enter, undo or next-tab, only in the window in front."""
+        """undo, and nothing else, only in the window in front."""
         return self.ask("Press", "us", window, key)
 
     def close(self) -> None:

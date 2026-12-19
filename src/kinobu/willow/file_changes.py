@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gio, GLib
 
-from kinobu.willow.files import FOLDERS, clean, forbidden, own_folder, reach, reachable, secret
+from kinobu.willow.files import FOLDERS, PROFILES, clean, forbidden, own_folder, reach, reachable, secret
 from kinobu.willow.settings import t
 from kinobu.willow.tools import ASK, DO, Done, Plan, Refused, Tool, from_outside, takes
 
@@ -242,9 +242,10 @@ def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
 def unread(folder: Path) -> int:
     """How many things inside are of those that Willow never reads."""
     number = 0
-    for _place, folders, names in os.walk(folder):
-        number += sum(map(secret, names)) + sum(map(secret, folders))
-        folders[:] = [name for name in folders if not secret(name)]
+    for place, folders, names in os.walk(folder):
+        read = [name for name in folders if not (secret(name) or name == PROFILES and forbidden(Path(place) / name))]
+        number += sum(map(secret, names)) + len(folders) - len(read)
+        folders[:] = read
     return number
 
 

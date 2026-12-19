@@ -168,11 +168,12 @@ def look(book: Calendars, start: datetime, end: datetime, words: str = "") -> tu
     """What there is in that time in what GNOME Calendar shows, in order, and the calendars that may have more: those that
     did not answer, or whose account is not there."""
     found, silent = [], []
-    target = settings.load()["calendar"]
-    with suppress(Refused):                    # where it writes is looked at too, also if GNOME Calendar does not show it
-        target = chosen(book, wait=AT_ONCE).uid          # what GNOME has kept will do, to look
+    targets = {settings.load()["calendar"]}
+    for here in (False, True):                 # where it writes is looked at too (the reminders of today, always here), also if
+        with suppress(Refused):                # GNOME Calendar does not show it. What GNOME has kept will do, to look
+            targets.add(chosen(book, here, AT_ONCE).uid)
     for calendar in book.all():
-        if calendar.shown or calendar.uid == target:
+        if calendar.shown or calendar.uid in targets:
             try:
                 found += book.between(calendar, start, end)
                 there = not calendar.account or book.reached(calendar)

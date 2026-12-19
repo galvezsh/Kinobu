@@ -120,6 +120,7 @@ class TestForbidden(Base):
         self.assertEqual(self.names(words="secreta"), ["visible.txt"])
         self.assertEqual(self.names(), ["visible.txt"], listed)
         self.assertEqual(self.call("files_find", folder=str(self.home / ".ssh")), files.NOWHERE)
+        self.assertEqual(self.names(words="common"), [])       # the folder of a browser's profile, neither
 
     def test_outside(self):
         """Nothing out of the home and the disks, not by "..", a link or a folder that is one."""

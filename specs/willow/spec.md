@@ -23,7 +23,7 @@ text, files, settings, sound, and every account that the person already has in G
 | | What | Through |
 |---|---|---|
 | A1 | Know the active window, the open ones and the workspaces; move them, go to them, close them | Kinobu's own GNOME extension, with a small D-Bus door |
-| A2 | Read the selected text or the clipboard; replace it, or write where the cursor is | The extension, which also writes, without the clipboard |
+| A2 | Read the selected text or the clipboard; replace it, or write where the cursor is | The extension, which also writes: it pastes, and gives back what was copied |
 | A3 | Several things in one sentence ("working mode: no notices, dark, editor and terminal") | It comes with the tools |
 
 ### B. Files
@@ -120,10 +120,10 @@ The level belongs to each tool, **in the code, never in the prompt**: whatever t
 "Card" is the one of the capsule. "Yes" is D6: by voice, a click or Enter on the button; "click yes" leaves the voice out.
 
 **The talk**
-- AC1: When Super+Shift+Space is pressed, the capsule comes at the bottom centre of the screen with the window in front, above the dock, listening, and **the window in front keeps the keyboard** until the capsule is clicked or typed into. The key and Esc in every other moment: the table of states.md. A card that comes by itself takes neither the keyboard nor Esc.
+- AC1: When Super+Shift+Space is pressed, the capsule comes at the bottom centre of the screen with the window in front, above the dock, listening, and **the window in front keeps the keyboard** until the capsule is clicked or typed into. The key and Esc in every other moment: the table of states.md. A card that comes by itself takes neither the keyboard nor Esc (in 0.6 there is none: those of the capsule are of what was just asked, and with it closed the question is Gate's).
 - AC2: Without Kinobu's extension the capsule is an ordinary window, and the tools of windows and text say that they cannot.
 - AC3: What is said is written down at each pause of 0.5 s and seen; at the end of the sentence (0.9 s) it is sent, at 2 minutes in any case.
-- AC4: From the end of the sentence to the voice, 2.5 s or less in the middle of ten orders without a tool, and 4 s with one that does not go to the internet, on the author's laptop. If it takes longer, the figure measured goes to the author, who says whether it will do.
+- AC4: From the end of the sentence to the voice, 2.5 s or less in the middle of ten orders without a tool, and 4 s with one that does not go to the internet, on the author's laptop. If it takes longer, the figure measured goes to the author, who says whether it will do: plugged in it is met; on battery, 3.3 s and 4.8, accepted on 2026-12-19.
 - AC5: Super+Alt+K mutes the microphone with any of Willow's windows open: it goes grey and says so, and nothing is recorded.
 - AC6: With no network, without Claude Code, without being signed in, with the plan spent, if Willow's tools do not start, or in the other cases of states.md ("Why it is silent"), it says which it is, in plain words, and what to do. Never silence, never a wait of more than 20 s without a word.
 - AC7: Esc drops what is being said; with nothing being said, it closes the capsule. Closed with something under way, that is finished and told in a notice (D29).
@@ -196,7 +196,6 @@ The author, 2026-12-13:
 - D19: The microphone has its button and its key to mute it, as today (F8).
 - D21: **Paid with the plan or with an API key**, as the person has Claude Code; both are fine. With a plan and a key at once, the plan, and a setting changes it, from the next talk on if this one has begun: a key has no limit, it charges what is used. With the key, Settings says what has been spent this month.
 - D22: **Appointments go to the calendar of the account that the person has in GNOME**, so that they reach the phone, and the answer says which one. With no account, to the one of this computer. With several, D31. (GNOME's own "default" is always the one of this computer: F2.)
-  stays in the menu, and Sprout tells it too.
 - D24: Closing a window asks for a click, because it cannot be undone. **To be looked at again with the author when it can be tried** (T11): they are not sure of it.
 - D29: **Closing Willow with something under way does not stop it**: it ends, and a notice says so; if it has to ask, Gate opens.
 - D30 (2026-12-18): **Smaller, so that one person can keep it up.** It is above all a tool for the author, and it must not rest on what changes without telling. GNOME does not worry them: Ubuntu keeps it still. Claude Code does: what is documented (the headless talk, MCP, the hooks) stays; reading the titles of its terminals and writing in them goes.

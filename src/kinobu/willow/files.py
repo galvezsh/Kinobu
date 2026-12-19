@@ -26,6 +26,7 @@ DISKS = ("/media", "/run/media", "/mnt")
 SECRETS = ("*.env", "*.pem", "*.key", "*.p12", "*.pfx", "*.kdbx", "id_rsa*", "id_ed25519*")
 FOLDERS = {"desktop": "DESKTOP", "documents": "DOCUMENTS", "downloads": "DOWNLOAD", "music": "MUSIC", "pictures": "PICTURES",
            "public": "PUBLIC_SHARE", "templates": "TEMPLATES", "videos": "VIDEOS"}
+PROFILES = "common"                            # in snap/*/: where browsers keep theirs
 NOWHERE = "There is no such file or folder. Nothing was done."
 
 
@@ -42,7 +43,7 @@ def forbidden(path: Path) -> bool:
         return True
     parts = path.relative_to(root).parts
     return (any(map(secret, parts))
-            or root == home and parts[:1] == ("snap",) and parts[2:3] == ("common",))
+            or root == home and parts[:1] == ("snap",) and parts[2:3] == (PROFILES,))
 
 
 def reachable(text: str) -> Path:
@@ -146,7 +147,7 @@ def walk(top: Path, projects: bool, end: float) -> Iterator[Found]:
                 continue
             try:
                 path = Path(entry.path).resolve() if entry.is_symlink() else folder / entry.name
-                if entry.is_symlink() and forbidden(path):
+                if (entry.is_symlink() or entry.name == PROFILES) and forbidden(path):
                     continue
                 about, inside = entry.stat(), entry.is_dir()
             except (OSError, RuntimeError):

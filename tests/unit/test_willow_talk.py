@@ -617,6 +617,20 @@ class TestClosing(Base):
             self.assertEqual("think_more" in talk.desk.tools, talk.config["mode"] == "automatic")
         self.assertEqual(talk.state, "listening")
 
+    def test_another_agent_after_automatic(self):
+        """Automatic after a model of their own, and Claude Code ends: the new one is told of think_more, so it has it."""
+        self.patch(willow_talk.settings, "save", lambda _config: None)
+        talk = self.be("listening")
+        talk.change(mode="quick")
+        talk.order("Hola")
+        self.quiet()
+        talk.change(mode="automatic")
+        self.assertNotIn("think_more", talk.desk.tools)        # the list of a process cannot change
+        desk, talk.agent.ready.return_value = talk.desk, False
+        talk.order("Otra")
+        self.assertIs(talk.desk, desk)
+        self.assertIn("think_more", talk.desk.tools)
+
     def test_what_is_left(self):
         """Known from a talk to the next, until it starts again; with a key, nothing."""
         self.patch(willow_talk.settings, "save", lambda _config: None)

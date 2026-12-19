@@ -74,7 +74,6 @@ export function halfOf({x, y, width, height}, side) {
     return side === 'left' ? [x, y, half, height] : [x + half, y, width - half, height];
 }
 
-// Which of the kinds that the clipboard offers is kept, to be given back: only one can be
 // Whether what is before the cursor is still what was written there, as far as it is seen: an app may give only its last line.
 // Spaces aside, for some apps change them. `before` is null when the app does not say it: then nobody knows, and it is taken as so.
 // `told`: what it said when that was pasted. GTK says nothing new after a paste until something else is done there
@@ -85,6 +84,7 @@ export function stillThere(written, told, before) {
     return seen !== '' && (seen.endsWith(wrote) || wrote.endsWith(seen));
 }
 
+// Which of the kinds that the clipboard offers is kept, to be given back: only one can be
 export function clipboardKind(kinds) {
     return ['image/png', 'x-special/gnome-copied-files', 'text/uri-list', 'text/plain;charset=utf-8', 'UTF8_STRING', 'text/plain']
         .find(kind => kinds.includes(kind)) ?? kinds[0] ?? null;

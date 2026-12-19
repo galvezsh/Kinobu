@@ -15,10 +15,8 @@ const WAIT = 1000, STEP = 20;       // ms for the window in front to say that it
 const LENT = 1000;          // ms that an app has to take what is pasted, before the clipboard is given back
 const TELLS = 300;            // ms for an app to tell what is before its cursor
 const KEYS = {
-    'enter': [Clutter.KEY_Return],
     'undo': [Clutter.KEY_Control_L, Clutter.KEY_z],
     'paste': [Clutter.KEY_Control_L, Clutter.KEY_v],
-    'next-tab': [Clutter.KEY_Control_L, Clutter.KEY_Page_Down],
 };
 const {CLIPBOARD, PRIMARY} = St.ClipboardType;
 
@@ -274,10 +272,10 @@ export class Hands {
     }
 
     async press(id, what) {
-        if (!['enter', 'undo', 'next-tab'].includes(what) || !await this._ready(id, false))
+        if (what !== 'undo' || !await this._ready(id, false))
             return false;
         // Looking takes a moment: after it, again whether it is the one in front
-        if (what === 'undo' && (!stillThere(...this._wrote ?? ['', null], await this._beforeCursor()) || !await this._ready(id, false)))
+        if (!stillThere(...this._wrote ?? ['', null], await this._beforeCursor()) || !await this._ready(id, false))
             return false;
         this._keys(what);
         return true;

@@ -389,6 +389,9 @@ class TestLook(Base):
         self.book.hide(FAMILY)
         self.call("calendar_add", title="Escrita", start="2026-12-18T12:00")
         self.assertIn("Escrita", self.call("calendar", start="2026-12-18"))
+        self.book.hide(HERE)                   # the reminders of today are always in this computer's, hidden or not (AC22)
+        self.call("remind", text="Sacar la ropa", minutes=20)
+        self.assertIn("Sacar la ropa", self.call("calendar"))
         self.config["calendar"] = "f"
         for how in ("broken", "far"):
             getattr(self.book, how).add("f")

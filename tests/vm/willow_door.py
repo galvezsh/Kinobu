@@ -124,6 +124,7 @@ def main() -> int:
     front(TEXT.name)
     ok("what is selected", content() == WHOLE, door.selected())
     ok("written in its place", door.type(number, "Hola, ñandú 😀\ny adiós") and soon(lambda: TEXT and content() == "Hola, ñandú 😀\ny adiós"), door.selected())
+    ok("no key but the undo", not any(door.press(number, key) for key in ("enter", "paste", "next-tab")))
     ok("one undo", door.press(number, "undo") and (time.sleep(0.3) or content() == WHOLE), door.selected())
     door.copy("de la persona")
     ok("a long one", door.type(number, LONG) and (time.sleep(0.5) or content() == LONG), (len(door.selected()), len(LONG)))

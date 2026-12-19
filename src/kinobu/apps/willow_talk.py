@@ -575,7 +575,7 @@ class Conversation(GObject.Object):
             self.emit("did", None, "")
         self.seen, self.deed, self.undone, self.by_hand = set(), None, "", []
         claude.spent.begin()
-        self.desk = Desk(self.ask, tools.for_mode(TOOLS, self.config["mode"]))
+        self.desk = Desk(self.ask, ())         # `new_agent` gives it its tools
         self.desk.changed = lambda: self.post(self.refresh)
         self.desk.door = self.door
         self.calls = Calls(self.desk)
@@ -588,6 +588,7 @@ class Conversation(GObject.Object):
             self.post(lambda: self.on_event(agent, event))
         if self.agent:
             self.known.update(self.agent.limits)
+        self.desk.offer(tools.for_mode(TOOLS, self.config["mode"]))      # its instructions are of the mode of now: its tools too
         agent = self.agent = Talk(self.config, self.calls.config, tell)
         self.desk.think = agent.think
         self.agent_voice, self.agent_manner, self.timed = self.config["voice"], self.config["persona"], now()

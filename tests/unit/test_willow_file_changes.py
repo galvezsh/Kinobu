@@ -167,6 +167,9 @@ class TestChange(Base):
         self.assertEqual((self.tree(), self.cards), (before, []))
         self.both_ways("trash", [str(self.home / "web")])
         self.assertIn("3", self.cards[0].lines[0].split("\t")[2])
+        self.put("snap/firefox/common/perfil/logins.json", "snap/firefox/12/nota.txt")
+        self.both_ways("trash", [str(self.home / "snap")])
+        self.assertIn("1", self.cards[-1].lines[0].split("\t")[2])       # a browser's profile
 
     def test_not_the_home(self):
         """Nor its own folders, nor one inside itself, nor where it already is."""

@@ -159,6 +159,8 @@ class TestWindows(Base):
         self.assertIn("close all · in workspace 3", said)
         self.assertIn("w2 · Terminal · ~ · minimized", said)
         self.assertEqual((self.desk.outside, self.desk.private, self.desk.deeds), (True, False, []))
+        self.gnome.all = [{**self.gnome.window(44, "Google Chrome", "google-chrome", "t" * 300), "minimized": True}]      # room for orders of a page
+        self.assertIn(f" · {'t' * 80} · minimized", self.call("windows"))
         self.gnome.all = []
         self.assertEqual(self.call("windows"), "No window is open.")
 

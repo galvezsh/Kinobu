@@ -136,7 +136,7 @@ class Desk:
     def __init__(self, ask: Ask, tools: tuple[Tool, ...]):
         """`ask` is the card of whoever has the windows."""
         self.ask = ask
-        self.tools = {tool.name: tool for tool in tools}
+        self.offer(tools)
         self.turn, self.heard = 0, ("", "", "")    # `heard`: their last three sentences, the last one at the end
         self.private = False                   # the two marks of the talk: something of the person's was read,
         self.outside = False                   # or words that are neither ours nor theirs
@@ -153,6 +153,10 @@ class Desk:
         self.working: list[Work] = []          # what is being done now
         self.changed: Callable[[], None] = lambda: None   # told each time that something begins or ends, from any thread
         self.orders = 0                        # how many times a new order came in place of an answer
+
+    def offer(self, tools: tuple[Tool, ...]) -> None:
+        """The tools that there are. A Claude Code that has begun does not see others: it asks for the list once."""
+        self.tools = {tool.name: tool for tool in tools}
 
     @property
     def sentence(self) -> str:

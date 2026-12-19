@@ -2,6 +2,7 @@
 writes in the calendars that there are. Usage: willow.sh calendar | willow.sh notices MINUTES (see it)"""
 
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -33,6 +34,11 @@ def ok(what: str, good: object, said: str = "") -> None:
     print(f"{'ok  ' if good else 'FAIL'} {what}" + ("" if good else f"\n     {said}"), flush=True)
 
 
+def seen(start: str) -> str:
+    """That day as the model reads it, without which week it is in, which depends on today."""
+    return re.sub(r" · (last week|this week|next week|the week after next)(?= · )", "", call("calendar", start=start))
+
+
 def day(after: int, hour: str = "") -> str:
     """A day from today, as the model writes it."""
     return f"{datetime.now() + timedelta(days=after):%Y-%m-%d}" + (f"T{hour}" if hour else "")
@@ -59,19 +65,19 @@ def calendar() -> None:
     ok("an appointment in the account, with its zone", said.startswith("Written") and "of ana@example.org" in said and "BEGIN:VTIMEZONE" in files(), said)
     ok("it is read", "Dentist, ñ" in call("calendar", words="dentist"))
     said = call("calendar_add", title="Piano", start=day(3, "18:00"), repeats="weekly", until=day(40))
-    seen = call("calendar", start=day(0), end=day(39))
-    ok("a repeated one, each of its times", seen.count("Piano") == 6, f"{said}\n{seen}")
+    listed = call("calendar", start=day(0), end=day(39))
+    ok("a repeated one, each of its times", listed.count("Piano") == 6, f"{said}\n{listed}")
     said = call("calendar_add", title="Trip", start=day(5), all_day=True, minutes=3 * 1440)
-    ok("whole days", "all day · Trip" in call("calendar", start=day(7)) and "Trip" not in call("calendar", start=day(8)), said)
+    ok("whole days", "all day · Trip" in seen(day(7)) and "Trip" not in call("calendar", start=day(8)), said)
     ok("undone, one by one", all("Taken out" in call("undo") for _ in range(3)) and "SUMMARY" not in files(), "\n".join(line for line in files().splitlines() if "SUMMARY" in line))
     said = call("calendar_add", title="Mine", start=day(6, "12:00"), here=True)
     ok("in this computer's", "only on this computer" in said and "Mine" not in files(), said)
     subprocess.run("systemctl --user stop rad", shell=True, check=True)
     try:
         said = call("calendar_add", title="Lost", start=day(6, "12:00"))
-        seen = call("calendar", start=day(6))
-        ok("no server: said, and not written", "here: true" in said and "Lost" not in seen, said)
-        ok("the rest is read all the same", "Mine" in seen, seen)
+        listed = call("calendar", start=day(6))
+        ok("no server: said, and not written", "here: true" in said and "Lost" not in listed, said)
+        ok("the rest is read all the same", "Mine" in listed, listed)
     finally:
         subprocess.run(SERVER, shell=True, check=True)
         time.sleep(3)
@@ -97,7 +103,7 @@ def changes() -> None:
         call("calendar_add", title="Piano", start=day(3, "18:00"), repeats="weekly", until=day(30), here=here)
         before, piano = days(), day(10)
         trials: tuple[tuple[str, dict[str, object], Callable[[], bool]], ...] = (
-                ("moved", {"id": name(day(9), "Dentist"), "do": "move", "start": day(12)}, lambda: "10:00 to 11:00 · Dentist" in call("calendar", start=day(12))),
+                ("moved", {"id": name(day(9), "Dentist"), "do": "move", "start": day(12)}, lambda: "10:00 to 11:00 · Dentist" in seen(day(12))),
                 ("renamed", {"id": name(day(9), "Dentist"), "do": "rename", "title": "Doctor, ñ"}, lambda: "Doctor, ñ" in call("calendar", start=day(9))),
                 ("cancelled", {"id": name(day(9), "Dentist"), "do": "cancel"}, lambda: "Dentist" not in call("calendar", start=day(9))),
                 ("one time moved", {"id": name(piano, "Piano"), "do": "move", "start": day(11, "19:00"), "which": "this"},
@@ -112,7 +118,7 @@ def changes() -> None:
             said = call("calendar_change", **args)
             ok(f"{where}: {what}", good(), f"{said}\n{days()}")
             said = call("undo")
-            ok(f"{where}: {what}, undone", "as it was" in said and days() == before and "10:00 to 11:00 · Dentist" in call("calendar", start=day(9)),
+            ok(f"{where}: {what}, undone", "as it was" in said and days() == before and "10:00 to 11:00 · Dentist" in seen(day(9)),
                f"{said}\n{before}\n{days()}")
     clean()
 
