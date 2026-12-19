@@ -28,6 +28,10 @@ class Not(Exception):
     """One thing that was not done, and why."""
 
 
+class Both(Exception):
+    """It is where it goes, whole, and part of it is still where it was too."""
+
+
 @dataclass(frozen=True)
 class Step:
     """One file or folder, and where it goes: None is the trash."""
@@ -78,7 +82,10 @@ def moved(path: Path, to: Path) -> None:
     except GLib.Error as error:
         if not error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.WOULD_RECURSE):
             raise Not(why(error)) from error
-        try:                                   # a folder, to another disk: whole there before it goes from here
+        # A folder, to another disk: whole there before it goes from here. One that could not go is not even copied
+        if not all(os.access(place, os.W_OK | os.X_OK) for place in (path.parent, *(Path(top) for top, _folders, _names in os.walk(path)))):
+            raise Not("there is no permission to take all of it away from where it is") from error
+        try:
             shutil.copytree(path, to, symlinks=True)
         except (OSError, shutil.Error) as failure:
             shutil.rmtree(to, ignore_errors=True)
@@ -86,7 +93,7 @@ def moved(path: Path, to: Path) -> None:
         try:
             shutil.rmtree(path)
         except OSError as failure:
-            raise Not("it was copied whole, but not all of it could be taken away from where it was") from failure
+            raise Both from failure
 
 
 def throw(path: Path) -> None:
@@ -165,6 +172,9 @@ def back(desk: "Desk", done: list[tuple[Path, Path | None, tuple]], made: list[P
                 if not path.parent.is_dir():
                     raise Not("the folder where it was is gone")
                 moved(now, path)
+            except Both:
+                failed.append((path.name, "it is back, and part of it could not be taken away from where Willow had left it"))
+                continue
             except (Not, OSError) as error:
                 failed.append((path.name, why(error)))
                 continue
@@ -177,7 +187,7 @@ def back(desk: "Desk", done: list[tuple[Path, Path | None, tuple]], made: list[P
             except OSError:
                 break
         if len(failed) == len(done):
-            raise Refused(f"Nothing was touched:\n{failures(failed)}")
+            raise Refused(f"Nothing was touched:\n{failures(failed)}", outside=True)
         return f"{len(done) - len(failed)} of {len(done)} are back in their place." + (f" Not these:\n{failures(failed)}" if failed else "")
     return undo
 
@@ -187,6 +197,7 @@ def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
     done: list[tuple[Path, Path | None, tuple]] = []
     made: list[Path] = []
     failed: list[tuple[str, str]] = []
+    half: list[tuple[str, str]] = []
     try:
         if new:
             missing = [one for one in (new, *new.parents) if not one.exists()]
@@ -205,7 +216,10 @@ def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
                 if step.to.parent.resolve(strict=True) != step.to.parent or forbidden(step.to):
                     raise Not("where it goes changed since")
                 place = step.to if not os.path.lexists(step.to) else free(step.to.with_name(step.name), step.path.is_dir())
-                moved(step.path, place)
+                try:
+                    moved(step.path, place)
+                except Both:
+                    half.append((step.path.name, "it is whole in its new place, and part of it could not be taken away from the old one"))
             done.append((step.path, place, identity(place) if place else ()))
         except (Not, OSError) as error:
             failed.append((step.path.name, "it is no longer there" if isinstance(error, FileNotFoundError) else why(error)))
@@ -215,10 +229,12 @@ def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
     if not done:
         for folder in reversed(made):
             folder.rmdir()
-        raise Refused(f"Nothing was done:\n{failures(failed)}")
+        raise Refused(f"Nothing was done:\n{failures(failed)}", outside=True)
     where = "in the trash" if steps[0].to is None else "done"
     text = f"{len(done)} of {len(steps)} {where}." + (f" Not these, which are where they were; tell the person:\n{failures(failed)}" if failed else "")
-    return Done(text, back(desk, done, made), outside=bool(failed))
+    if half:
+        text += f" These are in both places; tell the person:\n{failures(half)}"
+    return Done(text, back(desk, done, made), outside=bool(failed or half))
 
 
 # --- The tools ---------------------------------------------------------------------------------------------
@@ -239,7 +255,7 @@ def chosen(desk: "Desk", paths: list[str]) -> list[Path]:
     home = Path.home().resolve()
     own = {home, *(Path(place).resolve() for name in FOLDERS if (place := own_folder(name)))}
     for path in real:
-        if path in own or home.is_relative_to(path) or path.is_mount():
+        if any(one.is_relative_to(path) for one in own) or path.is_mount():
             raise Refused("The person's home and its own folders (Documents, Downloads…) are neither moved nor thrown away. Nothing was done.")
     return [path for path in real if not any(other in path.parents for other in real)]
 

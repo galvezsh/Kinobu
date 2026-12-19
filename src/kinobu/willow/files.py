@@ -175,6 +175,11 @@ def wanted(words: str) -> list[str]:
     return ([word for word in all_of_them if len(word) > 2] or all_of_them)[:8]
 
 
+def short(word: str) -> str:
+    """"facturas" is also in "factura.pdf": the index does it by itself."""
+    return word[:-1] if len(word) > 4 and word.endswith("s") else word
+
+
 def day(text: str, after: int = 0) -> float | None:
     """A day as a moment, its start; or None with no day."""
     if not text:
@@ -198,11 +203,9 @@ def search(top: Path, words: list[str], kind: str, since: float | None, until: f
         seen.add(one.path)
         name, place = bare(one.path.name), bare(str(one.path.relative_to(top)) if one.path.is_relative_to(top) else one.path.name)
         for word in words:
-            # "facturas" is also in "factura.pdf"; the index does it by itself
-            short = word[:-1] if len(word) > 4 and word.endswith("s") else word
-            if short in place:
+            if short(word) in place:
                 one.words.add(word)
-                one.named += short in name
+                one.named += short(word) in name
             elif str(one.path) in inside[word]:
                 one.words.add(word)
         all_of_them.append(one)
@@ -217,7 +220,7 @@ def search(top: Path, words: list[str], kind: str, since: float | None, until: f
                 text = bare(documents.office(one.path, 200_000).text)
             except Refused:
                 continue
-            one.words.update(word for word in words if word in text)
+            one.words.update(word for word in words if short(word) in text)
         # A folder only for its own name: what is in it is there by itself
         all_of_them = [one for one in all_of_them if one.named or one.words and not one.folder]
         best = max((len(one.words) for one in all_of_them), default=0)

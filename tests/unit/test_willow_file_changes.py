@@ -172,6 +172,11 @@ class TestChange(Base):
         """Nor its own folders, nor one inside itself, nor where it already is."""
         self.put("Documentos/a/b.txt")
         before = self.tree()
+        self.put("Datos/Docs/x.txt")
+        own = file_changes.own_folder
+        with mock.patch.object(file_changes, "own_folder", lambda name: str(self.home / "Datos/Docs") if name == "documents" else own(name)):
+            self.assertIn("neither moved", self.change("trash", [str(self.home / "Datos")]))
+        shutil.rmtree(self.home / "Datos")
         for path in (self.home, self.home / "Documentos"):
             self.assertIn("neither moved", self.change("trash", [str(path)]))
         self.assertIn("inside itself", self.change("move", [str(self.home / "Documentos/a")], str(self.home / "Documentos/a/c")))
@@ -244,6 +249,7 @@ class TestChange(Base):
         paths = self.put("a.txt")
         self.patch(file_changes, "throw", side_effect=error(Gio.IOErrorEnum.NOT_SUPPORTED))
         self.assertIn("has no trash", self.change("trash", paths))
+        self.assertTrue(self.desk.outside)     # the name of the file was told
         self.assertTrue(Path(paths[0]).exists())
 
     def test_another_disk(self):
@@ -259,6 +265,17 @@ class TestChange(Base):
         self.assertEqual(self.tree(), before)
         self.both_ways("move", [str(folder)], "documents")
         self.assertFalse(to.exists())
+        with mock.patch.object(file_changes.shutil, "rmtree", side_effect=PermissionError(13, "no")):
+            said = self.change("move", [str(folder)], "documents")
+        self.assertIn("1 of 1 done", said)
+        self.assertIn("in both places", said)
+        self.assertEqual((to / "b/c.txt").read_text(), "viaje/b/c.txt")
+        shutil.rmtree(to)
+        (folder / "b").chmod(0o500)
+        self.addCleanup(lambda: (folder / "b").chmod(0o700))
+        if os.getuid():                        # not even copied, if it could not go from here
+            self.assertIn("no permission to take all", self.change("move", [str(folder)], "documents"))
+            self.assertFalse(to.exists())
 
     def test_undone_late(self):
         """What somebody touched since is left alone, and said; the rest goes back."""

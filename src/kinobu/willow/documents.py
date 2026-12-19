@@ -47,6 +47,11 @@ def picture(path: str) -> bytes:
             raise Refused("That picture is too large to be opened.")
         wide = min(1, WIDEST / max(width, height, 1))
         image = GdkPixbuf.Pixbuf.new_from_file_at_size(path, max(1, round(width * wide)), max(1, round(height * wide)))
+        if image.get_has_alpha():              # JPEG has none: over white, as paper
+            paper = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, image.get_width(), image.get_height())
+            paper.fill(0xffffffff)
+            image.composite(paper, 0, 0, image.get_width(), image.get_height(), 0, 0, 1, 1, GdkPixbuf.InterpType.NEAREST, 255)
+            image = paper
         return bytes(image.save_to_bufferv("jpeg", ["quality"], ["85"])[1])
     except GLib.Error as error:
         raise Refused(f"The picture cannot be read: {error.message}") from error
@@ -253,9 +258,11 @@ class Sheet(Words):
     def shown(self) -> str:
         """Its text, its number or its date."""
         kind, style = self.cell.get("t", "n"), int(self.cell.get("s", 0))
+        if not self.value:
+            return ""
         if kind == "s":
             return self.shared[int(self.value)]
-        if kind != "n" or not self.value or not (style < len(self.dates) and self.dates[style]):
+        if kind != "n" or not (style < len(self.dates) and self.dates[style]):
             return self.value
         days = float(self.value)
         when = datetime(1899, 12, 30) + timedelta(seconds=round(days * 86400))

@@ -179,6 +179,7 @@ class TestFind(Base):
         (self.home / "roto.docx").write_text("no")
         self.assertEqual(self.names(words="contrato alquiler"), ["uno.docx"])
         self.assertEqual(self.names(words="titulo"), ["dos.odt"])
+        self.assertEqual(self.names(words="contratos"), ["uno.docx"])
         self.assertIn("There is none", self.call("files_find", words="borrado"))
 
     def test_the_list(self):
@@ -288,7 +289,7 @@ class TestRead(Base):
     def test_excel(self):
         """The cells as they are seen, each in its column."""
         self.put("x")
-        zipped(self.home / "a.xlsx", EXCEL)
+        zipped(self.home / "a.xlsx", {**EXCEL, "xl/worksheets/sheet2.xml": '<worksheet><row><c r="A1"><v>2</v></c><c r="B1" t="s"/></row></worksheet>'})
         self.assertIn("Luz\t\t2025-10-01\t61.4\nAgua\t2025-10-01 12:00\tsí\n\n2\n</from", self.read("a.xlsx"))
 
     def test_broken(self):
@@ -319,6 +320,13 @@ class TestRead(Base):
         GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 3200, 100).savev(str(self.home / "a.png"), "png", [], [])
         done = self.desk.answer("file_read", {"path": str(self.home / "a.png")}, threading.Event())
         self.assertEqual((done.pictures[0][:2], len(done.pictures)), (b"\xff\xd8", 1))
+        clear = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, 20, 20)
+        clear.fill(0x00000000)
+        clear.savev(str(self.home / "b.png"), "png", [], [])
+        loader = GdkPixbuf.PixbufLoader()
+        loader.write(documents.picture(str(self.home / "b.png")))
+        loader.close()
+        self.assertGreater(min(loader.get_pixbuf().get_pixels()[:3]), 250)         # over white
         with mock.patch.object(documents, "LARGEST", 1000):
             self.assertIn("too large", self.read("a.png"))
         self.put("falsa.png", "no")
