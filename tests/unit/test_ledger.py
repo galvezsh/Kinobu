@@ -344,6 +344,16 @@ class TestRebuilt(TestEverythingIsWrittenDown):
         self.assertLessEqual({"code", "geary", "handy", "gimp"}, packages)
         self.assertFalse({"curl", "gnome-calculator", "cloud-init", "nvidia-driver-595"} & packages)
 
+    def test_lost_in_a_first_install(self):
+        """The power went out in a first install and the list is empty: what was done before is found again, though no
+        version was set up yet."""
+        self.install()
+        for part in ("system", "user"):
+            self.w.m.real(adopt.version_file(self.w.ctx, part)).unlink()
+        self.w.m.write(str(self.paths.system_list), "")
+        self.assertEqual(adopt.open_list(self.w.ctx, writing=True), {"system"})
+        self.assertIn("/etc/xdg/autostart/kinobu-user.desktop", self.names("file"))
+
     def test_gone_by_hand(self):
         """A package, a file and a service changed by hand leave the list at the next run."""
         self.install()

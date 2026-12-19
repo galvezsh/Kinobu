@@ -189,13 +189,13 @@ class Ledger:
         not be read is kept next to the new one."""
         if self.paths is None or not self.writing:
             return
-        for part, put in ((SYSTEM, self.files.put), (USER, self.files.put_user)):
+        for part in (SYSTEM, USER):
             text = self.text(part)
             empty = not self.lists[part] and self.saved[part] is None and part not in self.broken
             if part in self.forgotten or empty or text == self.saved[part] or (part == SYSTEM and not self.files.system_writes):
                 continue
             mode = 0o644 if part == SYSTEM else 0o600
             if part in self.broken:
-                put(f"{self.file(part)}.broken", self.broken.pop(part), mode=mode)
-            put(self.file(part), text, mode=mode)
+                self.files.put_lasting(f"{self.file(part)}.broken", self.broken.pop(part), mode, user=part == USER)
+            self.files.put_lasting(self.file(part), text, mode, user=part == USER)
             self.saved[part] = text

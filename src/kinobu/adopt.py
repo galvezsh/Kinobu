@@ -21,9 +21,10 @@ Adder = Callable[..., None]
 
 def open_list(ctx: Ctx, writing: bool) -> set[str]:
     """Read both lists, rebuild the missing ones of what Kinobu had already set up (the parts rebuilt are
-    returned) and take off what is gone. A fresh computer starts with empty ones."""
+    returned) and take off what is gone. A fresh computer starts with empty ones; one whose list cannot be read is not
+    fresh, though its first install was cut before it set a version down."""
     missing = ctx.sys.ledger.open(ctx.paths, VERSION, writing)
-    rebuilt = {part for part in missing if ctx.sys.files.is_file(version_file(ctx, part))}
+    rebuilt = {part for part in missing if part in ctx.sys.ledger.broken or ctx.sys.files.is_file(version_file(ctx, part))}
     for part in sorted(rebuilt):
         adopt(ctx, part)
     ctx.sys.ledger.prune(gone(ctx))

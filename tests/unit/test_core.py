@@ -274,6 +274,41 @@ class TestFiles(unittest.TestCase):
         self.assertIn("--preserve=mode,timestamps", copy)
         self.assertTrue(any(c[0] == "ln" for c in commands))
 
+    def test_a_tree_is_on_the_disk_before_its_place(self):
+        """A power cut after the swap would leave its files empty: the disk has them first."""
+        src, steps = self.m.root / "src", []
+        src.mkdir()
+        self.m.sys.proc.on("sync", effect=lambda _argv: steps.append("sync"))
+        with mock.patch("kinobu.system.files.os.access", return_value=False), \
+                mock.patch.object(self.f, "_sys", lambda _path, argv: steps.append(argv[0])):
+            self.f.install_tree(src, "/usr/local/share/kinobu/versions/1")
+        self.assertEqual(steps[-4:], ["chmod", "sync", "rm", "mv"])
+        with mock.patch("kinobu.system.files.os.replace", lambda *_args: steps.append("replace")):
+            self.f.install_tree(src, "/usr/local/share/kinobu/versions/2")
+        self.assertEqual(steps[-2:], ["sync", "replace"])
+
+    def test_put_lasting(self):
+        """Written next to it, on the disk, and only then in its place: never an empty one after a power cut."""
+        path, steps = "/usr/local/share/kinobu/installed.json", []
+        real = {name: getattr(os, name) for name in ("fsync", "replace")}
+        for name in real:
+            patch = mock.patch(f"kinobu.system.files.os.{name}", lambda *args, name=name: steps.append(name) or real[name](*args))
+            patch.start()
+            self.addCleanup(patch.stop)
+        for user in (False, True):
+            steps.clear()
+            self.f.put_lasting(path, "a list", 0o644, user=user)
+            self.f.put_lasting(path, "another", 0o644, user=user)
+            self.assertEqual(self.m.real(path).read_text(), "another")
+            self.assertEqual(steps[-3:], ["fsync", "replace", "fsync"])
+            self.assertEqual(self.f.listdir("/usr/local/share/kinobu"), ["installed.json"])
+        with mock.patch.object(self.f, "writable", return_value=False), mock.patch.object(self.f, "_sys") as sudo:
+            self.m.write(path + ".new", "what install left")          # which is only pretended here
+            steps.clear()
+            self.f.put_lasting(path, "a third", 0o644, user=False)
+        self.assertEqual([call.args[1][0] for call in sudo.call_args_list], ["install", "mv"])
+        self.assertEqual(steps, ["fsync", "fsync"])
+
 
 class TestMenus(unittest.TestCase):
     """The software menus."""

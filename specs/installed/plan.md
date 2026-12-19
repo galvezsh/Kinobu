@@ -78,9 +78,9 @@ class Ledger:
     def save(self) -> None                             # writes only what changed, and only when writing; the system's only with system writes
 ```
 - `System.__init__` makes `self.ledger = Ledger(self.files)` and gives it to `Files`, `Apt` and `Dconf` as `self.ledger`.
-- The system list is written with `Files.put`, the user's with `put_user(…, mode=0o600)`.
+- Both lists are written with `Files.put_lasting` (the user's with mode `0o600`): next to its place, `fsync`, and only then its name.
 - An item of a `kind` this version does not know (a newer Kinobu wrote it) is read and written back as it is.
-- A list with a `format` this version does not know, or that is not such a JSON: renamed to `installed.json.broken` at the first `save()`, and `open` gives it as missing.
+- A list with a `format` this version does not know, or that is not such a JSON: renamed to `installed.json.broken` at the first `save()`, and `open` gives it as missing. It is rebuilt also where no version was set up yet: there was a list, so the computer is not fresh.
 
 ```python
 # system/apt.py

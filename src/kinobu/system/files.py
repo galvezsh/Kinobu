@@ -9,7 +9,7 @@ import os
 import shutil
 import tempfile
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from kinobu import APP_ID
@@ -183,6 +183,27 @@ class Files:
         self._note("file", path, before, user=False, sha256=hashlib.sha256(raw).hexdigest())
         return True
 
+    def put_lasting(self, path: str | Path, data: str | bytes, mode: int, *, user: bool) -> None:
+        """Write a file that a power cut cannot leave empty: it is on the disk before it takes its name, so there is
+        always the old one or the new one."""
+        new = f"{path}.new"
+        (self.put_user if user else self.put)(new, data, mode=mode)
+        self._flush(self.p(new))
+        if user or self.writable(path):
+            os.replace(self.p(new), self.p(path))
+        else:
+            self._sys(path, ["mv", "-f", str(self.p(new)), str(self.p(path))])
+        self._flush(self.p(path).parent)
+
+    def _flush(self, real: Path) -> None:
+        """A file or a folder, on the disk now."""
+        with suppress(OSError):                    # a disk that cannot be told so writes it when it can
+            fd = os.open(real, os.O_RDONLY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+
     def _mode(self, real: Path) -> int | None:
         """A file's permission bits, None when missing."""
         try:
@@ -215,8 +236,9 @@ class Files:
         return True
 
     def install_tree(self, source: Path, path: str | Path) -> None:
-        """Copy a folder into place whole: next to it first, then swapped in (readable by everyone). In a
-        system folder the copy is root's: the source is often the user's own, and root runs some of it."""
+        """Copy a folder into place whole: next to it first, then swapped in (readable by everyone) once the disk has
+        it, or a power cut would leave its files empty. In a system folder the copy is root's: the source is often the
+        user's own, and root runs some of it."""
         if not self.system_writes:
             return
         before = self._before(path)
@@ -231,6 +253,7 @@ class Files:
                     file = Path(folder) / name
                     if not file.is_symlink():
                         os.chmod(file, 0o755 if os.access(file, os.X_OK) else 0o644)
+            self.proc.run(["sync"], check=False, live=False)
             if real.is_symlink() or real.is_file():
                 real.unlink()
             elif real.exists():
@@ -244,6 +267,7 @@ class Files:
             self._sys(path, ["mkdir", "-p", str(real.parent)])
             self._sys(path, ["cp", "-dR", "--preserve=mode,timestamps", str(source), str(new)])
             self._sys(path, ["chmod", "-R", "u=rwX,go=rX", str(new)])
+            self.proc.run(["sync"], check=False, live=False)
             self._sys(path, ["rm", "-rf", str(real)])
             self._sys(path, ["mv", str(new), str(real)])
         self._note("tree", path, before, user=False)

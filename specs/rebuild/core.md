@@ -146,6 +146,9 @@ calls, keeps files in a temp root, answers from fixtures). Rules:
   a temp file + `sudo -n install -D -m` when the target is not writable (0.3.3's `sys`), no-op
   when `system_writes` is False. `files.put_user(path, data) -> bool` — user file. Both return
   whether they changed something (no global CHANGED).
+- `files.put_lasting(path, data, mode, user=…)` — for what a power cut must not leave empty (the list): on the disk
+  before it takes its name. `files.install_tree` does the same with a `sync` before the swap. The rest does not need it:
+  each step compares what there is, so an empty file is written again by the next run.
 - `files.block(path, begin, end, content) -> bool` — managed block, `.kinobu.bak` on change.
 - `files.edit_json(path, fn) -> bool` — parses (a file with comments is left alone with a
   warning), applies `fn(dict) -> dict`, writes sorted-compare on change, `.kinobu.bak`.

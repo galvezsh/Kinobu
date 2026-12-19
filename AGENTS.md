@@ -95,6 +95,8 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   approve an agent's `sudo` because the person is sitting there. Only `pam-auth-update` writes `common-auth`, never Kinobu.
 - The author's camera is never read in a test: Iris is tried with a pretend one (the test VM's `v4l2loopback`).
 - What goes to a system folder is root's, never the user's (`files.put`, `install_tree`): root runs part of it.
+- A file just written is empty after a power cut in the next half a minute. What cannot be empty (the list, a version of Kinobu) is on the disk
+  before it takes its place: `files.put_lasting`, `install_tree`.
 - Type hints, a one-line docstring on every function and class; frozen dataclasses for data.
   The installer must run on Python 3.12 and later.
 - On screen: `ui.step`, `ok`, `info`, `warn`; command output goes to the log. Words for someone

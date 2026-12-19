@@ -23,11 +23,11 @@ Today nothing tells a package Kinobu installed from one that was already there.
 - AC5: Nothing can be left out by mistake: the places that write to the computer (`system/`) are the ones that write it down, not each block. A test runs a whole install on the simulated Ubuntu
   and finds no file, package, snap, setting, unit or group that changed and is neither in the list nor inside one of Kinobu's own folders.
 - AC6: The list is saved right after each step. If the run is cut (power, Ctrl+C, a failure), what was done is in the list; a package, snap or tool is written down before its
-  installation starts, and taken off if it did not get installed.
+  installation starts, and taken off if it did not get installed. The list is on the disk before it takes its name: a power cut leaves the one of before or the new one, never an empty one.
 
 ### Keeping it true
 - AC7: When something in the list is no longer there (removed by hand), it leaves the list at the start of the next run.
-- AC8: If the list is missing or cannot be read (a computer that comes from 0.4.0, a deleted file), the next run rebuilds it from what is on the computer. What is Kinobu's by its name is sure;
+- AC8: If the list is missing or cannot be read (a computer that comes from 0.4.0, a deleted file, a first install that was cut and left it unreadable), the next run rebuilds it from what is on the computer. What is Kinobu's by its name is sure;
   a program that may have been there before is marked as **not sure**. A list that cannot be read is kept next to the new one, as `installed.json.broken`.
 - AC9: There is one list for the computer (root's, readable by everyone) and one for each user (only theirs). `kinobu user` writes only the user's.
 
