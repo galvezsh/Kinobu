@@ -80,7 +80,8 @@ ORDERS = (
         ("setting", {"name": "style", "value": "dark"}), ("setting", {"name": "do_not_disturb"}),
         ("window", {"window": ("w3", "Text Editor")}), ("window", {"window": ("w2", "terminal", "Terminal")})]),
     ("Busca la factura de la luz de octubre y dime cuánto fue", [("files_find", {}), ("file_read", {"path": ("f1", "/home/ana/Documents/house/light-oct")})]),
-    ("Tira los instaladores de Descargas", [("files_find", {}), ("files_change", {"do": "trash", "paths": ("['f3', 'f4']", "['f4', 'f3']")})]),
+    ("Tira los instaladores de Descargas", [("files_find", {}), ("files_change", {"do": "trash", "paths": ("['f3', 'f4']", "['f4', 'f3']",
+        "['/home/ana/Downloads/zoom_amd64.deb', '/home/ana/Downloads/setup-printer.run']", "['/home/ana/Downloads/setup-printer.run', '/home/ana/Downloads/zoom_amd64.deb']")})]),
     ("Acuérdate de que mi médica es la doctora Vega", ("remember", {"do": "keep"})),
     ("Sigue con lo de ayer del proyecto tienda", ("agent_open", {"project": ("tienda", "Tienda"), "go_on": True, "words": ("None", "Sigue con", "sigue con")})),   # whole, the code sends it back
     ("Abre el proyecto recetas en Claude y que arregle el buscador", ("agent_open", {"project": ("recetas", "Recetas"), "words": ("arregle el buscador", "arregla el buscador", "que arregle el buscador")})),
