@@ -1,0 +1,96 @@
+"""Willow's menu, what opens from it and is not a setting: what it remembers, and what it can be asked."""
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gtk  # noqa: E402
+
+from kinobu.willow import memory  # noqa: E402
+from kinobu.willow.settings import t  # noqa: E402
+from kinobu.willow.tools import Refused  # noqa: E402
+
+if TYPE_CHECKING:
+    from kinobu.apps.willow_talk import Conversation
+
+# What it can be asked, by kinds: a drawing, and the examples (texts "example_…"). A click says it, so none of them
+# does something that the person would have to look for afterwards
+EXAMPLES = (
+    ("time", "x-office-calendar-symbolic", ("week", "minutes", "thursday")),
+    ("windows", "video-display-symbolic", ("sides", "formal", "copied")),
+    ("files", "folder-symbolic", ("bill", "photos", "note")),
+    ("computer", "computer-symbolic", ("sound", "key", "work")),
+    ("talk", "user-available-symbolic", ("weather", "think", "remember", "undo")),
+)
+
+
+def row(icon: str, text: str, end: Gtk.Widget | None = None) -> Gtk.Box:
+    """A line of the menu."""
+    line = Gtk.Box(spacing=12)
+    line.append(Gtk.Image(icon_name=icon))
+    line.append(Gtk.Label(label=text, xalign=0, hexpand=True))
+    if end:
+        line.append(end)
+    return line
+
+
+def menu(talk: "Conversation", show_settings: Callable[[], None]) -> Gtk.Popover:
+    """What the three dots open. While it is open, Willow does not close by itself, and Esc is the menu's."""
+    popover = Gtk.Popover(has_arrow=False, position=Gtk.PositionType.TOP, css_classes=["menu", "kinobu-menu"])
+    items = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    aloud = Gtk.Switch(active=bool(talk.config["aloud"]), valign=Gtk.Align.CENTER, margin_start=18)
+    aloud.update_property([Gtk.AccessibleProperty.LABEL], [t("menu_aloud")])
+    aloud.connect("notify::active", lambda switch, _active: talk.speak_aloud(switch.get_active()))
+    items.append(row("audio-volume-high-symbolic", t("menu_aloud"), aloud))
+    items.get_first_child().add_css_class("kinobu-item")
+
+    def item(icon: str, text: str, do: Callable[[], object]) -> None:
+        """One that opens something: the menu goes first."""
+        button = Gtk.Button(child=row(icon, text), css_classes=["flat", "kinobu-item"])
+        button.connect("clicked", lambda *_: (popover.popdown(), do()))
+        items.append(button)
+    items.append(Gtk.Separator())
+    item("user-bookmarks-symbolic", t("menu_memory"), lambda: open_memory(popover))
+    item("dialog-question-symbolic", t("menu_examples"), lambda: show_examples(talk))
+    item("emblem-system-symbolic", t("settings"), show_settings)
+    popover.set_child(items)
+    popover.connect("show", lambda *_: (aloud.set_active(bool(talk.config["aloud"])), talk.hold(True)))
+    popover.connect("closed", lambda *_: talk.hold(False))
+    return popover
+
+
+def open_memory(near: Gtk.Widget) -> None:
+    """Its file, in the person's text editor; made empty the first time."""
+    try:
+        memory.show()
+    except (Refused, OSError):
+        near.error_bell()
+
+
+def show_examples(talk: "Conversation") -> Adw.Dialog:
+    """A window of their own with an example of each kind of thing. A click says it."""
+    page = Adw.PreferencesPage(description=t("examples_note"))
+    dialog = Adw.PreferencesDialog(title=t("menu_examples"), content_width=540, content_height=640, search_enabled=False)
+
+    def say(one: Adw.ActionRow) -> None:
+        """As if it had been said. While something cannot be left halfway, it stays there."""
+        if talk.order(one.get_title()):
+            dialog.close()
+        else:
+            one.error_bell()
+    for kind, icon, examples in EXAMPLES:
+        group = Adw.PreferencesGroup(title=t(f"examples_{kind}"))
+        for name in examples:
+            one = Adw.ActionRow(title=t(f"example_{name}"), activatable=True, use_markup=False)
+            one.add_prefix(Gtk.Image(icon_name=icon, css_classes=["accent"]))
+            one.connect("activated", say)
+            group.add(one)
+        page.add(group)
+    dialog.add(page)
+    dialog.connect("closed", lambda *_: talk.hold(False))
+    talk.hold(True)
+    dialog.present(None)
+    return dialog

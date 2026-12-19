@@ -10,11 +10,11 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "src"))
 import gi
 
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GObject  # noqa: E402
+from gi.repository import Adw, GLib, GObject  # noqa: E402
 
-from kinobu.apps import willow_cards  # noqa: E402
+from kinobu.apps import willow_cards, willow_menu  # noqa: E402
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
-from kinobu.willow.settings import t  # noqa: E402
+from kinobu.willow.settings import DEFAULTS, t  # noqa: E402
 
 PHOTOS = ("2026-10\tIMG_2041.jpg, IMG_2042.jpg, IMG_2050.jpg…\t19 fotos", "2026-11\tIMG_2107.jpg, captura-mapa.png…\t22 fotos",
           "2026-12\tIMG_2188.jpg, IMG_2190.jpg…\t7 fotos")
@@ -39,6 +39,8 @@ SCENES = {
                "escritura, y que llame antes a mi hermana por si quiere venir", "", None),
     "thinking": ("thinking", "¿Qué tiempo hará mañana en la sierra si salgo temprano?", "", None),
     "speaking": ("speaking", "¿Qué trae Ubuntu de nuevo?", LONG, None),
+    "menu": ("listening", "Apúntame una revisión con Marta el jueves a las diez", "Apuntado para este jueves a las diez.", None),
+    "examples": ("listening", "", "", None),
     "paused": ("paused", "Gracias", "De nada.", None),
 }
 
@@ -53,6 +55,7 @@ class Pretend(GObject.Object):
         """In this moment."""
         super().__init__()
         self.app, self.state, self.fresh, self.mic_muted, self.frame = app, state, fresh, state == "muted", 0
+        self.config = dict(DEFAULTS)
         self.deaf, self.words = "", state == "listening" and app.saying
 
     def told(self):
@@ -82,6 +85,13 @@ class Pretend(GObject.Object):
         self.emit("heard", text)
         return True
 
+    def hold(self, on):
+        """Nothing closes it by itself."""
+
+    def speak_aloud(self, on):
+        """Only here: nothing is kept."""
+        self.config["aloud"] = on
+
     def mute(self, off):
         """Only here: the system's microphone is not touched."""
         self.mic_muted, self.state = off, "muted" if off else "listening"
@@ -99,6 +109,10 @@ def show(app, name):
     capsule.show_card(card() if card else None)
     talk.emit("state", state)
     capsule.present()
+    if name == "menu":
+        GLib.timeout_add(700, lambda: capsule.menu.popup() and False)
+    if name == "examples":
+        willow_menu.show_examples(talk)
 
 
 if __name__ == "__main__":

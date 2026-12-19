@@ -96,7 +96,7 @@ class Conversation(GObject.Object):
         self.leaving = False                   # it has said goodbye
         self.unseen = False                    # out of sight before its answer, or something was done since: to be told
         self.stale = False                     # its settings changed: another talk as soon as this turn ends
-        self.held = False                      # it does not close by itself (the settings are open)
+        self.held = 0                          # windows of its own that are open (the menu, the settings): it does not close by itself
         self.fresh = True                      # nothing said in this talk yet
         self.words: Sentence | None = None     # what is being said, or written down
         self.sentence = ""                     # the one that was answered last
@@ -796,7 +796,7 @@ class Conversation(GObject.Object):
 
     def aloud(self, text: str) -> None:
         """Aloud, sentence by sentence, if there is somebody and a voice to say it."""
-        if not self.open_now or self.away or self.sound_muted or self.config["engine"] not in ENGINES:
+        if not self.open_now or self.away or self.sound_muted or not self.config["aloud"] or self.config["engine"] not in ENGINES:
             return
         for sentence in re.split(r"(?<=[.!?])\s+", text):
             if sentence := unspoken(sentence):
@@ -812,6 +812,16 @@ class Conversation(GObject.Object):
         self.look_voice()
         self.refresh()
 
+    def speak_aloud(self, on: bool) -> None:
+        """Whether its answers are heard, or only written. Turned off while it speaks, it goes quiet."""
+        if on == self.config["aloud"]:
+            return
+        self.config["aloud"] = on
+        settings.save(self.config)
+        if not on:
+            self.speaker.stop()
+        self.refresh()
+
     # ---- settings ----------------------------------------------------------------------------
     def try_voice(self) -> None:
         """The sample of the voice chosen. While an answer is being written, not now."""
@@ -821,8 +831,9 @@ class Conversation(GObject.Object):
             self.refresh()
 
     def hold(self, on: bool) -> None:
-        """Its settings are open, or no longer: meanwhile it does not close by itself, and Esc is theirs."""
-        self.held = on
+        """Its menu, its settings or its examples are open, or no longer: meanwhile it does not close by itself, and Esc
+        is theirs."""
+        self.held = max(0, self.held + (1 if on else -1))
         self.emit("state", self.state)
 
     def renew(self) -> None:

@@ -12,6 +12,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gsk, Gtk, Pango  # noqa: E402
 
 from kinobu.apps.willow_cards import Question, result  # noqa: E402
+from kinobu.apps.willow_menu import menu  # noqa: E402
 from kinobu.apps.willow_orb import Sphere  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.speak import URL  # noqa: E402
@@ -39,6 +40,9 @@ window.kinobu-capsule { border-radius: 26px; }
 .kinobu-capsule .kinobu-detail { font-size: 89%; }
 .kinobu-capsule .kinobu-top { padding: 11px 14px; }
 .kinobu-capsule .kinobu-line { padding: 7px 14px; font-size: 89%; border-top: 1px solid color-mix(in srgb, currentColor 9%, transparent); }
+.kinobu-menu .kinobu-item { padding: 9px 12px; font-weight: 400; border-radius: 9px; }
+.kinobu-menu .kinobu-item image { opacity: 0.8; }
+.kinobu-menu separator { margin: 5px 6px; }
 .kinobu-capsule button.kinobu-orb { color: var(--accent-bg-color); padding: 0; border-radius: 999px; background: none; box-shadow: none; }
 .kinobu-capsule button.kinobu-muted { background-color: color-mix(in srgb, var(--warning-color) 24%, transparent); color: var(--warning-color); }
 """
@@ -99,7 +103,7 @@ class Capsule(Adw.ApplicationWindow):
     """One talk, drawn."""
 
     def __init__(self, app: Gtk.Application, talk: "Conversation", show_settings: Callable[[], None]):
-        """Not shown yet. `show_settings`: what the menu opens."""
+        """Not shown yet. `show_settings`: what the last line of the menu opens."""
         super().__init__(application=app, title=t("app"), default_width=WIDTH, height_request=1, resizable=False)
         self.add_css_class("kinobu-capsule")   # added: css_classes= would drop "background"
         style = Gtk.CssProvider()
@@ -135,8 +139,9 @@ class Capsule(Adw.ApplicationWindow):
         self.middle.add_named(self.entry, "entry")
         self.mic = icon_button("audio-input-microphone-symbolic", t("mute"))
         self.mic.connect("clicked", lambda *_: talk.mute(not talk.mic_muted))
-        self.menu = icon_button("view-more-symbolic", t("settings").rstrip("…"))
-        self.menu.connect("clicked", lambda *_: show_settings())
+        self.menu = Gtk.MenuButton(icon_name="view-more-symbolic", tooltip_text=t("menu"), valign=Gtk.Align.CENTER, css_classes=["flat"],
+                                   direction=Gtk.ArrowType.UP, popover=menu(talk, show_settings))
+        self.menu.update_property([Gtk.AccessibleProperty.LABEL], [t("menu")])
         bar = Gtk.Box(spacing=12, css_classes=["kinobu-bar"])
         for part in (orb, self.middle, self.wave, self.mic, self.menu):
             bar.append(part)

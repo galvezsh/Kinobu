@@ -10,8 +10,8 @@ from pathlib import Path
 from threading import Thread
 from unittest import mock
 
-from kinobu.apps import willow, willow_capsule, willow_talk
-from kinobu.willow import claude, hear, shell, speak, states
+from kinobu.apps import willow, willow_capsule, willow_menu, willow_talk
+from kinobu.willow import claude, hear, memory, shell, speak, states
 from kinobu.willow import desk as desks
 from kinobu.willow.desk import Card, Work
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, plain, takes
@@ -186,7 +186,7 @@ class Base(unittest.TestCase):
         """All of it pretended. The texts are their names."""
         self.clock, self.muted, self.heard_as, self.notices = 1000.0, {"SOURCE": False, "SINK": False}, "¿Qué hora es?", []
         self.sounds, self.handy = [], True
-        self.config = {"engine": "kokoro", "voice": "ef_dora", "continuous": True, "mode": "automatic", "idle_close": 60}
+        self.config = {"engine": "kokoro", "voice": "ef_dora", "continuous": True, "mode": "automatic", "idle_close": 60, "aloud": True}
         self.agents, self.over, self.shown = [], [], []
         for name, value in (("now", lambda: self.clock), ("Listener", Ear), ("Speaker", Voice), ("Calls", mock.Mock()),
                             ("Gate", mock.Mock()), ("Talk", self.agent), ("muted", lambda _speakers: self.muted["SINK"]),
@@ -1140,6 +1140,62 @@ class TestTurns(Base):
         self.assertIn("masculine", talk.agent.send.call_args.args[0])
         talk.order("Dos")
         talk.agent.send.assert_called_with("Dos")
+
+
+class TestMenu(Base):
+    """What its menu changes (D17)."""
+
+    def test_aloud(self):
+        """Off: it goes quiet at once, its answers are only written, and it listens after them as always; kept for the next talks."""
+        saved = []
+        self.patch(willow_talk.settings, "save", lambda config: saved.append(config["aloud"]))
+        self.talk.happens("key")
+        self.talk.order("Hola")
+        self.says("text", "Buenas. ")
+        self.assertTrue(self.talk.speaker.busy())
+        self.talk.speak_aloud(False)
+        self.assertFalse(self.talk.speaker.busy())
+        self.says("text", "Dime. ")
+        self.says("done")
+        self.assertEqual((self.talk.speaker.said, self.talk.state), (["Buenas."], "listening"))
+        self.talk.speak_aloud(False)
+        self.talk.speak_aloud(True)
+        self.talk.order("Hola")
+        self.says("text", "Buenas tardes. ")
+        self.assertEqual(self.talk.speaker.said, ["Buenas.", "Buenas tardes."])
+        self.assertEqual(saved, [False, True])
+
+    def test_open_windows(self):
+        """From the menu to the settings: while one of them is open it does not close by itself."""
+        self.talk.hold(True)
+        self.talk.hold(True)
+        self.talk.hold(False)
+        self.assertTrue(self.talk.held)
+        self.talk.hold(False)
+        self.talk.hold(False)
+        self.assertFalse(self.talk.held)
+        self.talk.hold(True)
+        self.assertTrue(self.talk.held)
+
+    def test_examples(self):
+        """Each one has its text and its kind; a click says it, as if it had been said."""
+        names = [name for _kind, _icon, some in willow_menu.EXAMPLES for name in some]
+        self.assertEqual(len(names), len(set(names)))
+        for language in ("en", "es", "fr", "de", "it", "pt"):
+            words = willow_talk.settings.texts("voice", language)
+            self.assertEqual({key for key in words if key.startswith("example_")}, {f"example_{name}" for name in names})
+            self.assertLessEqual({f"examples_{kind}" for kind, _icon, _some in willow_menu.EXAMPLES}, words.keys())
+
+    def test_memory_file(self):
+        """Opened for the person, and made empty the first time."""
+        with tempfile.TemporaryDirectory() as folder:
+            place, opened = Path(folder) / "kinobu" / "willow-memory.md", []
+            self.patch(memory, "PLACE", place)
+            self.patch(memory, "launch", opened.append)
+            willow_menu.open_memory(mock.Mock())
+            place.write_text("- algo\n")
+            willow_menu.open_memory(mock.Mock())
+            self.assertEqual((opened, place.read_text()), ([place.resolve().as_uri()] * 2, "- algo\n"))
 
 
 class TestTrim(unittest.TestCase):

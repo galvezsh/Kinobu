@@ -59,6 +59,13 @@ def write(text: list[str]) -> None:
         raise
 
 
+def show() -> None:
+    """Opens the file for the person; made empty the first time."""
+    if not PLACE.exists():
+        write([])
+    launch(PLACE.resolve().as_uri())
+
+
 def theirs(desk: "Desk", text: str) -> bool:
     """True if it is the person who asks for it, in their words: their sentence says so, and each long word and each
     number was in their last two. What a page or a file wants is never so."""
@@ -81,7 +88,7 @@ def keep(desk: "Desk", text: str) -> Plan:
         """At the end. Full: it says so, with the file open."""
         now = read()
         if sum(bool(said(line)) for line in now) >= MOST:
-            launch(PLACE.as_uri())
+            show()
             raise Refused(f"The memory is full: it has {MOST} lines. Its file is open, for the person to take some out. Nothing was kept.")
         try:
             write([*now, f"- {text}"])
