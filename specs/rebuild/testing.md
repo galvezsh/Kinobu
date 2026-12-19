@@ -100,7 +100,7 @@ with its stylesheet, the stylesheets in the same order, and no complaint at the 
 `restart` between trials.
 Snapshots: `clean` (fresh desktop, autologin, ssh), `v040` (Kinobu 0.4.0, commit `49de3cb`), `v050` (0.5.0 installed on `clean`).
 Runs (each from its snapshot; the log copied back to the host for review):
-1. clean → `kinobu install` (default software) → reboot → `kinobu plan` shows no changes but the
+1. clean, whose lists of packages are weeks old, as in an Ubuntu that nobody has updated (a 404 at the first `apt-get install`, on 2026-12-19: since then the lists are brought and it is tried again) → `kinobu install` (default software) → reboot → `kinobu plan` shows no changes but the
    always-steps; the login screen, the boot splash, the session sounds, Willow's window open.
 2. `v040` → this version's `kinobu update` (run from the pushed tree) → no warnings, the look is
    kept, `kinobu plan` clean.

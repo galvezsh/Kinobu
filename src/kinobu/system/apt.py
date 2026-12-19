@@ -30,6 +30,7 @@ class Apt:
         self.net = net
         self.ledger = files.ledger
         self.sleep = sleep
+        self.fresh = False                     # whether this run has asked the repositories what they have
 
     # --- waiting for other programs ---
     def lock_holder(self) -> int | None:
@@ -83,6 +84,24 @@ class Apt:
         except KinobuError as e:
             raise KinobuError(E_APT, f"apt-get {args[0]} failed",
                               "the log says why; running Kinobu again goes on from here") from e
+        self.fresh = self.fresh or args[0] == "update"
+
+    def get_packages(self, *args: str) -> None:
+        """An apt-get install. If it fails with lists of another day, they are asked for again and it is tried once more: the
+        repositories no longer have the versions that old lists name (404), as on an Ubuntu installed some weeks ago."""
+        try:
+            self.get("install", *args)
+        except KinobuError:
+            if self.fresh:
+                raise
+            self.proc.ui.info("It did not work: the list of programs is brought up to date, and it is tried again")
+            try:
+                self.get("update")
+            except KinobuError:                # what is told is why the first one failed
+                pass
+            if not self.fresh:
+                raise
+            self.get("install", *args)
 
     def install(self, names: list[str], deb: Path | None = None, lean: bool = False) -> None:
         """Install packages, or the one of a .deb file (lean: without what they recommend). The new ones are written down before APT starts (a run
@@ -92,7 +111,7 @@ class Apt:
             self.ledger.record("apt", name, user=False, program=catalogue.program_of(name) or self.ledger.program)
         self.ledger.save()
         try:
-            self.get("install", *(["--no-install-recommends"] if lean else []), *([str(deb)] if deb else names))
+            self.get_packages(*(["--no-install-recommends"] if lean else []), *([str(deb)] if deb else names))
         finally:
             for name in new:
                 item = self.ledger.find("apt", name)

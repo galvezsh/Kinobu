@@ -16,6 +16,7 @@ from kinobu.engine.step import UPDATE, USER, Block, Change, Heading, Note, Step
 from kinobu.errors import E_LOCK, E_NOT_INSTALLED, E_TOO_OLD, E_USAGE, E_VERIFY, KinobuError
 from kinobu.system import camera
 from kinobu.system.apt import Apt
+from kinobu.system.proc import Result
 from kinobu.ui import checklist as cl
 from kinobu.ui.term import Ui
 from tests.unit.fake import Machine
@@ -470,6 +471,43 @@ class TestAptRepair(unittest.TestCase):
             self.assertTrue(calls[0].endswith("--configure -a"), cut)
             self.assertIn("--fix-broken", calls[1], cut)
             self.assertTrue(calls[2].endswith("full-upgrade"), cut)
+
+
+class TestOldLists(unittest.TestCase):
+    """An Ubuntu whose lists of packages are of another day: what they name is not there any more (404)."""
+
+    def trial(self, *fails, packages=("curl",)):
+        """The apt-get calls of some installs, one after another, the ones at these places failing; and how many could not be."""
+        m = Machine()
+        self.addCleanup(m.close)
+        apt, made, lost = Apt(m.sys.proc, m.sys.files, m.sys.net, sleep=lambda _: None), [], 0
+
+        def get(argv, **_):
+            """An apt-get that fails when the test says."""
+            if "apt-get" in argv:
+                made.append("update" if "update" in argv else argv[-1])
+                if len(made) - 1 in fails:
+                    raise KinobuError("E-CMD", "404")
+            return Result(0, "")
+        with mock.patch.object(m.sys.proc, "run", get):
+            for package in packages:
+                try:
+                    apt.install([package])
+                except KinobuError as error:
+                    self.assertIn("install failed", str(error))
+                    lost += 1
+        return made, lost
+
+    def test_tried_again(self):
+        """The lists are brought and it is tried once more; not when it goes well, nor twice in a run."""
+        self.assertEqual(self.trial(), (["curl"], 0))
+        self.assertEqual(self.trial(0), (["curl", "update", "curl"], 0))
+        self.assertEqual(self.trial(0, 2), (["curl", "update", "curl"], 1))
+        self.assertEqual(self.trial(0, 3, packages=("curl", "git")), (["curl", "update", "curl", "git"], 1))
+
+    def test_without_a_network(self):
+        """The lists do not come either: what is told is the package that could not be installed."""
+        self.assertEqual(self.trial(0, 1), (["curl", "update"], 1))
 
 
 class TestAptRemove(unittest.TestCase):
