@@ -2,6 +2,7 @@
 
 import io
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -15,6 +16,7 @@ from kinobu.tools import launch
 from kinobu.willow import hear
 from tests.unit.test_willow_talk import Base
 
+REAL = hear.transcribe
 VOICE, SILENCE = b"\x00\x20" * 480, b"\x00\x00" * 480
 
 
@@ -32,7 +34,9 @@ class TestListener(unittest.TestCase):
         somebody was speaking when they ended; the ear; the files left). `at`: frame → what is done just before it."""
         came = []
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(hear.subprocess, "Popen") as popen, \
-                mock.patch.object(hear.GLib, "idle_add", lambda func, *args: late.append((func, args))):
+                mock.patch.object(hear.GLib, "idle_add", lambda func, *args: late.append((func, args))), \
+                mock.patch.object(hear, "Ahead", lambda path: self.ahead.append(frames(path))):
+            self.ahead = []
             late, sound, at = [], io.BytesIO(b"".join(sounds)), at or {}
             ear = hear.Listener(lambda path: came.append(frames(path)), came.append, folder)
             count = iter(range(len(sounds) + 1))
@@ -56,7 +60,18 @@ class TestListener(unittest.TestCase):
         came, talking, ear, _left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 40)
         self.assertEqual((came, talking, ear.talking, ear.mode), ([7 + 20 + 17, True], True, False, "off"))
         came, talking, ear, _left = self.hear([SILENCE] * 10 + [VOICE] * 3 + [SILENCE] * 40)
-        self.assertEqual((came, talking, ear.mode), ([], False, "on"))
+        self.assertEqual((came, talking, ear.mode, self.ahead), ([], False, "on", []))
+
+    def test_ahead(self):
+        """From 0.24 s of silence it begins to be written, as long as the piece will be; not a pause: nothing of it is left."""
+        came, _talking, _ear, left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 40)
+        self.assertEqual((came, self.ahead, left), ([7 + 50 + 17, True], [7 + 20 + 17, 7 + 50 + 17], 1))
+        came, _talking, _ear, left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 10, {38: lambda ear: ear.drop()})
+        self.assertEqual((came, len(self.ahead), left), ([], 1, 0))
+        came, _talking, _ear, left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 10)      # the microphone went away
+        self.assertEqual((came, len(self.ahead), left), ([], 1, 0))
+        came, _talking, _ear, _left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 12, {40: lambda ear: ear.send()})
+        self.assertEqual((came, self.ahead), ([7 + 20 + 17, True], [7 + 20 + 17]))
 
     def test_pieces(self):
         """One at each pause of 0.5 s, with nothing lost between them; a shorter one cuts nothing, and a noise after
@@ -164,7 +179,7 @@ class TestSentence(unittest.TestCase):
         for name in "abc":
             hear.record(str(self.folder / f"{name}.wav"), VOICE)
 
-    def thread(self, target, args, **_):
+    def thread(self, target, args=(), **_):
         """One that waits for the test."""
         self.threads.append(lambda: target(*args))
         return mock.Mock()
@@ -235,6 +250,33 @@ class TestSentence(unittest.TestCase):
         self.write()
         self.sentence.end()
         self.assertEqual((self.written, self.seen, self.done, len(list(self.folder.iterdir()))), ([], [], [], 1))
+
+    def test_ahead(self):
+        """One that was being written already is not begun again; thrown away, who writes it stops."""
+        path = str(self.folder / "a.wav")
+        with mock.patch.object(hear, "transcribe", lambda _path, begun: begun(proc) or "Hola"):
+            proc = mock.Mock()
+            hear.Ahead(path)
+            self.write()
+            self.say("a")
+            self.write()
+            self.assertEqual((self.seen, self.written), (["Hola"], []))
+            self.sentence.leave()
+            self.assertEqual((hear.AHEAD, proc.kill.call_count), ({}, 1))
+            ahead = hear.Ahead(path)
+            ahead.leave()
+            self.write()
+            self.assertEqual((ahead.wait(), proc.kill.call_count), (None, 1))
+            hear.remove(path)
+
+    def test_handy(self):
+        """What it writes, what it cannot, and one that is stopped."""
+        path, run = str(self.folder / "a.wav"), subprocess.Popen
+        for code, text in (("print('x'); print('{\"text\": \" Hola \"}')", "Hola"), ("print('x')", None), ("import time; time.sleep(9)", None)):
+            with mock.patch.object(hear.subprocess, "Popen", lambda _argv, code=code, **more: run([sys.executable, "-c", code], **more)):
+                self.assertEqual(REAL(path, (lambda proc: proc.kill()) if "sleep" in code else lambda _proc: None), text)
+        with mock.patch.object(hear.subprocess, "Popen", side_effect=FileNotFoundError):
+            self.assertIsNone(REAL(path))
 
     def test_two_at_once(self):
         """Never three."""

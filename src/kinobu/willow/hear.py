@@ -16,6 +16,7 @@ from gi.repository import GLib
 
 from kinobu.tools.do import A_MICROPHONE
 
+SLOTS = threading.Semaphore(2)                 # how many recordings are written down at once
 MICROPHONE, SPEAKERS = "@DEFAULT_AUDIO_SOURCE@", "@DEFAULT_AUDIO_SINK@"     # the system's, for wpctl
 
 
@@ -42,7 +43,9 @@ def microphone() -> bool | None:
 
 
 def remove(path: str) -> None:
-    """A recording is never kept."""
+    """A recording is never kept; nor is it written down any more, if that had begun ahead."""
+    if ahead := AHEAD.pop(path, None):
+        ahead.leave()
     try:
         os.remove(path)
     except OSError:
@@ -54,13 +57,18 @@ def installed() -> bool:
     return shutil.which("handy") is not None
 
 
-def transcribe(path: str) -> str | None:
+def transcribe(path: str, begun: Callable[[subprocess.Popen], object] = lambda _proc: None) -> str | None:
     """Handy turns the recording into text with the model and device chosen in Handy. "": no words; None: it failed, or
-    took 20 s more than what it lasts."""
+    took 20 s more than what it lasts. `begun` gets who writes it, to stop it."""
     try:
-        out = subprocess.run(["handy", "-f", path, "--json"], capture_output=True, text=True,
-                             timeout=20 + os.path.getsize(path) / 32000, check=False).stdout
-    except (OSError, subprocess.TimeoutExpired):
+        with subprocess.Popen(["handy", "-f", path, "--json"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as proc:
+            begun(proc)
+            try:
+                out, _ = proc.communicate(timeout=20 + os.path.getsize(path) / 32000)
+            except (OSError, subprocess.TimeoutExpired):
+                proc.kill()
+                return None
+    except OSError:
         return None
     for line in reversed(out.splitlines()):
         if line.startswith("{"):
@@ -71,10 +79,47 @@ def transcribe(path: str) -> str | None:
     return None
 
 
+class Ahead:
+    """A piece that is being written down before it is sure that it has ended. If they go on speaking, it is left."""
+
+    def __init__(self, path: str):
+        """It begins at once, if there is room."""
+        self.path, self.text, self.left = path, None, False
+        self.proc: subprocess.Popen | None = None
+        self.ready = threading.Event()
+        AHEAD[path] = self
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def run(self) -> None:
+        """On a thread of its own."""
+        with SLOTS:
+            if not self.left:
+                self.text = transcribe(self.path, self.begun)
+        self.ready.set()
+
+    def begun(self, proc: subprocess.Popen) -> None:
+        """Who writes it."""
+        self.proc = proc
+        if self.left:                          # left while it started
+            proc.kill()
+
+    def leave(self) -> None:
+        """Nobody wants it any more."""
+        self.left = True
+        if self.proc:
+            self.proc.kill()
+
+    def wait(self) -> str | None:
+        """Its text, as `transcribe` gives it."""
+        self.ready.wait()
+        return self.text
+
+
+AHEAD: dict[str, Ahead] = {}                   # by the recording that each one writes
+
+
 class Sentence:
     """What is being said, written down by pieces while it goes on. All of it runs in the window's thread but `write`."""
-
-    SLOTS = threading.Semaphore(2)             # of all of them: how many pieces are written down at once
 
     def __init__(self, changed: Callable[[str], object], done: Callable[[str | None], object]):
         """`changed`: the text so far, each time that it grows. `done`: the text of the sentence, once, when it has
@@ -96,8 +141,11 @@ class Sentence:
 
     def write(self, path: str, place: int) -> None:
         """From a thread of its own, when it is its turn."""
-        with self.SLOTS:
-            text = None if self.left else transcribe(path)
+        if ahead := AHEAD.get(path):
+            text = ahead.wait()
+        else:
+            with SLOTS:
+                text = None if self.left else transcribe(path)
         GLib.idle_add(self.wrote, place, text)
 
     def wrote(self, place: int, text: str | None) -> None:
@@ -175,6 +223,7 @@ class Listener(threading.Thread):
     after a short silence, or when it is told to send it. Each pause of it ends a piece, which goes ahead."""
     FRAME = 480                                               # 30 ms
     PAUSE, OVER, LONGEST = 17, 30, 4000                       # frames: 0.5 s, 0.9 s and 2 minutes
+    EARLY = 8                                                 # 0.24 s: what may be a pause begins to be written down
     LEAST, MORE = 5, 3                                        # from its first sound to its last, or it is a noise;
                                                               # after the first piece, where it may be a short word
     TAIL, STILL = 5, 3                                        # see `listen`
@@ -190,6 +239,7 @@ class Listener(threading.Thread):
         self.batch = 0              # another one each time that what was being said is thrown away
         self.talking = False        # somebody is speaking, or what they said is on its way to the window
         self.after = False          # it hears only what begins once it is open
+        self.early: str | None = None       # the recording that is being written down ahead
 
     def listen(self, on: bool, after: bool = False) -> None:
         """Opens or closes its ears. What was half said is thrown away when they close, unless it is being sent.
@@ -248,6 +298,7 @@ class Listener(threading.Thread):
             mode = self.mode
             self.level = min(rms / 3000, 1.0) if mode == "on" else 0.0
             if mode == "off" or batch != self.batch:
+                self.go_on()
                 speech, before, voiced, batch = None, [], 0, self.batch
                 opened, loud, still = False, 0, 0
                 continue
@@ -270,6 +321,7 @@ class Listener(threading.Thread):
                 length += 1
                 if rms >= start * 0.7:
                     quiet = 0
+                    self.go_on()
                 else:
                     quiet += 1
                     if quiet >= len(speech):                    # still nothing in this piece
@@ -279,7 +331,12 @@ class Listener(threading.Thread):
                     self.post(False, batch)
                 continue
             over = mode == "send" or quiet >= self.OVER or length >= self.LONGEST
-            if (over or quiet == self.PAUSE) and len(speech) - min(quiet, len(speech)) - lead >= (self.MORE if pieces else self.LEAST):
+            enough = len(speech) - min(quiet, len(speech)) - lead >= (self.MORE if pieces else self.LEAST)
+            if enough and quiet == self.EARLY and not over:
+                # With the silence that it will have if it is a pause, so that it is written the same
+                self.early = self.save(b"".join((*speech, *(speech[-quiet:] * 3)[:self.PAUSE - quiet])))
+                Ahead(self.early)
+            if enough and (over or quiet == self.PAUSE):
                 self.piece(b"".join(speech), batch)
                 speech, lead, pieces = [], 0, pieces + 1
             if over:
@@ -289,10 +346,23 @@ class Listener(threading.Thread):
                     self.talking = False                      # a noise
                 speech, before, voiced = None, [], 0
 
-    def piece(self, pcm: bytes, batch: int) -> None:
-        """What was said up to this pause, to a file and to the window."""
+        self.go_on()
+
+    def save(self, pcm: bytes) -> str:
+        """A recording, in a file of its own."""
         path = os.path.join(self.folder, f"heard-{time.monotonic_ns()}.wav")
         record(path, pcm)
+        return path
+
+    def go_on(self) -> None:
+        """It was not a pause: what was being written down ahead is thrown away."""
+        if self.early:
+            remove(self.early)
+            self.early = None
+
+    def piece(self, pcm: bytes, batch: int) -> None:
+        """What was said up to this pause, to a file and to the window."""
+        path, self.early = self.early or self.save(pcm), None
         GLib.idle_add(self.give, path, batch)
 
     def give(self, path: str, batch: int) -> None:

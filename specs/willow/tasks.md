@@ -88,6 +88,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Does: brings the figures of facts.md ("From the end of a sentence to the voice") down to AC4. Where the time goes, without a tool: 0.5 s of pause, 1.05 s of Handy (half of it loading its model each time), 0.9 s of Claude, and from 0.7 to 3 s of Kokoro, which makes the whole first sentence before it sounds
   - To be tried: a first sentence said by clauses, or given by Kokoro as it is made; a first sentence kept short by the prompt; Handy's model not loaded each time; a piece begun before 0.5 s. What changes how the voice sounds is heard by the author first
   - Check: the same ten orders and five with a tool, measured as in facts.md, with mains and on battery; the evals again if the prompt changes; `[author]` says whether it will do
+  - Built on 2026-12-19, plugged in: 2.4 and 2.5 s in the middle without a tool, 3.2 with one (facts.md). **Left, so its box is open**: the same on battery, and the author's word. If it is not enough, a long first sentence said by clauses: it changes how the voice sounds, and there are two samples for them to hear
 
 ## 4. The hands
 - [ ] T10 `[high]`: the rest of the door (AC16, AC17)

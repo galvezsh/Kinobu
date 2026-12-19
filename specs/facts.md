@@ -130,6 +130,14 @@ Carried over from Orkestr (October–November 2026); re-check when they may have
   | The voice sounds | 3.3 to 6.0 s, 3.6 in the middle | 4.2 to 5.9 s, 4.4 in the middle |
 
   The first is the pause of 0.5 s and some 1.05 s of Handy (0.5 s to load its model, each time; 0.17 s to write). The last is Kokoro, which makes the first sentence whole before it sounds: 0.27 s for each second of voice, whatever the number of threads from 4 to 8 (2, half as fast).
+  **After T24b** (2026-12-19, the same fifteen orders, plugged in, power mode balanced; on battery, not measured), in the middle of those without a tool and of those with one:
+  | | Without | With |
+  |---|---|---|
+  | Before any change, plugged in | 2.9 s (2.4 to 4.0) | 3.4 s (3.0 to 4.2) |
+  | Written down from 0.24 s of silence | 2.6 s (2.2 to 3.5) | 3.1 s (2.9 to 4.3) |
+  | And a first sentence of eight words, asked for plainly; two runs | 2.4 and 2.5 s (2.0 to 3.5) | 3.2 s (2.9 to 4.3) |
+
+  Plugged in, Handy takes 0.6 s in all. It reads the recording before it loads its model, so it cannot be started before there is one. What is left: 0.9 s of silence that ends the sentence, some 0.8 s of Claude, and Kokoro. The quick model keeps to the eight words two times out of three; the slow ones are the rest.
   Said up to its first comma, a first sentence is ready sooner only if it has an early one: tried with six, no clear gain with clauses of 18 letters or more.
 - **What Claude Code says when asked** (2026-12-13, 2.1.346, `control_request` over `stream-json`, the Agent SDK's messages). `initialize` gives `models` (`value`, `displayName`, `description`, `supportedEffortLevels`, `overflow` for the older ones) and `account` (`subscriptionType`, `apiProvider`).
   `apply_flag_settings` with `{"effortLevel": "high"}` changes the effort halfway through a talk: accepted, and the next answer thought more (87 tokens against 3).
