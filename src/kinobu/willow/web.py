@@ -129,7 +129,8 @@ def web_ask(desk: "Desk", as_said: bool = False, question: str = "", address: st
 
 TOOLS = (
     Tool("web_ask", "Ask the internet: the weather, news, prices, opening hours, anything that changes or that you do not know "
-         "for sure. Use as_said: true, and nothing else, whenever what the person has just said can be searched as they said it. "
+         "for sure. Use as_said: true, and nothing else, whenever what the person has just said can be searched as they said it: "
+         "whoever searches knows the date and the person's city already (Will it rain tomorrow? is searched as it is). "
          "question: your own words, only when that is not enough. address: the whole https:// address of a page to read.",
          takes(as_said={"type": "boolean"}, question={"type": "string"}, address={"type": "string"}), LOOK, web_ask),
 )

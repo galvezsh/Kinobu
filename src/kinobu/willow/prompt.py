@@ -1,7 +1,7 @@
 """What Willow is told about itself, about Kinobu and about this computer."""
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from gi.repository import Gio, GLib
 
@@ -28,6 +28,12 @@ THINK_MORE = (
 def gender_note(voice: str) -> str:
     """How it speaks of itself with this voice."""
     return "feminine" if female(voice) else "masculine"
+
+
+def next_week(now: datetime) -> str:
+    """Its days: the quick model takes the one after as often as not."""
+    monday = now + timedelta(days=7 - now.weekday())
+    return f"Next week is from {monday:%A %d %B} to {monday + timedelta(days=6):%A %d %B}"
 
 
 def place() -> str:
@@ -87,7 +93,7 @@ def talk(config: dict, memory: Sequence[str] = ()) -> str:
                if memory else "") +
             f"Answer in {LANGUAGE_NAMES.get(LANG, 'the language of the person')}. Your voice now is "
             f"{'a woman' if female(config['voice']) else 'a man'}'s: in languages with grammatical gender, always speak of "
-            f"yourself in the {gender_note(config['voice'])} form. " + place() + f"Now: {now:%A %d %B %Y, %H:%M %Z}.")
+            f"yourself in the {gender_note(config['voice'])} form. " + place() + f"Now: {now:%A %d %B %Y, %H:%M %Z}. {next_week(now)}.")
 
 
 def web() -> str:

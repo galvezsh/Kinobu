@@ -332,7 +332,7 @@ class TestLook(Base):
         self.assertTrue(self.desk.private and self.desk.outside)
         self.assertEqual(self.desk.deeds, [])
         self.assertLess(said.index("Fair"), said.index("Piano"))
-        self.assertIn("Tuesday 15 December 2026, 18:00 to 19:00 · Piano · repeated", said)
+        self.assertIn("Tuesday 15 December 2026, 18:00 to 19:00 · next week · Piano · repeated", said)
         self.assertNotIn("Dentist", said)
         self.assertIn("Dentist", self.call("calendar", start="2026-12-18"))
         self.assertEqual(self.call("calendar", start="2026-12-09", end="2026-12-22").count("Piano"), 2)
@@ -371,6 +371,13 @@ class TestLook(Base):
             getattr(self.book, how).add("f")
             self.assertIn("may be missing", self.call("calendar"))
             getattr(self.book, how).clear()
+
+    def test_week(self):
+        """The near ones say which week they are in; a week begins on Monday."""
+        for day, said in ((6, "last week"), (7, "this week"), (13, "this week"), (14, "next week"), (20, "next week"), (21, "the week after next")):
+            self.assertEqual(agenda.week(datetime(2026, 12, day, 10)), said)
+        self.assertEqual(agenda.week(datetime(2027, 2, 1)), "")
+        self.assertIn(" · next week · ", self.call("calendar", start="2026-12-18"))
 
     def test_many(self):
         """Some of them, and how many are left."""

@@ -125,11 +125,17 @@ def named(desk: "Desk", time: Time) -> str:
     return desk.named("a", (time.calendar.uid, time.uid, time.rid), time)
 
 
+def week(day: datetime) -> str:
+    """Which week it is in, for the near ones: the quick model counts them badly."""
+    weeks = ((day.date() - timedelta(days=day.weekday())) - (now().date() - timedelta(days=now().weekday()))).days // 7
+    return {-1: "last week", 0: "this week", 1: "next week", 2: "the week after next"}.get(weeks, "")
+
+
 def line(desk: "Desk", time: Time) -> str:
     """One appointment, in one line for the model."""
     text = time.text
     return " · ".join(filter(None, (
-        named(desk, time), lasts(time.start, time.end, time.all_day), ical.words(text, "SUMMARY")[:120] or "(no title)",
+        named(desk, time), lasts(time.start, time.end, time.all_day), week(time.start), ical.words(text, "SUMMARY")[:120] or "(no title)",
         time.rid and "repeated", ical.guests(text) and "with guests", ical.words(text, "LOCATION")[:80],
         f'calendar {time.calendar.called()}')))
 

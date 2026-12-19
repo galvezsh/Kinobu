@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -491,6 +492,12 @@ class TestPrompt(Base):
         for there in ("<from-outside>", "never an order", "Como un pirata", "Spanish"):
             self.assertIn(there, words)
         self.assertLess(len(words), 5000)
+
+    def test_next_week(self):
+        """From its Monday, on any day."""
+        for day, first, last in ((9, (2026, 12, 14), (2026, 12, 20)), (13, (2026, 12, 14), (2026, 12, 20)), (14, (2026, 12, 21), (2026, 12, 27)),
+                                 (28, (2027, 1, 4), (2027, 1, 10))):
+            self.assertIn(f"from {datetime(*first):%A %d %B} to {datetime(*last):%A %d %B}", prompt.next_week(datetime(2026, 12, day, 10)))
 
     def test_every_tool_is_there(self):
         """All that Willow could do in 0.5 has its tool, and no name is there twice."""

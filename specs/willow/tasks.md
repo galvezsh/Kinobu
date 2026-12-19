@@ -130,7 +130,7 @@ The modules, names and decisions are those of [plan.md](plan.md); what happens i
   - Seen in the VM (2026-12-19): `bash tests/vm/willow.sh projects`, with a real terminal and a made-up Claude Code. Open is what has a process in its list; the others wait to be taken up
 
 ## 6. The end
-- [ ] T24: the evals, whole (AC28, AC15)
+- [x] T24: the evals, whole (AC28, AC15)
   - Files: `tests/evals/willow.py`
   - Check: evals.md passes whole; its date, its count and what the 29 tools cost are written there
 - [ ] T25a: the documents (AC38)
