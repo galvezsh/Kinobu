@@ -114,6 +114,8 @@ Runs (each from its snapshot; the log copied back to the host for review):
    (`remove user`), and with the power cut while APT removes (`virsh destroy`), then again → compare the packages, the
    settings (`dconf dump /`) and `grep -ril kinobu` with `clean`. After a `push`, `sync` in the VM before cutting the
    power: a copy that is not on the disk yet comes back as empty files.
+   The session goes on while it works: at the end `vm.sh shot` shows the time of now and the VM turns off when asked (facts.md, "GNOME Shell 50.1 can stop").
+   Try it also with Sprout open and every extension running, as an install leaves them.
 8. `v050` → an update to a copy with another version (`KINOBU_VM_VERSION`) and one more shortcut and file → the route out
    deleted → `kinobu rollback`; again with a syntax error in the newer `cli.py`.
 9. Willow and the calendar: `bash tests/vm/willow.sh account`, then `calendar` (written, changed, each thing undone), and `notices MINUTES` with `came`. The extension's door with real windows: `here` (this tree in the place of what is installed, and a restart), then `files` (found with GNOME's index, and read), `changes` (moved, renamed, thrown away, with two more disks), `projects` (opened in a real terminal, with a made-up Claude Code), `windows` (Willow's tools for the windows and the text), `door`.
