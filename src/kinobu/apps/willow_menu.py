@@ -22,7 +22,7 @@ EXAMPLES = (
     ("time", "x-office-calendar-symbolic", ("week", "minutes", "thursday")),
     ("windows", "video-display-symbolic", ("sides", "formal", "copied")),
     ("files", "folder-symbolic", ("bill", "photos", "note")),
-    ("computer", "computer-symbolic", ("sound", "key", "work")),
+    ("computer", "computer-symbolic", ("sound", "key", "work", "project")),
     ("talk", "user-available-symbolic", ("weather", "think", "remember", "undo")),
 )
 

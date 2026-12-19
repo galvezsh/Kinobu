@@ -16,7 +16,7 @@ from kinobu.apps import ripple_settings as ripple
 from kinobu.apps import theme as engine
 from kinobu.paths import files_dir
 from kinobu.tools import do
-from kinobu.willow import computer, documents, files, projects, settings_tools, tools
+from kinobu.willow import claude, computer, documents, files, projects, settings_tools, tools
 from kinobu.willow.desk import Desk
 from kinobu.willow.tools import ASK, DO, LOOK
 
@@ -627,11 +627,60 @@ class TestComputer(Base):
         self.call("agent_open", words="arregle la web; y que no toque 'nada")
         shell = shlex.split(self.computer.opened[1][3])[2]
         self.assertEqual(shlex.split(shell.removeprefix("cd && exec ")), ["/opt/claude code", "arregle la web; y que no toque 'nada"])
+        self.assertEqual(self.plan("agent_open", words="Arregla la web").lines, ("arregle la web",))          # as it was said
         cards = len(self.cards)
         self.assertIn("nothing said to it", self.call("agent_open", words="borra la web"))
         self.assertEqual(len(self.cards), cards)
         self.patch(projects, "agent_path", lambda: None)
         self.refused("agent_open")
+
+    def test_projects(self):
+        """By its name, whole or by its words; never one that is open, nor one of two without asking."""
+        self.patch(projects, "agent_path", lambda: "/opt/claude")
+        self.patch(projects.shutil, "which", lambda name: name)
+        self.patch(claude, "program", lambda: "/opt/claude")
+        open_now, folder = [], tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name).resolve()
+        self.patch(Path, "home", lambda: self.home)
+        self.patch(claude, "sessions", lambda: open_now)
+        for name in ("web/shop/.git", "web/shop-old/.git", "a/b/Mi blog/.git", "a/b/c/deep/.git", ".hidden/.git", "node_modules/x/.git",
+                     "two/notes/.git", "three/notes/.git", "web/shop/part/inner/.git"):
+            (self.home / name).mkdir(parents=True)
+        (self.home / "cocina").mkdir()
+        (self.home / "cocina" / "CLAUDE.md").write_text("x")
+
+        def ran(**args):
+            """What the terminal runs."""
+            self.computer.opened.clear()
+            self.assertIn("is open", self.call("agent_open", **args))
+            return shlex.split(self.computer.opened[0][3])[2]
+        self.assertEqual(ran(project="shop"), f"cd -- {self.home}/web/shop && exec /opt/claude")
+        self.assertEqual(ran(project="el blog".removeprefix("el ")), f"cd -- '{self.home}/a/b/Mi blog' && exec /opt/claude")
+        self.assertEqual(ran(project="Cocina", go_on=True), f"cd -- {self.home}/cocina && {{ /opt/claude --continue || exec /opt/claude; }}")
+        self.assertEqual(ran(project="two/notes"), f"cd -- {self.home}/two/notes && exec /opt/claude")
+        self.assertIn("two/notes\nweb", self.refused("agent_open", project="nada").replace("three/notes\n", ""))
+        self.assertTrue(self.desk.outside)
+        for name, both in (("notes", ("two/notes", "three/notes")), ("sho", ("web/shop", "web/shop-old"))):
+            said = self.refused("agent_open", project=name)
+            self.assertIn("ask which", said)
+            self.assertTrue(all(one in said for one in both), said)
+        self.assertNotIn("deep", self.refused("agent_open", project="deep").split("\n", 1)[1])
+        self.refused("agent_open", go_on=True)
+        (self.home / "web/shop/src").mkdir()
+        open_now.append(self.home / "web/shop/src")       # in a folder of it
+        self.assertIn("already open", self.refused("agent_open", project="shop", go_on=True))
+        open_now[:] = [self.home / "web/shop/part/inner"]          # another project, inside
+        ran(project="shop")
+        self.desk.sentence = "En la tienda, arregla el pie de la web"
+        self.desk.sentence = "La de shop"
+        plan = self.plan("agent_open", project="shop", go_on=True, words="arregla el pie de la web")
+        self.assertEqual((plan.level, plan.lines[0], plan.lines[1].endswith("web/shop")), (ASK, "arregla el pie de la web", True))
+        self.assertIn("--continue 'arregla el pie de la web' || exec /opt/claude 'arregla", ran(project="shop", go_on=True, words="arregla el pie de la web"))
+        self.desk.sentence = "Sigue con la shop."
+        self.assertIn("with no words", self.refused("agent_open", project="shop", go_on=True, words="sigue con la shop"))
+        self.patch(claude, "program", lambda: None)
+        self.refused("agent_open", project="shop", go_on=True)
 
 
 class TestWords(unittest.TestCase):

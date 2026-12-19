@@ -287,6 +287,27 @@ class TestAutomatic(Base):
         self.assertEqual(self.asked(), ["Compara", "sonnet", "haiku", "Dos"])
 
 
+class TestSessions(unittest.TestCase):
+    """Where Claude Code is open."""
+
+    def test_sessions(self):
+        """Those with a process; none if it fails, says something else or never ends."""
+        with tempfile.TemporaryDirectory() as folder:
+            fake = Path(folder, "claude")
+            place = str(Path(folder).resolve())
+            for says, there in ((json.dumps([{"cwd": folder, "pid": 3}, {"cwd": "/x", "state": "done"}]), [place]), ("[]", []), ("no", []),
+                                ("{}", []), ('{"a": 1}', []), ("[3]", []), ('[{"pid": 3}]', []), ('[{"pid": 3, "cwd": 7}]', [])):
+                fake.write_text(f"#!/bin/sh\n[ \"$*\" = 'agents --json' ] && cat <<'E'\n{says}\nE\n")
+                fake.chmod(0o755)
+                with mock.patch.object(claude, "agent_path", lambda: str(fake)):
+                    self.assertEqual([str(one) for one in claude.sessions()], there, says)
+            fake.write_text("#!/bin/sh\nexit 1\n")
+            with mock.patch.object(claude, "agent_path", lambda: str(fake)):
+                self.assertEqual(claude.sessions(), [])
+            with mock.patch.object(claude, "agent_path", lambda: None):
+                self.assertEqual(claude.sessions(), [])
+
+
 class TestWhoPays(Base):
     """D21: the plan, or a key, and what went with it."""
 

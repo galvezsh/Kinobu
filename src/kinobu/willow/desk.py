@@ -137,7 +137,7 @@ class Desk:
         """`ask` is the card of whoever has the windows."""
         self.ask = ask
         self.tools = {tool.name: tool for tool in tools}
-        self.turn, self.heard = 0, ("", "")    # `heard`: their last two sentences, the last one at the end
+        self.turn, self.heard = 0, ("", "", "")    # `heard`: their last three sentences, the last one at the end
         self.private = False                   # the two marks of the talk: something of the person's was read,
         self.outside = False                   # or words that are neither ours nor theirs
         self.leaving = False                   # it has said goodbye: to be closed when it goes quiet
@@ -163,7 +163,7 @@ class Desk:
     def sentence(self, words: str) -> None:
         """Another order."""
         self.turn += 1
-        self.heard = (self.heard[-1], words)
+        self.heard = (*self.heard[1:], words)
 
     def named(self, letter: str, key: object, thing: object) -> str:
         """The short name that the model uses for something, always the same: its letter and a number."""

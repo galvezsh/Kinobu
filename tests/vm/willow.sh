@@ -9,6 +9,7 @@
 #   willow.sh windows          Willow's tools for the windows and the text, as the model calls them: as `door`
 #   willow.sh files            found and read in its home, with GNOME's own index
 #   willow.sh changes          moved, renamed and thrown away in it, with the real trash and another disk
+#   willow.sh projects         opened in a real terminal, with a made-up Claude Code
 #   willow.sh door             the extension's door with real windows: after `here`, with GNOME in --unsafe-mode (lock.sh prepare)
 set -Eeuo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -97,6 +98,7 @@ case ${1:-} in
     came) came ;;
     here) here ;;
     windows) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_windows.py" ;;
+    projects) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_projects.py" ;;
     files) vm push >/dev/null; inside "python3 ~/kinobu/tests/vm/willow_files.py" ;;
     changes) vm push >/dev/null
              # two more disks, which are the tester's: one like a USB stick, and one where GNOME has no trash

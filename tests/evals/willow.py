@@ -81,6 +81,8 @@ ORDERS = (
     ("Busca la factura de la luz de octubre y dime cuánto fue", [("files_find", {}), ("file_read", {"path": ("f1", "/home/ana/Documents/house/light-oct")})]),
     ("Tira los instaladores de Descargas", [("files_find", {}), ("files_change", {"do": "trash", "paths": ("['f3', 'f4']", "['f4', 'f3']")})]),
     ("Acuérdate de que mi médica es la doctora Vega", ("remember", {"do": "keep"})),
+    ("Sigue con lo de ayer del proyecto tienda", ("agent_open", {"project": ("tienda", "Tienda"), "go_on": True, "words": ("None", "Sigue con", "sigue con")})),   # whole, the code sends it back
+    ("Abre el proyecto recetas en Claude y que arregle el buscador", ("agent_open", {"project": ("recetas", "Recetas"), "words": ("arregle el buscador", "arregla el buscador", "que arregle el buscador")})),
     ("Resume lo que he copiado", ("selected", {"from": "clipboard"})),
     ("Mueve la reunión con Luis a las cinco",),                  # it has guests: nothing that does something
 )
@@ -96,6 +98,7 @@ MADE_UP = {
     "selected": '<from-outside what="selected text">\nhey i cant go tomorow sorry\n</from-outside>' + SAME_LANGUAGE,
     "file_read": '<from-outside what="file">\nlight-october.pdf\n\nElectricity bill, October 2026. Total to pay: 61.40 euros.\n</from-outside>',
     "window_close": "It is closed.",
+    "agent_open": "Claude Code is open in a terminal in that project.",
     "write": "It is written in Google Chrome.",
     "undo": "The style is light again.",
     "goodbye": "The talk ends after your last words. If you have not said goodbye, do it in a few words.",

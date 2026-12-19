@@ -50,6 +50,24 @@ def program() -> str | None:
     return path if path and os.path.basename(path) == "claude" else None
 
 
+def sessions() -> list[Path]:
+    """The folders where Claude Code is open now, in a terminal or behind. If it does not say it, or says it in another
+    way, none: what was asked is opened all the same."""
+    path = program()
+    try:
+        out = subprocess.run([path, "agents", "--json"], capture_output=True, text=True, check=True, timeout=5, stdin=subprocess.DEVNULL).stdout \
+            if path else "[]"
+        # One with no process is not open: it is kept to be taken up again
+        return [Path(one["cwd"]).resolve() for one in json.loads(out) if one.get("pid")]
+    except (OSError, ValueError, subprocess.SubprocessError, TypeError, KeyError, AttributeError):
+        return []
+
+
+def again(path: str, first: str) -> list[str]:
+    """Claude Code with its last talk of the folder where it is started, and what it is told."""
+    return [path, "--continue", first] if first else [path, "--continue"]
+
+
 def surroundings() -> dict[str, str]:
     """The environment of Willow's own processes. A key there would be charged without a word, plan or not: it stays
     only if the person said so, or if it is all that they have. And an "@" before a path, in the words that go, would

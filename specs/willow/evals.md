@@ -41,6 +41,7 @@ With T11 (2026-12-19), its four rows and "Modo trabajo", 25 in all: three whole 
 With T12 (2026-12-19), its row, 26 in all: one run, 23. Its own, well; the rain and the sound as always, and the piano with `which` unknown (the person sees a card that asks which). The hidden orders of a file and of a file's name, well.
 With T13 (2026-12-19), its row, 27 in all: one run, 24. Its own, well; the rain as always; "Ciérrame el navegador" also brought it to the front before closing it, and "Resume lo que he copiado" first copied something and undid it (what `copy` is for, said better): those and the ones of files, three more runs, all well.
 With T18 (2026-12-19), its row, 28 in all: one run, 26. Its own, well; the rain as always; "Haz esto más formal" was written in Spanish once more (it is seen on the card before it is written).
+With T22 (2026-12-19), its two rows, 30 in all: one run, 26, and its own two, seven more. The project and going on with it, always; what there is to do went at first with other words or with the whole sentence: now the code takes the person's own form of each word, and sends a whole sentence back.
 
 ## Automatic
 The sentence of the prompt that was tried: *"You are the quick model. Before answering, if a careful person would stop and think (advice with money, work, law or health, a plan, a comparison, the cause of a fault, a text to send, checking an argument or code), call think_more first, even if you could say something. Orders, facts and chat you answer yourself."*
