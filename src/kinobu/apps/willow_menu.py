@@ -90,7 +90,9 @@ def show_examples(talk: "Conversation") -> Adw.Dialog:
             group.add(one)
         page.add(group)
     dialog.add(page)
-    dialog.connect("closed", lambda *_: talk.hold(False))
+    # Willow closed: nobody would see what it answers
+    seen = talk.connect("state", lambda *_: None if talk.open_now else dialog.force_close())
+    dialog.connect("closed", lambda *_: (talk.disconnect(seen), talk.hold(False)))
     talk.hold(True)
     dialog.present(None)
     return dialog

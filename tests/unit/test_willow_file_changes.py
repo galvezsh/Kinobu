@@ -271,6 +271,14 @@ class TestChange(Base):
         self.assertIn("in both places", said)
         self.assertEqual((to / "b/c.txt").read_text(), "viaje/b/c.txt")
         shutil.rmtree(to)
+        self.call("files_change", do="move", paths=[str(folder)], to="documents")
+        self.desk.outside = False
+        with mock.patch.object(file_changes.shutil, "rmtree", side_effect=PermissionError(13, "no")):
+            said = self.call("undo")
+        self.assertIn("1 of 1 are back", said)
+        self.assertIn("in both places", said)
+        self.assertTrue(self.desk.outside)     # its name was told
+        shutil.rmtree(to)
         (folder / "b").chmod(0o500)
         self.addCleanup(lambda: (folder / "b").chmod(0o700))
         if os.getuid():                        # not even copied, if it could not go from here

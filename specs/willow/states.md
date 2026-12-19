@@ -33,7 +33,7 @@ Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+
 - The window goes. The turn under way ends by itself: what it does is told in a notice (K3), and if it has to ask, in Gate. A card that was up is a no.
 - **Locked or asleep it is the same** (T7): what was under way ends and is told, with its sound and its notice, unless they are back before it ends. What was already being heard is not told.
   The microphone is closed then, not only deaf: GNOME shows its icon on the lock screen while it is open.
-- With nothing under way, or when that ends, the process stays 5 minutes without window, sound or microphone. Opened again in that time, **the same talk goes on, with its undos**. After that, or after "goodbye" or "New talk", the next one starts empty.
+- With nothing under way, or when that ends, the process stays 5 minutes without window, sound or microphone. Opened again in that time, **the same talk goes on, with its undos**. After that, or after "goodbye", the next one starts empty.
 
 ## Cards: one queue for all
 1. One card at a time, in the order they came.

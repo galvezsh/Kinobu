@@ -1186,6 +1186,17 @@ class TestMenu(Base):
             self.assertEqual({key for key in words if key.startswith("example_")}, {f"example_{name}" for name in names})
             self.assertLessEqual({f"examples_{kind}" for kind, _icon, _some in willow_menu.EXAMPLES}, words.keys())
 
+    def test_examples_closed(self):
+        """They go with Willow: nobody would see the answer."""
+        dialog = mock.Mock()
+        with mock.patch.object(willow_menu, "Adw") as adw, mock.patch.object(willow_menu, "Gtk"):
+            adw.PreferencesDialog.return_value = dialog
+            self.talk.happens("key")
+            willow_menu.show_examples(self.talk)
+        dialog.force_close.assert_not_called()
+        self.talk.happens("close")
+        dialog.force_close.assert_called()
+
     def test_memory_file(self):
         """Opened for the person, and made empty the first time."""
         with tempfile.TemporaryDirectory() as folder:

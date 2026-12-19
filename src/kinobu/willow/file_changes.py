@@ -160,7 +160,7 @@ def back(desk: "Desk", done: list[tuple[Path, Path | None, tuple]], made: list[P
     """The undo: each one to its place, the last one first, if it is as Willow left it and its place is free."""
     def undo() -> str:
         """`Refused` if there is none that can go back."""
-        failed = []
+        failed, half = [], []
         for path, now, was in reversed(done):
             try:
                 if now is None or not os.path.lexists(now):
@@ -171,10 +171,10 @@ def back(desk: "Desk", done: list[tuple[Path, Path | None, tuple]], made: list[P
                     raise Not("something else has its name there now")
                 if not path.parent.is_dir():
                     raise Not("the folder where it was is gone")
-                moved(now, path)
-            except Both:
-                failed.append((path.name, "it is back, and part of it could not be taken away from where Willow had left it"))
-                continue
+                try:
+                    moved(now, path)
+                except Both:
+                    half.append((path.name, "it is back, whole, and part of it could not be taken away from where Willow had left it"))
             except (Not, OSError) as error:
                 failed.append((path.name, why(error)))
                 continue
@@ -188,7 +188,8 @@ def back(desk: "Desk", done: list[tuple[Path, Path | None, tuple]], made: list[P
                 break
         if len(failed) == len(done):
             raise Refused(f"Nothing was touched:\n{failures(failed)}", outside=True)
-        return f"{len(done) - len(failed)} of {len(done)} are back in their place." + (f" Not these:\n{failures(failed)}" if failed else "")
+        return f"{len(done) - len(failed)} of {len(done)} are back in their place." + (f" Not these:\n{failures(failed)}" if failed else "") \
+            + (f" These are in both places; tell the person:\n{failures(half)}" if half else "")
     return undo
 
 
