@@ -124,7 +124,7 @@ def zone_of(given: str) -> ZoneInfo | None:
     m = re.search(r'TZID="?[^";]*?([A-Z][A-Za-z_]+(?:/[A-Za-z0-9_+-]+)+)(?=[";]|$)', given)
     try:
         return ZoneInfo(m.group(1)) if m else None
-    except (OSError, ValueError):
+    except (OSError, ValueError, KeyError):    # KeyError: it is written as one, and there is no such place
         return None
 
 
