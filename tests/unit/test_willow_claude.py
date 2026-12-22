@@ -11,9 +11,10 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-from kinobu.apps import willow_cards, willow_talk
+from kinobu.apps import willow_talk
 from kinobu.paths import files_dir
 from kinobu.willow import claude, memory, prompt, server, settings, tools
+from kinobu.willow import gate as gates
 from kinobu.willow.claude import Event, Talk
 from kinobu.willow.desk import Desk
 from kinobu.willow.tools import ASK, Done, Plan
@@ -540,9 +541,9 @@ class TestGate(unittest.TestCase):
                               f"pathlib.Path({folder!r}, 'texts').write_text(os.environ['KINOBU_TEXTS'])\n"
                               "path = next(one[14:] for one in sys.argv if one.startswith('--detail-file='))\n"
                               f"pathlib.Path({folder!r}, 'list').write_text(oct(os.stat(path).st_mode)[-3:] + open(path).read())\n{body}\n")
-            with mock.patch.object(willow_cards, "RUN", script), mock.patch.object(willow_cards, "folder", lambda: Path(folder)):
+            with mock.patch.object(gates, "RUN", script), mock.patch.object(gates, "folder", lambda: Path(folder)):
                 plan = plan or Plan(lambda _choice: Done("x"), "¿Abro esto?", ("uno", "--dos"), ASK)
-                answer = (gate or willow_cards.Gate()).ask(plan, gone or (lambda: False))
+                answer = (gate or gates.Gate()).ask(plan, gone or (lambda: False))
             self.argv = json.loads((Path(folder) / "argv").read_text()) if (Path(folder) / "argv").exists() else []
             self.list = (Path(folder) / "list").read_text() if self.argv else ""
             self.texts = json.loads((Path(folder) / "texts").read_text()) if self.argv else {}
@@ -596,7 +597,7 @@ class TestGate(unittest.TestCase):
         threading.Timer(0.3, cancelled.set).start()
         start = time.monotonic()
         self.assertEqual(self.ask("time.sleep(30)\nprint('allow')", gone=cancelled.is_set), "")
-        gate = willow_cards.Gate()
+        gate = gates.Gate()
         threading.Timer(0.3, gate.close).start()
         self.assertEqual(self.ask("time.sleep(30)\nprint('allow')", gate=gate), "nobody")
         self.assertLess(time.monotonic() - start, 10)

@@ -364,7 +364,7 @@ class TestSeen(Base):
         with mock.patch.object(hear.Sentence, "end") as end:
             talk.on_utterance(True)
         end.assert_called_once_with(exact=True)
-        card = talk.asked
+        card = talk.asking.card
         talk.choose("no")
         self.assertEqual((card.answer, talk.words), ("no", None))
         self.assertIn(("heard", "Hola"), self.shown[-3:])

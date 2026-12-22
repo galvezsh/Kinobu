@@ -34,6 +34,7 @@ was given.
 | `W/ears.py` | `Ears`: what the person says, from the microphone to the text. One value says where it is: nothing, being said, sent, being written down | `ear`, `words`, `awaiting`, `writing`, `listening` |
 | `W/sound.py` | `Sound`: what the system has muted or has not got, told when it changes | `look`, `look_apart`, `misses`, `mic_muted`, `sound_muted` |
 | `W/voice.py` | `Voice`: what Willow says aloud, sentence by sentence, and `Answer`, the text that it takes them from | `aloud`, `say`, `speak_ready`, `env`, `tongue` |
+| `W/loop.py` | What is done in the window's thread, at once (`post`) or in a while (`Clock`), and the time | `later`, `cancel`, `post`, `now` |
 | `W/asking.py` | `Asking`: the question that waits for its yes, in the capsule or in Gate, and its time | `asked`, `card_ear`, `card_note`, `comes` … `choose` |
 | `W/gate.py` | `Gate`: the question in a process of its own | `A/willow_cards.py` |
 | `W/done.py` | `Done`: which thing is shown as done, and what came of its undo | `seen`, `before`, `deed`, `undone`, `by_hand` |

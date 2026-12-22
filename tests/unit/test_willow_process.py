@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from kinobu.apps import willow_cards
 from kinobu.willow import claude, hear, process, settings, speak
+from kinobu.willow import gate as gates
 from kinobu.willow.tools import Plan
 
 STUBBORN = "#!/bin/sh\ntrap '' TERM\necho begun >>\"$0.begun\"\n{}while :; do sleep 0.02; done\n"
@@ -117,9 +117,9 @@ class TestEnd(unittest.TestCase):
     def test_gate(self):
         """Its window goes, and who asked does not wait for ever."""
         self.program("gate")
-        with mock.patch.object(willow_cards.sys, "executable", str(self.folder / "gate")), \
-                mock.patch.object(willow_cards, "folder", lambda: self.folder):
-            gate, gone, answers = willow_cards.Gate(), threading.Event(), queue.Queue()
+        with mock.patch.object(gates.sys, "executable", str(self.folder / "gate")), \
+                mock.patch.object(gates, "folder", lambda: self.folder):
+            gate, gone, answers = gates.Gate(), threading.Event(), queue.Queue()
             threading.Thread(target=lambda: answers.put(gate.ask(Plan(lambda _choice: None, "?"), gone.is_set)), daemon=True).start()
             until(lambda: gate.window)
             gone.set()
