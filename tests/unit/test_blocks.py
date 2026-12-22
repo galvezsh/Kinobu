@@ -88,9 +88,9 @@ class TestWholeRuns(unittest.TestCase):
         for path in new:
             self.assertTrue(files.exists(path), path)
             files.remove(path)
-        # Echo, for the USB devices; Willow, for the calendar; the text of the screen
-        needs = ("gir1.2-gudev-1.0", "gir1.2-ecal-2.0", *catalogue.packages_of("screentext")[1])
-        self.assertEqual(len(needs), 5)
+        # Echo, for the USB devices; Willow, for the calendar; the agents, for the clipboard; the text of the screen
+        needs = ("gir1.2-gudev-1.0", "gir1.2-ecal-2.0", "wl-clipboard", *catalogue.packages_of("screentext")[1])
+        self.assertEqual(len(needs), 6)
         self.w.ctx.sys.apt.get("remove", *needs)
         others = [e for e in from_gvariant(dconf.read(own.ENABLED)) if e != own.OWN_EXTENSION]
         dconf.write(own.ENABLED, to_gvariant(others))

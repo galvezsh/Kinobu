@@ -17,7 +17,8 @@ OMB_THEME = "powerbash10k"
 OMB_PLUGINS = ["git"]
 OMB_COMPLETIONS = ["git", "ssh"]
 OMB_ALIASES = ["general"]
-TERMINAL_TOOLS = ("fzf", "zoxide", "eza", "bat", "btop", "tealdeer")     # used by files/shell/bashrc.sh, each if it is there
+# Used by files/shell/bashrc.sh, each if it is there; wl-clipboard, by the agents to read and write the clipboard
+TERMINAL_TOOLS = ("fzf", "zoxide", "eza", "bat", "btop", "tealdeer", "wl-clipboard")
 SHELL_ALIASES = {"ll": "ls -lhav"}      # loaded after Oh My Bash, so they win
 NERD_FONT_VERSION = "v3.5.1"
 NERD_FONT_ARCHIVE = "UbuntuSans"       # https://github.com/ryanoasis/nerd-fonts/releases

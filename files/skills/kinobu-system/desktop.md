@@ -71,7 +71,8 @@ started hidden from `~/.config/autostart/geary-autostart.desktop`), so new mail 
 
 Handy transcribes on this computer (Super+Space). On Wayland GNOME owns the shortcut and
 `ydotool` types the text. If nothing is typed: `systemctl --user status ydotool`,
-`ls -l /dev/uinput`, and Handy's Advanced > typing tool must be ydotool.
+`ls -l /dev/uinput`, and Handy's Advanced > typing tool must be ydotool. Handy pastes with Ctrl+V: in a terminal, Claude Code
+reads the clipboard itself, with `wl-paste` (package `wl-clipboard`, which @APP_NAME@ installs).
 
 ## Shell and terminal
 

@@ -132,7 +132,7 @@ PROGRAMS = (
     Program("cli", "Command line tools", "curl, git, ripgrep and others",
             ("curl", "wget", "git", "jq", "unzip", "fastfetch", "ripgrep", "fd-find", "gh")),
     Program("terminal", "A better terminal", "find what you typed (Ctrl+R), z, bat, lt, btop, tldr",
-            ("fzf", "zoxide", "eza", "bat", "btop", "tealdeer")),
+            ("fzf", "zoxide", "eza", "bat", "btop", "tealdeer", "wl-clipboard")),
     Program("devbase", "Development base", "build tools, Node.js and Python",
             ("build-essential", "nodejs", "npm", "python3-pip", "python3-venv", "python-is-python3")),
     Program("gnomeapps", "GNOME apps", "contacts, calendar, weather, clocks, calculator and characters",
@@ -161,7 +161,8 @@ FACE_PACKAGES = ("python3-opencv", "python3-numpy", "libinireader0", "libevdev2"
                  "python3-setuptools", "python3-wheel")
 # Installed by a block of their own (Handy comes from GitHub), not with the rest of the base
 ELSEWHERE = ("handy", "gir1.2-gudev-1.0", "gir1.2-ecal-2.0", "ca-certificates", "gnupg", "ubuntu-drivers-common",
-             "fzf", "zoxide", "eza", "bat", "btop", "tealdeer", "tesseract-ocr", "tesseract-ocr-script-latn", "python3-zbar")
+             "fzf", "zoxide", "eza", "bat", "btop", "tealdeer", "wl-clipboard", "tesseract-ocr", "tesseract-ocr-script-latn",
+             "python3-zbar")
 # Browsers that can become the default one, in order of preference: (software id, launcher)
 BROWSERS = (("helium", "helium.desktop"), ("chrome", "google-chrome.desktop"))
 
