@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import tempfile
 from functools import lru_cache
 
 from gi.repository import GLib
@@ -100,6 +101,12 @@ def valid_custom(custom: object) -> bool:
             and custom.get("effort") in EFFORTS)
 
 
+def same_kind(value: object, other: object) -> bool:
+    """Whether a value of the file, which a hand may have written, is of the kind that it has to be."""
+    number = isinstance(other, int) and not isinstance(other, bool)
+    return isinstance(value, int | float) and not isinstance(value, bool) if number else type(value) is type(other)
+
+
 def load() -> dict:
     """voice.json over the defaults. One of Kinobu 0.5 has no `mode`: it comes from its `power`."""
     config, saved = dict(DEFAULTS), {}
@@ -110,6 +117,7 @@ def load() -> dict:
         pass
     if not isinstance(saved, dict):
         saved = {}
+    saved = {name: value for name, value in saved.items() if name not in DEFAULTS or same_kind(value, DEFAULTS[name])}
     config.update(saved)
     if config["engine"] not in ENGINES:
         config["engine"] = DEFAULTS["engine"]
@@ -128,8 +136,23 @@ def load() -> dict:
 def save(config: dict) -> None:
     """Writes voice.json, with the `power` that Kinobu 0.5 reads."""
     os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
-    with open(CONFIG, "w", encoding="utf-8") as f:
-        json.dump({**config, "power": power(config)}, f, ensure_ascii=False, indent=2)
+    write_whole(CONFIG, json.dumps({**config, "power": power(config)}, ensure_ascii=False, indent=2))
+
+
+def write_whole(path: str, text: str) -> None:
+    """A file of the person's with another content, that only they can read: all of it is on the disk before it takes the place
+    of the one of before. OSError, and that one is still there."""
+    path = os.path.realpath(path)              # it may be a link to where they keep it
+    number, new = tempfile.mkstemp(dir=os.path.dirname(path), prefix=f".{os.path.basename(path)}.")
+    try:
+        with open(number, "w", encoding="utf-8", errors="surrogateescape") as file:
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(new, path)
+    except OSError:
+        os.unlink(new)
+        raise
 
 
 def agent_path() -> str | None:

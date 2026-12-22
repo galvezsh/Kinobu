@@ -522,6 +522,31 @@ class TestWillowSettings(unittest.TestCase):
             self.assertEqual((config["mode"], config["custom"], config["voice"]),
                              ("automatic", self.settings.CUSTOM, "em_santa"))
 
+    def test_another_kind(self):
+        """Values of another kind, as a hand may write them, are not taken; those that are right, and what is not known, stay."""
+        config = self.load({"engine": ["kokoro"], "voice": 5, "continuous": "yes", "mode": {}, "custom": [], "pay": None, "calendar": 1,
+                            "aloud": 0, "persona": None, "idle_close": "60", "later": [1]})
+        self.assertEqual(config, {**self.settings.DEFAULTS, "later": [1]})
+        self.assertEqual(self.load({"idle_close": 7.5, "persona": "Breve", "aloud": False}),
+                         {**self.settings.DEFAULTS, "idle_close": 7.5, "persona": "Breve", "aloud": False})
+        self.assertEqual(self.load({"idle_close": True})["idle_close"], 60)
+
+    def test_written_whole(self):
+        """If it cannot be written to its end, the one of before is still there, whole, and nothing else."""
+        before = self.load({"persona": "Breve"})
+        self.settings.save(before)
+        for name in ("fsync", "replace"):
+            with mock.patch.object(self.settings.os, name, side_effect=OSError(28, "full")), self.assertRaises(OSError):
+                self.settings.save({**before, "persona": "Otra"})
+            self.assertEqual(self.settings.load(), before)
+        self.assertEqual([one.name for one in self.file.parent.iterdir()], ["voice.json"])
+        real = self.file.with_name("mine.json")        # somebody keeps it elsewhere, with a link
+        self.file.rename(real)
+        self.file.symlink_to(real)
+        self.settings.save({**before, "persona": "Otra"})
+        self.assertTrue(self.file.is_symlink())
+        self.assertEqual(json.loads(real.read_text())["persona"], "Otra")
+
     def test_no_gtk(self):
         """Nothing in kinobu.willow loads GTK."""
         code = ("import sys, pkgutil, importlib, kinobu.willow as w\n"
