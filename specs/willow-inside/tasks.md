@@ -1,0 +1,45 @@
+# Willow, rebuilt inside — tasks
+One commit each, `bash tests/run` green, and a Willow that works after it. A fault: its test first, seen to fail.
+
+## Look and think
+- [x] T1. The script of the figures (`tests/desktop/willow_figures.py`, its scene) and those of before; the whole reading; plan.md and this file.
+
+## Correct
+The first one is of 0.6.2 itself, so it goes to `dev`, and comes here from there.
+- [ ] F1. The voice is loaded when Willow opens: `quiet`, just after, threw that away now and then, and the first answer waited for it (`dev`).
+- [ ] F2. The microphone's button: `wpctl` with a limit, not on the window's thread for ever.
+- [ ] F3. Who may be waited for has a limit, and none is left as a zombie: Claude Code told to end, `pw-record`, `pw-play`, the voices' program, Gate. Here comes `W/process.py`.
+- [ ] F4. The voice: a program that does not answer is not "speaking" for ever; its threads end; each recording goes once it has sounded; a line that is not an answer does not leave them one behind.
+- [ ] F5. Handy's answer without a text ("null") left it writing down for ever.
+- [ ] F6. A `voice.json` with a value of another kind, written by hand, is not taken; and it is written whole or not at all.
+- [ ] F7. `mail.known`: an address of few letters passed as said because its pieces were somewhere in what was said.
+- [ ] F8. An appointment in a zone with a name that nobody knows ("Brussels/Madrid") could not be moved.
+- [ ] F9. Files: with something inside a folder just made, the reason was lost; a note on a full disk was left cut in half.
+- [ ] F10. Closed, it goes on being drawn; Settings leave their style behind each time that they are opened.
+- [ ] F11. With an API key in the environment, asking Claude Code who pays could stop the window for 10 s.
+- [ ] F12. The extension: an app that has the clipboard and does not answer; what was to be written came late, by itself.
+
+## Lighter
+- [ ] L1. The orb: the same outline from tables (D8); its colours, only when they change.
+- [ ] L2. `W/sound.py`: told, and not asked.
+
+## Rebuild
+- [ ] R1. `Now` and the moment in `W/states.py`; the talk uses them. Every mix, and every event in every moment, tested.
+- [ ] R2. `held`, by its names.
+- [ ] R3. `W/gate.py`, `W/asking.py`.
+- [ ] R4. `W/voice.py`.
+- [ ] R5. `W/ears.py`.
+- [ ] R6. `W/done.py`, `W/mind.py`.
+- [ ] R7. `W/talk.py`: what is left of the talk; `A/willow_talk.py` goes.
+- [ ] R8. `W/hear.py`: `Cutter` and `Listener`.
+- [ ] R9. `W/claude.py`: `Account` and `Talk`.
+- [ ] R10. `Desk`: `Names` and `Deeds`.
+- [ ] R11. The capsule in its parts.
+- [ ] R12. `test_willow_borders.py`, stricter: who writes the moment, who starts a program, the size of each class against the list of plan.md.
+
+## Close
+- [ ] C1. The figures of after, beside those of before; what goes over the guide, with its reason.
+- [ ] C2. The evals whole.
+- [ ] C3. The VM: each moment, the keyboard, the calendar with its pretend account, a lock, a suspend, 0.6.2 → 0.6.3 → rollback → 0.6.3.
+- [ ] C4. The review of the whole change against each criterion; `VERSION`, README, AGENTS.md, the specs of Willow; `Status: built`.
+- [ ] `[author]` They try it, and merge the branch.

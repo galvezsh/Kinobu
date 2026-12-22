@@ -1,0 +1,75 @@
+# Willow, rebuilt inside — how
+What [spec.md](spec.md) asks for, from what the first part found (2026-12-22). `W` = `src/kinobu/willow/`, `A` = `src/kinobu/apps/`.
+
+## What the look gave
+**Figures of before** (AC8): `bash tests/desktop/shots.sh tests/desktop/scenes/willow-figures.sh OUT_DIR`, the real app in a private GNOME session with everything that it starts made up, so
+that what is measured is Willow's own. On the author's laptop, plugged in, 1440×900 at 60 Hz:
+
+| | Before | To reach |
+|---|---|---|
+| Key → capsule, cold | 251 ms | no worse |
+| Key → capsule, warm | 34 ms | no worse |
+| End of the sentence → voice (0.9 s of them are the silence that ends it) | 930 ms | no worse |
+| Memory at rest, and after ten questions | 52 and 62 MB | no worse |
+| Processor, listening: Willow | 17 to 19 % of one | **10 % or less** |
+| Programs that it starts while listening | 6 in a second, some 10 ms of processor each | **none** while nothing changes |
+| Processor, closed | 0.8 to 1.2 % | **0** |
+| After 100 times opened and closed | 13 threads, 43 files, 2 programs, 62 MB: nothing grows | the same |
+
+What is heavy without need: the orb's outlines, worked out in Python at each frame (0.7 s of every 8); `wpctl`, asked three times each half second whether something is muted; and
+the capsule, which goes on being drawn 60 times a second while it is closed.
+
+**The faults**: 20, none serious. Each one is a task of its own in tasks.md. Read and found right, with nothing to correct: `desk`, `server`, `tools`, `web`, `windows`, `languages`,
+`memory`, `prompt`, `settings_tools`, `agenda`, `calendars`, `files`, `projects`, `documents`, `computer`, and the extension's `door.js` and `rules.js`.
+
+## The new shape
+The talk goes to `W`, for it has no window. It becomes one class that decides, and parts that do; no part knows another, nor the talk: each one tells what happened by the function that it
+was given.
+
+| Module | What it has | From |
+|---|---|---|
+| `W/states.py` | The table, as today, and **`Now`**: what is going on, in values that cannot contradict each other, and the moment that it is | `moment()` |
+| `W/talk.py` | `Conversation`: what happens → the table → what its parts do. The only one with signals | `A/willow_talk.py` |
+| `W/ears.py` | `Ears`: what the person says, from the microphone to the text. One value says where it is: nothing, being said, sent, being written down | `ear`, `words`, `awaiting`, `writing`, `listening` |
+| `W/sound.py` | `Sound`: what the system has muted or has not got, told when it changes | `look`, `look_apart`, `misses`, `mic_muted`, `sound_muted` |
+| `W/voice.py` | `Voice`: what Willow says aloud, sentence by sentence, and `Answer`, the text that it takes them from | `aloud`, `say`, `speak_ready`, `env`, `tongue` |
+| `W/asking.py` | `Asking`: the question that waits for its yes, in the capsule or in Gate, and its time | `asked`, `card_ear`, `card_note`, `comes` … `choose` |
+| `W/gate.py` | `Gate`: the question in a process of its own | `A/willow_cards.py` |
+| `W/done.py` | `Done`: which thing is shown as done, and what came of its undo | `seen`, `before`, `deed`, `undone`, `by_hand` |
+| `W/mind.py` | `Mind`: Claude Code with this talk's tools, and what it has not been told yet | `agent`, `calls`, `desk`, `known`, `agent_*`, `timed`, `told_with` |
+| `W/process.py` | `Program`: a program that Willow starts: one owner, one way to end, a limit | `Popen` in six places |
+| `W/hear.py` | `Cutter`, which only cuts (a frame in, what happened out), and `Listener`, which only has the microphone | `Listener.run`, 73 lines |
+| `W/speak.py` | `Worker` (the voices' program) and `Speaker` (its two threads, which end) | `Speaker` |
+| `W/claude.py` | `Account` (who pays, what is gone, the models), `Talk` (the turn) | `Talk` |
+| `A/willow_capsule.py` | `Words` (above), `Bar` (below), `Typing` (the entry and its keys), and `Capsule`, which puts them together | `Capsule` |
+
+**How the moment is known (AC4).** What makes it up is truly several things at a time: it may be speaking while Claude Code goes on writing and a tool ends. So it is not a machine that three
+threads push, which would have to be right in each order of them, but one value worked out of `Now` in **one** function, kept in **one** attribute, `Conversation.state`, that **one** method
+writes (`refresh`; `test_willow_borders.py` looks at it). `Now` is frozen and has six values, each one of a part, that says only one thing at a time: where it is seen (open, away, closed), what
+the person's words are at (four), what the microphone is (on, off, muted, not there), whether there is a card, whether it speaks, and what Claude Code does (nothing, answers, looks, changes
+something). What could be written wrong before cannot be now: "sent" and "not being written", "listening" while locked, a card with nothing that waits for it. The test goes through all of
+them, and through each event in each moment.
+
+**`held`** was a number that two places kept right. Now it is the set of the names of what is open ("menu", "window"): to say it twice, or to close what is not open, changes nothing.
+
+**What takes time (AC6).** Every program goes through `Program`: `end()` asks it to end, waits `GRACE` (2 s) on a thread of its own and then kills it, and always waits for it, so that none is left
+as a zombie; whoever reads from it has a limit. Every thread belongs to a part, and its part's `close()` ends it. `Conversation.end` closes the parts, and there is no other place.
+
+**The sound (figure of the 6 programs).** `pactl subscribe` (of `pulseaudio-utils`, in Ubuntu's desktop) tells a line for each change; only after one is it asked again what is muted. Without
+that program, or when it ends, it is asked each half second, as before. What does not come from there stays on its clock: closing by itself, and whether the microphone went away.
+
+## Decisions
+- D6: The outer face of the talk (its signals, `happens`, `order`, `told`, `level`, …) stays as it is: the capsule, the menu and Settings do not have to change for the talk to be rebuilt, and each
+  task leaves a Willow that works (AC9).
+- D7: `desk.py` stays, but for its names (`Names`) and for what was done and its undo (`Deeds`), each with its own lock today. It is the wall (AC2), and it was found right.
+- D8: The orb draws the same outline, to the pixel: its sines come from tables made once, by the sum of angles. Fewer points or fewer frames would be cheaper, but it is another look, and the
+  look is the author's.
+- D9: `A/willow_talk.py` goes. What a trial or a test took from it is taken from where it is now.
+
+## What goes over the guide of AC5, and why
+Written at the end, by the last task.
+
+## Risks
+- **A race that the tests do not see**: the parts are tried with their real threads in a test of their own, a hundred times, and in the VM at the end.
+- **`pactl` says too much**: only the lines of a microphone, a speaker or the server count, and one look answers all those that come together.
+- **A trial that takes names that have moved** (`drafts/willow-trials/`): they are changed when they are used, in the last part.

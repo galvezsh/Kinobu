@@ -149,5 +149,6 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 - **Looking at the desktop**: `bash tests/desktop/shots.sh SCENE OUT_DIR` runs a headless GNOME
   Shell with a fake home and takes screenshots (`tests/desktop/scenes/`). Willow's capsule in each of its moments, with nothing real behind:
   `scenes/willow.sh`, or `python3 tests/desktop/willow_scene.py SCENE` on any desktop. With Ubuntu's dock on two screens: `KINOBU_SCREENS="1280x800 1600x900"` and
-  `scenes/willow-dock.sh` (its `places.txt`).
+  `scenes/willow-dock.sh` (its `places.txt`). How quick and how light Willow is: `scenes/willow-figures.sh` (its
+  `figures.txt`; `KINOBU_LEAKS=100` opens and closes it so many times first), to be compared before and after a change inside.
 - **A clean computer**: the test VM of testing.md §5 (Ubuntu's own ISO, autoinstall, snapshots).
