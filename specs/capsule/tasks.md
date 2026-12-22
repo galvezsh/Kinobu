@@ -2,15 +2,15 @@
 For [spec.md](spec.md). One commit each, with its tests, its texts in the six languages, the documents, and `bash tests/run` green. In this order.
 
 ## What they rest on (facts.md, "Willow's capsule and Ubuntu's dock")
-- The dock is the actor named `dashtodockContainer`, under `Main.layoutManager.uiGroup` (two levels), one for each screen that has it (`monitorIndex`): `getDockState()` (0 hidden, 1 coming, 2 shown, 3 going), signals `showing` and `hiding`. It is made again when its settings change (`destroy`).
+- The dock is the actor named `dashtodockContainer`, under `Main.layoutManager.uiGroup` (two levels), one for each screen that has it (`monitorIndex`): `getDockState()` (0 hidden, 1 coming, 2 shown, 3 going), its child's `slide-x`. Its signals `showing` and `hiding` do not come when a window covers it. It is made again when its settings change (`destroy`).
 - **It hides from every UTILITY window over it.** With `Meta.WindowType.OVERRIDE_OTHER` it does not count the capsule, which goes on above the rest, on every workspace, can be dragged, takes no keyboard when it comes and takes it when it is clicked. `NOTIFICATION` cannot be dragged.
 
 ## The tasks
-- [ ] T1: it follows the dock (AC9, AC10, AC11, AC12, AC22) `[high]`
+- [x] T1: it follows the dock (AC9, AC10, AC11, AC12, AC22) `[high]`
   - Files: `files/extension/shell@kinobu.os/{capsule,rules}.js`, `tests/unit/test_extension.py`, `tests/vm/willow.sh`
-  - Does: the type of the window, `OVERRIDE_OTHER`. `rules.dockRoom({position, fixed, icons, shown})`: 0 if it is not `shown`. In `capsule.js`, `_dock()`: the actor of the capsule's screen, found again if it was destroyed; at `showing` and `hiding`, `_home(true)`. Not in the overview (done at its `hidden`) nor while something is being dragged (`global.display.is_grabbed()`, done at `grab-op-end`).
-    `_put(place, slowly)`: the window goes at once and its actor from where it was, with `translation_y` and `ease` to 0 in the dock's `animation-time`, `EASE_OUT_QUAD`. At `hiding` with the pointer inside its frame: looked at each 200 ms, and it goes when the pointer has left
-  - Check: unit: `dockRoom` with each combination. The VM, with real windows and a pretend mouse: an empty desktop, a window over the dock, maximised, full screen; the dock called at the edge under the capsule, 20 times; from the dock to the capsule with the pointer; a dock at the left, fixed, turned off and on; two screens; the overview; a lock; Super+D; animations off. The dock's state is the one that it has without the capsule in each of them.
+  - Does: the type of the window, `OVERRIDE_OTHER`. `rules.dockRoom({position, fixed, icons, shown})`: 0 if it is not `shown` (`rules.dockSeen`). In `capsule.js`, `_watchDock()`: the actor of the capsule's screen, found again if it was destroyed; each time that it begins to come or to go, `_home(true)`. Not in the overview (done at its `hidden`) nor while something is being dragged (`global.display.is_grabbed()`, done at `grab-op-end`).
+    `_put(place, slowly)`: the window goes at once and its actor from where it was, with `translation_y` and `ease` to 0 in the dock's `animation-time`, `EASE_OUT_QUAD`. If it goes with the pointer inside its frame, or in the gap under it (`rules.isOver`): looked at each 200 ms, and it goes when the pointer has left
+  - Check: unit: `dockRoom` with each combination. The VM, with real windows and a pretend mouse: an empty desktop, a window over the dock, maximised, full screen; the dock called at the edge under the capsule, 20 times; from the dock to the capsule with the pointer; a dock at the left, fixed, turned off and on; two screens; the overview; a lock; Super+D; animations off. The dock's state is the one that it has without the capsule in each of them (2026-12-22: it is; two screens, with `tests/desktop/scenes/willow-dock.sh`).
     T5b again (`drafts/willow-trials/vm/{keys,mouse,odd}.sh`): the keyboard is as before in every row
 - [ ] T2: it is seen that it moves, and it stays (AC13, AC14, AC15)
   - Files: `apps/willow_capsule.py`, `capsule.js`, `rules.js`, `tests/unit/test_extension.py`, `tests/desktop/scenes/willow.sh`

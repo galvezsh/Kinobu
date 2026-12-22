@@ -148,5 +148,6 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   model; nothing is done on the computer. What passes, and what each run gave: [specs/willow/evals.md](specs/willow/evals.md).
 - **Looking at the desktop**: `bash tests/desktop/shots.sh SCENE OUT_DIR` runs a headless GNOME
   Shell with a fake home and takes screenshots (`tests/desktop/scenes/`). Willow's capsule in each of its moments, with nothing real behind:
-  `scenes/willow.sh`, or `python3 tests/desktop/willow_scene.py SCENE` on any desktop.
+  `scenes/willow.sh`, or `python3 tests/desktop/willow_scene.py SCENE` on any desktop. With Ubuntu's dock on two screens: `KINOBU_SCREENS="1280x800 1600x900"` and
+  `scenes/willow-dock.sh` (its `places.txt`).
 - **A clean computer**: the test VM of testing.md §5 (Ubuntu's own ISO, autoinstall, snapshots).

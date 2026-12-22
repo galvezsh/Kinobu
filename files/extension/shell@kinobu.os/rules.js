@@ -57,12 +57,24 @@ export function coverLost(blurOn, blurSwitch, inUse, calledByCube) {
 // --- Willow's capsule ---
 const MARGIN = 12, ICONS = 40;      // px over what is under it, and what Ubuntu's dock has around its icons
 
-// The room at the bottom that Ubuntu's dock takes when it comes out: one that stays is already out of the work area
-export function dockRoom({position, fixed, icons}) {
-    return position === 'BOTTOM' && !fixed ? icons + ICONS : 0;
+// Whether Ubuntu's dock is out, or coming: one that goes away is not.
+// Just made, it is all out and does not know yet that it is
+export function dockSeen(dock) {
+    const COMING = 1, GOING = 3, state = dock?.getDockState();
+    return Boolean(dock) && (state === COMING || state !== GOING && dock.child.slideX > 0);
 }
 
-// Where it goes: at the bottom of the work area, in the middle, over the dock that hides. Never above the top
+// The room at the bottom that Ubuntu's dock takes while it is seen: one that stays is already out of the work area
+export function dockRoom({position, fixed, icons, shown}) {
+    return shown && position === 'BOTTOM' && !fixed ? icons + ICONS : 0;
+}
+
+// The pointer is on it, or between it and what is under it
+export function isOver([x, y], place) {
+    return x >= place.x && x < place.x + place.width && y >= place.y && y < place.y + place.height + MARGIN;
+}
+
+// Where it goes: at the bottom of the work area, in the middle, over the dock that is out. Never above the top
 export function capsulePlace(area, monitor, size, dock) {
     const bottom = Math.min(area.y + area.height, monitor.y + monitor.height - dock) - MARGIN;
     return [area.x + Math.floor((area.width - size.width) / 2), Math.max(area.y, bottom - size.height)];

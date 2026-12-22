@@ -88,12 +88,30 @@ class TestRules(unittest.TestCase):
         self.assertFalse(self.call("fasterPort", None, bos(USB3)))
 
     def test_dock_room(self):
-        """Only a dock at the bottom that hides: one that stays is out of the work area already."""
-        hides = {"position": "BOTTOM", "fixed": False, "icons": 48}
-        self.assertEqual(self.call("dockRoom", hides), 88)
-        for none in ({"fixed": True}, {"position": "LEFT"}):
-            self.assertEqual(self.call("dockRoom", hides | none), 0)
+        """Only a dock at the bottom that hides, while it is out: one that stays is out of the work area already."""
+        out = {"position": "BOTTOM", "fixed": False, "icons": 48, "shown": True}
+        self.assertEqual(self.call("dockRoom", out), 88)
+        for none in ({"shown": False}, {"fixed": True}, {"fixed": True, "shown": False}, {"position": "LEFT"}, {"position": "RIGHT"},
+                     {"position": "TOP"}):
+            self.assertEqual(self.call("dockRoom", out | none), 0, none)
         self.assertEqual(self.call("dockRoom", {}), 0)                           # no dock at all
+        self.assertEqual(self.call("dockRoom", {"shown": False}), 0)
+
+    def test_dock_seen(self):
+        """Out or coming; not going, hidden, or none. One just made is out before it says so."""
+        docks = [(2, 1, True), (1, 0, True), (1, 0.5, True), (3, 1, False), (3, 0.5, False), (0, 0, False), (0, 1, True)]
+        script = (f"import {{dockSeen}} from {json.dumps(RULES.as_uri())}; console.log(JSON.stringify({json.dumps(docks)}.map("
+                  "([state, slideX]) => dockSeen({getDockState: () => state, child: {slideX}}))));")
+        done = subprocess.run(["node", "--input-type=module", "--no-warnings", "-e", script], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(done.stdout), [seen for _state, _out, seen in docks])
+        self.assertFalse(self.call("dockSeen", None))
+
+    def test_is_over(self):
+        """The pointer on the capsule, or in the gap under it."""
+        place = {"x": 330, "y": 718, "width": 620, "height": 70}
+        for point, over in (([330, 718], True), ([949, 787], True), ([600, 795], True), ([600, 800], False), ([600, 717], False),
+                            ([329, 750], False), ([950, 750], False)):
+            self.assertIs(self.call("isOver", point, place), over, point)
 
     def test_capsule_place(self):
         """At the bottom, in the middle, over the dock whichever it is, on the screen asked for."""

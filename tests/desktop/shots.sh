@@ -2,7 +2,7 @@
 # Screenshots of a real GNOME desktop that is not yours: a headless GNOME Shell with a fake home,
 # to look at themes and apps without touching the real settings.
 #
-# Usage: bash tests/desktop/shots.sh SCENE OUT_DIR
+# Usage: bash tests/desktop/shots.sh SCENE OUT_DIR      (KINOBU_SCREENS="1280x800 1600x900" for two screens)
 #   SCENE is a bash file sourced inside the session. It can use:
 #     start COMMAND...   start an app (closed by its own PID, never by name)
 #     stop               close every app started so far
@@ -21,7 +21,9 @@ if [[ ${1:-} == --inside ]]; then
     scene=$1 out=$2
     gsettings set org.gnome.desktop.notifications show-banners false
     gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
-    gnome-shell --headless --wayland --no-x11 --virtual-monitor 1440x900 --wayland-display=kinobu-shots \
+    screens=()
+    for screen in ${KINOBU_SCREENS:-1440x900}; do screens+=(--virtual-monitor "$screen"); done
+    gnome-shell --headless --wayland --no-x11 "${screens[@]}" --wayland-display=kinobu-shots \
         >"$out/shell.log" 2>&1 &
     shell=$!
     for _ in $(seq 1 40); do
@@ -89,7 +91,7 @@ EOF
 
 before=$(mktemp)
 dconf dump / >"$before"
-env -i PATH="$PATH" LANG="${LANG:-C.UTF-8}" KINOBU="$KINOBU" HOME="$fake" \
+env -i PATH="$PATH" LANG="${LANG:-C.UTF-8}" KINOBU="$KINOBU" KINOBU_SCREENS="${KINOBU_SCREENS:-}" HOME="$fake" \
     XDG_CONFIG_HOME="$fake/.config" XDG_DATA_HOME="$fake/.local/share" XDG_CACHE_HOME="$fake/.cache" \
     XDG_STATE_HOME="$fake/.local/state" XDG_RUNTIME_DIR="$run" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME \
     timeout 600 dbus-run-session -- bash "$0" --inside "$scene" "$out" >/dev/null 2>&1
