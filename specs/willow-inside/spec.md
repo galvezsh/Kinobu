@@ -1,5 +1,5 @@
 # Willow, rebuilt inside (0.6.3)
-Status: **approved in these terms** (the author, 2026-12-22, by voice: rebuild it with the stronger model, optimise how it is made, look for other faults before the first official version; in a branch of its own and in two steps if that is better). `plan.md` and `tasks.md` are written by whoever builds it, from what the first part finds, and **do not wait for another yes**: they are away.
+Status: **built** (2026-12-22, in the branch `willow-inside`; the author tries it and merges it). It was approved in these terms (the author, 2026-12-22, by voice: rebuild it with the stronger model, optimise how it is made, look for other faults before the first official version; in a branch of its own and in two steps if that is better). `plan.md` and `tasks.md` are written by whoever builds it, from what the first part finds, and **do not wait for another yes**: they are away.
 
 ## Goal
 Willow is the most complex program of Kinobu. It works, but its heart is one class where every new thing touches all the others, and that is where its faults have come from. It has to be simple enough inside that a change is made in one place, and lighter where a measure says that it can be.

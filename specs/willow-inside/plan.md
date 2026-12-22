@@ -37,6 +37,12 @@ on being drawn while it is closed. The part of a processor misleads, for one wit
 **The faults**: 20, none serious. Each one is a task of its own in tasks.md. Read and found right, with nothing to correct: `desk`, `server`, `tools`, `web`, `windows`, `languages`,
 `memory`, `prompt`, `settings_tools`, `agenda`, `calendars`, `files`, `projects`, `documents`, `computer`, and the extension's `door.js` and `rules.js`.
 
+**Seen, and left as it was**:
+- The orb's colours are made again at each frame (13 times): 0.05 ms of the 3 or 4 of a frame, not worth a cache that has to know when the theme changes.
+- The first time after the graphics driver changes, Mesa makes its shaders, and 140 MB stay in the process until it ends (5 minutes after it is closed). It is Mesa's, once for each driver.
+- `think()` may wait up to a second, the first time, for what is left of the plan. It is on the tool's thread, and without it Automatic would spend a plan that is nearly over.
+- Drawing the orb is still what costs most while it listens. In another language it would cost a tenth less, for the rest is GTK's and the graphics': it does not pay (for the whole review).
+
 ## The new shape
 The talk goes to `W`, for it has no window. It becomes one class that decides, and parts that do; no part knows another, nor the talk: each one tells what happened by the function that it
 was given.
