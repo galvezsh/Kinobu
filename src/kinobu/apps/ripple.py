@@ -3,7 +3,7 @@
 choice works at once. A gesture that is not in the file is GNOME's own.
 
 The scroll speed, which GNOME has no setting for, is a small library in GNOME Shell (files/scroll): it is
-loaded at the next login, only for a user who chooses a speed, and then follows ~/.config/kinobu/scroll-speed."""
+loaded at the next login, only for a user with a speed of their own, and then follows ~/.config/kinobu/scroll-speed."""
 
 import sys
 

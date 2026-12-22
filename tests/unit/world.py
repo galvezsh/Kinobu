@@ -56,7 +56,7 @@ class World:
         self.m = Machine(system_writes, mode)
         self.ctx = self.m.ctx
         self.ctx.chosen = set(chosen if chosen is not None else (s.id for s in catalogue.software()))
-        self.ctx.hw = Hardware(v3=True, kvm=True)
+        self.ctx.hw = Hardware(v3=True, kvm=True, touchpad=True)
         self.units: dict[str, str] = {"ModemManager.service": "enabled", "openvpn.service": "enabled"}
         self.user_units: dict[str, str] = {}
         self.global_units: dict[str, str] = {}

@@ -9,8 +9,9 @@ from unittest import mock
 
 from kinobu import blocks, catalogue
 from kinobu.blocks import apps, common, context, desktop, own, shell, shortcuts, voice
+from kinobu.check import Hardware, probe
 from kinobu.engine.runner import Runner
-from kinobu.engine.step import UPDATE, USER, USER_UPDATE
+from kinobu.engine.step import INSTALL, UPDATE, USER, USER_UPDATE
 from kinobu.errors import KinobuError
 from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
@@ -102,6 +103,49 @@ class TestWholeRuns(unittest.TestCase):
         dconf.write(own.DISABLED, to_gvariant([own.OWN_EXTENSION]))
         run(self.w, UPDATE)
         self.assertEqual(from_gvariant(dconf.read(own.ENABLED)), others)
+
+    def test_the_touchpad_from_the_start(self):
+        """Ripple's gestures and scroll speed come with the first install and with each new user, whole or not at all; what a
+        person chose is theirs, and an update brings nothing."""
+        files, home = self.w.ctx.sys.files, self.w.ctx.paths.home
+        gestures, speed, unit = home / ".config/kinobu/ripple.json", home / ".config/kinobu/scroll-speed", home / own.SCROLL_UNIT
+        three = (gestures, speed, unit)
+        run(self.w, UPDATE)
+        self.assertEqual([p for p in three if files.exists(p)], [])
+        for mode in (INSTALL, USER):
+            for path in three:
+                files.remove_user(path)
+            run(self.w, mode)
+            self.assertEqual(json.loads(files.read_text(gestures)), {"gestures": own.GESTURES}, mode)
+            self.assertEqual(files.read_text(speed), "50\n", mode)
+            self.assertIn(f"LD_PRELOAD={self.w.ctx.paths.prefix}/lib/kinobu/libkinobu-scroll.so\n", files.read_text(unit), mode)
+        files.put_user(gestures, '{"gestures": {}}')                    # GNOME's, chosen in Ripple: its own speed too
+        files.remove_user(speed)
+        files.remove_user(unit)
+        run(self.w, INSTALL)
+        self.assertEqual((files.read_text(gestures), files.exists(speed), files.exists(unit)), ('{"gestures": {}}', False, False))
+
+    def test_the_scroll_speed_only_where_it_serves(self):
+        """No touchpad, or no library: GNOME Shell loads nothing. A speed already chosen stays."""
+        files, home = self.w.ctx.sys.files, self.w.ctx.paths.home
+        gestures, speed, unit = home / ".config/kinobu/ripple.json", home / ".config/kinobu/scroll-speed", home / own.SCROLL_UNIT
+        self.w.m.write("/run/udev/data/c13:64", "E:ID_INPUT=1\nE:ID_INPUT_KEYBOARD=1\n")
+        self.assertFalse(probe(self.w.ctx.sys).touchpad)
+        self.w.m.write("/run/udev/data/c13:68", "E:ID_INPUT=1\nE:ID_INPUT_TOUCHPAD=1\n")
+        self.assertTrue(probe(self.w.ctx.sys).touchpad)
+        self.w.ctx.hw = Hardware(v3=True, kvm=True)
+        run(self.w)
+        self.assertEqual([files.exists(p) for p in (gestures, speed, unit)], [True, False, False])
+        self.w.ctx.hw = Hardware(v3=True, kvm=True, touchpad=True)
+        files.remove_user(gestures)
+        files.put_user(speed, "75\n")
+        run(self.w)
+        self.assertEqual((files.read_text(speed), files.exists(unit)), ("75\n", False))
+        files.remove_user(gestures)
+        files.remove_user(speed)
+        files.remove(self.w.ctx.paths.prefix / "lib/kinobu" / own.SCROLL_LIBRARY)
+        own.touchpad_step(self.w.ctx).apply(self.w.ctx)
+        self.assertEqual([files.exists(p) for p in (gestures, speed, unit)], [True, False, False])
 
     def test_extensions_that_are_not_used(self):
         """Ubuntu's two searches off with an install, left alone by an update; User Themes off only without a theme."""

@@ -168,6 +168,7 @@ def user_files(ctx: Ctx, add: Adder) -> None:
     add_file(ctx, add, home / f".config/autostart/{APP_ID}-welcome.desktop")
     add_file(ctx, add, home / ".local/share/desktop-directories/Kinobu-Settings.directory")
     add_file(ctx, add, home / services.RETRY_FILE, program="handy")
+    add_file(ctx, add, home / own.SCROLL_UNIT)
     geary = files.read_bytes(desktop.GEARY_ENTRY)
     if geary is not None:
         add_file(ctx, add, home / ".config/autostart/geary-autostart.desktop", geary, "geary")

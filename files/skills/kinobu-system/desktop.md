@@ -36,7 +36,8 @@ gnome-extensions prefs <uuid>
 
 Touchpad gestures with 3 and 4 fingers: Ripple writes `~/.config/kinobu/ripple.json`
 (`{"gestures": {"3-sides": "windows", "4-up": "desktop"}}`; a missing one is GNOME's own) and the
-extension `shell@kinobu.os` follows it at once. The scroll speed (`~/.config/kinobu/scroll-speed`, a
+extension `shell@kinobu.os` follows it at once. A new user starts with three fingers down `desktop`, four to the sides
+`windows`, up `maximise`, down `minimise`, and with the scroll at 50 (on a computer with a touchpad). The scroll speed (`~/.config/kinobu/scroll-speed`, a
 percentage of GNOME's) needs a library in GNOME Shell, loaded by
 `~/.config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf` from the next login on; without
 that file GNOME Shell starts as Ubuntu ships it.

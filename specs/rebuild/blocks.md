@@ -114,7 +114,8 @@ warning ("<uuid> could not be installed: try again later"), the run goes on.
 ## own — new with the daily-use list
 Ripple and Echo in the app grid; Kinobu's extension (`files/extension/shell@kinobu.os`, which also makes the lock and the unlock quicker: `restyle.js`) in
 `$PREFIX/share/gnome-shell/extensions/`, for every user (GNOME sees it at the next login), turned on
-unless the user turned it off; User Themes off when no theme is chosen in it (specs/quick-lock/); the scroll library built into `$PREFIX/lib/kinobu/`; the package
+unless the user turned it off; User Themes off when no theme is chosen in it (specs/quick-lock/); the scroll library built into `$PREFIX/lib/kinobu/`; what Ripple starts with, only in
+an install and for a new user (`own.touchpad`, [../daily-use/spec.md](../daily-use/spec.md) I1); the package
 `gir1.2-gudev-1.0` for Echo's USB notice and the three of the text of the screen, optional (a package an update must bring goes here: `apps` installs its own only the first time). Apart from
 desktop because updates run it: desktop's settings are the user's after the first install.
 

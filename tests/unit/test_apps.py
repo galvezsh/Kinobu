@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from kinobu.apps import theme, wallhaven
+from kinobu.blocks import own
 from kinobu.paths import ROOT, files_dir
 from kinobu.tools import do, launch
 
@@ -258,6 +259,20 @@ class TestRipple(unittest.TestCase):
             self.assertEqual((speed.exists(), drop_in.exists(), run.call_count), (False, False, 2))
             speed.write_text("900")
             self.assertEqual(self.ripple.scroll_speed(), 100)
+
+    def test_what_kinobu_starts_with(self):
+        """The install writes what Ripple would: its gestures are all valid, and the same speed chosen again changes nothing."""
+        self.file.parent.mkdir()
+        self.file.write_text(json.dumps({"gestures": own.GESTURES}))
+        self.assertEqual(self.ripple.gestures(), own.GESTURES)
+        speed, drop_in = self.file.parent / "scroll-speed", self.file.parent / "kinobu-scroll.conf"
+        speed.write_text(f"{own.SCROLL_SPEED}\n")
+        drop_in.write_text(own.scroll_unit(self.ripple.LIBRARY))
+        with mock.patch.object(self.ripple, "SPEED", speed), mock.patch.object(self.ripple, "DROP_IN", drop_in), \
+                mock.patch.object(self.ripple.subprocess, "run") as run:
+            self.assertEqual(self.ripple.scroll_speed(), own.SCROLL_SPEED)
+            self.ripple.set_scroll_speed(own.SCROLL_SPEED)
+            self.assertFalse(run.called)
 
     def test_same_actions_as_the_extension(self):
         """The app's list, the extension's and the texts are one."""

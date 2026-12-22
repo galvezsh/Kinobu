@@ -25,6 +25,7 @@ class Hardware:
     vt_off: bool = False      # the processor has it but the firmware turned it off
     gpu: str = ""             # name of a dedicated graphics card, "" for integrated graphics
     secure_boot: str = "off"  # on | off | legacy
+    touchpad: bool = False    # one that udev knows (its database is readable by everyone)
 
 
 def os_release(sys: System, key: str) -> str:
@@ -59,9 +60,11 @@ def probe(sys: System) -> Hardware:
     sb = sys.proc.out(["mokutil", "--sb-state"])
     secure = "on" if "enabled" in sb else ("off" if sys.files.is_dir("/sys/firmware/efi") else "legacy")
     kvm = sys.files.exists("/dev/kvm")
+    inputs = sys.files.glob("/run/udev/data", "c13:*")
     return Hardware(
         v3="x86-64-v3 (supported" in loader,
         kvm=kvm,
+        touchpad=any("E:ID_INPUT_TOUCHPAD=1" in sys.files.read_text(path) for path in inputs),
         vt_off=not kvm and (" vmx" in cpu or " svm" in cpu),
         gpu=gpu,
         secure_boot=secure,

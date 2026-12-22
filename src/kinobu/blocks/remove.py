@@ -7,6 +7,7 @@ from pathlib import Path
 
 from kinobu import APP_ID, NAME, REPOSITORY, VERSION, catalogue
 from kinobu.blocks import desktop
+from kinobu.blocks.own import SCROLL_UNIT
 from kinobu.blocks.services import UINPUT_RULE
 from kinobu.engine.step import REMOVE, Block, Change, Ctx, Step
 from kinobu.paths import ROOT
@@ -18,7 +19,6 @@ from kinobu.undo import ordered, stays, undo
 GDM_SETTINGS = "/usr/share/gdm/dconf/95-kinobu-login"
 SPLASH = "/usr/share/plymouth/themes/kinobu"
 PTYXIS = "/org/gnome/Ptyxis"
-SCROLL = ".config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf"
 HANDY_AUTOSTART = ".config/autostart/Handy.desktop"
 ASKED = ("apt", "snap", "tool")                 # what goes only when the person ticked its program
 
@@ -104,7 +104,7 @@ def desktop_steps(ctx: Ctx):
                     optional=True, failed="Your default browser and npm's folder could not be put back")
     yield Step("remove.scroll", "The touchpad scrolls at Ubuntu's speed",
                lambda c: Change("The touchpad scrolls at Ubuntu's speed (from your next login)")
-               if c.sys.files.exists(c.paths.home / SCROLL) else None, remove_scroll)
+               if c.sys.files.exists(c.paths.home / SCROLL_UNIT) else None, remove_scroll)
 
 
 def palettes(ctx: Ctx) -> list[str]:
@@ -117,7 +117,7 @@ def palettes(ctx: Ctx) -> list[str]:
 
 def remove_scroll(ctx: Ctx) -> None:
     """Ripple's scroll speed: the file that loads its library."""
-    path = ctx.paths.home / SCROLL
+    path = ctx.paths.home / SCROLL_UNIT
     ctx.sys.files.remove_user(path)
     ctx.sys.files.prune_made(path, str(path.parent))
     ctx.sys.reload_units("user")

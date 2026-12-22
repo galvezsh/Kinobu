@@ -2,16 +2,22 @@
 updates too, unlike "desktop", whose settings are the user's after the first install."""
 
 import hashlib
+import json
 from pathlib import Path
 
 from kinobu import catalogue
 from kinobu.blocks.common import packages_step, render, system_file
-from kinobu.engine.step import Block, Change, Ctx, Step
+from kinobu.engine.step import INSTALL, USER, Block, Change, Ctx, Step
 from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
 
 OWN_EXTENSION = "shell@kinobu.os"          # files/extension: the panels' colours, the gestures, the notices, the screen's text
 SCROLL_LIBRARY = "libkinobu-scroll.so"     # files/scroll; its name is also in apps/ripple_settings.py
+SCROLL_UNIT = ".config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf"      # in the home folder: what loads it
+# What Ripple starts with (tried by the author, 2026-12-23): three fingers move between desktops and windows, as on a Mac
+# (what is not here is GNOME's own gesture), four handle the window in use, and two scroll at half of GNOME's speed
+GESTURES = {"3-down": "desktop", "4-sides": "windows", "4-up": "maximise", "4-down": "minimise"}
+SCROLL_SPEED = 50
 USER_THEMES = "user-theme@gnome-shell-extensions.gcampax.github.com"
 USER_THEME = "/org/gnome/shell/extensions/user-theme/name"     # the theme chosen in it
 ENABLED, DISABLED = "/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions"
@@ -66,6 +72,32 @@ def scroll_step(ctx: Ctx) -> Step:
                 failed="Ripple's scroll speed could not be prepared")
 
 
+def scroll_unit(library: Path) -> str:
+    """The drop-in that has GNOME Shell load the library, the same as Ripple's (apps/ripple_settings.py)."""
+    return f"# Kinobu: the scroll speed chosen in Ripple\n[Service]\nEnvironment=LD_PRELOAD={library}\n"
+
+
+def touchpad_step(ctx: Ctx) -> Step:
+    """What Ripple starts with, once: with its file there, everything in it is the person's. The speed, only with a touchpad and the
+    library: without them GNOME Shell has nothing to load."""
+    config, library = ctx.paths.config, ctx.paths.prefix / "lib/kinobu" / SCROLL_LIBRARY
+
+    def check(c: Ctx) -> Change | None:
+        """Ripple has no file yet → a change."""
+        return None if c.sys.files.exists(config / "ripple.json") else Change("Gestures with three and four fingers on the touchpad")
+
+    def apply(c: Ctx) -> None:
+        """The speed first: the gestures' file says that all of it is done."""
+        files, speed = c.sys.files, config / "scroll-speed"
+        if c.hw.touchpad and files.is_file(library) and not files.exists(speed):
+            files.put_user(speed, f"{SCROLL_SPEED}\n")
+            files.put_user(c.paths.home / SCROLL_UNIT, scroll_unit(library))
+            c.sys.reload_units("user")
+        files.put_user(config / "ripple.json", json.dumps({"gestures": GESTURES}, indent=2) + "\n")
+
+    return Step("own.touchpad", "Ripple's gestures and scroll speed are the person's", check, apply)
+
+
 def keys(_: Ctx) -> list[str]:
     """The GNOME settings this block writes."""
     return [ENABLED]
@@ -112,6 +144,8 @@ def steps(ctx: Ctx):
     yield enable_step()
     yield user_themes_step()
     yield scroll_step(ctx)
+    if ctx.mode in (INSTALL, USER):
+        yield touchpad_step(ctx)
     launcher = ctx.paths.command("kinobu-launch")
     for name in ("Ripple", "Echo"):
         app = name.lower()

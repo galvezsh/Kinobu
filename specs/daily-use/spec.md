@@ -40,8 +40,13 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
 - [x] **I1 An app for the touchpad's gestures: Ripple** (a new app, next to Seasons).
       - Three and four fingers; left or right, up, down: each its own action (change window, songs, the
         desktop, maximise, close, the quick settings, an app, nothing…). What is not chosen is GNOME's
-        own gesture, with its animation; one button goes back to all of them. Nothing changes until the
-        user chooses.
+        own gesture, with its animation; one button goes back to all of them.
+      - **What it starts with** (the author, 2026-12-23, after trying it; until then nothing changed until the user chose): three
+        fingers move, as on a Mac (to the sides the desktops and up the windows, GNOME's own; down, the windows aside and
+        back); four handle the window in use (to the sides another one, up maximise or restore, down minimise). Not taken
+        from the Mac: the pinches with the thumb and the windows of one app, which GNOME does not have.
+        Written once (`own.touchpad`), by the first install and for each new user; with `ripple.json` there, everything is
+        the person's, and an update brings nothing.
       - How: Ripple writes `~/.config/kinobu/ripple.json`; Kinobu's GNOME extension (`gestures.js`) takes
         a chosen swipe before GNOME sees it. One swipe changes one window; going on (3 cm) changes another.
         In the overview, on the lock screen and in dialogs the gestures are always GNOME's.
@@ -50,12 +55,13 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
         window, 4 change workspace); the desktop, minimise, maximise, close and both panels.
         **By hand**: how the gestures feel on a real touchpad.
 - [x] **I1b The speed of two-finger scrolling**: the author finds it more than twice as fast as Windows.
-      A slider in Ripple, from 25 % to 200 % of GNOME's speed; GNOME's own until the user moves it.
+      A slider in Ripple, from 25 % to 200 % of GNOME's speed. It starts at 50 % (the author, 2026-12-23), written with the gestures and only on a
+      computer with a touchpad; until then it was GNOME's own until the user moved it.
       - Why this way: GNOME 50 has no setting, its extensions cannot change a scroll before the apps get
         it, and Ubuntu's libinput is built without the plugins that could. What is left is a small library
         inside GNOME Shell (`files/scroll/kinobu-scroll.c`) that multiplies the one distance libinput
         answers for the fingers; mouse wheels ask another function.
-      - Kept safe: built on the computer, root's, and loaded only for a user who chose a speed (a drop-in of
+      - Kept safe: built on the computer, root's, and loaded only for a user with a speed of their own, the first one included (a drop-in of
         `org.gnome.Shell@.service` in their home, from the next login on). It acts only inside GNOME Shell,
         the apps it opens never load it, and anything odd in the file means GNOME's speed. Back at 100 %
         nothing is left. If a new GNOME stops asking that function, the slider has no effect, nothing more.
