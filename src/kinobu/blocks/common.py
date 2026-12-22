@@ -36,7 +36,7 @@ def mode_of(ctx: Ctx, path: str) -> int | None:
 
 
 def system_file(id: str, path: str, content: Callable[[Ctx], str | bytes] | str | bytes, title: str,
-                mode: int = 0o644, done: str = "", optional: bool = False) -> Step:
+                mode: int = 0o644, done: str = "", optional: bool = False, failed: str = "") -> Step:
     """A system file with this content and mode (written with sudo when needed)."""
     get = content if callable(content) else (lambda ctx: content)
 
@@ -48,11 +48,11 @@ def system_file(id: str, path: str, content: Callable[[Ctx], str | bytes] | str 
         return Change(done or title)
 
     return Step(id, title, check, lambda ctx: ctx.sys.files.put(path, get(ctx), mode), done=done,
-                optional=optional, root=True)
+                optional=optional, failed=failed, root=True)
 
 
 def user_file(id: str, path: str, content: Callable[[Ctx], str | bytes] | str | bytes, title: str,
-              done: str = "", optional: bool = False) -> Step:
+              done: str = "", optional: bool = False, failed: str = "") -> Step:
     """A file in the user's folder with this content."""
     get = content if callable(content) else (lambda ctx: content)
 
@@ -60,7 +60,8 @@ def user_file(id: str, path: str, content: Callable[[Ctx], str | bytes] | str | 
         """Different content → a change."""
         return None if ctx.sys.files.read_bytes(path) == as_bytes(get(ctx)) else Change(done or title)
 
-    return Step(id, title, check, lambda ctx: ctx.sys.files.put_user(path, get(ctx)), done=done, optional=optional)
+    return Step(id, title, check, lambda ctx: ctx.sys.files.put_user(path, get(ctx)), done=done,
+                optional=optional, failed=failed)
 
 
 def setting(id: str, key: str, value: str | Callable[[Ctx], str], title: str, done: str = "") -> Step:
@@ -75,7 +76,7 @@ def setting(id: str, key: str, value: str | Callable[[Ctx], str], title: str, do
 
 
 def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], done: str = "",
-                  lean: bool = False) -> Step:
+                  lean: bool = False, optional: bool = False, failed: str = "", hint: str = "") -> Step:
     """APT packages installed (missing ones only; ones the repositories lack are a warning); lean: without the
     ones they only recommend."""
 
@@ -92,4 +93,5 @@ def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], don
         if todo:
             ctx.sys.apt.install(todo, lean=lean)
 
-    return Step(id, title, check, apply, done=done or "Installed what was missing", root=True)
+    return Step(id, title, check, apply, done=done or "Installed what was missing", root=True,
+                optional=optional, failed=failed, hint=hint)

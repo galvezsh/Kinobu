@@ -84,7 +84,7 @@ def pack_step(name: str, url: str, sha256: str, folders: str) -> Step:
 
     return Step(f"look.pack.{name}", name, lambda c: None if c.sys.files.read_text(pack_mark(c, name)).strip() == sha256
                 else Change(f"{name} installed"), apply, optional=True, root=True,
-                hint="themes that use it show Yaru's instead")
+                failed=f"{name} could not be installed", hint="themes that use it show Yaru's instead")
 
 
 def system_steps(ctx: Ctx):
@@ -142,7 +142,8 @@ def user_steps(ctx: Ctx):
                    lambda c: Change(f"The {THEME} theme: choose another one, and your icons, cursor, fonts and "
                                     "wallpapers, in Seasons" if new else
                                     "Your theme and your picks are kept (Seasons changes them)"),
-                   apply_look, always=True, optional=True, hint="open Seasons to choose one")
+                   apply_look, always=True, optional=True, failed="The theme could not be applied",
+                   hint="open Seasons to choose one")
     else:
         ctx.ui.warn("The theme engine is not installed: run kinobu install")
 

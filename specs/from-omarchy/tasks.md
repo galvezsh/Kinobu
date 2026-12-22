@@ -4,7 +4,7 @@ One commit each, with its tests, its texts in the six languages, the documents, 
 ## Part 1: 0.6.1
 In this order. The names, the numbers and the texts are in [plan.md](plan.md). Done in 0.6.0: T3, the terminal (without `ble.sh`: D3), and T5, Sprout's page.
 - [x] T1 `[author]`: the ways of marking the area, tried in the VM and chosen (2026-12-22): Kinobu's own (D7)
-- [ ] T8: a step that fails says so (AC20)
+- [x] T8: a step that fails says so (AC20)
   - Files: `engine/step.py`, `engine/runner.py`, `blocks/common.py`, every block with an `optional` step, `specs/rebuild/core.md`
   - Check: unit: in the whole runs of `world.py` (install, update, remove; everything chosen) every optional step has `failed`, and none says "already", "up to date", "is there" or "kept"; one that fails writes "Google Chrome could not be installed: …"
 - [ ] T9: the terminal after the last one (AC21)

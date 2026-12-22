@@ -61,7 +61,8 @@ def scroll_step(ctx: Ctx) -> Step:
         c.sys.files.put(folder / SCROLL_LIBRARY, out.read_bytes())
         c.sys.files.put(folder / "scroll.sha256", stamp)
 
-    return Step("own.scroll", "Ripple's scroll speed", check, apply, root=True, optional=True)
+    return Step("own.scroll", "Ripple's scroll speed", check, apply, root=True, optional=True,
+                failed="Ripple's scroll speed could not be prepared")
 
 
 def keys(_: Ctx) -> list[str]:

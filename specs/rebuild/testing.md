@@ -45,6 +45,7 @@ vendors' keys, release JSON and archives as fixtures). Checked: the second run r
 no `@MARK@` is left in a written file; the safety cases (a wrong key, an unverified Handy, a bad
 GraalVM checksum). This replaced the Bash suite's stubs (`tests/stubs`, removed): nothing real
 runs, so no settings database is involved.
+What a step says when it fails, in all those runs and in a removal: `tests/unit/test_failed.py`.
 Menus: keys are fed to the checklist in `test_core.py`; `tests/pty-run.py KEY... -- COMMAND`
 types into a real terminal (for the VM).
 

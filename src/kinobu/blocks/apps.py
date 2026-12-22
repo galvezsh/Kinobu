@@ -65,7 +65,8 @@ def repo_step(repo: catalogue.Repo) -> Step:
         ctx.sys.files.put(*repo_source(ctx, repo))
 
     return Step(f"apps.repo.{repo.software}", repo.name, check, apply, optional=True, root=True,
-                program=repo.software, hint=f"{repo.name} will not be installed")
+                program=repo.software, failed=f"The source of {repo.name} could not be added",
+                hint=f"{repo.name} will not be installed")
 
 
 # --- upgrade ---
@@ -123,7 +124,8 @@ def vm_steps(ctx: Ctx, was_in_libvirt: bool):
         c.sys.proc.run(["virsh", "-c", "qemu:///system", "net-start", "default"], root=True, live=False, check=False)
 
     yield Step("apps.libvirt-network", "The virtual network starts with the computer", network_on, turn_on,
-               optional=True, root=True, hint="virsh net-autostart default")
+               optional=True, root=True, failed="The virtual network could not be turned on",
+               hint="virsh net-autostart default")
 
 
 # --- snaps and vendor .debs ---
@@ -133,6 +135,7 @@ def snap_step(software_id: str, spec: str) -> Step:
     return Step(f"apps.snap.{name}", f"{name} already installed",
                 lambda c: None if c.sys.snap_installed(name) else Change(f"{name} installed"),
                 lambda c: c.sys.snap_install(name, *flags), optional=True, root=True, program=software_id,
+                failed=f"{catalogue.name(software_id)} could not be installed",
                 hint="the Snap Store may be busy: run it again later")
 
 
@@ -155,7 +158,7 @@ def deb_step(software_id: str, spec: str) -> Step:
                 lambda c: None if c.sys.apt.installed(package) else Change(f"{name} installed (it keeps itself "
                                                                            "updated with the system)"),
                 apply, optional=True, root=True, program=software_id,
-                hint=f"{name} can be installed later from its website")
+                failed=f"{name} could not be installed", hint=f"{name} can be installed later from its website")
 
 
 # --- Handy ---
@@ -201,7 +204,9 @@ def handy_steps(ctx: Ctx, configure: bool):
         c.sys.apt.install(["handy"], deb=c.sys.files.p(deb))
 
     yield Heading("Handy (dictation that stays on this computer)")
-    yield Step("apps.handy", "Handy is up to date", check, apply, optional=True, root=True, program="handy")
+    verb = "updated" if ctx.sys.apt.installed("handy") else "installed"
+    yield Step("apps.handy", "Handy is up to date", check, apply, optional=True, root=True, program="handy",
+               failed=f"Handy could not be {verb}")
     if configure:
         yield handy_settings_step()
 
@@ -249,7 +254,8 @@ def handy_settings_step() -> Step:
         if running:
             c.sys.proc.spawn(["handy"])
 
-    return Step("apps.handy-settings", "Handy is already set up", check, apply, optional=True, program="handy")
+    return Step("apps.handy-settings", "Handy is already set up", check, apply, optional=True, program="handy",
+                failed="Handy could not be set up")
 
 
 # --- GraalVM ---
@@ -276,6 +282,7 @@ def graal_step() -> Step:
     """The GraalVM JDK in /opt/java."""
     return Step("apps.graalvm", "Already installed", lambda c: None if graal_installed(c) else
                 Change(f"Installed in {JAVA_DIR}"), install_graal, root=True, optional=True, program="java",
+                failed=f"Java (GraalVM JDK {GRAAL_VERSION}) could not be installed",
                 hint="Java can be installed later: run Kinobu again")
 
 
@@ -303,7 +310,7 @@ def browser_steps(ctx: Ctx):
 
         yield Step(f"apps.browser.{software_id}", f"{name} (Firefox stays installed)", check,
                    lambda c, desktop=desktop: c.sys.choose("browser", desktop), optional=True, program=software_id,
-                   hint="choose it in Settings > Apps")
+                   failed=f"{name} could not be made the default browser", hint="choose it in Settings > Apps")
         return
     yield Note("Firefox (no other browser chosen)")
 
@@ -359,7 +366,7 @@ def update_steps(ctx: Ctx):
     yield Heading("Apps from the Snap Store")
     yield Step("apps.snap-refresh", "Up to date", lambda c: Change("Up to date"),
                lambda c: c.sys.snap_refresh(), always=True, optional=True, root=True,
-               hint="they update themselves later")
+               failed="The apps from the Snap Store could not be updated", hint="they update themselves later")
     # Handy's settings are the user's after the first run: only a new install gets Kinobu's
     yield from handy_steps(ctx, configure=not ctx.sys.apt.installed("handy"))
     if ctx.sys.files.glob("/opt/java", "graalvm-jdk-*"):

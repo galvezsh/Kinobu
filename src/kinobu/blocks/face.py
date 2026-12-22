@@ -59,20 +59,23 @@ def steps(ctx: Ctx):
         return
     yield Heading("Face unlock on the lock screen")
     yield replace(packages_step("face.packages", "What it needs is there", lambda c: [*catalogue.FACE_PACKAGES, "python3-pip"],
-                                lean=True), optional=True, hint=AGAIN, program="face")
+                                lean=True, optional=True, failed="What face unlock needs could not be installed", hint=AGAIN),
+                  program="face")
+    verb = "updated" if ctx.sys.apt.installed(PACKAGE) else "installed"
     yield Step("face.package", "Face unlock is up to date",
                lambda c: None if c.sys.apt.version(PACKAGE) == version() else
                Change("Face unlock built and installed (some minutes)"), install, optional=True, root=True, hint=AGAIN,
+               failed=f"Face unlock could not be {verb}",
                program="face", done="Face unlock installed: it does nothing until a face is added" if ctx.mode == INSTALL else
                "Face unlock renewed, with the faces it had")
     yield Step("face.camera", "Its camera is set", camera_check,
                lambda c: c.sys.proc.run(["howdy", "set", "device_path", c.sys.infrared()], root=True), optional=True,
-               root=True, hint="Iris looks for it again", program="face")
+               root=True, failed="Face unlock's camera could not be set", hint="Iris looks for it again", program="face")
     # APT keeps the settings of an installed one: Howdy's own value in them is renewed here, another is the user's
     yield Step("face.darkness", "It works in a dark room",
                lambda c: Change("It works in a darker room") if setting(c, "dark_threshold") == "60" else None,
                lambda c: c.sys.proc.run(["howdy", "set", "dark_threshold", DARKNESS], root=True), optional=True, root=True,
-               program="face")
+               failed="Face unlock could not be set for a dark room", program="face")
     launcher = ctx.paths.command("kinobu-launch")
     yield system_file("face.iris", str(ctx.paths.applications / "os.kinobu.Iris.desktop"),
                       lambda c: render("apps/iris.desktop", LAUNCHER=launcher), "Iris is in the app grid")

@@ -63,7 +63,8 @@ class Step:
     apply: Callable[[Ctx], None]
     done: str = ""                               # shown after the change (default: the change's text)
     optional: bool = False                       # a failure is a warning; the run goes on
-    hint: str = ""                               # what to do when an optional step fails
+    failed: str = ""                             # what could not be done, when an optional step fails ("X could not be installed")
+    hint: str = ""                               # what to do then
     always: bool = False                         # an action, not a state: no check after it
     root: bool = False                           # needs administrator rights: skipped in user runs
     program: str = ""                            # the program it belongs to (catalogue.py): it goes with it

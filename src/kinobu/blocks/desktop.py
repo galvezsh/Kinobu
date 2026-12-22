@@ -115,6 +115,7 @@ def extension_step(uuid: str) -> Step:
 
     return Step(f"desktop.ext.{uuid}", uuid, lambda c: None if c.sys.files.is_dir(extension_folder(c, uuid)) else
                 Change(f"{uuid} installed"), apply, optional=True, program="extensions",
+                failed=f"{uuid} could not be installed",
                 hint="try again later")
 
 

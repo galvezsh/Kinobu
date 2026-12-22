@@ -5,7 +5,6 @@ import json
 import random
 import re
 import tarfile
-from dataclasses import replace
 
 from kinobu import NAME, VERSION
 from kinobu.blocks.apps import JAVA_DIR
@@ -52,7 +51,7 @@ def omb_step() -> Step:
     return Step("shell.omb", "Oh My Bash already installed (updates itself)",
                 lambda c: None if c.sys.files.is_file(c.paths.home / ".oh-my-bash/oh-my-bash.sh")
                 else Change("Oh My Bash installed in ~/.oh-my-bash"),
-                clone_omb, optional=True, hint="run Kinobu again later")
+                clone_omb, optional=True, failed="Oh My Bash could not be installed", hint="run Kinobu again later")
 
 
 def font_installed(c: Ctx) -> bool:
@@ -87,8 +86,9 @@ def bashrc_block() -> str:
 
 def tools_step() -> Step:
     """What ~/.bashrc uses when it is there; an update brings it too."""
-    return replace(packages_step("shell.tools", "The terminal's tools are there", lambda c: list(TERMINAL_TOOLS)),
-                   optional=True, hint="run Kinobu again later: the terminal works the same without them")
+    return packages_step("shell.tools", "The terminal's tools are there", lambda c: list(TERMINAL_TOOLS), optional=True,
+                         failed="The terminal's tools could not be installed",
+                         hint="run Kinobu again later: the terminal works the same without them")
 
 
 def bashrc_step() -> Step:
@@ -261,7 +261,7 @@ def picture_step() -> Step:
                         "--method", f"{ACCOUNTS}.User.SetIconFile", str(random.choice(faces))], live=False)
 
     return Step("shell.picture", "Your account picture is kept", check, apply, optional=True,
-                hint="choose one in Settings > System > Users")
+                failed="Your account picture could not be set", hint="choose one in Settings > System > Users")
 
 
 def steps(ctx: Ctx):
@@ -282,7 +282,8 @@ def steps(ctx: Ctx):
     yield omb_step()
     yield Heading(f"Nerd Font ({NERD_FONT_FAMILY})")
     yield Step("shell.font", "Already installed", lambda c: None if font_installed(c) else
-               Change("Installed in ~/.local/share/fonts (checksum verified)"), install_font, optional=True)
+               Change("Installed in ~/.local/share/fonts (checksum verified)"), install_font, optional=True,
+               failed=f"{NERD_FONT_FAMILY} could not be installed")
     yield Heading("Shell profile (.bashrc)")
     yield bashrc_step()
     yield from fastfetch_steps(ctx)

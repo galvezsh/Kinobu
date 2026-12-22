@@ -73,7 +73,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 
 - A block yields steps. Each step has a **check** (returns a `Change` or `None`) and an **apply**;
   after apply the check runs again and must return `None` (`E-VERIFY`). Flags: `optional` (a
-  failure is a warning), `always` (an action, not checked again), `root` (skipped in user runs).
+  failure is a warning, which starts with its `failed`: "X could not be installed"), `always` (an action, not checked again), `root` (skipped in user runs).
   Steps must be repeatable: check before acting, write only on change, keep what is the user's
   (a GNOME setting changed after Kinobu set it: `ctx.sys.dconf.theirs`).
 - Blocks never import `subprocess` or write files: they go through `ctx.sys`. `except Exception`

@@ -123,13 +123,13 @@ class Runner:
             if not step.optional:
                 raise
             hint = step.hint or e.hint
-            ui.warn(f"{step.title}: {e.message}" + (f" ({hint})" if hint else ""))
+            ui.warn(f"{step.failed or step.title}: {e.message}" + (f" ({hint})" if hint else ""))
         except Exception as e:  # noqa: BLE001 - an unforeseen failure: a warning or a clean E-FILE, never a traceback
             ui.log(traceback.format_exc())
             error = KinobuError(E_FILE, f"{step.id}: {type(e).__name__}: {e}", "the log has the details")
             if not step.optional:
                 raise error from e
-            ui.warn(f"{step.title}: {error.message}" + (f" ({step.hint})" if step.hint else ""))
+            ui.warn(f"{step.failed or step.title}: {error.message}" + (f" ({step.hint})" if step.hint else ""))
 
 
 def elapsed_since(start: float) -> int:

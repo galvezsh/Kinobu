@@ -89,6 +89,7 @@ class Step:
     check: Callable[[Ctx], Change | None]    # never changes anything; None = as wanted
     apply: Callable[[Ctx], None]
     optional: bool = False                   # failure → warning + hint, the run goes on
+    failed: str = ""                         # optional steps: what could not be done, in place of title in the warning
     hint: str = ""                           # what the user can do when it fails (optional)
     always: bool = False                     # an action run every time (apt update): no verify
     root: bool = False                       # needs sudo: skipped with a note in `user` mode
@@ -105,9 +106,10 @@ reboots, next steps, log path, temp dir), `system_writes` (False in user modes).
 
 Runner per step: `change = check()`. None → `ok(title)`. In plan → print `change.text`, count.
 Else `apply()`; if not `always`, `check()` again: still different → `VerifyError(E-VERIFY)`
-(optional step: warning). Exceptions: `KinobuError` from an optional step → warning with its
-hint; from a mandatory one → the run stops (error screen, AC7). `KeyboardInterrupt` → "Stopped:
-run the same command again to finish" (exit 130), temp files removed, the screen restored.
+(optional step: warning). Exceptions: `KinobuError` from an optional step → warning, `failed:
+message (hint)`; from a mandatory one → the run stops (error screen, AC7). `KeyboardInterrupt`
+→ "Stopped: run the same command again to finish" (exit 130), temp files removed, the screen
+restored.
 
 Blocks are a fixed list; `install` runs all, `update` runs the update list, `user` runs the
 user list (as 0.3.3's PLAN in kinobu.sh `main`). A block whose steps are all `root` is skipped

@@ -61,7 +61,8 @@ def installer_step(software_id: str, command: str, url: str, shell: str) -> Step
 
     return Step(f"ai.{software_id}", "Already installed",
                 lambda c: None if has(c, command) else Change("Installed"), apply, optional=True,
-                program=software_id, hint=f"run Kinobu again later, or see {url.rsplit('/', 1)[0]}")
+                program=software_id, failed=f"{name} could not be installed",
+                hint=f"run Kinobu again later, or see {url.rsplit('/', 1)[0]}")
 
 
 def default_agent(ctx: Ctx) -> str | None:
@@ -110,7 +111,8 @@ def npm_prefix_step() -> Step:
         return None if prefix == str(c.paths.home / ".local") else Change("npm installs global tools in ~/.local")
 
     return Step("ai.npm-prefix", "npm installs global tools in ~/.local", check,
-                lambda c: c.sys.choose("npm-prefix", str(c.paths.home / ".local")), optional=True, program="devbase")
+                lambda c: c.sys.choose("npm-prefix", str(c.paths.home / ".local")), optional=True, program="devbase",
+                failed="npm could not be told to install in ~/.local")
 
 
 def steps(ctx: Ctx):
@@ -134,7 +136,7 @@ def steps(ctx: Ctx):
     yield Heading("uv (Python tools for your agents)")
     yield Step("ai.uv", "Already installed", lambda c: None if has(c, "uv") else Change("Installed"),
                lambda c: install_tool(c, "uv", UV_URL, "sh"), optional=True, program="uv",
-               hint="see https://docs.astral.sh/uv/")
+               failed="uv could not be installed", hint="see https://docs.astral.sh/uv/")
     yield Heading("Default agent")
     yield agent_step()
 
@@ -150,10 +152,11 @@ def update_steps(ctx: Ctx):
         if software_id == "claude":
             yield Step("ai.update.claude", "Up to date", lambda c: Change("Up to date"),
                        lambda c: c.sys.proc.run([has(c, "claude") or "claude", "update"]), always=True,
-                       optional=True, hint="it updates itself too")
+                       optional=True, failed="Claude Code could not be updated", hint="it updates itself too")
         elif ctx.sys.system_writes:        # Ollama: the installer is also the updater (settings kept)
             yield Step(f"ai.update.{software_id}", "Up to date", lambda c: Change("Up to date"),
-                       lambda c, url=url, shell=shell: run_installer(c, url, shell), always=True, optional=True)
+                       lambda c, url=url, shell=shell: run_installer(c, url, shell), always=True, optional=True,
+                       failed=f"{catalogue.name(software_id)} could not be updated")
     if ctx.sys.apt.installed("lm-studio"):
         found = True
         yield Heading("LM Studio")
@@ -164,7 +167,8 @@ def update_steps(ctx: Ctx):
     yield Heading("uv (Python tools for your agents)")
     if has(ctx, "uv"):
         yield Step("ai.update.uv", "Up to date", lambda c: Change("Up to date"),
-                   lambda c: c.sys.proc.run([has(c, "uv") or "uv", "self", "update"]), always=True, optional=True)
+                   lambda c: c.sys.proc.run([has(c, "uv") or "uv", "self", "update"]), always=True, optional=True,
+                   failed="uv could not be updated")
     else:
         yield Note("Not installed")
     yield Heading("Default agent")

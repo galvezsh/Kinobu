@@ -272,7 +272,7 @@ def welcome_once(ctx: Ctx):
             c.ui.info("The welcome tour opens at your next login")
 
     yield Step("shortcuts.welcome-open", "The welcome tour", lambda c: Change("The welcome tour"), open_now,
-               always=True, optional=True)
+               always=True, optional=True, failed="The welcome tour could not be opened")
 
 
 def steps(ctx: Ctx):

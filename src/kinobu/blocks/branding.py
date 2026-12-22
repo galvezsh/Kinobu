@@ -37,7 +37,8 @@ def login_steps(ctx: Ctx):
     yield Step("branding.login", "Kinobu's background on the login screen (you see it when you sign out)",
                lambda c: Change("Kinobu's background on the login screen (you see it when you sign out)"),
                lambda c: c.sys.proc.run([str(c.paths.command("kinobu-login-screen")), "--if-needed"], root=True),
-               always=True, optional=True, root=True, hint="the login screen keeps Ubuntu's")
+               always=True, optional=True, root=True, failed="The login screen could not be changed",
+               hint="the login screen keeps Ubuntu's")
 
 
 def splash_step() -> Step:
@@ -45,7 +46,8 @@ def splash_step() -> Step:
     return Step("branding.splash", "Kinobu's rings when the computer starts (you see them at the next start)",
                 lambda c: Change("Kinobu's rings when the computer starts (you see them at the next start)"),
                 lambda c: c.sys.proc.run([str(c.paths.command("kinobu-boot-splash")), "--if-needed"], root=True),
-                always=True, optional=True, root=True, hint="the boot screen keeps Ubuntu's")
+                always=True, optional=True, root=True, failed="The start-up screen could not be changed",
+                hint="the boot screen keeps Ubuntu's")
 
 
 def sound_steps(ctx: Ctx):
@@ -61,7 +63,8 @@ def sound_steps(ctx: Ctx):
                lambda c: None if c.sys.files.exists(f"/etc/systemd/user/graphical-session.target.wants/{SOUND_UNIT}")
                else Change("A soft chord when you log in, and its goodbye when you leave (Settings > Sound > alert "
                            "sounds turns them off)"),
-               lambda c: c.sys.unit("enable", SOUND_UNIT, scope="global"), optional=True, root=True)
+               lambda c: c.sys.unit("enable", SOUND_UNIT, scope="global"), optional=True, root=True,
+               failed="The login and logout sounds could not be turned on")
 
 
 def steps(ctx: Ctx):

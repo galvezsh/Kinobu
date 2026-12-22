@@ -57,7 +57,7 @@ def note_stays(ctx: Ctx, item: Item, why: str) -> None:
 
 
 def part_step(id: str, title: str, pick: Callable[[Ctx], list[Item]], *, root: bool = False, optional: bool = False,
-              after: Callable[[Ctx], None] | None = None) -> Step:
+              failed: str = "", after: Callable[[Ctx], None] | None = None) -> Step:
     """A step that puts back the things pick() finds."""
 
     def check(ctx: Ctx) -> Change | None:
@@ -75,7 +75,7 @@ def part_step(id: str, title: str, pick: Callable[[Ctx], list[Item]], *, root: b
         if after:
             after(ctx)
 
-    return Step(id, f"{title}: nothing left", check, apply, root=root, optional=optional)
+    return Step(id, f"{title}: nothing left", check, apply, root=root, optional=optional, failed=failed)
 
 
 def tool(ctx: Ctx, name: str, *args: str, root: bool = False, check: bool = True) -> None:
@@ -101,7 +101,7 @@ def desktop_steps(ctx: Ctx):
                lambda c: Change("The terminal has its own colours again") if palettes(c) else None, colours)
     yield part_step("remove.units", f"{NAME}'s services of your session", lambda c: things(c, USER, ["unit"]))
     yield part_step("remove.choices", "Your default browser and npm's folder", lambda c: things(c, USER, ["choice"]),
-                    optional=True)
+                    optional=True, failed="Your default browser and npm's folder could not be put back")
     yield Step("remove.scroll", "The touchpad scrolls at Ubuntu's speed",
                lambda c: Change("The touchpad scrolls at Ubuntu's speed (from your next login)")
                if c.sys.files.exists(c.paths.home / SCROLL) else None, remove_scroll)
@@ -128,7 +128,8 @@ def files_steps(ctx: Ctx):
     """The look's files, the shell, the agents and the rest of what Kinobu wrote in the home folder."""
     bashrc = str(ctx.paths.home / ".bashrc")
     yield Step("remove.look", "The look's files", lambda c: Change("The look's files are out of your folders"),
-               lambda c: tool(c, "theme", "remove"), always=True, optional=True)
+               lambda c: tool(c, "theme", "remove"), always=True, optional=True,
+               failed="The look's files could not be taken out")
     yield part_step("remove.shell", "Your terminal as it was",
                     lambda c: things(c, USER, ["block"], lambda i: i.name == bashrc))
     yield part_step("remove.agents", f"{NAME}'s part in your agents and your editor",
@@ -144,7 +145,8 @@ def program_steps(ctx: Ctx):
     yield Step("remove.packages", "No package to take out", packages_check, remove_packages, root=True,
                done="The programs you ticked are out")
     yield Step("remove.unused", "What nothing needs any more", lambda c: Change("What nothing needs any more is out"),
-               lambda c: c.sys.apt.autoremove(), always=True, optional=True, root=True)
+               lambda c: c.sys.apt.autoremove(), always=True, optional=True, root=True,
+               failed="What nothing needs any more could not be taken out")
     for item in things(ctx, SYSTEM, ["snap"]):
         yield snap_step(item)
     yield part_step("remove.ollama", "Ollama and its models", lambda c: things(c, SYSTEM, ["tool"]), root=True)
@@ -190,7 +192,7 @@ def snap_step(item: Item) -> Step:
 
     return Step(f"remove.snap.{name}", f"{name} is out",
                 lambda c: Change(f"{name} is out") if c.sys.ledger.find("snap", name) else None, apply, root=True,
-                optional=True, hint=f"sudo snap remove {name}")
+                optional=True, failed=f"{name} could not be taken out", hint=f"sudo snap remove {name}")
 
 
 # --- 4: the computer ---

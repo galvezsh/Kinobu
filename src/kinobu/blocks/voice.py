@@ -47,7 +47,7 @@ def model_step(name: str, url: str, sha256: str | None) -> Step:
     return Step(f"voice.model.{name}", f"{name} is there",
                 lambda c: None if c.sys.files.is_file(path(c)) else Change(f"{name} downloaded"),
                 lambda c: c.sys.net.download(url, path(c), sha256=sha256, resume=True), optional=True,
-                hint="kinobu update tries again")
+                failed=f"{name} could not be downloaded", hint="kinobu update tries again")
 
 
 def run_py(ctx: Ctx) -> str:
@@ -101,7 +101,8 @@ def steps(ctx: Ctx):
     yield Step("voice.prepare", "Willow's voice engine is ready", lambda c: Change("Willow's voice engine is ready"),
                lambda c: c.sys.proc.run(["python3", "-I", "-X", "utf8", run_py(c), "willow", "--prepare"],
                                         env={"PATH": f"{c.paths.home}/.local/bin:{os.environ.get('PATH', '')}"}),
-               always=True, optional=True, hint="kinobu update tries again")
+               always=True, optional=True, failed="Willow's voice engine could not be prepared",
+               hint="kinobu update tries again")
     yield config_step()
     if not ctx.plan and ctx.sys.system_writes and not ctx.sys.apt.installed("handy"):
         ctx.ui.warn("Willow listens through Handy, which is not installed: run kinobu update")
