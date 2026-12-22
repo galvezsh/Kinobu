@@ -360,7 +360,7 @@ class Talk:
         self.asked: dict[str, queue.Queue] = {}   # the changes whose answer somebody waits for
         self.account = Account()
         self.tell(HELLO)
-        if has_key():                          # nobody waits here to know who pays
+        if program() and has_key():            # nobody waits here to know who pays
             threading.Thread(target=self.begin, daemon=True).start()
         else:
             self.begin()

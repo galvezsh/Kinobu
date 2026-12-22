@@ -8,7 +8,7 @@ Read the task, what it points at in [plan.md](plan.md) and its files; the criter
   - Does: Gate for installing, taking out, finishing and deleting (with the list folded, and one open); the capsule waiting for Gate, waiting for the password, and with "Installing VLC" under its state; the card of sorting, and the one of starting the sound again completely, with its line about the password. Light and dark, with the words of "Its words"
   - Check: their yes. What they change goes to plan.md first
 - [ ] T2 `[high]`: level 4 asks in Gate (AC1 to AC5)
-  - Files: `willow/{tools,desk,states}.py`, `apps/{willow_talk,willow_cards,willow_capsule,gate}.py`, `tests/unit/{test_willow_desk,test_willow_talk,test_apps}.py`, `tests/desktop/{willow_scene.py,scenes/willow.sh}`; `specs/willow/{spec,states,plan}.md` ("What changes in the pages of 0.6")
+  - Files: `willow/{tools,desk,states}.py`, `willow/talk.py`, `apps/{willow_cards,willow_capsule,gate}.py`, `tests/unit/{test_willow_desk,test_willow_talk,test_apps}.py`, `tests/desktop/{willow_scene.py,scenes/willow.sh}`; `specs/willow/{spec,states,plan}.md` ("What changes in the pages of 0.6")
   - Does: "The critical question", whole, with a pretend tool in the tests; no real tool is of level 4 yet
   - Check: in sight and closed, the question is in Gate and never on the card; "sí" said then is not even written down; the capsule opened with one in Gate does not take it, with one of level 3 it does; closed, Gate stays and its yes counts; locked → no; a plan of level 4 without `tells` → `ValueError`; Claude Code's Gate, the same picture as before
 
@@ -30,7 +30,7 @@ Read the task, what it points at in [plan.md](plan.md) and its files; the criter
   - Does: `mail_new`
   - Check: accents, a `&`, a `?`, a `%`, several lines → the address byte for byte; `to` with two addresses or with `?bcc=` → refused; no app, Geary with no account → refused, nothing opens; a browser after something private → the card, with a click; in the VM, Geary with an account on a pretend server (`dovecot`, of the VM's own): the draft has the three things, and nothing is sent. Seen on 2026-12-22, closed, behind and open
 - [ ] T7: starting things again (AC16, AC17, AC18)
-  - Files: `willow/{repairs,computer}.py`, `apps/willow_talk.py`, `tests/unit/test_willow_repairs.py`, `tests/vm/care.sh`
+  - Files: `willow/{repairs,computer,talk}.py`, `tests/unit/test_willow_repairs.py`, `tests/vm/care.sh`
   - Does: `repair`, all but `packages` and `completely`; the topic `printing`; the offer with no internet
   - Check: each line of "The repairs", with its commands pretended, and those that do not mend it; with no internet: the card comes by itself, yes → the sentence goes once; no → nothing; still without → said, and not offered again; Wi-Fi off, Wi-Fi off by its key, a cable. In the VM: the sound, the connection, a stopped printer. `[author]`: Bluetooth with headphones, and the Wi-Fi
 
@@ -41,11 +41,11 @@ Read the task, what it points at in [plan.md](plan.md) and its files; the criter
   - Like: `tools/face.py` and `files/face/os.kinobu.face.policy`; the steps, `blocks/apps.py`
   - Check: without `PKEXEC_UID`, as root by `sudo`, an id with a space, a slash or a dash in front, a key too many, 65 kB, two lines → refused, nothing done; each word of `refusal`; `comes` with one more than accepted → `changed`; the list: GNOME Chess is not in it, Spotify is (it is of the catalogue), with its source, and once it is out neither is; nothing new in `/root`; an update brings it, `kinobu remove` leaves nothing of it. In the VM, with the password typed: a program of each of the three places, in and out; who asked killed halfway → it ends
 - [ ] T9 `[high]`: programs (AC6 to AC15)
-  - Files: `willow/{programs,job}.py`, `apps/{willow,willow_talk,willow_capsule}.py`, `tests/unit/{test_willow_programs,test_willow_talk}.py`
+  - Files: `willow/{programs,job,talk}.py`, `apps/{willow,willow_capsule}.py`, `tests/unit/{test_willow_programs,test_willow_talk}.py`
   - Does: `app_find`, `app_change`, `Job`, `Conversation.news`
   - Check: the name of a program in each of the three places, in two, in none; only an unchecked one → said, not installed; the store without an answer → the other two; the password closed, refused, left 120 s; a second one while one is being installed; "goodbye" and the capsule closed meanwhile → the notice comes; locked → told when they are back; the model says "it is installed" only after the end (the text it gets); open, the last browser, an AppImage, one of Kinobu's → refused with its reason
 - [ ] T10 `[high]`: starting again completely (AC34)
-  - Files: `system/devices.py`, `tools/care.py`, `willow/repairs.py`, `apps/{willow_talk,willow_cards}.py`, `tests/unit/{test_devices,test_care,test_willow_repairs}.py`, `tests/vm/care.sh`
+  - Files: `system/devices.py`, `tools/care.py`, `willow/{repairs,talk}.py`, `apps/willow_cards.py`, `tests/unit/{test_devices,test_care,test_willow_repairs}.py`, `tests/vm/care.sh`
   - Does: "Completely", whole, with its card; offered by itself with no internet
   - Check: a made-up `/sys` with a card on PCI, one on USB, the sound of a graphics card, a disk, a device with no driver → only the right ones are written to, and always given back; an `unbind` that fails, one that never ends; any other `id` → refused; `completely` first → refused; the password closed → nothing done, and said. In the VM: the sound with something playing, the connection, a USB network card. `[author]`: on their computers, the sound, the Wi-Fi and the Bluetooth, ten times each, and nothing in the kernel's log
 - [ ] T10b: the installation left halfway (AC19)

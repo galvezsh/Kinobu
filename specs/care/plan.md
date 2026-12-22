@@ -28,7 +28,7 @@ No new package: all of it is on an Ubuntu 26.04 desktop, or comes already with K
 | `willow/archives.py` (new) | `archive` |
 | `willow/sorting.py` (new) | `places(folder, by) -> dict[Path, Path]`, for `files_change` |
 | `willow/mail.py` (new) | `mail_new` |
-| `willow/tools.py`, `desk.py`, `states.py`, `apps/willow_talk.py`, `willow_cards.py`, `gate.py` | The critical question (below) |
+| `willow/tools.py`, `desk.py`, `states.py`, `talk.py`, `willow_cards.py`, `gate.py` | The critical question (below) |
 | `willow/file_changes.py`, `computer.py`, `prompt.py` | Two more things in `files_change`; the topic `printing` and what was left halfway; what the prompt says of installing |
 | `blocks/kinobu.py`, `blocks/own.py`, `run.py` | `kinobu-care` in `TOOLS`, the policy as a `system_file`, its entry |
 
@@ -80,7 +80,7 @@ Seven more, 36 in all. "Where": the card (C), by voice too, or Gate (G).
 
 | Tool | Inputs | Level | Where | Undo | On |
 |---|---|---|---|---|---|
-| `app_find` | `words` (60 characters) | 1, `outside` | | | `programs.py`. What is installed and fits (`Gio.AppInfo`, as `open`), the catalogue, Ubuntu, the store; 12 at most, each with a short id (`desk.named("a", …)`), who it is from and whether it is there. The unchecked ones of the store are only counted, with the name of the first |
+| `app_find` | `words` (60 characters) | 1, `outside` | | | `programs.py`. What is installed and fits (`Gio.AppInfo`, as `open`), the catalogue, Ubuntu, the store; 12 at most, each with a short id (`desk.names.of("a", …)`), who it is from and whether it is there. The unchecked ones of the store are only counted, with the name of the first |
 | `app_change` | `do`: install, remove; `app`: an id of `app_find`, or for remove its name in the menu | 4 | G | None: to undo one, the other | `programs.py`, `Job` |
 | `repair` | `name`: sound, bluetooth, network, printing, packages; `completely`: true or false | 3; packages, 4 | C, also `completely`, which asks for the password after the yes; packages, G | None | `repairs.py`, "The repairs" |
 | `trash_look` | `words`, `since`, `until` | 1, private, `outside` | | | `trash.py`. The last thrown first, 100 at most, ids `t…`; those that Willow does not read (`files.secret`) are only counted |

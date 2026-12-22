@@ -55,7 +55,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/face.py`, `blocks/face.py`, `files/face/` | Face unlock (Iris): Howdy repacked on the computer as `kinobu-face`, with its own PAM profile |
 | `src/kinobu/catalogue.py` | The software menus (data) and the vendors' sources with their key fingerprints |
 | `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo, Iris), the theme engine and the reader of the screen's text (`screen_text.py`: no window) |
-| `src/kinobu/willow/` | Willow without its windows (settings, prompt, Claude Code, hearing, speaking; its tools, the desk that decides which ask first, and the MCP server that brings the calls): no GTK, tested alone |
+| `src/kinobu/willow/` | Willow without its windows (the talk, `talk.py`, that decides, and its parts; settings, prompt, Claude Code, hearing, speaking; its tools, the desk that decides which ask first, and the MCP server that brings the calls): no GTK, tested alone |
 | `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash`, `kinobu-face` |
 | `src/kinobu/run.py` | What the `$PREFIX/bin` wrappers run: `run.py <tool or app> ARGS` |
 | `src/kinobu/selfupdate.py` | `kinobu update`: the latest GitHub release, checked, unpacked, handed the run |
@@ -142,7 +142,8 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   only (a dash breaks D-Bus paths and `Gio.Settings.sync()` hangs). Never `dconf reset -f /`.
 - **Never play a test sound with a volume of its own** (`canberra-gtk-play --volume`) on a real desktop: PipeWire remembers it for
   every system sound, and they all go silent (2026-12-12). To check a sound without hearing it, use the test VM.
-- **Willow's borders** (`test_willow_borders.py`; specs/willow/plan.md, "Kept easy to change"): no window in `willow/`, what is Claude Code's own only in
+- **Willow's borders** (`test_willow_borders.py`; specs/willow/plan.md, "Kept easy to change"): no window in `willow/`, the moment of the talk written only by `Conversation.see`,
+  programs started only by `process.py`, no class over the guide without its reason, what is Claude Code's own only in
   `claude.py`, and each tool with its row and its level in plan.md.
 - **Willow's evals**: `python3 tests/evals/willow.py [automatic | orders | hidden | languages]` after a change of its prompt, of a tool's text or of a
   model; nothing is done on the computer. What passes, and what each run gave: [specs/willow/evals.md](specs/willow/evals.md).

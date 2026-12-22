@@ -406,6 +406,10 @@ class TestWhoPays(Base):
             asked.set()
             until(lambda: talk.pending is None)
         self.assertEqual((talk.proc, talk.ready(), talk.send("Hola")), (None, False, False))
+        self.patch("agent_path", lambda: "")
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "made-up"}):
+            talk = Talk(settings.load(), self.home / "servers.json", self.told.append)       # there is no Claude Code: known at once
+        self.assertEqual((talk.ready(), talk.send("Hola")), (False, False))
 
     def test_whose_key(self):
         """It goes to Claude Code only if the person said so, or if nobody is signed in."""
