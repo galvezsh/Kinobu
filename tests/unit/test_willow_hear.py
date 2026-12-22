@@ -272,11 +272,22 @@ class TestSentence(unittest.TestCase):
     def test_handy(self):
         """What it writes, what it cannot, and one that is stopped."""
         path, run = str(self.folder / "a.wav"), subprocess.Popen
-        for code, text in (("print('x'); print('{\"text\": \" Hola \"}')", "Hola"), ("print('x')", None), ("import time; time.sleep(9)", None)):
+        for code, text in (("print('x'); print('{\"text\": \" Hola \"}')", "Hola"), ("print('x')", None), ("import time; time.sleep(9)", None),
+                           ("print('{\"text\": null}')", ""), ("print('{\"text\": 5}')", None)):
             with mock.patch.object(hear.subprocess, "Popen", lambda _argv, code=code, **more: run([sys.executable, "-c", code], **more)):
                 self.assertEqual(REAL(path, (lambda proc: proc.kill()) if "sleep" in code else lambda _proc: None), text)
         with mock.patch.object(hear.subprocess, "Popen", side_effect=FileNotFoundError):
             self.assertIsNone(REAL(path))
+
+    def test_a_fault_while_ahead(self):
+        """Whatever goes wrong there, who waits for it does not wait for ever."""
+        with mock.patch.object(hear, "transcribe", side_effect=RuntimeError):
+            ahead = hear.Ahead(str(self.folder / "a.wav"))
+            with self.assertRaises(RuntimeError):
+                self.write()
+        self.assertTrue(ahead.ready.is_set())
+        self.assertIsNone(ahead.wait())
+        hear.remove(ahead.path)
 
     def test_two_at_once(self):
         """Never three."""

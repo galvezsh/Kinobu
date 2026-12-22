@@ -77,8 +77,8 @@ def transcribe(path: str, begun: Callable[[subprocess.Popen], object] = lambda _
     for line in reversed(out.splitlines()):
         if line.startswith("{"):
             try:
-                return json.loads(line).get("text", "").strip()
-            except ValueError:
+                return (json.loads(line).get("text") or "").strip()
+            except (ValueError, AttributeError):       # not what was asked for
                 pass
     return None
 
@@ -96,10 +96,12 @@ class Ahead:
 
     def run(self) -> None:
         """On a thread of its own."""
-        with SLOTS:
-            if not self.left:
-                self.text = transcribe(self.path, self.begun)
-        self.ready.set()
+        try:
+            with SLOTS:
+                if not self.left:
+                    self.text = transcribe(self.path, self.begun)
+        finally:                               # somebody waits for it
+            self.ready.set()
 
     def begun(self, proc: subprocess.Popen) -> None:
         """Who writes it."""

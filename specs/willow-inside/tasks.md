@@ -10,7 +10,7 @@ The first one is of 0.6.2 itself, so it goes to `dev`, and comes here from there
 - [x] F2. The microphone's button: `wpctl` with a limit, not on the window's thread for ever.
 - [x] F3. Who may be waited for has a limit, and none is left as a zombie: Claude Code told to end, `pw-record`, `pw-play`, the voices' program, Gate. Here comes `W/process.py`.
 - [x] F4. The voice: a program that does not answer is not "speaking" for ever; its threads end; each recording goes once it has sounded; a line that is not an answer does not leave them one behind.
-- [ ] F5. Handy's answer without a text ("null") left it writing down for ever.
+- [x] F5. Handy's answer without a text ("null") left it writing down for ever.
 - [ ] F6. A `voice.json` with a value of another kind, written by hand, is not taken; and it is written whole or not at all.
 - [ ] F7. `mail.known`: an address of few letters passed as said because its pieces were somewhere in what was said.
 - [ ] F8. An appointment in a zone with a name that nobody knows ("Brussels/Madrid") could not be moved.
