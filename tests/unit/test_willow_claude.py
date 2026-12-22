@@ -377,6 +377,36 @@ class TestWhoPays(Base):
             self.assertEqual(claude.ask_once("s", "q", (), "haiku", lambda *_: True, lambda _: None), "Llueve.")
             self.assertAlmostEqual(self.spent.talk, dollars)
 
+    def test_who_is_asked_apart(self):
+        """With a key around, Claude Code has to say first whether there is a plan, and it may take seconds: nobody waits for it, and what
+        is said meanwhile is answered; what is left meanwhile does not even reach it."""
+        asked = threading.Event()
+        self.patch("signed_in", lambda _env: asked.wait(5))
+        for left in (False, True):
+            asked.clear()
+            self.told.clear()
+            begun = time.monotonic()
+            with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "made-up"}):
+                talk = self.talk([init(), text("Hola."), DONE])
+                self.assertTrue(talk.ready() and talk.send("Hola"))
+                if left:
+                    talk.interrupt()
+                    self.assertTrue(talk.send("Adiós"))
+                self.assertLess(time.monotonic() - begun, 1)
+                self.assertEqual(self.told, [])
+                asked.set()
+                until(lambda: any(one.kind == "done" for one in self.told), 10)
+            self.assertNotIn("ANTHROPIC_API_KEY", self.program.seen()["env"])
+            self.assertEqual([one["message"]["content"] for one in self.program.seen()["heard"]], ["Adiós" if left else "Hola"])
+            self.assertEqual([one.kind for one in self.told], ["text", "done"])
+        asked.clear()
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "made-up"}):
+            talk = self.talk([init(), DONE])
+            talk.stop()                        # Willow goes before it has said it
+            asked.set()
+            until(lambda: talk.pending is None)
+        self.assertEqual((talk.proc, talk.ready(), talk.send("Hola")), (None, False, False))
+
     def test_whose_key(self):
         """It goes to Claude Code only if the person said so, or if nobody is signed in."""
         program = self.home / "claude"

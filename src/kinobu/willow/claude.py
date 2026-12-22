@@ -1,6 +1,7 @@
 """All that is Claude Code's: the process that answers in a talk, with Willow's tools and no others, and the one
 that answers a single question."""
 
+import contextlib
 import json
 import os
 import queue
@@ -75,7 +76,7 @@ def surroundings() -> dict[str, str]:
     only if the person said so, or if it is all that they have. And an "@" before a path, in the words that go, would
     put that file in front of the model with no tool at all."""
     without = keyless()
-    with_key = len(without) < len(os.environ) and (settings.load()["pay"] == "key" or not signed_in(without))
+    with_key = has_key() and (settings.load()["pay"] == "key" or not signed_in(without))
     return {**(os.environ if with_key else without),
             "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1"}
 
@@ -83,6 +84,11 @@ def surroundings() -> dict[str, str]:
 def keyless() -> dict[str, str]:
     """This environment with no key in it."""
     return {name: value for name, value in os.environ.items() if name not in KEYS}
+
+
+def has_key() -> bool:
+    """Whether there is one around. Then it has to be asked who pays, and it may take seconds."""
+    return len(keyless()) < len(os.environ)
 
 
 def login(env: dict[str, str]) -> dict:
@@ -102,8 +108,7 @@ def signed_in(env: dict[str, str]) -> bool:
 
 def has_both() -> bool:
     """True with a plan and a key at once: only then there is something to choose. It waits for Claude Code."""
-    without = keyless()
-    return len(without) < len(os.environ) and bool(login(without).get("subscriptionType"))
+    return has_key() and bool(login(keyless()).get("subscriptionType"))
 
 
 # --- Who pays (D21) -------------------------------------------------------------------------------------
@@ -342,7 +347,9 @@ class Talk:
     def __init__(self, config: dict, servers: Path, on_event: Callable[[Event], None]):
         """Starts it. `servers`: the file that says how to start the tools (`server.Calls.config`). `on_event` is
         called from another thread, and must not wait."""
-        self.on_event, self.proc = on_event, None
+        self.on_event, self.servers = on_event, servers
+        self.proc: subprocess.Popen | None = None
+        self.pending: list[dict] | None = []   # what it has to be told as soon as it is there; None from then on
         self.lock, self.over = threading.RLock(), threading.Event()
         self.open = False                      # an order waits for its end
         self.cut = 0.0                         # since when the rest of a turn is not told, until its end comes
@@ -352,28 +359,45 @@ class Talk:
         self.config, self.up = config, ""      # the mode, and the model that Automatic went up to, until the turn ends
         self.asked: dict[str, queue.Queue] = {}   # the changes whose answer somebody waits for
         self.account = Account()
-        path = program()
-        if not path:
-            return
-        model, effort = settings.model(config)
-        args = [path, "-p", "--model", model, "--effort", effort, "--input-format", "stream-json",
-                "--output-format", "stream-json", "--include-partial-messages", "--verbose",
-                "--tools", "", "--mcp-config", str(servers),
-                "--strict-mcp-config", "--allowedTools", "mcp__willow", "--disable-slash-commands",
-                "--setting-sources", "", "--no-session-persistence"]
-        try:
-            self.prompt = prompt_file(prompt.talk(config, memory.lines()))
-            self.proc = process.start([*args, "--system-prompt-file", self.prompt.name], stdin=subprocess.PIPE,
-                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=folder(), env=surroundings())
-        except OSError:
-            return
         self.tell(HELLO)
+        if has_key():                          # nobody waits here to know who pays
+            threading.Thread(target=self.begin, daemon=True).start()
+        else:
+            self.begin()
+
+    def begin(self) -> None:
+        """Its process, if somebody still wants it, and all that it has to be told."""
+        path, env = program(), surroundings()
+        with self.lock:
+            if path and not self.over.is_set():
+                self.start(path, env)
+            pending, self.pending = self.pending, None
+            if not self.proc:
+                self.fail("failed")            # an order that was waiting
+                self.over.set()
+                return
+            self.heard = time.monotonic()
+            for message in pending:
+                self.tell(message)
         for work in (self.read, self.watch):
             threading.Thread(target=work, daemon=True).start()
 
+    def start(self, path: str, env: dict[str, str]) -> None:
+        """With the mode of now. `proc` stays as it was if it cannot be."""
+        model, effort = settings.model(self.config)
+        args = [path, "-p", "--model", model, "--effort", effort, "--input-format", "stream-json",
+                "--output-format", "stream-json", "--include-partial-messages", "--verbose",
+                "--tools", "", "--mcp-config", str(self.servers),
+                "--strict-mcp-config", "--allowedTools", "mcp__willow", "--disable-slash-commands",
+                "--setting-sources", "", "--no-session-persistence"]
+        with contextlib.suppress(OSError):
+            self.prompt = prompt_file(prompt.talk(self.config, memory.lines()))
+            self.proc = process.start([*args, "--system-prompt-file", self.prompt.name], stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=folder(), env=env)
+
     def ready(self) -> bool:
-        """True while the process is there."""
-        return self.proc is not None and not self.over.is_set() and self.proc.poll() is None
+        """True while the process is there, or on its way."""
+        return not self.over.is_set() and (self.pending is not None or self.proc is not None and self.proc.poll() is None)
 
     def send(self, text: str) -> bool:
         """What the person said. False when nobody takes it."""
@@ -447,7 +471,10 @@ class Talk:
                 self.prompt.close()
 
     def tell(self, message: dict) -> bool:
-        """A line for it; False if it is gone."""
+        """A line for it, at once or as soon as it is there; False if it is gone."""
+        if self.pending is not None:
+            self.pending.append(message)
+            return True
         try:
             self.proc.stdin.write(packed(message))
             self.proc.stdin.flush()
@@ -457,6 +484,9 @@ class Talk:
 
     def drop(self) -> None:
         """Asks it to end the turn. Until it says that it has, what comes is of that turn."""
+        if self.pending is not None:           # it has not even been told
+            self.pending = [one for one in self.pending if one["type"] != "user"]
+            return
         self.cut = time.monotonic()
         self.working.clear()
         self.tell({"type": "control_request", "request_id": f"cut-{self.cut}", "request": {"subtype": "interrupt"}})
