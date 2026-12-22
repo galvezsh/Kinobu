@@ -8,6 +8,7 @@ from gi.repository import Gio, GLib
 
 NAME, PATH = "os.kinobu.Shell", "/os/kinobu/Shell"
 WAIT = 5000                                    # ms for an answer
+KEYS = {"Esc": "Escaped", "Erase": "Erased"}   # what asks for a key, Esc or Delete, and what says that it was pressed
 
 
 class NoDoor(Exception):
@@ -17,19 +18,24 @@ class NoDoor(Exception):
 class Door:
     """The calls to it. What is asked while it is not there is asked again when it comes."""
 
-    def __init__(self, bus: Gio.DBusConnection, escaped: Callable[[], object]):
-        """`escaped`: somebody pressed Esc while it was Willow's."""
-        self.bus, self.here, self.wants_esc = bus, False, False
-        self.heard = bus.signal_subscribe(NAME, NAME, "Escaped", PATH, None, Gio.DBusSignalFlags.NONE,
-                                          lambda *_: self.wants_esc and escaped())
+    def __init__(self, bus: Gio.DBusConnection, escaped: Callable[[], object], erased: Callable[[], object]):
+        """`escaped`, `erased`: somebody pressed Esc, or Delete, while it was Willow's."""
+        self.bus, self.here, self.wants = bus, False, set()
+        self.heard = [self.hear(key, told) for key, told in zip(KEYS, (escaped, erased), strict=True)]
         self.watch = Gio.bus_watch_name_on_connection(bus, NAME, Gio.BusNameWatcherFlags.NONE,
                                                       lambda *_: self.came(), lambda *_: self.went())
+
+    def hear(self, key: str, pressed: Callable[[], object]) -> int:
+        """Of one of the keys. One that was on its way when it was given back is of nobody."""
+        return self.bus.signal_subscribe(NAME, NAME, KEYS[key], PATH, None, Gio.DBusSignalFlags.NONE,
+                                         lambda *_: key in self.wants and pressed())
 
     def came(self) -> None:
         """The extension is there, or there again after an unlock: it knows nothing of before."""
         self.here = True
-        if self.wants_esc:
-            self.call("Esc", True)
+        for key in KEYS:
+            if key in self.wants:
+                self.call(key, True)
 
     def went(self) -> None:
         """Locked, or turned off: it gave everything back by itself."""
@@ -37,9 +43,18 @@ class Door:
 
     def esc(self, take: bool) -> None:
         """Esc is Willow's, whatever window is in front; or of the window in front again."""
-        if take != self.wants_esc:
-            self.wants_esc = take
-            self.call("Esc", take)
+        self.take("Esc", take)
+
+    def erase(self, take: bool) -> None:
+        """The same with Delete."""
+        self.take("Erase", take)
+
+    def take(self, key: str, on: bool) -> None:
+        """Asked only when it changes. Until the next login the extension may be that of the version before, which does not
+        know of Delete: then it is of the window in front, and nothing else changes."""
+        if on != (key in self.wants):
+            self.wants ^= {key}
+            self.call(key, on)
 
     def call(self, method: str, on: bool) -> None:
         """Asked without waiting: in their order, and nothing here depends on the answer."""
@@ -105,8 +120,10 @@ class Door:
     def close(self) -> None:
         """Nothing more is asked."""
         self.esc(False)
+        self.erase(False)
         Gio.bus_unwatch_name(self.watch)
-        self.bus.signal_unsubscribe(self.heard)
+        for heard in self.heard:
+            self.bus.signal_unsubscribe(heard)
 
 
 class Presence:

@@ -13,7 +13,7 @@ import gi
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
-from kinobu.apps import willow_cards, willow_menu, willow_settings  # noqa: E402
+from kinobu.apps import willow_cards, willow_menu, willow_settings, willow_talk  # noqa: E402
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
 from kinobu.willow.calendars import Calendar  # noqa: E402
 from kinobu.willow.claude import Model  # noqa: E402
@@ -56,6 +56,15 @@ SCENES = {
     "settings-both": ("paused", "", "", None),     # Custom, with a plan and a key
     "settings-ways": ("paused", "", "", None),     # the list of the first row
     "paused": ("paused", "Gracias", "De nada.", None),
+    "writing": ("writing", "¿Qué trae Ubuntu de nuevo?", "", None),
+    "looking": ("looking", "¿Qué trae Ubuntu de nuevo?", "", None),
+    "doing": ("doing", "Baja el brillo a la mitad", "", None),
+    "erased": ("listening", "", "", None),
+    "card-saying": ("asking", "Ordena las fotos de Descargas por fecha", "Son 48 fotos en tres carpetas, por mes. ¿Las muevo?",
+                    lambda: willow_cards.Question("Mover 48 fotos dentro de Descargas", PHOTOS, "Sí, muévelas", print)),
+    "fault": ("asking", "Ordena las fotos de Descargas por fecha", "Son 48 fotos en tres carpetas, por mes. ¿Las muevo?",
+              lambda: willow_cards.Question("Mover 48 fotos dentro de Descargas", PHOTOS, "Sí, muévelas", print)),
+    "typing": ("paused", "", "", None),
 }
 
 
@@ -90,7 +99,7 @@ class Pretend(GObject.Object):
         super().__init__()
         self.app, self.state, self.fresh, self.mic_muted, self.frame = app, state, fresh, state == "muted", 0
         self.config = dict(DEFAULTS)
-        self.deaf, self.words = "", state == "listening" and app.saying
+        self.deaf, self.words = "", app.saying
 
     def change(self, **chosen):
         """Only here: nothing is kept."""
@@ -102,8 +111,15 @@ class Pretend(GObject.Object):
         return {"five_hour": (.34, now + 2 * 3600), "seven_day": (.21, now + 4 * 86400)} if self.agent.who == "plan" else {}
 
     def told(self):
-        """As the real one, with nothing of its own."""
-        return t(self.state), t("sub_talking" if self.words else "sub_first" if self.fresh else f"sub_{self.state}")
+        """As the real one, with nothing of its own but the longest fault that a card can have under it."""
+        if self.app.scene == "fault":
+            return t(self.state), willow_talk.with_esc(t("fail_handy"))
+        return t(self.state), t("sub_talking" if self.words else "sub_erased" if self.app.scene == "erased" else "sub_first" if self.fresh
+                                else f"sub_{self.state}")
+
+    def can_erase(self):
+        """While something is being said."""
+        return bool(self.words)
 
     def level(self):
         """The wave of the pictures."""
@@ -144,7 +160,7 @@ class Pretend(GObject.Object):
 def show(app, name):
     """The capsule in that scene."""
     state, heard, said, card = SCENES[name]
-    app.saying = name.endswith("saying")
+    app.saying, app.scene = name.endswith("saying"), name
     talk = Pretend(app, state, not heard)
     capsule = Capsule(app, talk, lambda: None)
     talk.emit("heard", heard)
@@ -152,6 +168,8 @@ def show(app, name):
     capsule.show_card(card() if card else None)
     talk.emit("state", state)
     capsule.present()
+    if name == "typing":
+        GLib.timeout_add(500, lambda: capsule.on_letter(None, "¿Qué trae Ubuntu de nuevo?") and False)
     if name == "menu":
         GLib.timeout_add(700, lambda: capsule.menu.popup() and False)
     if name == "examples":

@@ -301,7 +301,8 @@ Tried in the test VM (GNOME Shell 50.1, `gnome-shell-ubuntu-extensions`), with a
 - Any of its settings of place makes the actor again (`destroy`, then `child-added` in `uiGroup`); so does turning the extension off and on.
 - **A UTILITY window over the dock's place hides it, on an empty desktop too** (`handledWindowTypes`): state 2 → 0 when the capsule was put at the bottom edge. With `NOTIFICATION` or `OVERRIDE_OTHER` it is not counted (it stays 2). `OVERRIDE_OTHER`: above the rest, on every workspace, `allows_move()`, dragged with the mouse; it comes without the keyboard, takes it with a click, and does not get it when another window closes. `NOTIFICATION`: `allows_move()` is false. Two screens: tried (`tests/desktop/scenes/willow-dock.sh`).
 - A shell without a graphics card (the test VM) has its animations off: `St.Settings.get().uninhibit_animations()` to see them there.
-- **How many Esc close Willow 0.6** (7 moments, with the capsule clicked and not): one in 4 of the 14. With a noise that goes on, never. Not clicked, only while it listens; in the rest the app in front gets the key.
+- **How many Esc close Willow 0.6** (7 moments, with the capsule clicked and not): one in 4 of the 14. With a noise that goes on, never. Not clicked, only while it listens; in the rest the app in front gets the key. 0.6.2: one in all of them (12), and the app gets nothing.
+- `virsh send-key --holdtime` returns at once, and QEMU keeps the next key as long again after it lets it go: a trial of a key held down waits twice its time. A `Gtk.Popover` opened by code, without a click, leaves the pointer taken in that process.
 
 ## Reading mail through GNOME's accounts (2026-12-22, read, not tried)
 - GNOME Online Accounts 3.58, introspected: a Google account has the interfaces `Mail` (`ImapSupported`, `ImapHost`, `ImapUserName`, `ImapUseSsl`, `ImapUseTls`) and `OAuth2Based` (`GetAccessToken() → token, seconds`). No token was asked for and no mail was read.

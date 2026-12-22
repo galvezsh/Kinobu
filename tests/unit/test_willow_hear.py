@@ -366,7 +366,7 @@ class TestSeen(Base):
             self.speaks()
             self.threads.pop()()
             self.quiet()
-            self.assertEqual((talk.speaker.said, talk.state, talk.ear.on, talk.told()[1]), (said, "listening", True, "not_heard"))
+            self.assertEqual((talk.speaker.said, talk.state, talk.ear.on, talk.told()[1]), (said, "listening", True, "not_heard. sub_esc"))
         talk.order("Hola")
         self.says("text", "Dime.")
         self.says("done")
@@ -394,7 +394,7 @@ class TestCannotHear(Base):
         talk.happens("key")
         self.assertEqual((talk.speaker.said, talk.state, talk.ear.on), (["No: no_microphone.", "0."], "speaking", False))
         self.quiet()
-        self.assertEqual((talk.state, talk.told()[1]), ("paused", "type"))
+        self.assertEqual((talk.state, talk.told()[1]), ("paused", "type. sub_esc"))
         self.assertTrue(talk.order("Hola"))
         self.says("text", "Dime.")
         self.says("done")
@@ -507,7 +507,7 @@ class TestCannotHear(Base):
         self.muted["SOURCE"] = None
         self.gone()
         talk.happens("key")
-        self.assertEqual((talk.state, talk.ear.on, talk.told()[1]), ("asking", False, "fail_no_microphone"))
+        self.assertEqual((talk.state, talk.ear.on, talk.told()[1]), ("asking", False, "fail_no_microphone. sub_esc"))
 
 
 class TestKey(unittest.TestCase):

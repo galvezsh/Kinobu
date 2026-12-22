@@ -25,6 +25,8 @@ if TYPE_CHECKING:
 
 WIDTH = 620
 GRIP = 18                                      # px at the top by which it is moved: what the answer leaves free there
+LINES = 4                                      # of the small one, at most: two in each moment, and more for a fault
+DELETE = (Gdk.KEY_Delete, Gdk.KEY_KP_Delete)
 HEARD = 108                                    # px of what was heard: some six lines; from there on it is scrolled
 CSS = """
 window.kinobu-capsule { border-radius: 26px; }
@@ -136,26 +138,37 @@ class Capsule(Adw.ApplicationWindow):
         orb.update_property([Gtk.AccessibleProperty.LABEL], [t("orb")])
         orb.connect("clicked", lambda *_: talk.happens("key"))
         self.title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, css_classes=["kinobu-title"])
-        self.sub = Gtk.Label(xalign=0, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END, css_classes=["dim-label", "kinobu-sub"])
+        self.sub = Gtk.Label(xalign=0, wrap=True, lines=LINES, ellipsize=Pango.EllipsizeMode.END, css_classes=["dim-label", "kinobu-sub"])
         lines = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
         lines.append(self.title)
         lines.append(self.sub)
-        self.entry = Gtk.Entry(hexpand=True, valign=Gtk.Align.CENTER, placeholder_text=t("type"))
+        self.entry = Gtk.Entry(hexpand=True, placeholder_text=t("type"))
         self.entry.connect("activate", self.on_typed)
         self.entry.connect("changed", lambda *_: talk.touched())
-        self.middle = Gtk.Stack(hexpand=True, hhomogeneous=False)
+        deleted = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        deleted.connect("key-pressed", self.on_delete)
+        self.entry.add_controller(deleted)
+        self.write = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, valign=Gtk.Align.CENTER)
+        self.write.append(self.entry)
+        self.write.append(Gtk.Label(label=t("sub_typing"), xalign=0, wrap=True, margin_start=2, css_classes=["dim-label", "kinobu-sub"]))
+        self.middle = Gtk.Stack(hexpand=True, hhomogeneous=False, vhomogeneous=False)
         self.middle.add_named(lines, "lines")
-        self.middle.add_named(self.entry, "entry")
+        self.middle.add_named(self.write, "entry")
         self.halt = icon_button("media-playback-stop-symbolic", t("halt"))
         self.halt.connect("clicked", lambda *_: talk.happens("key"))
         self.halt.set_visible(False)
+        self.erase = icon_button("edit-clear-symbolic", t("erase"))
+        self.erase.connect("clicked", lambda *_: talk.happens("erase"))
+        self.erase.set_visible(False)
         self.mic = icon_button("audio-input-microphone-symbolic", t("mute"))
         self.mic.connect("clicked", lambda *_: talk.mute(not talk.mic_muted))
         self.menu = Gtk.MenuButton(icon_name="view-more-symbolic", tooltip_text=t("menu"), valign=Gtk.Align.CENTER, css_classes=["flat"],
                                    direction=Gtk.ArrowType.UP, popover=menu(talk, show_settings))
         self.menu.update_property([Gtk.AccessibleProperty.LABEL], [t("menu")])
+        shut = icon_button("window-close-symbolic", t("close"))
+        shut.connect("clicked", lambda *_: talk.happens("close"))
         self.bar = bar = Gtk.Box(spacing=12, css_classes=["kinobu-bar", "kinobu-alone"])
-        for part in (orb, self.middle, self.wave, self.halt, self.mic, self.menu):
+        for part in (orb, self.middle, self.wave, self.halt, self.erase, self.mic, self.menu, shut):
             bar.append(part)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=WIDTH)
@@ -223,15 +236,17 @@ class Capsule(Adw.ApplicationWindow):
         if state not in ("paused", "muted"):
             self.stop_typing()
         if state == "closed":
+            self.menu.popdown()                # or it would count as open for ever
             return
         self.sphere.state = state
         title, sub = talk.told()
         self.title.set_label(title)
         self.sub.set_label(sub)
         self.wave.set_visible(state not in ("paused", "muted"))
-        if state not in states.STOPS and self.get_focus() is self.halt:
-            self.set_focus(None)               # gone, the keyboard would pass to the button beside it
-        self.halt.set_visible(state in states.STOPS)
+        for button, there in ((self.halt, state in states.STOPS), (self.erase, talk.can_erase())):
+            if not there and self.get_focus() is button:
+                self.set_focus(None)           # gone, the keyboard would pass to the one beside it
+            button.set_visible(there)
         self.mic.set_icon_name("microphone-sensitivity-muted-symbolic" if talk.mic_muted else "audio-input-microphone-symbolic")
         name = t("unmute" if talk.mic_muted else "mute")
         self.mic.set_tooltip_text(name)
@@ -276,12 +291,12 @@ class Capsule(Adw.ApplicationWindow):
 
     # ---- the keyboard, when the capsule has it -----------------------------------------------
     def on_key(self, _keys: Gtk.EventControllerKey, keyval: int, _code: int, mods: Gdk.ModifierType) -> bool:
-        """Esc, Ctrl+M for the microphone, and Tab, which goes first to the card's yes."""
+        """Esc and Delete, which come here only without Kinobu's extension, Ctrl+M for the microphone, and Tab, which goes first
+        to the card's yes."""
         if keyval == Gdk.KEY_Escape:
-            if self.middle.get_visible_child() is self.entry:
-                self.stop_typing()
-            else:
-                self.talk.happens("esc")
+            self.talk.happens("esc")
+        elif keyval in DELETE and self.talk.can_erase():
+            self.talk.happens("erase")
         elif keyval in (Gdk.KEY_m, Gdk.KEY_M) and mods & Gdk.ModifierType.CONTROL_MASK:
             self.talk.mute(not self.talk.mic_muted)
         elif keyval == Gdk.KEY_Tab and self.get_focus() is None and isinstance(self.card.get_child(), Question):
@@ -304,10 +319,18 @@ class Capsule(Adw.ApplicationWindow):
         if text.strip() and isinstance(self.card.get_child(), Question):
             self.set_focus(None)
         elif text.strip() and self.talk.typing():
-            self.middle.set_visible_child(self.entry)
+            self.middle.set_visible_child(self.write)
             self.entry.set_text(text)
             self.entry.get_delegate().grab_focus_without_selecting()
             self.entry.set_position(-1)
+
+    def on_delete(self, _keys: Gtk.EventControllerKey, keyval: int, _code: int, _mods: Gdk.ModifierType) -> bool:
+        """Delete at the end of what is typed, where it would do nothing: all of it goes."""
+        text = self.entry.get_text()
+        if keyval not in DELETE or not text or self.entry.get_selection_bounds() or self.entry.get_position() < len(text):
+            return False
+        self.entry.set_text("")
+        return True
 
     def on_typed(self, _entry: Gtk.Entry) -> None:
         """Sent. What cannot be taken now stays written."""

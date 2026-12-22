@@ -41,8 +41,9 @@ percentage of GNOME's) needs a library in GNOME Shell, loaded by
 `~/.config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf` from the next login on; without
 that file GNOME Shell starts as Ubuntu ships it.
 
-Willow's window stays at the bottom, over the others, through the same extension: the window in front keeps the keyboard, and Esc
-is Willow's only while it listens or asks. Without the extension it is an ordinary window.
+Willow's window stays at the bottom, over the others, through the same extension: over the dock when it comes out, and where the person
+leaves it if they drag it, until the session ends. The window in front keeps the keyboard, but Esc is Willow's while it is on the screen
+(it closes it), and Delete while there is something heard to erase. Without the extension it is an ordinary window.
 
 Super+Shift+T copies the text of an area of the screen, or what its QR code says (`@LAUNCHER@ text`): the same extension marks it and
 Tesseract reads it on this computer. It says so when a piece is missing: `kinobu update` brings the packages, a new login the extension.

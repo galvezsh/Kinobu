@@ -51,6 +51,11 @@ LOOKING = {"web_ask": "using_web", "computer": "using_computer", "screen": "look
            "files_find": "looking", "file_read": "looking", "calendar": "using_calendar"}
 
 
+def with_esc(note: str) -> str:
+    """Something of its own to say, and that Esc closes, as every line does."""
+    return f"{note}{'' if note[-1] in '.…?!' else '.'} {t('sub_esc')}"
+
+
 def now() -> float:
     """Seconds, those that the computer slept too."""
     return time.clock_gettime(time.CLOCK_BOOTTIME)
@@ -93,7 +98,6 @@ class Conversation(GObject.Object):
         self.before: set[Deed] = set()         # what was already done when this turn began
         self.by_hand: list[str] = []           # the tools whose things were undone with the button since the last order
         self.away = False                      # locked, or asleep: it neither hears nor speaks
-        self.hushed = False                    # the rest of this answer is not said
         self.leaving = False                   # it has said goodbye
         self.unseen = False                    # out of sight before its answer, or something was done since: to be told
         self.agent: Talk | None = None
@@ -103,6 +107,7 @@ class Conversation(GObject.Object):
         self.words: Sentence | None = None     # what is being said, or written down
         self.sentence = ""                     # the one that was answered last
         self.kept = ""                         # said while something was being undone: it goes when that ends
+        self.erased = False                    # with Delete, and nothing said since
         self.unheard = False                   # it has said that it understood nothing
         self.voiceless = False                 # it has said that its voice does not start
         self.answer, self.spoken, self.note = "", 0, ""
@@ -151,24 +156,26 @@ class Conversation(GObject.Object):
         return None
 
     def told(self) -> tuple[str, str]:
-        """What is said of this moment: a line, and a smaller one under it."""
+        """What is said of this moment: a line, and a smaller one under it, which always says that Esc closes."""
         title, work = t(self.state), self.work(changes=self.state == "doing")
+        if self.erased and self.hears():
+            return title, t("sub_erased")
+        if self.can_erase():
+            return title, t("sub_talking")
         if self.state == "asking":
             if self.writing:
                 return t("writing"), t("sub_asking")
             if self.mic_muted:
                 return title, t("sub_muted")
-            return title, self.card_note or t("sub_asking" if self.card_ear else "sub_paused")
+            return title, with_esc(self.card_note) if self.card_note else t("sub_asking" if self.card_ear else "sub_paused")
         if work and self.state == "doing":
             title = work.say or title
         elif work and self.state == "looking":
             title = t(LOOKING.get(work.name, "looking"))
-        if self.state == "listening" and self.words and self.words.text:
-            return title, t("sub_talking")
         if self.note and self.state in ("listening", "paused"):
-            return title, self.note
+            return title, with_esc(self.note)
         if self.deaf and self.state == "paused":
-            return title, t("type")
+            return title, with_esc(t("type"))
         return title, t("sub_first" if self.fresh and self.state == "listening" else f"sub_{self.state}")
 
     def in_sight(self) -> bool:
@@ -207,6 +214,10 @@ class Conversation(GObject.Object):
         """True while something has to end."""
         return bool(self.writing or self.kept or self.answering or self.asked or self.work(changes=True))
 
+    def can_erase(self) -> bool:
+        """Whether there are words of the person in sight, being said."""
+        return bool(self.words and self.words.text) and self.hears()
+
     def hears(self) -> bool:
         """True while somebody can speak to it: at rest, or to answer its card once the question has been said whole."""
         if self.state == "asking":
@@ -222,11 +233,13 @@ class Conversation(GObject.Object):
             return self.env[i] if i < len(self.env) else 0.0
         return 0.0
 
-    # ---- the key, Esc, closing (states.TABLE) ------------------------------------------------
+    # ---- the key, Esc, Delete, closing (states.TABLE) ----------------------------------------
     def happens(self, event: str) -> None:
-        """"key", "esc" or "close", in the moment it is in."""
+        """"key", "esc", "erase" or "close", in the moment it is in."""
         self.touched()
         self.state = self.moment()
+        if event == "erase" and not self.can_erase():
+            return
         if event == "key":                     # they still need something
             self.leaving = False
         talking = self.state == "listening" and self.ear.talking
@@ -246,7 +259,7 @@ class Conversation(GObject.Object):
         self.cancel("end")
         if self.since is not None and now() - self.since > KEEP:
             self.new_talk()
-        self.open_now, self.since, self.unseen, self.hushed, self.note = True, None, False, False, ""
+        self.open_now, self.since, self.unseen, self.erased, self.note = True, None, False, False, ""
         self.listen()
         if self.asked:                         # it was in Gate
             self.asked.place = ""
@@ -288,10 +301,18 @@ class Conversation(GObject.Object):
         self.writing = self.awaiting = True
         self.ear.send()
 
+    def give_up(self) -> None:
+        """Esc: what it was thinking, looking up or saying is left there, and nobody is told. Its window goes."""
+        self.kept = ""
+        self.stop()
+        self.close()
+        self.unseen = False
+
     def drop(self) -> None:
-        """What was being said goes nowhere."""
+        """What was being said goes nowhere, and it listens again."""
         self.ear.drop()
         self.unsaid()
+        self.erased = True
 
     def unsaid(self) -> None:
         """What was said so far is of nobody, and what it had in sight comes back."""
@@ -314,11 +335,6 @@ class Conversation(GObject.Object):
         if self.answering:
             self.answering = False
             self.agent.interrupt()
-
-    def hush(self) -> None:
-        """Quiet, the rest of the answer too. It goes on being written, if it was."""
-        self.hushed = True
-        self.quiet()
 
     def quiet(self) -> None:
         """What was left to say is not said."""
@@ -468,6 +484,7 @@ class Conversation(GObject.Object):
 
     def on_words(self, text: str) -> None:
         """What they have said so far is seen. A card's question stays."""
+        self.erased = False
         self.emit("heard", text)
         if self.state != "asking":
             self.emit("said", "")
@@ -530,7 +547,7 @@ class Conversation(GObject.Object):
         self.listening = bool(self.config["continuous"])
         self.sentence, self.unheard = text, False
         self.answer, self.spoken, self.note = "", 0, ""
-        self.hushed = self.leaving = self.fresh = False
+        self.leaving = self.fresh = self.erased = False
         self.desk.sentence, self.desk.leaving = text, False
         self.desk.language = self.tongue = spoken(text, self.desk.language)
         self.seen, self.deed, self.undone = set(self.desk.deeds), None, ""
@@ -666,10 +683,6 @@ class Conversation(GObject.Object):
         self.touched()
         self.settle(answer)
 
-    def refuse(self) -> None:
-        """Esc."""
-        self.settle("no")
-
     def answer_card(self) -> None:
         """The key: what was said so far goes, or it listens, once the question has been said."""
         if self.hears() and self.ear.talking:
@@ -787,7 +800,7 @@ class Conversation(GObject.Object):
         if not answers:
             self.sentence = ""
             self.emit("heard", "")
-        self.answer, self.spoken, self.hushed = "", 0, False
+        self.answer, self.spoken = "", 0
         self.on_done(claude.sentence(reason))
 
     def speak_ready(self, final: bool) -> None:
@@ -804,7 +817,7 @@ class Conversation(GObject.Object):
     def say(self, sentence: str, lang: str = "") -> None:
         """One more sentence of the answer aloud, in its own language; not with a card, which has its own words."""
         self.tongue = lang or spoken(unspoken(sentence), self.tongue)
-        if not (self.hushed or self.asked):
+        if not self.asked:
             self.aloud(sentence, self.tongue)
 
     def aloud(self, text: str, lang: str = "") -> None:

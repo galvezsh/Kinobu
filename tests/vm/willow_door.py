@@ -66,7 +66,8 @@ def main() -> int:
     came = threading.Event()
     Gio.bus_own_name_on_connection(bus, "os.kinobu.Voice", Gio.BusNameOwnerFlags.NONE, lambda *_: came.set(), None)
     ok("Willow's name is free", came.wait(5), "another Willow is open: close it first")
-    door = shell.Door(bus, lambda: None)
+    pressed = []
+    door = shell.Door(bus, lambda: pressed.append("Escape"), lambda: pressed.append("Delete"))
     ok("the door is there", soon(lambda: door.here))
     TEXT.write_text(WHOLE)
 
@@ -149,6 +150,27 @@ def main() -> int:
     files = front("Nautilus")
     ok("nothing in front takes text: said", not door.type(files["id"], "x"), files)
     front(TEXT.name)
+
+    # --- Esc and Delete, each one apart
+    front(TEXT.name)
+    keys("Control_L", "Home")
+    before = content()
+    for name, take in (("Escape", door.esc), ("Delete", door.erase)):
+        take(True)
+        door.windows()                         # answered after that
+        keys("Control_L", "Home")
+        keys("Escape")
+        keys("Delete")
+        ok(f"{name} is Willow's, and only that one", soon(lambda name=name: pressed == [name], 2), pressed)
+        ok(f"and the app {'gets the other' if name == 'Escape' else 'gets nothing'}", (content() == before) == (name == "Delete"), content())
+        take(False)
+        door.windows()
+        pressed.clear()
+        keys("Control_L", "z")
+    keys("Control_L", "Home")
+    keys("Delete")
+    ok("given back", not pressed and content() == before[1:], (pressed, content()))
+    keys("Control_L", "z")
 
     # --- the clipboard
     door.copy("de antes ñ")

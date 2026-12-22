@@ -22,7 +22,7 @@ def main() -> int:
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
     threading.Thread(target=GLib.MainLoop().run, daemon=True).start()
     Gio.bus_own_name_on_connection(bus, "os.kinobu.Voice", Gio.BusNameOwnerFlags.NONE, None, None)
-    door = shell.Door(bus, lambda: None)
+    door = shell.Door(bus, lambda: None, lambda: None)
     while_asked = [lambda: None]               # what the person does with the card in front
 
     def card(_plan: tools.Plan, _cancelled: threading.Event) -> str:

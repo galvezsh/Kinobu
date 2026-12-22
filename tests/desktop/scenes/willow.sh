@@ -9,7 +9,8 @@ for look in dark:forest light:meadow; do
     python3 -I -X utf8 src/kinobu/run.py theme css kinobu --palette "${look#*:}" >"$XDG_CONFIG_HOME/gtk-4.0/gtk.css"
     gsettings set org.gnome.desktop.interface color-scheme "prefer-${look%:*}"
     gsettings set org.gnome.desktop.interface accent-color green
-    for name in event question list page undone muted first saying long longest longest-saying thinking speaking paused menu examples \
+    for name in event question list page undone muted first saying long longest longest-saying thinking writing looking doing speaking \
+            paused erased typing card-saying fault menu examples \
             settings settings-plan settings-key settings-both settings-ways; do
         start python3 tests/desktop/willow_scene.py "$name"
         sleep 2

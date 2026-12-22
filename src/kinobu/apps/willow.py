@@ -54,7 +54,7 @@ class Willow(Adw.Application):
             self.hold()                        # closed, it stays a while
             self.talk = Conversation(self.notice)
             self.capsule = Capsule(self, self.talk, lambda: willow_settings.show(self.talk))
-            self.door = shell.Door(self.get_dbus_connection(), lambda: self.talk.happens("esc"))
+            self.door = shell.Door(self.get_dbus_connection(), lambda: self.talk.happens("esc"), lambda: self.talk.happens("erase"))
             self.talk.door = self.talk.desk.door = self.door
             self.presence = shell.Presence(self.get_dbus_connection(), self.talk.leave_alone)
             self.talk.connect("state", self.on_state)
@@ -79,6 +79,7 @@ class Willow(Adw.Application):
         elif not self.capsule.get_visible():
             self.capsule.come()
         self.door.esc(state in states.TAKES_ESC and not talk.held)
+        self.door.erase(talk.can_erase() and not talk.held)
         awake = state not in ("closed", "paused", "muted")
         if awake and not self.awake:
             self.awake = self.inhibit(self.capsule, Gtk.ApplicationInhibitFlags.IDLE, t("app"))

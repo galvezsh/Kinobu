@@ -49,7 +49,7 @@ text, files, settings, sound, and every account that the person already has in G
 | | What |
 |---|---|
 | F1 | **Model and effort, changed in Settings**, without losing the talk. "Automatic", the one it starts with (below), or always the same: Quick (Rápido), Balanced (Equilibrado) or Deep (Profundo), shown as one, two or three steps of intelligence, with what each is for. Or the fifth, **Custom** (Personalizado), with a star in the accent colour: only then the exact model and effort appear, from the list that Claude Code gives, so nobody has changed them without knowing |
-| F8 | **The microphone is muted at any moment**: a button in its window and Super+Alt+K from anywhere, as today; it is the system's, so nothing hears, and Willow goes grey and says it. Different from Esc, which only drops what is being said |
+| F8 | **The microphone is muted at any moment**: a button in its window and Super+Alt+K from anywhere, as today; it is the system's, so nothing hears, and Willow goes grey and says it. Different from Esc, which closes it, and from Delete, which erases what is being said |
 | F7 | **What is spent of the person's plan**, as a line in Settings: the 5 hours and the week, each with its percentage and when it starts again. Without a plan of that kind, or if Claude Code does not say it, nothing is shown |
 | F2 | Quicker: writing down while the person speaks, and tools without a shell. Aim: voice in 2.5 s |
 | F4 | Remembers what it is asked to, in a text file that the person can read and edit |
@@ -120,13 +120,13 @@ The level belongs to each tool, **in the code, never in the prompt**: whatever t
 "Card" is the one of the capsule. "Yes" is D6: by voice, a click or Enter on the button; "click yes" leaves the voice out.
 
 **The talk**
-- AC1: When Super+Shift+Space is pressed, the capsule comes at the bottom centre of the screen with the window in front, above the dock while this is seen and at the edge if not (../capsule/spec.md), listening, and **the window in front keeps the keyboard** until the capsule is clicked or typed into. The key and Esc in every other moment: the table of states.md. A card that comes by itself takes neither the keyboard nor Esc (in 0.6 there is none: those of the capsule are of what was just asked, and with it closed the question is Gate's).
-- AC2: Without Kinobu's extension the capsule is an ordinary window, and the tools of windows and text say that they cannot.
+- AC1: When Super+Shift+Space is pressed, the capsule comes at the bottom centre of the screen with the window in front, above the dock while this is seen and at the edge if not (../capsule/spec.md), listening, and **the window in front keeps the keyboard** until the capsule is clicked or typed into. The key, Esc and Delete in every other moment: the table of states.md. Moved by the person, it stays where they left it until the session ends.
+- AC2: Without Kinobu's extension the capsule is an ordinary window, with its button to close it, and the tools of windows and text say that they cannot.
 - AC3: What is said is written down at each pause of 0.5 s and seen; at the end of the sentence (0.9 s) it is sent, at 2 minutes in any case.
 - AC4: From the end of the sentence to the voice, 2.5 s or less in the middle of ten orders without a tool, and 4 s with one that does not go to the internet, on the author's laptop. If it takes longer, the figure measured goes to the author, who says whether it will do: plugged in it is met; on battery, 3.3 s and 4.8, accepted on 2026-12-19.
 - AC5: Super+Alt+K mutes the microphone with any of Willow's windows open: it goes grey and says so, and nothing is recorded.
 - AC6: With no network, without Claude Code, without being signed in, with the plan spent, if Willow's tools do not start, or in the other cases of states.md ("Why it is silent"), it says which it is, in plain words, and what to do. Never silence, never a wait of more than 20 s without a word.
-- AC7: Esc drops what is being said; with nothing being said, it closes the capsule. Closed with something under way, that is finished and told in a notice (D29).
+- AC7: **Esc closes the capsule, always, and Delete erases what is being said, and only that** (0.6.2, ../capsule/spec.md: AC1 to AC8 there); the line under what is happening says so in every moment. With Esc, what was under way is left there, but what changes something, which is finished and told in a notice; with the cross, all of it (D29).
 - AC42: What was heard is read whole up to some six lines, and from there on it is scrolled: its end while it is being said, its beginning afterwards. A button, there only while Willow writes down, thinks, looks or speaks, stops it and listens, as the key does.
 - AC43: The answer is in the language of what was said, whatever the desktop's is, and is said by a voice of that language. With no voice for it (German), it is only written. A word that does not tell ("ok") changes nothing. The texts of the window and its cards stay in the desktop's.
 

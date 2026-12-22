@@ -196,11 +196,11 @@ class TestDoor(unittest.TestCase):
 
     def setUp(self):
         """The door as it comes when Willow starts."""
-        self.bus, self.escaped = mock.Mock(), mock.Mock()
+        self.bus, self.escaped, self.erased = mock.Mock(), mock.Mock(), mock.Mock()
         with mock.patch.object(shell.Gio, "bus_watch_name_on_connection") as watch:
-            self.door = shell.Door(self.bus, self.escaped)
+            self.door = shell.Door(self.bus, self.escaped, self.erased)
         _bus, _name, _flags, self.came, self.went = watch.call_args.args
-        self.pressed = self.bus.signal_subscribe.call_args.args[-1]
+        self.pressed = {call.args[2]: call.args[-1] for call in self.bus.signal_subscribe.call_args_list}
 
     def asked(self):
         """What it was asked since the last time."""
@@ -228,6 +228,18 @@ class TestDoor(unittest.TestCase):
         self.came()
         self.assertEqual(self.asked(), [("Esc", False)])
 
+    def test_delete(self):
+        """As Esc, and each one apart."""
+        self.came()
+        self.door.esc(True)
+        self.door.erase(True)
+        self.door.erase(True)
+        self.assertEqual(self.asked(), [("Esc", True), ("Erase", True)])
+        self.door.erase(False)
+        self.went()
+        self.came()
+        self.assertEqual(self.asked(), [("Erase", False), ("Esc", True)])
+
     def test_asked(self):
         """Waited for; `NoDoor` without the extension, with the screen locked, and when GNOME does not answer."""
         was = {"id": 7, "place": [0, 0, 800, 600]}
@@ -251,18 +263,18 @@ class TestDoor(unittest.TestCase):
                 getattr(self.door, name)(*args)
 
     def test_escaped(self):
-        """One that was on its way when Esc was given back is of nobody."""
+        """One that was on its way when its key was given back is of nobody."""
         self.came()
-        self.door.esc(True)
-        self.pressed()
-        self.escaped.assert_called_once()
-        self.door.esc(False)
-        self.pressed()
-        self.escaped.assert_called_once()
+        for take, signal, told in ((self.door.esc, "Escaped", self.escaped), (self.door.erase, "Erased", self.erased)):
+            take(True)
+            self.pressed[signal]()
+            told.assert_called_once()
+            take(False)
+            self.pressed[signal]()
+            told.assert_called_once()
 
     def test_moments(self):
-        """Esc is Willow's only where it does something, and never while the window in front can need it."""
+        """Esc is Willow's in every moment that it is on the screen, and closes it in all of them."""
+        self.assertEqual(set(states.TAKES_ESC), set(states.TABLE) - {"closed"})
         for moment in states.TAKES_ESC:
-            self.assertNotEqual(states.next(moment, "esc"), states.Step("", moment))
-        for moment in ("closed", "paused", "muted", "thinking", "speaking", "doing"):
-            self.assertNotIn(moment, states.TAKES_ESC)
+            self.assertEqual(states.next(moment, "esc").then, "closed")

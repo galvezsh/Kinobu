@@ -1,34 +1,36 @@
 # Willow 0.6 — what happens in each moment
 Case by case, for [spec.md](spec.md) and [plan.md](plan.md). "The key" is Super+Shift+Space. Written after the spec was read by someone who did not know it (2026-12-13); D29 is the author's answer.
 
-## The key, Esc, a new sentence, closing
-| Moment | The key | Esc | What is said | Closing |
-|---|---|---|---|---|
-| Closed | Opens the capsule, listening | Is of the app in front | | |
-| Listening | Sends what was said so far; with nothing said, nothing | Drops what was said; with nothing said, closes the capsule | Sent after 0.9 s of silence, cut at 2 minutes | Closes; what was half said is dropped |
-| Waiting for the key: after an Esc, or with `continuous` off | Listens | Closes the capsule | Not heard | Closes |
-| Writing down, or thinking | Stops the turn (`interrupt`) and listens | Stops the turn; the capsule stays | Not heard (deaf) | D29 |
-| A tool that looks (files, the web, the computer) | Stops it, and listens | Stops it; the capsule stays | Not heard | D29 |
-| A tool that changes something | It is not stopped halfway: it says what it is doing | The same | Not heard | D29 |
-| Speaking | Quiet, and listens | Quiet; the capsule stays | Not heard | Quiet, and closes |
-| Its own card (level 3 or 4) | Listens for the answer | No; the capsule stays | A whole yes or no answers it; anything with words is a no and then a new order; noise with no words is nothing | No |
-| Muted (Super+Alt+K) | Opens or goes quiet as above, but says that it is muted instead of listening | As above | Not heard | As above |
+## The key, Esc, Delete, a new sentence, closing
+Each key, one thing (the author, 2026-12-22): Esc closes, always, and Delete erases what was heard. "Closing" is the cross, or the window's own.
 
-- **Esc without the keyboard**: the window in front keeps it (AC1), so the extension takes Esc for Willow only while it listens or has a card, and gives it back at once. Any other moment, Esc is of the app in front unless the capsule was clicked. Without the extension: only after a click. With Willow's settings open, or a menu of GNOME or its overview, Esc is theirs. Kept down while it closes Willow, its repetitions reach nobody: it is given back when it is let go. Enter answers a card only after a click on the capsule or Tab.
+| Moment | The key | Esc | Delete | What is said | Closing |
+|---|---|---|---|---|---|
+| Closed | Opens the capsule, listening | Is of the app in front | The same | | |
+| Listening | Sends what was said so far; with nothing said, nothing | Closes; what was half said is lost | Erases what was said, and goes on listening; with no words in sight, of the app in front | Sent after 0.9 s of silence, cut at 2 minutes | Closes; what was half said is dropped |
+| Waiting for the key: with `continuous` off, or while it is typed | Listens | Closes | Of the app in front | Not heard | Closes |
+| Writing down, or thinking | Stops the turn (`interrupt`) and listens | Stops the turn, and closes: nobody is told | Of the app in front | Not heard (deaf) | D29 |
+| A tool that looks (files, the web, the computer) | Stops it, and listens | The same | Of the app in front | Not heard | D29 |
+| A tool that changes something | It is not stopped halfway: it says what it is doing | Closes; that is finished, and told | Of the app in front | Not heard | D29 |
+| Speaking | Quiet, and listens | Quiet, and closes; the rest of the answer is left | Of the app in front | Not heard | Quiet, and closes |
+| Its own card (level 3 or 4) | Listens for the answer | No, and closes | Erases what was being said to it; the question stays | A whole yes or no answers it; anything with words is a no and then a new order; noise with no words is nothing | No |
+| Muted (Super+Alt+K) | Opens or goes quiet as above, but says that it is muted instead of listening | Closes | Of the app in front | Not heard | As above |
+
+- **Esc without the keyboard**: the window in front keeps it (AC1), so the extension takes Esc for Willow as long as it is on the screen, and Delete only while there are words in sight, being said. Without the extension: only after a click. With a menu of Willow or of GNOME open, or its overview, both are theirs. Kept down, their repetitions reach nobody: each one is given back when it is let go. Enter answers a card only after a click on the capsule or Tab.
 - **The keyboard is never the capsule's by chance** (T5b): when a window closes or the workspace changes, GNOME gives the keyboard to one that is left, and the capsule is always there. It passes it on to the window that had it before, unless it was clicked or there is nothing else in that workspace. Opened from GNOME's overview, which does not draw it, the overview closes.
-- **What the table did not say** (T5a): after an Esc that stops or quiets it, the microphone waits for the key. The key while something that was closed still works shows it, as it is, and stops nothing; pressed again, it is the row of that moment. Esc while it speaks quiets the rest of that answer too, which goes on being written.
+- **What the table did not say** (T5a): a noise in the room (a television) counts as somebody speaking, but it has no words: Esc closes, and Delete is of the app in front. The key while something that was closed still works shows it, as it is, and stops nothing; pressed again, it is the row of that moment.
   Closed while it speaks, its end gives no notice (it was being heard), unless it does something or looks something up after that ("let me look" is not the answer). "Goodbye" closes 0.8 s after its last word; the key before that keeps it open.
-- **Typed instead of said**: with the keyboard on the capsule, the first letter brings a place to write where the two lines are, and it does not listen meanwhile; Enter sends, Esc takes it away. Only while nothing is under way.
-- **The button to stop** (AC42) is the key for who does not know it: it is there in the moments that the key stops (`states.STOPS`), so never while a tool changes something.
+- **Typed instead of said**: with the keyboard on the capsule, the first letter brings a place to write where the two lines are, and it does not listen meanwhile; Enter sends, Esc closes; Delete is that of any text, and at the end of it, where it would do nothing, it takes all of it away. A line under it says so. Only while nothing is under way.
+- **The button to stop** (AC42) is the key for who does not know it: it is there in the moments that the key stops (`states.STOPS`), so never while a tool changes something. In its place, while there are words to erase, the one that erases. The cross, the last one, closes.
 - **Opening by itself after each answer** (`continuous`): also for a card, when its question has been spoken.
 - While it listens, speaks or has a card, the screen does not go off by itself (talking moves no mouse).
 - The capsule closes after 60 s with nobody speaking; never with a card up or a tool at work.
 
-- **With a card up** (T5c): the key while the question is being said does not cut it: it listens when it ends. With `continuous` off, or after an Esc that quieted it, the card waits for the key or a click. With the sound off or no voice, the question is only written, and it listens at once.
-  The capsule clicked, or Tab, leaves the keyboard on the yes, and it is seen; a click or a key in its first 0.8 s answers nothing, as in Gate. A letter typed then takes the keyboard off the yes: "no" and Enter must not be a yes. While something said to it is being written down, a click or Esc goes first.
+- **With a card up** (T5c): the key while the question is being said does not cut it: it listens when it ends. With `continuous` off, the card waits for the key or a click. With the sound off or no voice, the question is only written, and it listens at once.
+  The capsule clicked, or Tab, leaves the keyboard on the yes, and it is seen; a click or a key in its first 0.8 s answers nothing, as in Gate. A letter typed then takes the keyboard off the yes: "no" and Enter must not be a yes. While something said to it is being written down, a click goes first.
 - **Whether they began after the question**: if somebody was already speaking when the microphone opens, nothing is heard until 0.9 s of silence; sound of 0.15 s or less is the end of Willow's own voice.
 
-- **While it is being said** (T6): what is written so far takes the place of the last sentence and its answer; Esc, the mute, typing or the lock bring those back. Over a card the question stays. Of a long one, its end is seen while it is being said, and its beginning afterwards; the rest is scrolled.
+- **While it is being said** (T6): what is written so far takes the place of the last sentence and its answer; Delete, the mute, typing or the lock bring those back. Over a card the question stays. Of a long one, its end is seen while it is being said, and its beginning afterwards; the rest is scrolled.
 
 ## Closing (D29)
 - The window goes. The turn under way ends by itself: what it does is told in a notice (K3), and if it has to ask, in Gate. A card that was up is a no.
