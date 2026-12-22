@@ -15,7 +15,7 @@ from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.tools import Refused  # noqa: E402
 
 if TYPE_CHECKING:
-    from kinobu.apps.willow_talk import Conversation
+    from kinobu.willow.talk import Conversation
 
 # What it can be asked, by kinds: a drawing, and the examples (texts "example_…"). A click says it, so none of them
 # does something that the person would have to look for afterwards

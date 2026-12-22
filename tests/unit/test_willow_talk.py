@@ -14,7 +14,7 @@ from pathlib import Path
 from threading import Thread
 from unittest import mock
 
-from kinobu.apps import willow, willow_capsule, willow_menu, willow_orb, willow_settings, willow_talk
+from kinobu.apps import willow, willow_capsule, willow_menu, willow_orb, willow_settings
 from kinobu.willow import (
     asking,
     claude,
@@ -32,6 +32,7 @@ from kinobu.willow import (
     states,
 )
 from kinobu.willow import desk as desks
+from kinobu.willow import talk as talks
 from kinobu.willow import voice as voices
 from kinobu.willow.desk import Card, Work
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, plain, takes
@@ -96,7 +97,7 @@ class TestTable(unittest.TestCase):
         for row in states.TABLE.values():
             for step in row.values():
                 if step.do:
-                    self.assertTrue(callable(getattr(willow_talk.Conversation, step.do)))
+                    self.assertTrue(callable(getattr(talks.Conversation, step.do)))
 
 
 class TestWindow(unittest.TestCase):
@@ -266,7 +267,7 @@ class Base(unittest.TestCase):
         self.agents, self.over, self.shown = [], [], []
         threads = mock.Mock(Thread=self.thread)
         for where, name, value in (
-                (willow_talk, "t", lambda key: key), (voices, "t", lambda key: key), (voices, "Speaker", Voice), (loop, "now", lambda: self.clock),
+                (talks, "t", lambda key: key), (voices, "t", lambda key: key), (voices, "Speaker", Voice), (loop, "now", lambda: self.clock),
                 (sound, "muted", lambda _speakers: self.muted["SINK"]), (sound, "microphone", lambda: self.muted["SOURCE"]),
                 (sound, "Watch", mock.Mock(return_value=mock.Mock(is_alive=lambda: False))),          # nobody tells: it is always asked
                 (ears, "Listener", Ear), (ears, "installed", lambda: self.handy), (ears, "remove", mock.Mock()), (asking, "Gate", mock.Mock()),
@@ -274,15 +275,15 @@ class Base(unittest.TestCase):
                 (sound, "threading", threads), (asking, "threading", threads), (done, "threading", threads), (hear, "threading", threads)):
             self.patch(where, name, value)
         self.patch(hear, "transcribe", lambda _path: self.heard_as)
-        self.patch(willow_talk.settings, "load", lambda: self.config)
-        self.patch(willow_talk.settings, "LANG", "es")
+        self.patch(talks.settings, "load", lambda: self.config)
+        self.patch(talks.settings, "LANG", "es")
         self.patch(loop.GLib, "idle_add", lambda func, *args: func(*args))
         self.patch(loop.GLib, "timeout_add", lambda _ms, func: self.timers.append(func) or len(self.timers))
         self.patch(loop.GLib, "source_remove", mock.Mock())
         self.patch(claude, "program", lambda: "/usr/bin/claude")
         self.patch(claude, "sentence", lambda reason, until=0: f"No: {reason}. {until}.")
         self.timers, self.threads = [], []
-        self.talk = willow_talk.Conversation(lambda event, text: (self.sounds.append(event), text and self.notices.append(text)))
+        self.talk = talks.Conversation(lambda event, text: (self.sounds.append(event), text and self.notices.append(text)))
         self.addCleanup(self.talk.end)
         self.talk.connect("over", lambda _talk: self.over.append(True))
         for name in ("heard", "said"):
@@ -457,8 +458,8 @@ class TestMoments(Base):
         keys = {"es": ("Esc", "Supr"), "en": ("Esc", "Del"), "fr": ("Échap", "Suppr"), "de": ("Esc", "Entf"), "it": ("Esc", "Canc"),
                 "pt": ("Esc", "Delete")}
         for language, (esc, delete) in keys.items():
-            words = willow_talk.settings.texts("voice", language)
-            with mock.patch.object(willow_talk, "t", words.__getitem__):
+            words = talks.settings.texts("voice", language)
+            with mock.patch.object(talks, "t", words.__getitem__):
                 for moment in CELLS:
                     if moment == "closed":
                         continue
@@ -470,7 +471,7 @@ class TestMoments(Base):
                     self.assertIn(esc, talk.told()[1], (language, moment))
                     self.doCleanups()
                     self.setUp()
-                    self.patch(willow_talk, "t", words.__getitem__)
+                    self.patch(talks, "t", words.__getitem__)
                 talk = self.be("listening")
                 for name in ("not_heard", "sound_off"):
                     self.muted["SINK"], self.heard_as = name == "sound_off", ""
@@ -745,7 +746,7 @@ class TestClosing(Base):
 
     def test_settings_changed(self):
         """The talk goes on with them: the model at once, the manner and the voice told with the next order."""
-        self.patch(willow_talk.settings, "save", lambda config: self.saved.append(dict(config)))
+        self.patch(talks.settings, "save", lambda config: self.saved.append(dict(config)))
         self.saved = []
         talk = self.be("thinking")
         agent, desk = talk.mind.agent, talk.mind.desk
@@ -770,7 +771,7 @@ class TestClosing(Base):
 
     def test_settings_changed_before_a_word(self):
         """With nothing said, who pays and Automatic's tool count at once: another Claude Code, and nothing is lost."""
-        self.patch(willow_talk.settings, "save", lambda _config: None)
+        self.patch(talks.settings, "save", lambda _config: None)
         talk = self.be("listening")
         self.assertTrue(talk.fresh)
         for other, again in (({"mode": "deep"}, True), ({"mode": "quick"}, False), ({"mode": "automatic"}, True), ({"pay": "key"}, True),
@@ -784,7 +785,7 @@ class TestClosing(Base):
 
     def test_another_agent_after_automatic(self):
         """Automatic after a model of their own, and Claude Code ends: the new one is told of think_more, so it has it."""
-        self.patch(willow_talk.settings, "save", lambda _config: None)
+        self.patch(talks.settings, "save", lambda _config: None)
         talk = self.be("listening")
         talk.change(mode="quick")
         talk.order("Hola")
@@ -798,7 +799,7 @@ class TestClosing(Base):
 
     def test_what_is_left(self):
         """Known from a talk to the next, until it starts again; with a key, nothing."""
-        self.patch(willow_talk.settings, "save", lambda _config: None)
+        self.patch(talks.settings, "save", lambda _config: None)
         talk, soon = self.be("listening"), time.time() + 600
         talk.mind.agent.limits.update(five_hour=(.3, soon), seven_day=(.5, time.time() - 1))
         talk.mind.agent.payer.return_value = "plan"
@@ -1438,7 +1439,7 @@ class TestTurns(Base):
         self.assertEqual(talk.voice.speaker.by[-1], ("kokoro", "ef_dora", "es"))
         talk.order("Ok")                       # it does not tell
         self.assertEqual((talk.mind.desk.language, talk.voice.tongue, talk.mind.agent.send.call_args[0][0]), ("en", "en", "Ok"))
-        with mock.patch.object(self.talk.shown, "before", {1}), mock.patch.object(willow_talk, "t", lambda _key: "Hecho."):
+        with mock.patch.object(self.talk.shown, "before", {1}), mock.patch.object(talks, "t", lambda _key: "Hecho."):
             self.says("done")                  # "it is done", which is ours
         self.assertEqual(talk.voice.speaker.by[-1], ("kokoro", "ef_dora", "es"))
         talk.order("¿Y cómo se dice eso en alemán?")
@@ -1498,7 +1499,7 @@ class TestMenu(Base):
     def test_aloud(self):
         """Off: it goes quiet at once, its answers are only written, and it listens after them as always; kept for the next talks."""
         saved = []
-        self.patch(willow_talk.settings, "save", lambda config: saved.append(config["aloud"]))
+        self.patch(talks.settings, "save", lambda config: saved.append(config["aloud"]))
         self.talk.happens("key")
         self.talk.order("Hola")
         self.says("text", "Buenas. ")
@@ -1527,7 +1528,7 @@ class TestMenu(Base):
         names = [name for _kind, _icon, some in willow_menu.EXAMPLES for name in some]
         self.assertEqual(len(names), len(set(names)))
         for language in ("en", "es", "fr", "de", "it", "pt"):
-            words = willow_talk.settings.texts("voice", language)
+            words = talks.settings.texts("voice", language)
             self.assertEqual({key for key in words if key.startswith("example_")}, {f"example_{name}" for name in names})
             self.assertLessEqual({f"examples_{kind}" for kind, _icon, _some in willow_menu.EXAMPLES}, words.keys())
 

@@ -17,7 +17,7 @@ from kinobu.willow.calendars import Calendar  # noqa: E402
 from kinobu.willow.settings import ENGINES, t, voices_for  # noqa: E402
 
 if TYPE_CHECKING:
-    from kinobu.apps.willow_talk import Conversation
+    from kinobu.willow.talk import Conversation
 
 WAYS = (*settings.MODES, "custom")
 STEPS = {"quick": 1, "balanced": 2, "deep": 3}   # of intelligence, as dots

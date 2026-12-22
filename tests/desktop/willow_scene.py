@@ -14,11 +14,12 @@ import gi
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
-from kinobu.apps import willow_cards, willow_menu, willow_settings, willow_talk  # noqa: E402
+from kinobu.apps import willow_cards, willow_menu, willow_settings  # noqa: E402
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
 from kinobu.willow.calendars import Calendar  # noqa: E402
 from kinobu.willow.claude import Model  # noqa: E402
 from kinobu.willow.settings import DEFAULTS, EFFORTS, t  # noqa: E402
+from kinobu.willow.talk import with_esc  # noqa: E402
 
 PHOTOS = ("2026-10\tIMG_2041.jpg, IMG_2042.jpg, IMG_2050.jpg…\t19 fotos", "2026-11\tIMG_2107.jpg, captura-mapa.png…\t22 fotos",
           "2026-12\tIMG_2188.jpg, IMG_2190.jpg…\t7 fotos")
@@ -115,7 +116,7 @@ class Pretend(GObject.Object):
     def told(self):
         """As the real one, with nothing of its own but the longest fault that a card can have under it."""
         if self.app.scene == "fault":
-            return t(self.state), willow_talk.with_esc(t("fail_handy"))
+            return t(self.state), with_esc(t("fail_handy"))
         return t(self.state), t("sub_talking" if self.words else "sub_erased" if self.app.scene == "erased" else "sub_first" if self.fresh
                                 else f"sub_{self.state}")
 

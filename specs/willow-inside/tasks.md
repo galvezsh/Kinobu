@@ -30,7 +30,7 @@ The first one is of 0.6.2 itself, so it goes to `dev`, and comes here from there
 - [x] R4. `W/voice.py`.
 - [x] R5. `W/ears.py`.
 - [x] R6. `W/done.py`, `W/mind.py`.
-- [ ] R7. `W/talk.py`: what is left of the talk; `A/willow_talk.py` goes.
+- [x] R7. `W/talk.py`: what is left of the talk; `A/willow_talk.py` goes. And the talk under things in any order (`test_willow_any_order.py`).
 - [ ] R8. `W/hear.py`: `Cutter` and `Listener`.
 - [ ] R9. `W/claude.py`: `Account` and `Talk`.
 - [ ] R10. `Desk`: `Names` and `Deeds`.

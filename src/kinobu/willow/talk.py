@@ -1,5 +1,5 @@
-"""Willow's talk: who is heard, what is answered, its cards and what can be undone, apart from the window that draws it
-(willow_capsule.py) and from the application (willow.py). What each moment does is in willow/states.py."""
+"""Willow's talk, whoever draws it: the one that decides. What happens comes here, from the person and from each part; the table (states.py)
+says what is done, and the parts do it: the ears, the voice, the question, Claude Code, what can be undone. No part knows another, nor this."""
 
 import shutil
 import tempfile
@@ -7,12 +7,7 @@ from collections.abc import Callable
 
 from gi.repository import GObject
 
-from kinobu.willow import (
-    claude,
-    loop,
-    settings,
-    states,
-)
+from kinobu.willow import claude, loop, settings, states
 from kinobu.willow.asking import Asking
 from kinobu.willow.desk import Card, meant
 from kinobu.willow.done import Shown
@@ -25,16 +20,15 @@ from kinobu.willow.voice import Answer, Voice
 
 KEEP = 300                                     # seconds that a closed talk waits to be opened again
 GOODBYE = 0.8                                  # seconds between its last word and its window going
+
+
 def with_esc(note: str) -> str:
     """Something of its own to say, and that Esc closes, as every line does."""
     return f"{note}{'' if note[-1] in '.…?!' else '.'} {t('sub_esc')}"
 
 
 class Conversation(GObject.Object):
-    """The talk: who is heard, what is answered and what can be undone, whoever draws it.
-
-    `state` is the moment it is in (willow/states.py), always worked out from what is really going on. All of it
-    runs in the window's thread."""
+    """`state` is the moment that it is in, always worked out from what is really going on. All of it runs in the window's thread."""
 
     __gsignals__ = {
         "heard": (GObject.SignalFlags.RUN_FIRST, None, (str,)),    # what the person said
@@ -63,11 +57,11 @@ class Conversation(GObject.Object):
         self.kept = ""                         # said while something was being undone: it goes when that ends
         self.erased = False                    # with Delete, and nothing said since
         self.unheard = False                   # it has said that it understood nothing
-        self.answer, self.note = Answer(), ""
+        self.answer, self.note = Answer(), ""  # to `sentence`; and something of its own to say under its line, at rest
         self.mic_muted = False
-        self.sound = Sound(self.looked)
-        self.last = loop.now()
+        self.last = loop.now()                 # when somebody was there
         self.clock = Clock()
+        self.sound = Sound(self.looked)
         self.asking = Asking(self.clock, self.comes, self.goes)
         self.folder = tempfile.mkdtemp(prefix="kinobu-voice-")
         self.ears = Ears(self.folder, self.hears, self.touched, self.on_words, self.on_utterance, self.on_heard)
@@ -81,9 +75,7 @@ class Conversation(GObject.Object):
         return states.Now(
             seen="closed" if not self.open_now else "away" if self.away else "open",
             words=self.ears.words, mic="muted" if self.mic_muted else "none" if self.ears.deaf else "on" if self.listening else "off",
-            card=self.asking.here,
-            speaks=self.voice.busy(),
-            does=self.mind.does())
+            card=self.asking.here, speaks=self.voice.busy(), does=self.mind.does())
 
     def see(self) -> None:
         """The moment that it is: the only place where it is written."""
@@ -187,13 +179,13 @@ class Conversation(GObject.Object):
     def open(self) -> None:
         """Its window comes: the same talk, if it was closed a moment ago. What was under way goes on, in sight."""
         self.clock.cancel("end")
-        self.voice.stop()                           # the sample of a voice, from the settings
+        self.voice.stop()                              # the sample of a voice, from the settings
         if self.since is not None and loop.now() - self.since > KEEP:
             self.new_talk()
         self.open_now, self.since, self.unseen, self.erased, self.note = True, None, False, False, ""
         self.ears.open(not self.away)
         self.asking.bring()                    # it was in Gate
-        self.ears.misses = MISSES                   # with none when it opens, it is said at once
+        self.ears.misses = MISSES                      # with none when it opens, it is said at once
         self.sound.look()
         self.sound.open()
         self.clock.later("look", 0.5, self.sound.tick, again=True)
@@ -227,7 +219,7 @@ class Conversation(GObject.Object):
 
     def give_up(self) -> None:
         """Esc: what it was thinking, looking up or saying is left there, and nobody is told. Its window goes."""
-        if self.mind.work(changes=True):            # with a question of another thing up: this one is finished, and told
+        if self.mind.work(changes=True):       # with a question of another thing up: this one is finished, and told
             self.close()
             return
         self.kept = ""

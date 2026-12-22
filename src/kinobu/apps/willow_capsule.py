@@ -1,5 +1,5 @@
 """The capsule: Willow's small window. Above, what was heard, what it says and one card; below, the orb, what is
-happening, the level of the voice, the microphone and the menu. It only draws the talk (willow_talk.Conversation)."""
+happening, the level of the voice, the microphone and the menu. It only draws the talk (willow/talk.py)."""
 
 import time
 from collections import deque
@@ -20,8 +20,8 @@ from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.speak import URL  # noqa: E402
 
 if TYPE_CHECKING:
-    from kinobu.apps.willow_talk import Conversation
     from kinobu.willow.desk import Deed
+    from kinobu.willow.talk import Conversation
     from kinobu.willow.tools import Plan
 
 WIDTH = 620

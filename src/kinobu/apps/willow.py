@@ -1,7 +1,7 @@
 # Willow, the voice assistant of Kinobu. It listens (PipeWire + Handy), answers with a headless Claude Code (Haiku at
 # low effort by default, or more from its settings) whose only tools are Willow's own (kinobu/willow/: the desk asks
 # before what cannot be undone or goes out) and speaks the answer sentence by sentence (tts_worker.py: Kokoro or Piper).
-# Here is the application; the talk is in willow_talk.py, and its window, willow_capsule.py, only draws it. Closed, what was under way ends by
+# Here is the application; the talk is in willow/talk.py, and its window, willow_capsule.py, only draws it. Closed, what was under way ends by
 # itself and is told in a notice, as with the screen locked; the talk is forgotten five minutes later, and with it this
 # process.
 # The microphone follows the system's mute (Super+Alt+K); with the sound muted it answers in text.
@@ -23,11 +23,11 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
-from kinobu.apps.willow_talk import Conversation  # noqa: E402
 from kinobu.tools import notify  # noqa: E402
 from kinobu.willow import process, shell, states  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.speak import prepare  # noqa: E402
+from kinobu.willow.talk import Conversation  # noqa: E402
 
 APP_ID = "os.kinobu.Voice"
 NOTICES = ("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications")
