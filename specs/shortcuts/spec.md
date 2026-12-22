@@ -1,5 +1,5 @@
 # The keyboard shortcuts, for who comes from Windows, macOS or Omarchy
-Status: **what is added is approved** (the author, 2026-12-18), and is in 0.6.0; **what would change its place is to be debated**, not decided, and nothing of it is built. One file: it is small.
+Status: **what is added is approved** (the author, 2026-12-18), and is in 0.6.0; **no key of before changes its place** (debated and decided, 2026-12-22). One file: it is small.
 Read that day: GNOME 50's own keys, Omarchy 4.6's manual (hotkeys), [Apple's list](https://support.apple.com/en-us/102650) and [one of Windows 11](https://www.winhelponline.com/blog/master-list-keyboard-shortcuts-windows-11).
 
 ## Goal
@@ -27,16 +27,11 @@ Keys that most people already know. The author's own habits do not count more th
 | Open a page of Settings | Super + Ctrl + letter | Abrir una página de Configuración |
 | Mute | Super + Alt + letter | Silenciar |
 
-## To be debated (the author, 2026-12-18: not now)
-| Keys | Today | Proposed | As in |
-|---|---|---|---|
-| Super+Space | Dictation (Handy) | Search | macOS, Omarchy |
-| Super+H | Minimise | Dictation (Handy) | Windows |
-| Super+M | Quick settings | Minimise | macOS, Omarchy; in Windows, all of them |
-| Super+A | All apps | Quick settings | Windows |
-| Super+Alt+Space, or Super twice (GNOME's own) | Nothing | All apps | Omarchy |
-
-They go together: each one takes the key that another leaves. With them, a notice once after the update says that the keys have changed and that Super+K shows them.
+## Debated: nothing changes its place (the author, 2026-12-22)
+The rule: **a key is there because it is needed, and never repeats a simpler one**. Being as in Windows, macOS or Omarchy only decides between two that are equally good.
+- Super+Space stays the dictation: to search, Super alone is enough. No Super+Alt+Space for all the apps: that is Super twice.
+- Super+N, the notifications, and Super+M, the quick settings (M for menu): side by side on the keyboard in the same order as in the top bar, the notifications in the middle and the menu at the right.
+- Super+H minimises and Super+A shows all the apps, as in GNOME.
 
 ## Stays, though someone expects another thing (decided)
 - Super+1 to 9, the dock's apps, as in Windows and Ubuntu. Omarchy changes workspace with them; Kinobu has four, each with its wallpaper, and is not made for many.
