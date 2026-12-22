@@ -5,13 +5,16 @@ import math
 import os
 import queue
 import re
+import select
 import shutil
 import subprocess
 import sys
 import threading
+import time
 import wave
 from array import array
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
 from gi.repository import GLib
@@ -30,7 +33,9 @@ TTS_ENV = [UV, "run", "-q", "--no-project", "--python", "3.12", "--with", "kokor
 # With what uv already has: every ten minutes it asks the network again, and one that does not answer takes 45 s to fail
 TTS_HERE = [*TTS_ENV[:2], "--offline", *TTS_ENV[2:]]
 
-LATE = 5.0                                     # seconds that a sentence may take to sound over what it lasts
+# Seconds that the voices' program has to say a sentence; to begin and load a voice; and the same when uv has to bring it all from the internet
+ANSWER, LOAD, FETCH = 30.0, 60.0, 900.0
+LATE = 5.0                                     # and that a sentence may take to sound over what it lasts
 
 
 def envelope(path: str, step: float = 0.02) -> tuple[list[float], float]:
@@ -38,7 +43,7 @@ def envelope(path: str, step: float = 0.02) -> tuple[list[float], float]:
     with wave.open(path) as w:
         rate, data = w.getframerate(), array("h", w.readframes(w.getnframes()))
     size = max(int(rate * step), 1)
-    env = [math.sqrt(sum(x * x for x in data[i:i + size]) / size) for i in range(0, len(data), size)]
+    env = [math.sqrt(math.sumprod(part, part) / size) for part in (data[i:i + size] for i in range(0, len(data), size))]
     top = max(env) or 1
     return [min(v / top * 1.4, 1) for v in env], len(data) / rate
 
@@ -54,20 +59,74 @@ def unspoken(sentence: str) -> str:
     return text if re.search(r"\w", text) else ""
 
 
+class Worker:
+    """The voices' program: a question at a time, and its answer within a time."""
+
+    KINDS = {"out", "error", "warm"}           # of its answers
+
+    def __init__(self, argv: list[str]):
+        """Begins it. OSError if it cannot be."""
+        self.proc = process.start(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.rest = b""                        # what it has said after its last whole line
+        self.over = False                      # nobody asks it anything more
+
+    def alive(self) -> bool:
+        """Whether it can be asked."""
+        return not self.over and self.proc.poll() is None
+
+    def end(self) -> None:
+        """It is not needed any more."""
+        self.over = True
+        process.end(self.proc)
+        with suppress(OSError):
+            self.proc.stdin.close()
+
+    def ask(self, what: dict, seconds: float) -> dict:
+        """OSError if it ends, or takes longer: then it is ended, for its answer would be taken for that of the next one."""
+        try:
+            self.proc.stdin.write(json.dumps(what).encode() + b"\n")
+            self.proc.stdin.flush()
+        except (OSError, ValueError) as gone:
+            self.end()
+            raise OSError("the voices' program is not there") from gone
+        until = time.monotonic() + seconds
+        while True:
+            line, whole, rest = self.rest.partition(b"\n")
+            if whole:
+                self.rest = rest
+                try:
+                    answer = json.loads(line)
+                except ValueError:             # not of its own: some library that writes there too
+                    continue
+                if isinstance(answer, dict) and self.KINDS & answer.keys():
+                    return answer
+                continue
+            if not select.select([self.proc.stdout], [], [], max(0.0, until - time.monotonic()))[0]:
+                self.end()
+                raise TimeoutError("the voices' program does not answer")
+            piece = os.read(self.proc.stdout.fileno(), 65536)
+            if not piece:
+                self.end()
+                raise OSError("the voices' program stopped")
+            self.rest += piece
+
+
 class Speaker:
-    """Turns sentences into speech in order (the tts_worker.py worker, kept running) and plays
-    them one after another. A new turn (stop) drops whatever the last one left queued."""
+    """Says sentences aloud, in order: one thread makes them sound (`Worker`), and another one plays them. A new turn
+    (`stop`) drops whatever the last one left."""
 
     def __init__(self, folder: str, on_play: Callable, on_idle: Callable):
         """on_play gets each sentence's loudness; on_idle, nothing left to say."""
         self.folder, self.on_play, self.on_idle = folder, on_play, on_idle
-        self.texts, self.wavs = queue.Queue(), queue.Queue()
+        self.texts, self.wavs = queue.Queue(), queue.Queue()     # None: there will be no more
         self.pending, self.turn, self.lock = 0, 0, threading.Lock()
         self.sounding: int | None = None       # the turn of the sentence that sounds now
-        self.worker = self.player = None
+        self.worker: Worker | None = None
+        self.player: subprocess.Popen | None = None
         self.failed = self.closed = False
-        threading.Thread(target=self.synth_loop, daemon=True).start()
-        threading.Thread(target=self.play_loop, daemon=True).start()
+        self.away = False                      # its voices are on their way from the internet: meanwhile nothing is said
+        for work in (self.synth_loop, self.play_loop):
+            threading.Thread(target=work, daemon=True).start()
 
     def warm(self, engine: str, voice: str) -> None:
         """Loads a voice before it is needed."""
@@ -75,6 +134,9 @@ class Speaker:
 
     def say(self, text: str, engine: str, voice: str, lang: str = LANG) -> None:
         """One more sentence, after those waiting."""
+        if self.away:
+            GLib.idle_add(self.on_idle)
+            return
         with self.lock:
             self.pending += 1
         self.texts.put(("say", engine, voice, text, self.turn, lang))
@@ -94,78 +156,81 @@ class Speaker:
         if idle:
             GLib.idle_add(self.on_idle)
 
-    def request(self, req: dict) -> dict:
-        """The worker's answer to one request; it is started if it is not there, without the network if it can be."""
-        if self.worker and self.worker.poll() is None:
-            return self.answer(req)
+    def request(self, asked: dict) -> dict:
+        """The answer of the voices' program; it is begun if it is not there, without the network if it can be."""
+        if self.worker and self.worker.alive():
+            return self.worker.ask(asked, ANSWER)
         try:
-            return self.answer(req, TTS_HERE)
+            return self.begin(TTS_HERE, asked, LOAD)
+        except TimeoutError:
+            raise
         except OSError:                        # uv has not got all of it
             if self.closed:
                 raise
-            return self.answer(req, TTS_ENV)
+        self.away = self.failed = True
+        self.stop()                            # what waits for it is only written
+        GLib.idle_add(self.on_idle)
+        try:
+            return self.begin(TTS_ENV, asked, FETCH)
+        finally:
+            self.away = False
 
-    def answer(self, req: dict, start: list[str] | None = None) -> dict:
-        """What the worker says to it; `start`: another one, begun like this."""
-        if start:
-            self.worker = process.start(start, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=subprocess.DEVNULL, text=True, bufsize=1)
-        self.worker.stdin.write(json.dumps(req) + "\n")
-        self.worker.stdin.flush()
-        while True:
-            line = self.worker.stdout.readline()
-            if not line:
-                raise OSError("the voice worker stopped")
-            answer = json.loads(line)
-            if {"out", "error", "warm"} & answer.keys():
-                return answer
+    def begin(self, argv: list[str], asked: dict, seconds: float) -> dict:
+        """Another one, and its first answer."""
+        self.worker = Worker(argv)
+        if self.closed:                        # while it began
+            self.worker.end()
+        return self.worker.ask(asked, seconds)
 
     def synth_loop(self) -> None:
         """Sentences into sound, on its own thread."""
         count = 0
-        while True:
-            kind, engine, voice, text, turn, lang = self.texts.get()
-            if kind == "say" and turn != self.turn:
-                continue
+        while asked := self.texts.get():
+            kind, engine, voice, text, turn, lang = asked
             try:
                 if kind == "warm":
                     self.failed = "error" in self.request({"warm": engine, "voice": voice})
-                    continue
-                count += 1
-                out = os.path.join(self.folder, f"say-{count}.wav")
-                answer = self.request({"engine": engine, "voice": voice, "lang": lang,
-                                       "text": text, "out": out})
-                if "out" in answer:
-                    self.failed = False
-                    self.wavs.put((out, turn))
-                    continue
-                self.failed = True
-            except (OSError, ValueError):
+                elif turn == self.turn:
+                    count += 1
+                    out = os.path.join(self.folder, f"say-{count}.wav")
+                    self.failed = "out" not in self.request({"engine": engine, "voice": voice, "lang": lang, "text": text, "out": out})
+                    if not self.failed:
+                        self.wavs.put((out, turn))
+                        continue
+            except OSError:
                 self.failed = True
             if kind == "say":
                 self.done_one(turn)
+        self.wavs.put(None)
 
     def play_loop(self) -> None:
         """Sound into the speakers, on its own thread."""
-        while True:
-            path, turn = self.wavs.get()
+        while made := self.wavs.get():
+            path, turn = made
             with self.lock:
-                if turn != self.turn:
-                    continue
-                self.sounding = turn
-            try:
-                loudness, seconds = envelope(path)
-                GLib.idle_add(self.on_play, loudness)
-                self.player = process.start(["pw-play", path])
-                if self.sounding is None:      # stopped while it began
-                    process.end(self.player)
-                process.bury(self.player, seconds + LATE)
-            except (OSError, ValueError, EOFError, wave.Error):      # a sound that is not whole: the next one
-                pass
-            with self.lock:
-                turn, self.sounding = self.sounding, None
-            if turn is not None:
-                self.done_one(turn)
+                heard = turn == self.turn
+                if heard:
+                    self.sounding = turn
+            if heard:
+                self.play(path)
+                with self.lock:
+                    turn, self.sounding = self.sounding, None
+                if turn is not None:
+                    self.done_one(turn)
+            with suppress(OSError):            # each one goes once it has sounded
+                os.remove(path)
+
+    def play(self, path: str) -> None:
+        """One of them, until its end."""
+        try:
+            loudness, seconds = envelope(path)
+            GLib.idle_add(self.on_play, loudness)
+            self.player = process.start(["pw-play", path])
+            if self.sounding is None:          # stopped while it began
+                process.end(self.player)
+            process.bury(self.player, seconds + LATE)
+        except (OSError, ValueError, EOFError, wave.Error):      # a sound that is not whole: the next one
+            pass
 
     def stop(self) -> None:
         """Silence at once: nothing of this turn is said any more."""
@@ -183,10 +248,12 @@ class Speaker:
                 self.pending, self.sounding = 1, self.turn
 
     def close(self) -> None:
-        """Silence, and the worker ends."""
+        """Silence, for good: its programs and its threads end."""
         self.closed = True
         self.stop()
-        process.end(self.worker)
+        if self.worker:
+            self.worker.end()
+        self.texts.put(None)
 
 
 def prepare() -> int:

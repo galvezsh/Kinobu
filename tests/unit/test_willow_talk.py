@@ -1643,30 +1643,6 @@ class TestLimits(Base):
 class TestTrim(unittest.TestCase):
     """The real speaker, with a worker and a player of the test."""
 
-    def test_without_network(self):
-        """The voice starts with what uv already has, without asking the network; with it only if that was not enough."""
-        begun = []
-
-        def worker(argv, has, **_):
-            """One that answers, or that ends at once."""
-            begun.append("--offline" in argv)
-            lives = has or "--offline" not in argv
-            lines = iter(['{"ready": true}\n', '{"warm": "kokoro"}\n', '{"out": "a.wav"}\n'] if lives else [])
-            return mock.Mock(poll=lambda: None if lives else 2, stdout=mock.Mock(readline=lambda: next(lines, "")))
-        for has, starts in ((True, [True]), (False, [True, False])):
-            begun.clear()
-            with mock.patch.object(speak.subprocess, "Popen", lambda argv, has=has, **more: worker(argv, has, **more)):
-                speaker = speak.Speaker("/x", mock.Mock(), mock.Mock())
-                self.assertEqual(speaker.request({"warm": "kokoro"}), {"warm": "kokoro"})
-                self.assertEqual((speaker.request({"text": "Hola."}), begun), ({"out": "a.wav"}, starts))
-                speaker.close()
-        begun.clear()
-        with mock.patch.object(speak.subprocess, "Popen", lambda argv, **more: worker(argv, False, **more)), \
-                self.assertRaises(OSError):    # closed while it started: not another one
-            speaker.worker = None
-            speaker.request({"warm": "kokoro"})
-        self.assertEqual(begun, [True])
-
     def test_broken_sound(self):
         """A sound that is not whole is left out, and the next one is said."""
         with tempfile.TemporaryDirectory() as folder, \

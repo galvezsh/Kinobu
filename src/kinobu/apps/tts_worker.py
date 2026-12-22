@@ -59,7 +59,13 @@ def main(argv=None):
     global MODELS
     MODELS = (argv if argv is not None else sys.argv[1:])[0]
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    print(json.dumps({"ready": True}), flush=True)
+    answers = os.fdopen(os.dup(1), "w", encoding="utf-8")     # only for its answers: what a library writes goes with the errors
+    os.dup2(2, 1)
+
+    def say(**answer):
+        """One of them."""
+        print(json.dumps(answer), file=answers, flush=True)
+    say(ready=True)
     for line in sys.stdin:
         try:
             req = json.loads(line)
@@ -68,12 +74,12 @@ def main(argv=None):
                     kokoro()
                 else:
                     piper(req.get("voice", "davefx"))
-                print(json.dumps({"warm": req["warm"]}), flush=True)
+                say(warm=req["warm"])
                 continue
             speak(req)
-            print(json.dumps({"out": req["out"]}), flush=True)
+            say(out=req["out"])
         except Exception as e:  # noqa: BLE001 - report and keep serving
-            print(json.dumps({"error": f"{type(e).__name__}: {e}"}), flush=True)
+            say(error=f"{type(e).__name__}: {e}")
     return 0
 
 

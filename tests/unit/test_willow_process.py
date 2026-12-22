@@ -112,7 +112,7 @@ class TestEnd(unittest.TestCase):
             until(lambda: speaker.player and speaker.worker)
             speaker.close()
             self.buried(speaker.player)
-            self.buried(speaker.worker)
+            self.buried(speaker.worker.proc)
 
     def test_gate(self):
         """Its window goes, and who asked does not wait for ever."""
