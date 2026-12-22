@@ -1665,6 +1665,18 @@ class TestTrim(unittest.TestCase):
                 self.assertTrue(idle.acquire(timeout=5))
                 self.assertFalse(speaker.busy())
 
+    def test_loaded_all_the_same(self):
+        """A voice that is being loaded is not a sentence: going quiet does not throw it away (Willow does as soon as it opens)."""
+        busy, asked = threading.Event(), queue.Queue()
+        with mock.patch.object(speak.Speaker, "request", lambda _self, what: asked.put(what) or busy.wait(5) and {"warm": "kokoro"}):
+            speaker = speak.Speaker("/x", mock.Mock(), mock.Mock())
+            speaker.say("Uno.", "kokoro", "ef_dora")
+            asked.get(timeout=5)               # its thread has something in hand, and the voice waits behind
+            speaker.warm("kokoro", "ef_dora")
+            speaker.stop()
+            busy.set()
+            self.assertEqual(asked.get(timeout=5), {"warm": "kokoro", "voice": "ef_dora"})
+
     def test_trim(self):
         """The sentence that sounds ends and is counted; the next ones are not said, and what comes after that is."""
         played, ends = [], threading.Semaphore(0)
