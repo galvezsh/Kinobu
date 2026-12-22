@@ -349,7 +349,7 @@ class Listener(threading.Thread):
         cutter, batch = Cutter(), self.batch
         while self.running and (chunk := self.proc.stdout.read(cutter.FRAME * 2)):
             frame = array("h", chunk)
-            rms = math.sqrt(sum(x * x for x in frame) / max(len(frame), 1))
+            rms = math.sqrt(math.sumprod(frame, frame) / max(len(frame), 1))
             mode = self.mode
             self.level = min(rms / 3000, 1.0) if mode == "on" else 0.0
             if mode == "off" or batch != self.batch:
