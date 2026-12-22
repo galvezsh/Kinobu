@@ -11,9 +11,8 @@ from pathlib import Path
 from threading import Thread
 from unittest import mock
 
-from kinobu.apps import willow_talk
 from kinobu.tools import launch
-from kinobu.willow import hear, sound
+from kinobu.willow import ears, hear, sound
 from tests.unit.test_willow_talk import Base
 
 REAL = hear.transcribe
@@ -322,7 +321,7 @@ class TestSeen(Base):
         self.says("done")
         self.quiet()
         self.heard_as = "Pon el modo oscuro"
-        talk.on_piece("a.wav")
+        talk.ears.on_piece("a.wav")
         self.threads.pop()()
         self.assertEqual((talk.state, self.shown[-2:]), ("listening", [("heard", "Pon el modo oscuro"), ("said", "")]))
         self.assertEqual(talk.told()[1], "sub_talking")
@@ -343,12 +342,12 @@ class TestSeen(Base):
             talk = self.be("speaking")
             self.says("done")
             self.quiet()
-            talk.on_piece("a.wav")
+            talk.ears.on_piece("a.wav")
             self.threads.pop()()
-            talk.ear.talking = True
-            talk.on_piece("b.wav")             # not written down yet
+            talk.ears.listener.talking = True
+            talk.ears.on_piece("b.wav")             # not written down yet
             leave(talk)
-            self.assertEqual((self.shown[-2:], talk.words), ([("heard", "Hola"), ("said", "Son las dos. Y")], None))
+            self.assertEqual((self.shown[-2:], talk.ears.sentence), ([("heard", "Hola"), ("said", "Son las dos. Y")], None))
             self.threads.pop()()
             self.assertEqual((self.shown[-1][1], talk.agent.send.call_count), ("Son las dos. Y", 1))
             self.doCleanups()
@@ -358,15 +357,15 @@ class TestSeen(Base):
         """What is said to it is seen over its question, which stays, and it is written down again whole."""
         talk = self.be("asking")
         self.heard_as = "Sí"
-        talk.on_piece("a.wav")
+        talk.ears.on_piece("a.wav")
         self.threads.pop()()
         self.assertEqual((self.shown[-1], talk.state), (("heard", "Sí"), "asking"))
         with mock.patch.object(hear.Sentence, "end") as end:
-            talk.on_utterance(True)
+            talk.ears.on_end(True)
         end.assert_called_once_with(exact=True)
         card = talk.asking.card
         talk.choose("no")
-        self.assertEqual((card.answer, talk.words), ("no", None))
+        self.assertEqual((card.answer, talk.ears.sentence), ("no", None))
         self.assertIn(("heard", "Hola"), self.shown[-3:])
 
     def test_not_understood(self):
@@ -377,7 +376,7 @@ class TestSeen(Base):
             self.speaks()
             self.threads.pop()()
             self.quiet()
-            self.assertEqual((talk.voice.speaker.said, talk.state, talk.ear.on, talk.told()[1]), (said, "listening", True, "not_heard. sub_esc"))
+            self.assertEqual((talk.voice.speaker.said, talk.state, talk.ears.listener.on, talk.told()[1]), (said, "listening", True, "not_heard. sub_esc"))
         talk.order("Hola")
         self.says("text", "Dime.")
         self.says("done")
@@ -392,25 +391,25 @@ class TestCannotHear(Base):
 
     def gone(self):
         """It is looked for until it is taken for gone, and not before."""
-        for _ in range(willow_talk.MISSES):
+        for _ in range(ears.MISSES):
             self.talk.sound.look()
-            self.assertEqual(self.talk.deaf, "")
+            self.assertEqual(self.talk.ears.deaf, "")
         self.talk.sound.look()
-        self.assertEqual(self.talk.deaf, "no_microphone")
+        self.assertEqual(self.talk.ears.deaf, "no_microphone")
 
     def test_no_microphone(self):
         """None when it opens: said, and said again with the key; connected, the key opens it."""
         self.muted["SOURCE"] = None
         talk = self.talk
         talk.happens("key")
-        self.assertEqual((talk.voice.speaker.said, talk.state, talk.ear.on), (["No: no_microphone.", "0."], "speaking", False))
+        self.assertEqual((talk.voice.speaker.said, talk.state, talk.ears.listener.on), (["No: no_microphone.", "0."], "speaking", False))
         self.quiet()
         self.assertEqual((talk.state, talk.told()[1]), ("paused", "type. sub_esc"))
         self.assertTrue(talk.order("Hola"))
         self.says("text", "Dime.")
         self.says("done")
         self.quiet()
-        self.assertEqual((talk.state, talk.ear.on), ("paused", False))
+        self.assertEqual((talk.state, talk.ears.listener.on), ("paused", False))
         talk.happens("key")
         self.assertEqual(len(talk.voice.speaker.said), 5)
         self.quiet()
@@ -418,7 +417,7 @@ class TestCannotHear(Base):
         talk.sound.look()
         self.assertEqual(talk.state, "paused")
         talk.happens("key")
-        self.assertEqual((talk.state, talk.ear.on), ("listening", True))
+        self.assertEqual((talk.state, talk.ears.listener.on), ("listening", True))
 
     def test_its_button(self):
         """With no microphone it mutes nothing: it would be the speakers."""
@@ -449,13 +448,13 @@ class TestCannotHear(Base):
         talk = self.be("listening")
         self.muted["SOURCE"] = None
         self.due("look")
-        self.assertEqual(talk.deaf, "")
-        for _ in range(willow_talk.MISSES):
-            self.assertEqual(talk.deaf, "")
+        self.assertEqual(talk.ears.deaf, "")
+        for _ in range(ears.MISSES):
+            self.assertEqual(talk.ears.deaf, "")
             self.threads.pop()()
             self.due("look")
         self.threads.pop()()
-        self.assertEqual(talk.deaf, "no_microphone")
+        self.assertEqual(talk.ears.deaf, "no_microphone")
         self.due("look")
         self.due("look")                       # one at a time
         old, = self.threads
@@ -464,7 +463,7 @@ class TestCannotHear(Base):
         talk.sound.look()
         with mock.patch.object(sound, "microphone", return_value=None):
             old()
-        self.assertEqual(talk.deaf, "")
+        self.assertEqual(talk.ears.deaf, "")
         self.due("look")
         talk.happens("close")
         self.threads.pop()()
@@ -474,26 +473,26 @@ class TestCannotHear(Base):
         """The microphone went away by itself: another one, with nothing said; again and again, there is none."""
         talk = self.be("writing")
         talk.happens("key")
-        talk.ear.talking = True
-        talk.on_piece("a.wav")
+        talk.ears.listener.talking = True
+        talk.ears.on_piece("a.wav")
         talk.happens("key")                    # it was being sent
-        old, old.lost = talk.ear, True
+        old, old.lost = talk.ears.listener, True
         talk.sound.look()
-        self.assertIsNot(talk.ear, old)
-        self.assertEqual((old.did[-1], talk.words, talk.state, talk.ear.on), ("stop", None, "listening", True))
-        for misses in range(2, willow_talk.MISSES + 2):
-            self.assertEqual(talk.deaf, "")
-            talk.ear.lost = True
+        self.assertIsNot(talk.ears.listener, old)
+        self.assertEqual((old.did[-1], talk.ears.sentence, talk.state, talk.ears.listener.on), ("stop", None, "listening", True))
+        for misses in range(2, ears.MISSES + 2):
+            self.assertEqual(talk.ears.deaf, "")
+            talk.ears.listener.lost = True
             talk.sound.look()
-            self.assertEqual(talk.misses, misses)
-        self.assertEqual((talk.deaf, talk.voice.speaker.said[:1]), ("no_microphone", ["No: no_microphone."]))
+            self.assertEqual(talk.ears.misses, misses)
+        self.assertEqual((talk.ears.deaf, talk.voice.speaker.said[:1]), ("no_microphone", ["No: no_microphone."]))
 
     def test_started_again_while_it_is_written(self):
         """A sentence that is whole and is being written down is not lost with the microphone."""
         talk = self.be("writing")
-        talk.ear.lost = True
+        talk.ears.listener.lost = True
         talk.sound.look()
-        self.assertEqual((talk.state, talk.ear.did), ("writing", ["start"]))
+        self.assertEqual((talk.state, talk.ears.listener.did), ("writing", ["start"]))
         self.threads.pop()()
         talk.agent.send.assert_called_once_with(self.heard_as)
         self.assertEqual(talk.state, "thinking")
@@ -518,7 +517,7 @@ class TestCannotHear(Base):
         self.muted["SOURCE"] = None
         self.gone()
         talk.happens("key")
-        self.assertEqual((talk.state, talk.ear.on, talk.told()[1]), ("asking", False, "fail_no_microphone. sub_esc"))
+        self.assertEqual((talk.state, talk.ears.listener.on, talk.told()[1]), ("asking", False, "fail_no_microphone. sub_esc"))
 
 
 class TestKey(unittest.TestCase):

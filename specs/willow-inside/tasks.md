@@ -28,7 +28,7 @@ The first one is of 0.6.2 itself, so it goes to `dev`, and comes here from there
 - [x] R2. `held`, by its names.
 - [x] R3. `W/loop.py` (the window's thread, its clock), `W/gate.py`, `W/asking.py`.
 - [x] R4. `W/voice.py`.
-- [ ] R5. `W/ears.py`.
+- [x] R5. `W/ears.py`.
 - [ ] R6. `W/done.py`, `W/mind.py`.
 - [ ] R7. `W/talk.py`: what is left of the talk; `A/willow_talk.py` goes.
 - [ ] R8. `W/hear.py`: `Cutter` and `Listener`.

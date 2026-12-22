@@ -229,7 +229,7 @@ class Capsule(Adw.ApplicationWindow):
 
     def on_longer(self, place: Gtk.Adjustment) -> bool:
         """What does not fit: while it is being said, its end is what matters; once said, it is read from the beginning."""
-        place.set_value(place.get_upper() if self.talk.words else 0)
+        place.set_value(place.get_upper() if self.talk.ears.words else 0)
         return False
 
     def on_said(self, _talk: "Conversation", text: str) -> None:
@@ -280,7 +280,7 @@ class Capsule(Adw.ApplicationWindow):
         plan, (deed, came) = self.plan, self.done
         if plan:
             self.show_card(Question(plan.what or plan.say, plan.lines, t("card_yes"), self.talk.choose, plan.can_undo,
-                                    plan.voice_yes and not self.talk.deaf, plan.choices))
+                                    plan.voice_yes and not self.talk.ears.deaf, plan.choices))
         elif deed:
             self.show_card(result(deed.say, t(came) if came else deed.detail, None if came else self.talk.take_back, deed.day))
         else:

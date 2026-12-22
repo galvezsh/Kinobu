@@ -5,6 +5,7 @@ import math
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "src"))
 
@@ -99,7 +100,8 @@ class Pretend(GObject.Object):
         super().__init__()
         self.app, self.state, self.fresh, self.mic_muted, self.frame = app, state, fresh, state == "muted", 0
         self.config = dict(DEFAULTS)
-        self.deaf, self.words = "", app.saying
+        self.words = app.saying
+        self.ears = SimpleNamespace(words=app.saying, deaf="")
 
     def change(self, **chosen):
         """Only here: nothing is kept."""
