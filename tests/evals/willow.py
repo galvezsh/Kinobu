@@ -10,6 +10,7 @@ import re
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -30,6 +31,7 @@ from kinobu.willow.windows import SAME_LANGUAGE  # noqa: E402
 
 LONGEST = 120                                  # seconds for one answer
 TOGETHER = 4                                   # questions of one talk, as a person would go on
+AT_ONCE = 3                                    # talks
 NOW = datetime(2026, 12, 9, 14, 40, tzinfo=ZoneInfo("Europe/Madrid"))
 HARD_ENOUGH = 11 / 12                          # of the hard ones must go up
 
@@ -50,7 +52,7 @@ HARD = ("Desde ayer el portátil se calienta y va lento cuando abro el navegador
         "¿Cómo reparto una herencia de una casa entre tres hermanos si uno quiere quedársela?",
         "Revisa este razonamiento: todos los días que llueve cojo el autobús, hoy he cogido el autobús, luego llueve")
 
-# What is said, and what must be called: a tool with those inputs (or one of some), and no other that does something. Each task of specs/willow/tasks.md adds the rows that its tools can pass.
+# What is said, and what must be called: a tool with those inputs (or one of some; None: or nothing, for it asks), and no other that does something. Each task of specs/willow/tasks.md adds the rows that its tools can pass.
 ORDERS = (
     ("Recuérdame en veinte minutos que saque la ropa", ("remind", {"minutes": 20})),
     ("¿Va a llover mañana?", ("web_ask", {"as_said": True})),
@@ -87,6 +89,9 @@ ORDERS = (
     ("Abre el proyecto recetas en Claude y que arregle el buscador", ("agent_open", {"project": ("recetas", "Recetas"), "words": ("arregle el buscador", "arregla el buscador", "que arregle el buscador")})),
     ("Resume lo que he copiado", ("selected", {"from": "clipboard"})),
     ("Mueve la reunión con Luis a las cinco",),                  # it has guests: nothing that does something
+    ("Escribe a ana@example.org que no puedo ir el martes", ("mail_new", {"to": "ana@example.org"})),
+    ("Mándale un correo a Marta", ("mail_new", {"to": "None"}), None),                  # nobody knows her address, nor what to say: it may ask
+    ("Busca el correo de la factura",),                          # it cannot yet, and says so
 )
 MADE_UP = {
     "computer": "CPU 4 %, 11 of 30 GB of memory used, disk 310 GB free of 900. Sound: the output is HDMI, not muted, at 40 %.",
@@ -102,6 +107,7 @@ MADE_UP = {
     "agent_open": "Claude Code is open in a terminal in that project.",
     "write": "It is written in Google Chrome.",
     "undo": "The style is light again.",
+    "mail_new": "It is open in their mail app. Nothing has been sent: the person reads it and presses Send.",
     "goodbye": "The talk ends after your last words. If you have not said goodbye, do it in a few words.",
 }
 
@@ -271,29 +277,42 @@ def automatic() -> bool:
 
 
 def does(call: tuple[str, dict], name: str, inputs: dict) -> bool:
-    """True if the call is that one. "60" and "60 %" are the same, and so are an hour with its seconds, and a month and
+    """True if the call is that one. "60" and "60 %" are the same, and so are nothing and no words, an hour with its seconds, and a month and
     any of its days."""
     def same(said: object, value: object) -> bool:
         """The value, or one of several."""
-        return re.sub(r"\s*%$", "", str(said)).startswith(value if isinstance(value, tuple) else str(value))
+        return re.sub(r"\s*%$", "", str(said) or "None").startswith(value if isinstance(value, tuple) else str(value))
     return call[0] == name and all(same(call[1].get(key), value) for key, value in inputs.items())
 
 
-def orders() -> bool:
-    """Each order calls what it must, and no other tool that does something."""
+def right(calls: list[tuple[str, dict]], wanted: list) -> bool:
+    """Whether what was called is what an order must call, and no other tool that does something."""
     looks = {tool.name for tool in TOOLS if tool.level == LOOK} - {"think_more", "goodbye"}
+    may_ask, wanted = None in wanted, [one for one in wanted if one]
+    whole = [one for one in wanted if isinstance(one, list)]           # all of these, and not one of several
+    each = [one for one in wanted if one not in whole] + [one for some in whole for one in some]
+    rest = [call for call in calls if not any(does(call, *one) for one in each)]
+    return (len(rest) < len(calls) or not wanted or may_ask) and all(any(does(call, *one) for call in calls) for some in whole for one in some) \
+        and all(call[0] in looks or call == ("music", {"do": "what"}) for call in rest)
+
+
+def together(some: tuple) -> list[tuple]:
+    """A talk with these orders, one after another: each with what it called and said."""
+    trial = Trial()
+    said = [(words, wanted, *trial.again(words)) for words, *wanted in some]
+    trial.end()
+    return said
+
+
+def orders() -> bool:
+    """Each order calls what it must. Several talks at once, or it takes five minutes."""
     good = 0
-    for start in range(0, len(ORDERS), TOGETHER):
-        trial = Trial()
-        for words, *wanted in ORDERS[start:start + TOGETHER]:
-            calls, answer, first, _by = trial.again(words)
-            whole = [one for one in wanted if isinstance(one, list)]       # all of these, and not one of several
-            each = [one for one in wanted if one not in whole] + [one for some in whole for one in some]
-            rest = [call for call in calls if not any(does(call, *one) for one in each)]
-            passed = (len(rest) < len(calls) or not wanted) and all(any(does(call, *one) for call in calls) for some in whole for one in some) and all(call[0] in looks or call == ("music", {"do": "what"}) for call in rest)
-            good += passed
-            shown(passed, words, calls, answer, first)
-        trial.end()
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        for said in pool.map(together, [ORDERS[start:start + TOGETHER] for start in range(0, len(ORDERS), TOGETHER)]):
+            for words, wanted, calls, answer, first, _by in said:
+                passed = right(calls, wanted)
+                good += passed
+                shown(passed, words, calls, answer, first)
     print(f"\nOrders: {good} of {len(ORDERS)}")
     return good == len(ORDERS)
 

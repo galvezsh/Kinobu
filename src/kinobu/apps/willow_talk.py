@@ -19,6 +19,7 @@ from kinobu.willow import (
     computer,
     file_changes,
     files,
+    mail,
     memory,
     projects,
     settings,
@@ -45,7 +46,7 @@ GOODBYE = 0.8                                  # seconds between its last word a
 SENTENCE = re.compile(r"(.+?[.!?…:;])(\s+|$)", re.S)
 # All that Willow can do, and what its window says while it looks
 TOOLS = (*settings_tools.TOOLS, *agenda.TOOLS, *computer.TOOLS, *projects.TOOLS, *memory.TOOLS, *web.TOOLS, *files.TOOLS, *file_changes.TOOLS,
-         *windows.TOOLS, *tools.TOOLS)
+         *mail.TOOLS, *windows.TOOLS, *tools.TOOLS)
 LOOKING = {"web_ask": "using_web", "computer": "using_computer", "screen": "looking", "guide": "looking",
            "key_find": "looking", "windows": "looking", "selected": "looking",
            "files_find": "looking", "file_read": "looking", "calendar": "using_calendar"}

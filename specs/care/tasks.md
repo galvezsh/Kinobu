@@ -25,10 +25,10 @@ Read the task, what it points at in [plan.md](plan.md) and its files; the criter
   - Files: `willow/archives.py`, `tests/unit/test_willow_archives.py`
   - Does: `archive`
   - Check: zip, 7z, rar, tar.gz, tar.zst; names with `../` and with `/`, a link that leaves the folder and a file through it → nothing outside of the folder; one with a password; one that grows without end, with a disk pretended full; a taken name; cancelled halfway → nothing is left; undone after a file of it changed → said, not touched
-- [ ] T6: the mail (AC27, AC28, AC29)
+- [x] T6: the mail (AC27, AC28, AC29). Built in 0.6.2 (../capsule/tasks.md, T5)
   - Files: `willow/mail.py`, `tests/unit/test_willow_mail.py`
   - Does: `mail_new`
-  - Check: accents, a `&`, a `?`, a `%`, several lines → the address byte for byte; `to` with two addresses or with `?bcc=` → refused; no app, Geary with no account → refused, nothing opens; a browser after something private → the card, with a click; in the VM, Geary with an account on a pretend server (`dovecot`, of the VM's own): the draft has the three things, and nothing is sent. Not seen yet: without the server's yes, Geary opens no draft (facts.md)
+  - Check: accents, a `&`, a `?`, a `%`, several lines → the address byte for byte; `to` with two addresses or with `?bcc=` → refused; no app, Geary with no account → refused, nothing opens; a browser after something private → the card, with a click; in the VM, Geary with an account on a pretend server (`dovecot`, of the VM's own): the draft has the three things, and nothing is sent. Seen on 2026-12-22, closed, behind and open
 - [ ] T7: starting things again (AC16, AC17, AC18)
   - Files: `willow/{repairs,computer}.py`, `apps/willow_talk.py`, `tests/unit/test_willow_repairs.py`, `tests/vm/care.sh`
   - Does: `repair`, all but `packages` and `completely`; the topic `printing`; the offer with no internet

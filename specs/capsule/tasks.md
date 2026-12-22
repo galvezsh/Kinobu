@@ -29,9 +29,10 @@ For [spec.md](spec.md). One commit each, with its tests, its texts in the six la
   - Files: `apps/{willow,willow_talk,willow_settings,willow_menu}.py`, `tests/unit/test_willow_talk.py`
   - Does: `Willow.aside(show)`: `happens("close")`, opens the window and keeps it; when it closes, `happens("key")`. While `held`, a talk that is closed does not end (`rest`), and its 5 minutes begin when it is let go. `try_voice` sounds in `closed` too, or the sample would be mute there. `do_activate` with one open closes it, which already brings the capsule. `show_examples`: a click closes, and the order goes when the capsule has come, as if it had been said (`on_heard`): what cannot be left halfway ends first. `open_memory`: the file open, `happens("close")`; if it could not be, the bell, as today. `AROUND` = 130 (the top bar and some air): with the capsule gone, nothing else is under it
   - Check: unit: 6 minutes in the settings and the same talk after; the key; an example; a question up. The VM: the voice's sample is heard with the capsule closed, the microphone's icon goes from the top bar, what is spent of the plan is still filled in; pictures at 1280 × 800 and 1536 × 960
-- [ ] T5: a mail begun (AC21)
+- [x] T5: a mail begun (AC21)
   - T6 of [../care/tasks.md](../care/tasks.md), whole, with its part of care/plan.md ("The mail", the row of `mail_new`); it is ticked there too. First, what is not known: whether Geary opens the draft with an account that works (the VM's `dovecot`)
   - Also: an example in "What you can ask me" (`example_mail`), three orders in the evals ("Escribe a ana@example.org que no puedo ir el martes", "Mándale un correo a Marta", "Busca el correo de la factura": this one says that it cannot yet, and opens the mail app only if asked)
+  - Found: Geary loses the mail when it is asked for while it starts, so it is started first (`mail.wake`); the accounts of GNOME's Settings are in `goa_*`, not `account_*`. AC28 is held by the code too: an address that was neither said nor remembered is left empty
   - Check: as there, and `python3 tests/evals/willow.py orders`
 - [ ] T6: the computer (AC24, AC25, AC26)
   - Files: `willow/{computer,projects,prompt}.py`, `tests/unit/test_willow_tools.py`, `tests/evals/willow.py`, `specs/willow/{plan,evals}.md`, `specs/care/spec.md` (AC15, D8)

@@ -205,9 +205,9 @@ Not the sound of a graphics card (another function of its slot is of class `0x03
 
 ## The mail
 `Gio.AppInfo.get_default_for_type("x-scheme-handler/mailto")`:
-- None → `Refused`. Geary without `~/.config/geary/account_*` → `Refused`: it asks for the account and the text is lost (seen).
+- None → `Refused`. Geary with no `~/.config/geary/*/geary.ini` (`account_*`, and `goa_*` for those of GNOME's Settings) → `Refused`: it asks for the account and the text is lost (seen). Geary closed → it is started first (`StartServiceByName`), and waited for: asked for a mail while it starts, it loses it (seen; facts.md).
 - An app that also handles `https` (a browser) → the text goes to that page when it opens: after something private was read, it asks with a click, as `computer.address`.
-- `mailto:{to}?subject=…&body=…`, `quote(…, safe="")` (the address, `safe="@"`), the lines with `%0D%0A`; `launch_uris`. `to` is one address or nothing; more than one, a `?` or a `&` → `Refused`. `cc`, `bcc` and `attach` are never written. Geary is opened through D-Bus, so nothing is seen in the list of processes; an app that is not, as with any link.
+- `mailto:{to}?subject=…&body=…`, `quote(…, safe="")` (the address, `safe="@"`), the lines with `%0D%0A`; `launch_uris`. `to` is one address or nothing; more than one, a `?` or a `&` → `Refused`; one with a word that was neither said in their last three sentences nor is in the memory → left empty, and said (AC28). `cc`, `bcc` and `attach` are never written. Geary is opened through D-Bus, so nothing is seen in the list of processes; an app that is not, as with any link.
 - The answer: `It is open in their mail app. Nothing has been sent: the person reads it and presses Send.` Without an address, that too.
 
 ## The prompt

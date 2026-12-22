@@ -31,7 +31,7 @@ Nothing of the web, no Node, no Electron, one new package.
 | `willow/agenda.py`, `calendars.py`, `ical.py` | The calendar: its tools and which calendar is written (`chosen`); `Calendars`, the only one that talks to Evolution Data Server (its library is loaded there, so that nothing else needs it); and the text of an appointment, written, read and changed with no library |
 | `willow/documents.py` | `content(path) -> Document(text, more, pictures)`: what a file says, opened only as far as it is needed; `picture` |
 | `willow/file_changes.py` | Moving, renaming, throwing away and the new note. What is thrown away is found again in its disk's trash by its number (`st_ino`) |
-| `willow/windows.py`, `files.py`, `computer.py`, `settings_tools.py`, `projects.py`, `memory.py`, `web.py` | What the tools do, one subject each |
+| `willow/windows.py`, `files.py`, `computer.py`, `settings_tools.py`, `projects.py`, `memory.py`, `web.py`, `mail.py` | What the tools do, one subject each |
 | `willow/hear.py`, `speak.py` | `Listener` (`listen(on)`, `send()` what was said so far, `drop()` it; for a card, `listen(True, after=True)`: only what begins once its ears are open) gives a recording at each pause and tells the end; `Sentence` has them written down, two at once, and gives the text so far and the whole one (`end(exact=True)`: written down again whole); `microphone()`, `transcribe`, `Speaker` (`trim()`: the sentence that sounds ends, the rest is dropped) |
 | `apps/willow.py` | `main`, the `Adw.Application`: the key, the window that comes and goes, the notices. `aside(show)`: a window of Willow's (its settings, its examples) in the capsule's place: Willow closes, held (the talk does not end, however long), and is back when that one is closed |
 | `apps/willow_talk.py` | The talk (`Conversation`), and `TOOLS`, all the tools put together |
@@ -56,7 +56,7 @@ Nothing of the web, no Node, no Electron, one new package.
 
 ## The table of tools
 Level as in spec.md. "Voice": whether a yes by voice is enough. Every row has its test in `test_willow_tools.py`: its level, its undo, and what it refuses.
-29 tools in all.
+30 tools in all.
 
 | Tool | Inputs | Level | Voice | Undo | On |
 |---|---|---|---|---|---|
@@ -72,6 +72,7 @@ Level as in spec.md. "Voice": whether a yes by voice is enough. Every row has it
 | `file_read` | `path`: its id, or whole | 1, private, `outside` | | | `documents.py`. 20,000 characters at most, and it says if there is more. `.docx`, `.odt`, `.xlsx`, `.ods` with `zipfile`; a picture, as an MCP image (the long side at 1568 px); a PDF with no text, its first 3 pages so (`pdftoppm`) |
 | `files_change` | `do`: move, rename, trash; `paths` (files or folders: ids or whole paths, 500 at most), `to` (a folder, made if it is not there; for rename, the name, which keeps its ending) | 3 | yes | Each one back to its place, if it is as it was left and its place is free; the others are said | `file_changes.py`, `Gio.File`. Just before each one it is looked at again: if it changed since the card, it is not touched. Never the home nor its own folders (Documents…) |
 | `note_new` | `title`, `text` | 2 | | To the trash, if nobody changed it | Documents, `.txt` |
+| `mail_new` | `subject`, `text` (8,000 characters), `to` | 2; if the mail is a web page and the talk has a mark, 3 | `outside`, yes; `private`, no | None | `mail.py`: `mailto:` in the person's mail app; they press Send, and nothing here can. `to`: one address that was said (dictated too: each of its words) or is in the memory; any other is left empty, and it is said. No app, or Geary with no account → `Refused`, nothing opens. Geary closed is started first and waited for: it would lose the mail (facts.md) |
 | `calendar` | `start`, `end`, `words` | 1, private, `outside` | | | `agenda.py`. What GNOME Calendar shows, and those where Willow writes (this computer's too, for the reminders of today); with no days, the next seven, or a year if there are `words`; 40 at most |
 | `calendar_add` | `title`, `start`, `minutes`, `all_day`, `repeats` (daily, weekdays, weekly, two_weeks, monthly, yearly), `until`, `notice`, `place`, `here` | 2 | | Deleted, if nobody changed it since | `agenda.py`, D22; read back after writing. `here`: in this computer's calendar, when the account does not take it and the person says so, or asks for it |
 | `calendar_change` | `id`, `do`: move, rename, cancel; `start`, `title`, `which`: this, all, unknown | 3 | yes | The text of before written back, unless somebody changed it since | `agenda.py`; `id` is the short name that `calendar` gives (`desk.names`); guests → `Refused`; all the times of a repeated one are not moved to another day if its rule names days, nor if some were changed apart → `Refused`, saying how; `unknown` in a repeated one → the card has both (`choices`), and then no yes by voice |
