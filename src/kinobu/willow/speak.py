@@ -16,6 +16,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
+from kinobu.willow import process
 from kinobu.willow.settings import LANG
 
 # Web addresses: shown in the window (to copy or click) but never read aloud
@@ -28,6 +29,8 @@ TTS_ENV = [UV, "run", "-q", "--no-project", "--python", "3.12", "--with", "kokor
            str(Path(__file__).parents[1] / "apps" / "tts_worker.py"), MODELS]
 # With what uv already has: every ten minutes it asks the network again, and one that does not answer takes 45 s to fail
 TTS_HERE = [*TTS_ENV[:2], "--offline", *TTS_ENV[2:]]
+
+LATE = 5.0                                     # seconds that a sentence may take to sound over what it lasts
 
 
 def envelope(path: str, step: float = 0.02) -> tuple[list[float], float]:
@@ -105,8 +108,8 @@ class Speaker:
     def answer(self, req: dict, start: list[str] | None = None) -> dict:
         """What the worker says to it; `start`: another one, begun like this."""
         if start:
-            self.worker = subprocess.Popen(start, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                           stderr=subprocess.DEVNULL, text=True, bufsize=1)
+            self.worker = process.start(start, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.DEVNULL, text=True, bufsize=1)
         self.worker.stdin.write(json.dumps(req) + "\n")
         self.worker.stdin.flush()
         while True:
@@ -151,11 +154,12 @@ class Speaker:
                     continue
                 self.sounding = turn
             try:
-                GLib.idle_add(self.on_play, envelope(path)[0])
-                self.player = subprocess.Popen(["pw-play", path])
+                loudness, seconds = envelope(path)
+                GLib.idle_add(self.on_play, loudness)
+                self.player = process.start(["pw-play", path])
                 if self.sounding is None:      # stopped while it began
-                    self.player.terminate()
-                self.player.wait()
+                    process.end(self.player)
+                process.bury(self.player, seconds + LATE)
             except (OSError, ValueError, EOFError, wave.Error):      # a sound that is not whole: the next one
                 pass
             with self.lock:
@@ -168,8 +172,7 @@ class Speaker:
         with self.lock:
             self.turn += 1
             self.pending, self.sounding = 0, None
-        if self.player and self.player.poll() is None:
-            self.player.terminate()
+        process.end(self.player)
 
     def trim(self) -> None:
         """The sentence that sounds ends; those after it are not said."""
@@ -183,8 +186,7 @@ class Speaker:
         """Silence, and the worker ends."""
         self.closed = True
         self.stop()
-        if self.worker and self.worker.poll() is None:
-            self.worker.terminate()
+        process.end(self.worker)
 
 
 def prepare() -> int:

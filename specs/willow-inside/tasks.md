@@ -8,7 +8,7 @@ One commit each, `bash tests/run` green, and a Willow that works after it. A fau
 The first one is of 0.6.2 itself, so it goes to `dev`, and comes here from there.
 - [x] F1. The voice is loaded when Willow opens: `quiet`, just after, threw that away now and then, and the first answer waited for it (`dev`).
 - [x] F2. The microphone's button: `wpctl` with a limit, not on the window's thread for ever.
-- [ ] F3. Who may be waited for has a limit, and none is left as a zombie: Claude Code told to end, `pw-record`, `pw-play`, the voices' program, Gate. Here comes `W/process.py`.
+- [x] F3. Who may be waited for has a limit, and none is left as a zombie: Claude Code told to end, `pw-record`, `pw-play`, the voices' program, Gate. Here comes `W/process.py`.
 - [ ] F4. The voice: a program that does not answer is not "speaking" for ever; its threads end; each recording goes once it has sounded; a line that is not an answer does not leave them one behind.
 - [ ] F5. Handy's answer without a text ("null") left it writing down for ever.
 - [ ] F6. A `voice.json` with a value of another kind, written by hand, is not taken; and it is written whole or not at all.

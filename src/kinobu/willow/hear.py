@@ -15,6 +15,7 @@ from collections.abc import Callable
 from gi.repository import GLib
 
 from kinobu.tools.do import A_MICROPHONE
+from kinobu.willow import process
 
 SLOTS = threading.Semaphore(2)                 # how many recordings are written down at once
 MICROPHONE, SPEAKERS = "@DEFAULT_AUDIO_SOURCE@", "@DEFAULT_AUDIO_SINK@"     # the system's, for wpctl
@@ -280,13 +281,12 @@ class Listener(threading.Thread):
     def run(self) -> None:
         """Reads until it is stopped."""
         try:
-            self.proc = subprocess.Popen(["pw-record", "--rate", "16000", "--channels", "1",
-                                          "--format", "s16", "-"],
-                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            self.proc = process.start(["pw-record", "--rate", "16000", "--channels", "1", "--format", "s16", "-"],
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         except OSError:
             return
         if not self.running:                                  # stopped while it started
-            self.proc.terminate()
+            process.end(self.proc)
         floor, batch = 200.0, self.batch
         speech: list[bytes] | None = None                     # the piece that is being said
         before, voiced, quiet, lead = [], 0, 0, 0             # lead: its frames before its first sound
@@ -350,6 +350,7 @@ class Listener(threading.Thread):
                 speech, before, voiced = None, [], 0
 
         self.go_on()
+        process.bury(self.proc)
 
     def save(self, pcm: bytes) -> str:
         """A recording, in a file of its own."""
@@ -392,5 +393,4 @@ class Listener(threading.Thread):
         """Lets the microphone go, and throws away what was half said."""
         self.running = False
         self.listen(False)
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
+        process.end(self.proc)

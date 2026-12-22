@@ -25,7 +25,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
 from kinobu.apps.willow_talk import Conversation  # noqa: E402
 from kinobu.tools import notify  # noqa: E402
-from kinobu.willow import shell, states  # noqa: E402
+from kinobu.willow import process, shell, states  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.speak import prepare  # noqa: E402
 
@@ -90,6 +90,7 @@ class Willow(Adw.Application):
             self.talk.end()
             self.door.close()
             self.presence.close()
+            process.last()
         Adw.Application.do_shutdown(self)
 
     def on_state(self, talk: Conversation, state: str) -> None:

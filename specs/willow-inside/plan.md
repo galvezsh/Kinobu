@@ -37,7 +37,7 @@ was given.
 | `W/gate.py` | `Gate`: the question in a process of its own | `A/willow_cards.py` |
 | `W/done.py` | `Done`: which thing is shown as done, and what came of its undo | `seen`, `before`, `deed`, `undone`, `by_hand` |
 | `W/mind.py` | `Mind`: Claude Code with this talk's tools, and what it has not been told yet | `agent`, `calls`, `desk`, `known`, `agent_*`, `timed`, `told_with` |
-| `W/process.py` | `Program`: a program that Willow starts: one owner, one way to end, a limit | `Popen` in six places |
+| `W/process.py` | `start`, `end`, `bury`, `last`: the programs that stay for a while, with one owner, one way to end and a limit | `Popen` in six places |
 | `W/hear.py` | `Cutter`, which only cuts (a frame in, what happened out), and `Listener`, which only has the microphone | `Listener.run`, 73 lines |
 | `W/speak.py` | `Worker` (the voices' program) and `Speaker` (its two threads, which end) | `Speaker` |
 | `W/claude.py` | `Account` (who pays, what is gone, the models), `Talk` (the turn) | `Talk` |
@@ -52,7 +52,7 @@ them, and through each event in each moment.
 
 **`held`** was a number that two places kept right. Now it is the set of the names of what is open ("menu", "window"): to say it twice, or to close what is not open, changes nothing.
 
-**What takes time (AC6).** Every program goes through `Program`: `end()` asks it to end, waits `GRACE` (2 s) on a thread of its own and then kills it, and always waits for it, so that none is left
+**What takes time (AC6).** Every program goes through `W/process.py`: `end()` asks it to end, waits `GRACE` (2 s) on a thread of its own and then kills it, and always waits for it, so that none is left
 as a zombie; whoever reads from it has a limit. Every thread belongs to a part, and its part's `close()` ends it. `Conversation.end` closes the parts, and there is no other place.
 
 **The sound (figure of the 6 programs).** `pactl subscribe` (of `pulseaudio-utils`, in Ubuntu's desktop) tells a line for each change; only after one is it asked again what is muted. Without

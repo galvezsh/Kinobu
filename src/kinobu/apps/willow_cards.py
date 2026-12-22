@@ -15,6 +15,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
 from kinobu.tools.notify import private  # noqa: E402
+from kinobu.willow import process  # noqa: E402
 from kinobu.willow.server import RUN, folder  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.tools import Plan  # noqa: E402
@@ -63,8 +64,8 @@ class Gate:
             if self.closed:
                 return "nobody"
             try:
-                window = self.window = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                                                        env=private(tool=question))
+                window = self.window = process.start(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                                     env=private(tool=question))
             except OSError:
                 return "nobody"
         try:
@@ -75,16 +76,13 @@ class Gate:
                     continue
             return ""
         finally:
-            if window.poll() is None:
-                window.terminate()
-                window.wait()
+            process.end(window)
 
     def close(self) -> None:
         """Willow goes, and at once its card with it."""
         with self.lock:
             self.closed = True
-            if self.window and self.window.poll() is None:
-                self.window.terminate()
+            process.end(self.window)
 
 
 def result(title: str, detail: str, undo: Callable[[], object] | None, day: tuple[str, str] | None = None) -> Gtk.Widget:

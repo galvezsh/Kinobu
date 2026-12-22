@@ -16,7 +16,7 @@ from typing import Any
 
 from gi.repository import Gio, GLib
 
-from kinobu.willow import memory, prompt, settings
+from kinobu.willow import memory, process, prompt, settings
 from kinobu.willow.server import folder, packed, unpacked
 from kinobu.willow.settings import agent_path, t
 
@@ -325,8 +325,8 @@ class Talk:
                 "--setting-sources", "", "--no-session-persistence"]
         try:
             self.prompt = prompt_file(prompt.talk(config, memory.lines()))
-            self.proc = subprocess.Popen([*args, "--system-prompt-file", self.prompt.name], stdin=subprocess.PIPE,
-                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=folder(), env=surroundings())
+            self.proc = process.start([*args, "--system-prompt-file", self.prompt.name], stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=folder(), env=surroundings())
         except OSError:
             return
         self.tell(HELLO)
@@ -416,7 +416,7 @@ class Talk:
             self.open = False
             self.over.set()
             if self.proc and self.proc.poll() is None:
-                self.proc.terminate()
+                process.end(self.proc)
                 self.prompt.close()
 
     def tell(self, message: dict) -> bool:
@@ -447,11 +447,12 @@ class Talk:
         """Its messages, one per line, until it ends."""
         with self.proc.stdout as coming:
             for line in coming:
-                self.prompt.close()            # it has read its instructions, and they go: Willow may end at any moment
                 with self.lock:
+                    self.prompt.close()        # it has read its instructions, and they go: Willow may end at any moment
                     self.take(unpacked(line))
-        self.prompt.close()
-        self.proc.wait()
+        with self.lock:
+            self.prompt.close()
+        process.bury(self.proc)
         with self.lock:
             self.fail(self.why or "failed")
             self.over.set()
