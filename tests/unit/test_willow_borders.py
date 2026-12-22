@@ -5,7 +5,7 @@ import re
 import unittest
 from pathlib import Path
 
-from kinobu.apps.willow_talk import TOOLS
+from kinobu.willow.mind import TOOLS
 
 ROOT = Path(__file__).resolve().parents[2]
 WILLOW, APPS = ROOT / "src/kinobu/willow", ROOT / "src/kinobu/apps"

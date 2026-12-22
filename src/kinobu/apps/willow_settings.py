@@ -282,7 +282,7 @@ class Paying:
 
     def show(self) -> None:
         """As it is now."""
-        payer, left = self.talk.agent.payer(), self.talk.left()
+        payer, left = self.talk.mind.agent.payer(), self.talk.left()
         self.group.set_title(t("key_group" if payer == "key" else "plan_group"))
         later = payer and payer != self.talk.config["pay"]
         self.who.set_subtitle(t("pays_later" if later else "pays_note"))
@@ -328,8 +328,8 @@ def show(talk: "Conversation") -> Adw.Dialog:
 
     def look() -> bool:
         """What Claude Code says comes when it comes: its models a moment after it starts, the plan with each answer."""
-        if talk.agent.models and talk.agent.models != known:
-            known[:] = talk.agent.models
+        if talk.mind.agent.models and talk.mind.agent.models != known:
+            known[:] = talk.mind.agent.models
             thinking.offer(known)
         paying.show()
         return GLib.SOURCE_CONTINUE

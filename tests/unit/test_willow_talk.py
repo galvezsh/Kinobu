@@ -18,11 +18,13 @@ from kinobu.apps import willow, willow_capsule, willow_menu, willow_orb, willow_
 from kinobu.willow import (
     asking,
     claude,
+    done,
     ears,
     hear,
     languages,
     loop,
     memory,
+    mind,
     settings,
     shell,
     sound,
@@ -262,24 +264,16 @@ class Base(unittest.TestCase):
         self.config = {"engine": "kokoro", "voice": "ef_dora", "continuous": True, "mode": "automatic", "idle_close": 60, "aloud": True,
                        "persona": "", "pay": "plan", "calendar": "", "custom": {"model": "haiku", "effort": "high"}}
         self.agents, self.over, self.shown = [], [], []
-        for name, value in (("Calls", mock.Mock()),
-                            ("Talk", self.agent),
-                            ("t", lambda key: key), 
-                            ("threading", mock.Mock(Thread=self.thread))):
-            self.patch(willow_talk, name, value)
-        for name, value in (("muted", lambda _speakers: self.muted["SINK"]), ("microphone", lambda: self.muted["SOURCE"]),
-                            ("Watch", mock.Mock(return_value=mock.Mock(is_alive=lambda: False))),     # nobody tells: it is always asked
-                            ("threading", mock.Mock(Thread=self.thread))):
-            self.patch(sound, name, value)
-        self.patch(loop, "now", lambda: self.clock)
-        self.patch(asking, "Gate", mock.Mock())
-        for name, value in (("Listener", Ear), ("installed", lambda: self.handy), ("remove", mock.Mock())):
-            self.patch(ears, name, value)
-        self.patch(voices, "Speaker", Voice)
-        self.patch(voices, "t", lambda key: key)
-        self.patch(asking, "threading", mock.Mock(Thread=self.thread))
+        threads = mock.Mock(Thread=self.thread)
+        for where, name, value in (
+                (willow_talk, "t", lambda key: key), (voices, "t", lambda key: key), (voices, "Speaker", Voice), (loop, "now", lambda: self.clock),
+                (sound, "muted", lambda _speakers: self.muted["SINK"]), (sound, "microphone", lambda: self.muted["SOURCE"]),
+                (sound, "Watch", mock.Mock(return_value=mock.Mock(is_alive=lambda: False))),          # nobody tells: it is always asked
+                (ears, "Listener", Ear), (ears, "installed", lambda: self.handy), (ears, "remove", mock.Mock()), (asking, "Gate", mock.Mock()),
+                (mind, "Calls", mock.Mock()), (mind, "Talk", self.agent),
+                (sound, "threading", threads), (asking, "threading", threads), (done, "threading", threads), (hear, "threading", threads)):
+            self.patch(where, name, value)
         self.patch(hear, "transcribe", lambda _path: self.heard_as)
-        self.patch(hear, "threading", mock.Mock(Thread=self.thread))
         self.patch(willow_talk.settings, "load", lambda: self.config)
         self.patch(willow_talk.settings, "LANG", "es")
         self.patch(loop.GLib, "idle_add", lambda func, *args: func(*args))
@@ -322,7 +316,7 @@ class Base(unittest.TestCase):
 
     def says(self, kind, words="", until=0):
         """Something that its Claude Code says."""
-        self.talk.on_event(self.talk.agent, claude.Event(kind, words, until))
+        self.talk.mind.on_event(self.talk.mind.agent, claude.Event(kind, words, until))
 
     def quiet(self):
         """It has said everything."""
@@ -332,14 +326,14 @@ class Base(unittest.TestCase):
     def works(self, level, name="web_ask", say=""):
         """A tool begins; the one to take away when it ends."""
         work = Work(name, level, say, threading.Event())
-        self.talk.desk.working.append(work)
-        self.talk.desk.changed()
+        self.talk.mind.desk.working.append(work)
+        self.talk.mind.desk.changed()
         return work
 
     def ends(self, work):
         """That tool ends."""
-        self.talk.desk.working.remove(work)
-        self.talk.desk.changed()
+        self.talk.mind.desk.working.remove(work)
+        self.talk.mind.desk.changed()
 
     def be(self, moment):
         """The talk in that moment, opened with the key."""
@@ -384,7 +378,7 @@ class TestMoments(Base):
                     continue
                 with self.subTest(moment=moment, event=event):
                     talk = self.be(moment)
-                    agent, card = talk.agent, talk.asking.card
+                    agent, card = talk.mind.agent, talk.asking.card
                     talk.happens(event)
                     if card:
                         self.assertEqual(card.answer, "" if event == "key" else "no")
@@ -401,14 +395,14 @@ class TestMoments(Base):
         for moment in ("writing", "thinking", "looking", "speaking", "asking"):
             with self.subTest(moment=moment):
                 talk = self.be(moment)
-                sent = talk.agent.send.call_count
+                sent = talk.mind.agent.send.call_count
                 talk.happens("esc")
                 self.assertIn("end", talk.clock.timers)
                 self.says("text", "Pico. Fin.")
                 self.says("done")
                 for write in self.threads:
                     write()
-                self.assertEqual((talk.state, self.notices, self.sounds, talk.agent.send.call_count), ("closed", [], [], sent))
+                self.assertEqual((talk.state, self.notices, self.sounds, talk.mind.agent.send.call_count), ("closed", [], [], sent))
             self.doCleanups()
             self.setUp()
 
@@ -416,8 +410,8 @@ class TestMoments(Base):
         """That is finished, and told in a notice."""
         talk = self.be("doing")
         talk.happens("esc")
-        self.assertEqual((talk.state, talk.agent.interrupt.called), ("closed", False))
-        self.ends(talk.desk.working[0])
+        self.assertEqual((talk.state, talk.mind.agent.interrupt.called), ("closed", False))
+        self.ends(talk.mind.desk.working[0])
         self.says("text", "Hecho.")
         self.says("done")
         self.assertEqual((self.notices, self.sounds), (["Hecho."], ["finished"]))
@@ -440,7 +434,7 @@ class TestMoments(Base):
         talk.happens("erase")
         self.assertEqual((talk.state, talk.ears.listener.did, talk.ears.sentence, talk.can_erase()), ("listening", ["start", "drop"], None, False))
         self.assertEqual((self.shown[-2:], talk.told()[1]), ([("heard", ""), ("said", "")], "sub_erased"))
-        self.assertFalse(talk.agent.send.called)
+        self.assertFalse(talk.mind.agent.send.called)
         talk.typing()
         self.assertEqual(talk.told()[1], "sub_paused")
         talk.happens("key")
@@ -506,7 +500,7 @@ class TestMoments(Base):
         self.assertEqual(talk.told(), ("Volumen: 45", "sub_doing"))
         talk.happens("key")
         self.assertFalse(talk.order("Otra cosa"))
-        talk.agent.interrupt.assert_not_called()
+        talk.mind.agent.interrupt.assert_not_called()
         self.ends(work)
         self.assertEqual((talk.state, talk.listening), ("thinking", True))
 
@@ -540,7 +534,7 @@ class TestMoments(Base):
         talk = self.be("writing")
         talk.happens("key")
         self.threads.pop()()
-        self.assertEqual((talk.state, talk.agent.send.called), ("listening", False))
+        self.assertEqual((talk.state, talk.mind.agent.send.called), ("listening", False))
         talk.typing()
         self.speaks("b.wav")
         ears.remove.assert_called_with("b.wav")
@@ -594,8 +588,8 @@ class TestClosing(Base):
         ear = talk.ears.listener
         self.assertIsNone(ear)
         self.assertNotIn("end", talk.clock.timers)
-        talk.agent.interrupt.assert_not_called()
-        self.ends(talk.desk.working[0])
+        talk.mind.agent.interrupt.assert_not_called()
+        self.ends(talk.mind.desk.working[0])
         self.assertNotIn("end", talk.clock.timers)
         self.says("text", "Hecho. ")
         self.says("done")
@@ -608,7 +602,7 @@ class TestClosing(Base):
         talk = self.be("writing")
         talk.happens("close")
         self.threads.pop()()
-        talk.agent.send.assert_called_once_with("¿Qué hora es?")
+        talk.mind.agent.send.assert_called_once_with("¿Qué hora es?")
         self.says("failed", "network")
         self.assertEqual((self.notices, self.sounds), (["No: network. 0."], ["failed"]))
         talk.happens("key")
@@ -637,11 +631,11 @@ class TestClosing(Base):
             with self.subTest(minutes=minutes):
                 talk = self.be("thinking")
                 self.says("done")
-                desk, agent = talk.desk, talk.agent
+                desk, agent = talk.mind.desk, talk.mind.agent
                 talk.happens("close")
                 self.clock += minutes * 60
                 talk.happens("key")
-                self.assertEqual((talk.desk is desk, talk.agent is agent, talk.fresh), (same, same, not same))
+                self.assertEqual((talk.mind.desk is desk, talk.mind.agent is agent, talk.fresh), (same, same, not same))
                 self.assertEqual(agent.stop.called, not same)
                 self.assertEqual((talk.state, talk.ears.listener.on), ("listening", True))
                 self.assertNotIn("end", talk.clock.timers)
@@ -656,8 +650,8 @@ class TestClosing(Base):
         self.assertTrue(folder.is_dir())
         self.due("end")
         self.assertEqual((self.over, folder.exists(), talk.voice.speaker.closed), ([True], False, True))
-        talk.agent.stop.assert_called_once()
-        talk.calls.close.assert_called_once()
+        talk.mind.agent.stop.assert_called_once()
+        talk.mind.calls.close.assert_called_once()
         talk.refresh()                         # something of its own that comes late
         self.assertEqual((self.over, talk.clock.timers), ([True], {}))
 
@@ -667,7 +661,7 @@ class TestClosing(Base):
         talk.happens("close")
         talk.happens("key")
         self.assertEqual(talk.state, "thinking")
-        talk.agent.interrupt.assert_not_called()
+        talk.mind.agent.interrupt.assert_not_called()
         self.says("text", "Hecho. ")
         self.says("done")
         self.quiet()
@@ -727,7 +721,7 @@ class TestClosing(Base):
     def test_goodbye(self):
         """It closes when its last words have been said, and nothing is kept; not if the turn failed, nor if they go on."""
         talk = self.be("thinking")
-        talk.desk.leaving = True
+        talk.mind.desk.leaving = True
         self.says("text", "Hasta luego.")
         self.says("done")
         self.assertNotIn("leave", talk.clock.timers)
@@ -737,13 +731,13 @@ class TestClosing(Base):
         self.due("leave")
         self.assertEqual((self.over, talk.state), ([], "listening"))
         talk.order("Adiós")
-        self.assertFalse(talk.desk.leaving)
-        talk.desk.leaving = True
+        self.assertFalse(talk.mind.desk.leaving)
+        talk.mind.desk.leaving = True
         self.says("failed", "network")
         self.quiet()
         self.assertNotIn("leave", talk.clock.timers)
         talk.order("Adiós")
-        talk.desk.leaving = True
+        talk.mind.desk.leaving = True
         self.says("text", "Hasta luego.")
         self.says("done")
         talk.happens("close")                  # closed while it says it: the same
@@ -754,7 +748,7 @@ class TestClosing(Base):
         self.patch(willow_talk.settings, "save", lambda config: self.saved.append(dict(config)))
         self.saved = []
         talk = self.be("thinking")
-        agent, desk = talk.agent, talk.desk
+        agent, desk = talk.mind.agent, talk.mind.desk
         talk.change(mode="deep")
         talk.change(mode="custom", custom={"model": "opus", "effort": "max"})
         self.assertEqual(agent.mode.call_count, 2)
@@ -764,7 +758,7 @@ class TestClosing(Base):
         self.assertEqual(agent.mode.call_count, 2)
         self.says("done")
         self.quiet()
-        self.assertEqual((talk.agent, talk.desk, talk.fresh), (agent, desk, False))
+        self.assertEqual((talk.mind.agent, talk.mind.desk, talk.fresh), (agent, desk, False))
         talk.order("Otra")
         self.assertIn("talk like this from now on, which wins over your manner: Breve", agent.send.call_args[0][0])
         talk.order("Otra")
@@ -781,11 +775,11 @@ class TestClosing(Base):
         self.assertTrue(talk.fresh)
         for other, again in (({"mode": "deep"}, True), ({"mode": "quick"}, False), ({"mode": "automatic"}, True), ({"pay": "key"}, True),
                              ({"pay": "key"}, False), ({"persona": "Breve"}, False)):
-            agent = talk.agent
+            agent = talk.mind.agent
             talk.change(**other)
-            self.assertEqual(talk.agent is not agent, again, other)
+            self.assertEqual(talk.mind.agent is not agent, again, other)
             self.assertEqual(agent.stop.called, again)
-            self.assertEqual("think_more" in talk.desk.tools, talk.config["mode"] == "automatic")
+            self.assertEqual("think_more" in talk.mind.desk.tools, talk.config["mode"] == "automatic")
         self.assertEqual(talk.state, "listening")
 
     def test_another_agent_after_automatic(self):
@@ -796,27 +790,27 @@ class TestClosing(Base):
         talk.order("Hola")
         self.quiet()
         talk.change(mode="automatic")
-        self.assertNotIn("think_more", talk.desk.tools)        # the list of a process cannot change
-        desk, talk.agent.ready.return_value = talk.desk, False
+        self.assertNotIn("think_more", talk.mind.desk.tools)        # the list of a process cannot change
+        desk, talk.mind.agent.ready.return_value = talk.mind.desk, False
         talk.order("Otra")
-        self.assertIs(talk.desk, desk)
-        self.assertIn("think_more", talk.desk.tools)
+        self.assertIs(talk.mind.desk, desk)
+        self.assertIn("think_more", talk.mind.desk.tools)
 
     def test_what_is_left(self):
         """Known from a talk to the next, until it starts again; with a key, nothing."""
         self.patch(willow_talk.settings, "save", lambda _config: None)
         talk, soon = self.be("listening"), time.time() + 600
-        talk.agent.limits.update(five_hour=(.3, soon), seven_day=(.5, time.time() - 1))
-        talk.agent.payer.return_value = "plan"
+        talk.mind.agent.limits.update(five_hour=(.3, soon), seven_day=(.5, time.time() - 1))
+        talk.mind.agent.payer.return_value = "plan"
         self.assertEqual(talk.left(), {"five_hour": (.3, soon)})
         talk.change(mode="deep")
-        talk.agent.payer.return_value = ""
+        talk.mind.agent.payer.return_value = ""
         self.assertEqual(talk.left(), {})
-        talk.agent.payer.return_value = "plan"
+        talk.mind.agent.payer.return_value = "plan"
         self.assertEqual(talk.left(), {"five_hour": (.3, soon)})
-        talk.agent.limits["five_hour"] = (.4, soon)
+        talk.mind.agent.limits["five_hour"] = (.4, soon)
         self.assertEqual(talk.left(), {"five_hour": (.4, soon)})
-        talk.agent.payer.return_value = "key"
+        talk.mind.agent.payer.return_value = "key"
         self.assertEqual(talk.left(), {})
 
 
@@ -842,9 +836,9 @@ class Called(Base):
             """It is done."""
             self.did.append((name, choice))
             return Done(f"{name} done.", undo)
-        self.talk.desk.tools[name] = Tool(name, "", takes(), level, lambda _desk: Plan(run, say, **plan))
+        self.talk.mind.desk.tools[name] = Tool(name, "", takes(), level, lambda _desk: Plan(run, say, **plan))
         self.did, self.told = getattr(self, "did", []), getattr(self, "told", [])
-        desk = self.talk.desk
+        desk = self.talk.mind.desk
         call = Thread(target=lambda: self.told.append(desk.call(name, {}, threading.Event())), daemon=True)
         ends = call.join
         call.join = lambda _seconds=5: (self.until(lambda: not call.is_alive()), ends(), self.window())
@@ -886,13 +880,13 @@ class TestCard(Called):
             with self.subTest(words=words):
                 call = self.card()
                 talk = self.talk
-                talk.agent.send.side_effect = lambda text: self.told.append(text) or True
+                talk.mind.agent.send.side_effect = lambda text: self.told.append(text) or True
                 self.hear(words)
                 call.join(5)
                 self.assertEqual((self.did, self.told), (did, [words, told] if told == desks.ELSE else [told]))
                 self.assertEqual((talk.state, talk.asking.card), ("thinking", None))
-                self.assertEqual(talk.desk.sentence, words if told == desks.ELSE else "Hola")
-                talk.agent.interrupt.assert_not_called()
+                self.assertEqual(talk.mind.desk.sentence, words if told == desks.ELSE else "Hola")
+                talk.mind.agent.interrupt.assert_not_called()
             del self.did, self.told
             self.doCleanups()
             self.setUp()
@@ -935,7 +929,7 @@ class TestCard(Called):
             does()
             call.join(5)
             self.threads.pop()()
-            self.assertEqual((self.told, talk.agent.send.call_count, talk.asking.card), ([told], 1, None))
+            self.assertEqual((self.told, talk.mind.agent.send.call_count, talk.asking.card), ([told], 1, None))
             self.assertNotIn("card", talk.clock.timers)
             del self.did, self.told
             self.doCleanups()
@@ -988,7 +982,7 @@ class TestCard(Called):
         """One after the other: a no leaves the second, a new order is a no to both."""
         calls = [self.card(), self.starts("move", say="¿Muevo esto?")]
         talk = self.talk
-        self.until(lambda: len(talk.desk.turns.waiting) == 2)
+        self.until(lambda: len(talk.mind.desk.turns.waiting) == 2)
         self.assertEqual(talk.asking.card.plan.say, "¿Apago el Wi-Fi?")
         self.hear("No")
         self.until(lambda: talk.state == "asking")
@@ -998,7 +992,7 @@ class TestCard(Called):
             call.join(5)
         self.assertEqual(self.did, [("move", "")])
         calls = [self.card(), self.starts("move", say="¿Muevo esto?")]
-        self.until(lambda: len(talk.desk.turns.waiting) == 2)
+        self.until(lambda: len(talk.mind.desk.turns.waiting) == 2)
         self.hear("Déjalo todo y dime la hora")
         for call in calls:
             call.join(5)
@@ -1099,11 +1093,11 @@ class TestCard(Called):
         talk, seen = self.be("thinking"), []
         for level, plan, title in ((DO, {"say": "Volumen: 45"}, "Volumen: 45"), (ASK, {"say": "¿Apago?"}, "doing"),
                                    (ASK, {"say": "¿Apago?", "what": "Wi-Fi: no"}, "Wi-Fi: no")):
-            talk.desk.tools["sound"] = Tool("sound", "", takes(), level, lambda _desk, plan=plan: Plan(
+            talk.mind.desk.tools["sound"] = Tool("sound", "", takes(), level, lambda _desk, plan=plan: Plan(
                 lambda _choice: seen.append(talk.told()[0]) or Done("Done."), **plan))
-            with mock.patch.object(talk.desk, "ask", lambda _plan, _cancelled: "yes"):
-                talk.desk.call("sound", {}, threading.Event())
-            self.assertEqual((seen.pop(), talk.desk.working, talk.state), (title, [], "thinking"))
+            with mock.patch.object(talk.mind.desk, "ask", lambda _plan, _cancelled: "yes"):
+                talk.mind.desk.call("sound", {}, threading.Event())
+            self.assertEqual((seen.pop(), talk.mind.desk.working, talk.state), (title, [], "thinking"))
 
 
 class TestUndo(Called):
@@ -1130,13 +1124,13 @@ class TestUndo(Called):
         talk.take_back()                       # a second click
         self.assertEqual(len(self.threads), 1)
         self.threads.pop()()
-        self.assertEqual((back, self.seen[-1], len(talk.desk.deeds)), (["sound"], ("Volumen: 45", "undone"), 1))
+        self.assertEqual((back, self.seen[-1], len(talk.mind.desk.deeds)), (["sound"], ("Volumen: 45", "undone"), 1))
         self.says("done")
         talk.order("¿Y ahora?")
-        self.assertIn("with a button what you did with sound.)\n¿Y ahora?", talk.agent.send.call_args.args[0])
-        self.assertEqual((self.seen[-1], talk.desk.sentence), ((None, ""), "¿Y ahora?"))
+        self.assertIn("with a button what you did with sound.)\n¿Y ahora?", talk.mind.agent.send.call_args.args[0])
+        self.assertEqual((self.seen[-1], talk.mind.desk.sentence), ((None, ""), "¿Y ahora?"))
         talk.order("Otra")
-        talk.agent.send.assert_called_with("Otra")
+        talk.mind.agent.send.assert_called_with("Otra")
 
     def test_said_meanwhile(self):
         """What is written down while the button is still putting something back waits for it, and then goes; closed too."""
@@ -1144,11 +1138,11 @@ class TestUndo(Called):
             talk = self.be("writing")
             undoing = self.works(DO, "undo")
             self.threads.pop()()
-            self.assertEqual((talk.state, talk.agent.send.called, talk.under_way()), ("doing", False, True))
+            self.assertEqual((talk.state, talk.mind.agent.send.called, talk.under_way()), ("doing", False, True))
             if closes:
                 talk.happens("close")
             self.ends(undoing)
-            talk.agent.send.assert_called_once_with(self.heard_as)
+            talk.mind.agent.send.assert_called_once_with(self.heard_as)
             self.assertEqual((talk.state, talk.sentence, talk.kept), ("closed" if closes else "thinking", self.heard_as, ""))
             self.doCleanups()
             self.setUp()
@@ -1175,7 +1169,7 @@ class TestUndo(Called):
             talk.happens("key")
         talk.order("Adiós")
         said = len(talk.voice.speaker.said)
-        talk.desk.leaving = True
+        talk.mind.desk.leaving = True
         self.says("done")
         self.assertEqual((len(talk.voice.speaker.said), talk.leaving), (said, True))
 
@@ -1187,7 +1181,7 @@ class TestUndo(Called):
             talk.take_back()
             with mock.patch.object(desks.traceback, "print_exc"):
                 self.threads.pop()()
-            self.assertEqual((self.seen[-1], len(talk.desk.deeds), talk.by_hand, talk.state), (("sound", came), 1, [], "thinking"))
+            self.assertEqual((self.seen[-1], len(talk.mind.desk.deeds), talk.shown.by_hand, talk.state), (("sound", came), 1, [], "thinking"))
             self.doCleanups()
             self.setUp()
 
@@ -1195,13 +1189,13 @@ class TestUndo(Called):
         """Undone by voice in the same turn, its card goes; what was done in another turn has no card in this one."""
         talk = self.be("thinking")
         self.does("sound", lambda: "Back.")
-        talk.desk.undo()
-        talk.desk.changed()
+        talk.mind.desk.undo()
+        talk.mind.desk.changed()
         self.assertEqual(self.seen[-1], (None, ""))
         self.does("sound", lambda: "Back.")
         talk.order("Otra cosa")
-        talk.desk.changed()
-        self.assertEqual((self.seen[-1], talk.deed), ((None, ""), None))
+        talk.mind.desk.changed()
+        self.assertEqual((self.seen[-1], talk.shown.deed), ((None, ""), None))
 
     def test_nothing_to_undo(self):
         """The last thing has no undo: nothing is touched, not what was done before it either."""
@@ -1209,8 +1203,8 @@ class TestUndo(Called):
         self.does("sound", lambda: back.append("sound"))
         self.does("music")
         with self.assertRaises(Refused):
-            talk.desk.undo()
-        self.assertEqual((back, len(talk.desk.deeds)), ([], 2))
+            talk.mind.desk.undo()
+        self.assertEqual((back, len(talk.mind.desk.deeds)), ([], 2))
 
 
 class TestWords(unittest.TestCase):
@@ -1344,8 +1338,8 @@ class TestTurns(Base):
     def test_a_turn(self):
         """Said sentence by sentence, the microphone off until the last one ends."""
         talk = self.be("thinking")
-        talk.agent.send.assert_called_once_with("Hola")
-        self.assertEqual((talk.desk.sentence, self.shown), ("Hola", [("heard", "Hola"), ("said", "")]))
+        talk.mind.agent.send.assert_called_once_with("Hola")
+        self.assertEqual((talk.mind.desk.sentence, self.shown), ("Hola", [("heard", "Hola"), ("said", "")]))
         self.says("text", "\n")                # the end of a block with nothing in it is not an answer
         self.assertEqual(len(self.shown), 2)
         for piece in ("Son las", " dos. Buen", " provecho"):
@@ -1361,7 +1355,7 @@ class TestTurns(Base):
         self.config["continuous"] = False
         talk = self.be("doing")
         talk.happens("key")                    # it is only told that it is not stopped
-        self.ends(talk.desk.working[0])
+        self.ends(talk.mind.desk.working[0])
         self.says("done")
         self.quiet()
         self.assertEqual(talk.state, "paused")
@@ -1381,11 +1375,11 @@ class TestTurns(Base):
     def test_nobody_takes_it(self):
         """An agent that ended gives its place to another, with the same order; if that one cannot either, it is said."""
         talk = self.be("listening")
-        talk.agent.ready.return_value = False
+        talk.mind.agent.ready.return_value = False
         talk.order("Hola")
         self.assertEqual(len(self.agents), 2)
-        talk.agent.send.assert_called_once_with("Hola")
-        talk.agent.send.return_value = False
+        talk.mind.agent.send.assert_called_once_with("Hola")
+        talk.mind.agent.send.return_value = False
         talk.order("Hola")
         self.assertEqual(self.shown[-1], ("said", "No: failed. 0."))
 
@@ -1401,8 +1395,8 @@ class TestTurns(Base):
     def test_left_behind(self):
         """What an agent that was left still says is of nobody."""
         talk = self.be("thinking")
-        old, talk.agent = talk.agent, mock.Mock()
-        talk.on_event(old, claude.Event("failed", "failed"))
+        old, talk.mind.agent = talk.mind.agent, mock.Mock()
+        talk.mind.on_event(old, claude.Event("failed", "failed"))
         self.assertEqual(talk.state, "thinking")
 
     def test_no_sound(self):
@@ -1436,15 +1430,15 @@ class TestTurns(Base):
         """The answer is said by a voice of its language, sentence by sentence; what is ours, by the one chosen. Their yes is understood."""
         talk = self.be("listening")
         talk.order("What time is it in Tokyo?")
-        self.assertEqual(talk.desk.language, "en")
-        self.assertEqual(talk.agent.send.call_args[0][0], "(Note from the app: the person speaks English now: answer in English.)\nWhat time is it in Tokyo?")
+        self.assertEqual(talk.mind.desk.language, "en")
+        self.assertEqual(talk.mind.agent.send.call_args[0][0], "(Note from the app: the person speaks English now: answer in English.)\nWhat time is it in Tokyo?")
         self.says("text", "Half past two. It is already tomorrow there. ")
         self.assertEqual(talk.voice.speaker.by, [("kokoro", "af_heart", "en")] * 2)
         self.says("failed", "network")
         self.assertEqual(talk.voice.speaker.by[-1], ("kokoro", "ef_dora", "es"))
         talk.order("Ok")                       # it does not tell
-        self.assertEqual((talk.desk.language, talk.voice.tongue, talk.agent.send.call_args[0][0]), ("en", "en", "Ok"))
-        with mock.patch.object(self.talk, "before", {1}), mock.patch.object(willow_talk, "t", lambda _key: "Hecho."):
+        self.assertEqual((talk.mind.desk.language, talk.voice.tongue, talk.mind.agent.send.call_args[0][0]), ("en", "en", "Ok"))
+        with mock.patch.object(self.talk.shown, "before", {1}), mock.patch.object(willow_talk, "t", lambda _key: "Hecho."):
             self.says("done")                  # "it is done", which is ours
         self.assertEqual(talk.voice.speaker.by[-1], ("kokoro", "ef_dora", "es"))
         talk.order("¿Y cómo se dice eso en alemán?")
@@ -1452,7 +1446,7 @@ class TestTurns(Base):
         self.assertEqual((talk.voice.speaker.said[-1], talk.voice.speaker.by[-1], talk.voice.tongue), ("Se dice así.", ("kokoro", "ef_dora", "es"), "de"))
         self.says("done")
         talk.new_talk()
-        self.assertEqual(talk.desk.language, "es")
+        self.assertEqual(talk.mind.desk.language, "es")
 
     def test_voice_sample(self):
         """The settings' sample of a voice is not heard by the microphone either, and is not for now in an answer."""
@@ -1480,22 +1474,22 @@ class TestTurns(Base):
         """The time goes with an order when a minute has passed since it was last told: a talk lasts, closed and opened."""
         talk = self.be("listening")
         talk.order("Hola")
-        talk.agent.send.assert_called_with("Hola")
+        talk.mind.agent.send.assert_called_with("Hola")
         self.clock += 100
         talk.order("¿Qué hora es?")
-        self.assertRegex(talk.agent.send.call_args.args[0], r"^\(Note from the app: it is \w+ \d\d \w+, \d\d:\d\d\.\)\n¿Qué hora es\?$")
-        self.assertEqual(talk.desk.sentence, "¿Qué hora es?")
+        self.assertRegex(talk.mind.agent.send.call_args.args[0], r"^\(Note from the app: it is \w+ \d\d \w+, \d\d:\d\d\.\)\n¿Qué hora es\?$")
+        self.assertEqual(talk.mind.desk.sentence, "¿Qué hora es?")
         talk.order("Otra")
-        talk.agent.send.assert_called_with("Otra")
+        talk.mind.agent.send.assert_called_with("Otra")
 
     def test_another_voice(self):
         """A voice of the other gender is told once."""
         talk = self.be("listening")
         talk.config["voice"] = "em_santa"
         talk.order("Uno")
-        self.assertIn("masculine", talk.agent.send.call_args.args[0])
+        self.assertIn("masculine", talk.mind.agent.send.call_args.args[0])
         talk.order("Dos")
-        talk.agent.send.assert_called_with("Dos")
+        talk.mind.agent.send.assert_called_with("Dos")
 
 
 class TestMenu(Base):
@@ -1596,13 +1590,13 @@ class TestAside(Base):
     def test_however_long(self):
         """Six minutes there, and the same talk when it is closed; its five minutes begin only when it is let go."""
         app, other = self.opened("listening")
-        talk, desk = self.talk, self.talk.desk
+        talk, desk = self.talk, self.talk.mind.desk
         self.assertNotIn("end", talk.clock.timers)
         self.clock += 360
         talk.refresh()
         self.assertNotIn("end", talk.clock.timers)
         other.close()
-        self.assertEqual((talk.state, talk.ears.listener.on, talk.desk is desk, app.other, talk.held), ("listening", True, True, None, set()))
+        self.assertEqual((talk.state, talk.ears.listener.on, talk.mind.desk is desk, app.other, talk.held), ("listening", True, True, None, set()))
         self.assertEqual(self.over, [])
         app.seen.assert_called_once()
         talk.happens("close")
@@ -1618,7 +1612,7 @@ class TestAside(Base):
     def test_under_way(self):
         """What was under way ends by itself, and is told; the talk waits all the same."""
         _app, other = self.opened("thinking")
-        self.talk.agent.interrupt.assert_not_called()
+        self.talk.mind.agent.interrupt.assert_not_called()
         self.says("text", "Hecho. ")
         self.says("done")
         self.assertEqual(self.notices, ["Hecho."])
@@ -1641,7 +1635,7 @@ class TestAside(Base):
         card, work = self.talk.asking.card, self.works(DO, "sound")
         self.talk.happens("esc")
         self.assertEqual((self.talk.state, card.over()), ("closed", True))
-        self.talk.agent.interrupt.assert_not_called()
+        self.talk.mind.agent.interrupt.assert_not_called()
         self.ends(work)
         self.says("text", "El sonido está bajo. ")
         self.says("done")
@@ -1694,7 +1688,7 @@ class TestAside(Base):
                 self.assertTrue(self.talk.open_now)
                 if moment == "doing":
                     self.assertEqual((self.talk.state, self.talk.kept), ("doing", "¿Qué tengo esta semana?"))
-                    self.ends(self.talk.desk.working[0])
+                    self.ends(self.talk.mind.desk.working[0])
                 self.assertEqual((self.talk.sentence, self.talk.state), ("¿Qué tengo esta semana?", "thinking"))
             self.doCleanups()
             self.setUp()

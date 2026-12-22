@@ -327,10 +327,10 @@ class TestSeen(Base):
         self.assertEqual(talk.told()[1], "sub_talking")
         self.heard_as = "y baja el brillo"
         self.speaks("b.wav")
-        self.assertEqual((talk.state, talk.agent.send.call_count), ("writing", 1))
+        self.assertEqual((talk.state, talk.mind.agent.send.call_count), ("writing", 1))
         self.threads.pop()()
-        self.assertEqual((talk.state, talk.desk.sentence), ("thinking", "Pon el modo oscuro y baja el brillo"))
-        talk.agent.send.assert_called_with("Pon el modo oscuro y baja el brillo")
+        self.assertEqual((talk.state, talk.mind.desk.sentence), ("thinking", "Pon el modo oscuro y baja el brillo"))
+        talk.mind.agent.send.assert_called_with("Pon el modo oscuro y baja el brillo")
 
     def test_thrown_away(self):
         """Esc, the mute and typing take away what was half said, and what was in sight comes back."""
@@ -349,7 +349,7 @@ class TestSeen(Base):
             leave(talk)
             self.assertEqual((self.shown[-2:], talk.ears.sentence), ([("heard", "Hola"), ("said", "Son las dos. Y")], None))
             self.threads.pop()()
-            self.assertEqual((self.shown[-1][1], talk.agent.send.call_count), ("Son las dos. Y", 1))
+            self.assertEqual((self.shown[-1][1], talk.mind.agent.send.call_count), ("Son las dos. Y", 1))
             self.doCleanups()
             self.setUp()
 
@@ -494,7 +494,7 @@ class TestCannotHear(Base):
         talk.sound.look()
         self.assertEqual((talk.state, talk.ears.listener.did), ("writing", ["start"]))
         self.threads.pop()()
-        talk.agent.send.assert_called_once_with(self.heard_as)
+        talk.mind.agent.send.assert_called_once_with(self.heard_as)
         self.assertEqual(talk.state, "thinking")
 
     def test_no_handy(self):
@@ -507,7 +507,7 @@ class TestCannotHear(Base):
         self.heard_as = None
         talk = self.be("writing")
         self.threads.pop()()
-        self.assertEqual((talk.voice.speaker.said[0], talk.agent.send.called), ("No: handy.", False))
+        self.assertEqual((talk.voice.speaker.said[0], talk.mind.agent.send.called), ("No: handy.", False))
         self.quiet()
         self.assertEqual(talk.state, "listening")
 

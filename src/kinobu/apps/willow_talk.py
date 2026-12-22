@@ -3,54 +3,28 @@
 
 import shutil
 import tempfile
-import threading
-import time
 from collections.abc import Callable
-from datetime import datetime
 
 from gi.repository import GObject
 
 from kinobu.willow import (
-    agenda,
     claude,
-    computer,
-    file_changes,
-    files,
     loop,
-    mail,
-    memory,
-    projects,
     settings,
-    settings_tools,
-    shell,
     states,
-    tools,
-    web,
-    windows,
 )
 from kinobu.willow.asking import Asking
-from kinobu.willow.claude import Talk
-from kinobu.willow.desk import Card, Deed, Desk, Work, meant
+from kinobu.willow.desk import Card, meant
+from kinobu.willow.done import Shown
 from kinobu.willow.ears import MISSES, Ears
-from kinobu.willow.languages import spoken
-from kinobu.willow.loop import Clock, post
-from kinobu.willow.prompt import gender_note, language_note
-from kinobu.willow.server import Calls
+from kinobu.willow.loop import Clock
+from kinobu.willow.mind import LOOKING, Mind
 from kinobu.willow.settings import t
 from kinobu.willow.sound import Sound
-from kinobu.willow.tools import DO
 from kinobu.willow.voice import Answer, Voice
 
 KEEP = 300                                     # seconds that a closed talk waits to be opened again
 GOODBYE = 0.8                                  # seconds between its last word and its window going
-# All that Willow can do, and what its window says while it looks
-TOOLS = (*settings_tools.TOOLS, *agenda.TOOLS, *computer.TOOLS, *projects.TOOLS, *memory.TOOLS, *web.TOOLS, *files.TOOLS, *file_changes.TOOLS,
-         *mail.TOOLS, *windows.TOOLS, *tools.TOOLS)
-LOOKING = {"web_ask": "using_web", "computer": "using_computer", "screen": "looking", "guide": "looking",
-           "key_find": "looking", "windows": "looking", "selected": "looking",
-           "files_find": "looking", "file_read": "looking", "calendar": "using_calendar"}
-
-
 def with_esc(note: str) -> str:
     """Something of its own to say, and that Esc closes, as every line does."""
     return f"{note}{'' if note[-1] in '.…?!' else '.'} {t('sub_esc')}"
@@ -76,22 +50,13 @@ class Conversation(GObject.Object):
         words, or "permission" without them, for Gate has them."""
         super().__init__()
         self.tell = tell
-        self.door: shell.Door | None = None    # GNOME's, when there is one
         self.config = settings.load()
         self.state, self.line = "closed", ("", "")       # the moment: only `see` writes it from here on
         self.open_now, self.since = False, None   # its window; since when it is closed with nothing under way
         self.listening = False                 # it listens as soon as nothing is under way
-        self.answering = False                 # Claude Code has an order
-        self.deed: Deed | None = None          # the last thing done in this turn that has an undo
-        self.undone = ""                       # what came of its button
-        self.seen: set[Deed] = set()           # those that were already shown, or are of another turn
-        self.before: set[Deed] = set()         # what was already done when this turn began
-        self.by_hand: list[str] = []           # the tools whose things were undone with the button since the last order
         self.away = False                      # locked, or asleep: it neither hears nor speaks
         self.leaving = False                   # it has said goodbye
         self.unseen = False                    # out of sight before its answer, or something was done since: to be told
-        self.agent: Talk | None = None
-        self.known: dict[str, tuple[float, int]] = {}    # what is gone of the plan, as the talks before this one knew it
         self.held: set[str] = set()            # what is open of its own, "menu" or "window": it does not close by itself, nor end
         self.fresh = True                      # nothing said in this talk yet
         self.sentence = ""                     # the one that was answered last
@@ -107,34 +72,26 @@ class Conversation(GObject.Object):
         self.folder = tempfile.mkdtemp(prefix="kinobu-voice-")
         self.ears = Ears(self.folder, self.hears, self.touched, self.on_words, self.on_utterance, self.on_heard)
         self.voice = Voice(self.folder, self.config, self.on_quiet)
-        self.new_talk()
+        self.shown = Shown(lambda deed, came: self.emit("did", deed, came), self.refresh)
+        self.mind = Mind(self.config, self.asking.ask, self.refresh, self.on_event)
 
     # ---- the moment it is in -----------------------------------------------------------------
     def going_on(self) -> states.Now:
         """What each part says of itself."""
-        work = self.work()
         return states.Now(
             seen="closed" if not self.open_now else "away" if self.away else "open",
             words=self.ears.words, mic="muted" if self.mic_muted else "none" if self.ears.deaf else "on" if self.listening else "off",
             card=self.asking.here,
             speaks=self.voice.busy(),
-            does="changes" if self.work(changes=True) else "" if not self.answering else "looks" if work and work.name in LOOKING else "answers")
+            does=self.mind.does())
 
     def see(self) -> None:
         """The moment that it is: the only place where it is written."""
         self.state = states.moment(self.going_on())
 
-    def work(self, changes: bool = False) -> Work | None:
-        """What a tool is doing now; `changes`: only one that changes something, which is not stopped halfway.
-        One that only looks and was left behind does not count."""
-        for work in tuple(self.desk.working):
-            if work.level >= DO or not changes and not work.cancelled.is_set():
-                return work
-        return None
-
     def told(self) -> tuple[str, str]:
         """What is said of this moment: a line, and a smaller one under it, which always says that Esc closes."""
-        title, work = t(self.state), self.work(changes=self.state == "doing")
+        title, work = t(self.state), self.mind.work(changes=self.state == "doing")
         if self.erased and self.hears():
             return title, t("sub_erased")
         if self.can_erase():
@@ -163,12 +120,12 @@ class Conversation(GObject.Object):
         """Looks again at what is going on, and whoever draws it is told if it changed."""
         if not self.folder:                    # it ended
             return
-        if not self.in_sight() and (work := self.work()) and work.name != "goodbye":
+        if not self.in_sight() and (work := self.mind.work()) and work.name != "goodbye":
             self.unseen = True                 # what it was saying is not its answer yet
         if self.asking.waits:
             self.put_up()
-        self.look_done()
-        if self.kept and not self.asking.card and not self.work(changes=True):
+        self.shown.look(tuple(self.mind.desk.deeds))
+        if self.kept and not self.asking.card and not self.mind.work(changes=True):
             text, self.kept = self.kept, ""
             self.order(text)                   # which looks again
             return
@@ -188,7 +145,7 @@ class Conversation(GObject.Object):
 
     def under_way(self) -> bool:
         """True while something has to end."""
-        return bool(self.ears.at or self.kept or self.answering or self.asking.card or self.work(changes=True))
+        return bool(self.ears.at or self.kept or self.mind.answering or self.asking.card or self.mind.work(changes=True))
 
     def can_erase(self) -> bool:
         """Whether there are words of the person in sight, being said."""
@@ -270,7 +227,7 @@ class Conversation(GObject.Object):
 
     def give_up(self) -> None:
         """Esc: what it was thinking, looking up or saying is left there, and nobody is told. Its window goes."""
-        if self.work(changes=True):            # with a question of another thing up: this one is finished, and told
+        if self.mind.work(changes=True):            # with a question of another thing up: this one is finished, and told
             self.close()
             return
         self.kept = ""
@@ -299,9 +256,7 @@ class Conversation(GObject.Object):
             self.ears.drop()
         self.ears.at = ""
         self.unsaid()
-        if self.answering:
-            self.answering = False
-            self.agent.interrupt()
+        self.mind.interrupt()
 
     def leave_alone(self, away: bool) -> None:
         """Locked or asleep: deaf and mute at once, and what waited for a yes is not done. Back, the microphone waits
@@ -341,9 +296,8 @@ class Conversation(GObject.Object):
         self.clock.close()
         self.ears.close()
         self.sound.close()
-        self.agent.stop()
         self.asking.close()
-        self.calls.close()
+        self.mind.close()
         self.voice.close()
         shutil.rmtree(folder, ignore_errors=True)   # only its own
         self.emit("over")
@@ -422,15 +376,13 @@ class Conversation(GObject.Object):
 
     def order(self, text: str) -> bool:
         """What the person said or typed goes to Claude Code. False while something cannot be left halfway."""
-        if self.asking.card or self.work(changes=True):
+        if self.asking.card or self.mind.work(changes=True):
             return False
         self.stop()
-        if not self.agent.ready():             # it ended, or could not go on: another, with the same tools and undos
-            self.agent.stop()
-            self.new_agent()
+        self.mind.wake()
         self.begin(text)
-        self.answering = self.agent.send(self.told_with(text))
-        if not self.answering:
+        self.mind.answering = self.mind.send(text, self.shown.told())
+        if not self.mind.answering:
             self.fail("failed" if claude.program() else "no_agent")
         self.refresh()
         return True
@@ -442,34 +394,10 @@ class Conversation(GObject.Object):
         self.sentence, self.unheard = text, False
         self.answer, self.note = Answer(), ""
         self.leaving = self.fresh = self.erased = False
-        self.desk.sentence, self.desk.leaving = text, False
-        self.desk.language = self.voice.tongue = spoken(text, self.desk.language)
-        self.seen, self.deed, self.undone = set(self.desk.deeds), None, ""
-        self.before = set(self.seen)
+        self.voice.tongue = self.mind.begin(text)
         self.emit("heard", text)
         self.emit("said", "")
-        self.emit("did", None, "")
-
-    def told_with(self, text: str) -> str:
-        """The order, after what the model has to know and was not told."""
-        notes = []
-        if gender_note(self.config["voice"]) != gender_note(self.agent_voice):
-            notes.append(f"the voice changed; from now on speak of yourself in the {gender_note(self.config['voice'])} form")
-            self.agent_voice = self.config["voice"]
-        if self.config["persona"] != self.agent_manner:
-            self.agent_manner = self.config["persona"]
-            notes.append(f"the person asks you to talk like this from now on, which wins over your manner: {self.agent_manner}"
-                         if self.agent_manner else "the person no longer asks for another manner of talking: go back to your own")
-        if (lang := spoken(text, self.agent_language)) != self.agent_language:
-            self.agent_language = lang
-            notes.append(language_note(lang))
-        if self.by_hand:                       # only the tools' names: the rest may have words of others
-            notes.append(f"the person has undone with a button what you did with {', '.join(self.by_hand)}")
-            self.by_hand = []
-        if loop.now() - self.timed >= 60:           # its instructions have the time, of when it started
-            notes.append(f"it is {datetime.now():%A %d %B, %H:%M}")
-            self.timed = loop.now()
-        return f"(Note from the app: {'; '.join(notes)}.)\n{text}" if notes else text
+        self.shown.begin(self.mind.desk.deeds)
 
     def typing(self) -> bool:
         """The person begins to type: it does not listen meanwhile. False while something is under way."""
@@ -483,38 +411,16 @@ class Conversation(GObject.Object):
     # ---- what is answered --------------------------------------------------------------------
     def new_talk(self) -> None:
         """Nothing said, nothing read and nothing to undo."""
-        if self.agent:
-            self.agent.stop()
-            self.calls.close()
-            self.note, self.fresh, self.answer, self.sentence = "", True, Answer(), ""
-            self.emit("heard", "")
-            self.emit("said", "")
-            self.emit("did", None, "")
-        self.seen, self.deed, self.undone, self.by_hand = set(), None, "", []
-        claude.spent.begin()
-        self.desk = Desk(self.asking.ask, ())         # `new_agent` gives it its tools
-        self.desk.changed = lambda: post(self.refresh)
-        self.desk.door = self.door
-        self.calls = Calls(self.desk)
-        self.new_agent()
-
-    def new_agent(self) -> None:
-        """Claude Code, with this talk's tools. What it says comes to the window's thread."""
-        def tell(event: claude.Event) -> None:
-            """From its own thread."""
-            post(self.on_event, agent, event)
-        if self.agent:
-            self.known.update(self.agent.limits)
-        self.desk.offer(tools.for_mode(TOOLS, self.config["mode"]))      # its instructions are of the mode of now: its tools too
-        agent = self.agent = Talk(self.config, self.calls.config, tell)
-        self.desk.think = agent.think
-        self.agent_voice, self.agent_manner, self.timed = self.config["voice"], self.config["persona"], loop.now()
-        self.agent_language = settings.LANG
+        self.note, self.fresh, self.answer, self.sentence = "", True, Answer(), ""
+        self.emit("heard", "")
+        self.emit("said", "")
+        self.shown.clear()
+        self.mind.renew()
 
     # ---- its card (states.md, "Cards") ---------------------------------------------------------
     def comes(self, card: Card) -> None:
         """A question. What the model still had to say is dropped, but the sentence that sounds: then it is put up."""
-        if not self.folder or not self.answering:   # of a turn that was left
+        if not self.folder or not self.mind.answering:   # of a turn that was left
             card.give("nobody")
         if not card.over():
             self.asking.take(card)
@@ -561,7 +467,7 @@ class Conversation(GObject.Object):
 
     def on_answer(self, text: str) -> None:
         """Something said to the card. Anything but a whole yes or no is a no to it, and the next order."""
-        answer = meant(text, self.desk.language)
+        answer = meant(text, self.mind.desk.language)
         if text:
             self.asking.note = ""
         if answer == "yes" and not self.asking.card.plan.voice_yes:
@@ -570,7 +476,7 @@ class Conversation(GObject.Object):
         elif answer != "else":
             if answer:
                 self.asking.settle(answer)
-        elif self.agent.send(self.told_with(text)):   # before the tool ends: it is taken in the same turn
+        elif self.mind.send(text, self.shown.told()):   # before the tool ends: it is taken in the same turn
             self.begin(text)
             self.asking.settle("else")
         else:
@@ -580,43 +486,13 @@ class Conversation(GObject.Object):
         self.refresh()
 
     # ---- what was done -------------------------------------------------------------------------
-    def look_done(self) -> None:
-        """The last thing done in this turn that can be undone is shown, until it is undone by voice."""
-        deeds = tuple(self.desk.deeds)
-        new = next((deed for deed in reversed(deeds) if deed.undo and deed not in self.seen), None)
-        if not new and not (self.deed and not self.undone and self.deed not in deeds):
-            return
-        self.seen.update(deeds)
-        self.deed, self.undone = new, ""
-        self.emit("did", new, "")
-
     def take_back(self) -> None:
-        """Its button. It may take a while, so it is done apart, and seen as anything that is being done."""
-        desk, deed = self.desk, self.deed
-        if deed is None or self.undone:
-            return
-        self.touched()
-        self.undone = "undoing"
+        """The button of what was done."""
+        if self.shown.take_back(self.mind.desk):
+            self.touched()
 
-        def work() -> None:
-            """From a thread of its own."""
-            came = desk.take_back(deed)
-            post(self.taken_back, deed, came)
-        threading.Thread(target=work, daemon=True).start()
-
-    def taken_back(self, deed: Deed, came: str) -> None:
-        """What came of it is seen in its place."""
-        if came == "undone" and deed in self.seen:
-            self.by_hand.append(deed.name)
-        if deed is self.deed:
-            self.undone = came
-            self.emit("did", deed, came)
-        self.refresh()
-
-    def on_event(self, agent: Talk, event: claude.Event) -> None:
-        """What Claude Code says of the order that is being answered. Of one that was left, nothing."""
-        if agent is not self.agent or not self.answering:
-            return
+    def on_event(self, event: claude.Event) -> None:
+        """What Claude Code says of the order that is being answered."""
         if event.kind == "text":
             if self.answer.add(event.text):
                 if self.state != "asking":
@@ -631,10 +507,10 @@ class Conversation(GObject.Object):
     def on_done(self, why: str = "") -> None:
         """The end of the answer; `why`: it could not be, and what is said in its place."""
         self.asking.settle("nobody")           # nobody does it any more
-        self.answering = False
+        self.mind.answering = False
         self.touched()
-        if not (why or self.answer.text or self.desk.leaving):       # it ended without a word: never in silence
-            if set(self.desk.deeds) != self.before:
+        if not (why or self.answer.text or self.mind.desk.leaving):       # it ended without a word: never in silence
+            if self.shown.more(self.mind.desk.deeds):
                 self.answer, self.voice.tongue = Answer(t("it_is_done")), settings.LANG
                 self.emit("said", str(self.answer))
             else:
@@ -644,7 +520,7 @@ class Conversation(GObject.Object):
             self.answer = Answer(f"{self.answer}\n{why}".strip())
             self.emit("said", str(self.answer))
             self.say(why, settings.LANG)
-        self.leaving = self.desk.leaving and not why
+        self.leaving = self.mind.desk.leaving and not why
         if self.leaving:
             self.listening = False
         if self.voice.muted and self.answer.text:
@@ -700,7 +576,7 @@ class Conversation(GObject.Object):
     # ---- settings ----------------------------------------------------------------------------
     def try_voice(self) -> None:
         """The sample of the voice chosen, also closed: its settings are open. While an answer is being written, not now."""
-        if self.state in (*states.REST, "closed") or self.state == "speaking" and not self.answering:
+        if self.state in (*states.REST, "closed") or self.state == "speaking" and not self.mind.answering:
             self.voice.sample()
             self.refresh()
 
@@ -724,10 +600,8 @@ class Conversation(GObject.Object):
             self.new_talk()
             self.refresh()
         elif "mode" in chosen or "custom" in chosen:
-            self.agent.mode(self.config)
+            self.mind.agent.mode(self.config)
 
     def left(self) -> dict[str, tuple[float, int]]:
-        """What has gone of each part of the plan (0 to 1), and until when: what this talk knows, or one before it. With a
-        key, nothing."""
-        known = {**self.known, **self.agent.limits} if self.agent.payer() == "plan" else {}
-        return {name: (gone, until) for name, (gone, until) in known.items() if until > time.time()}
+        """What has gone of each part of the plan, and until when (Mind.left)."""
+        return self.mind.left()

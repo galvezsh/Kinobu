@@ -60,7 +60,7 @@ class Willow(Adw.Application):
             self.talk = Conversation(self.notice)
             self.capsule = Capsule(self, self.talk, self.aside)
             self.door = shell.Door(self.get_dbus_connection(), lambda: self.talk.happens("esc"), lambda: self.talk.happens("erase"))
-            self.talk.door = self.talk.desk.door = self.door
+            self.talk.mind.meet(self.door)
             self.presence = shell.Presence(self.get_dbus_connection(), self.talk.leave_alone)
             self.talk.connect("state", self.on_state)
             self.talk.connect("over", lambda _talk: self.quit())

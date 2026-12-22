@@ -101,7 +101,7 @@ class Pretend(GObject.Object):
         self.app, self.state, self.fresh, self.mic_muted, self.frame = app, state, fresh, state == "muted", 0
         self.config = dict(DEFAULTS)
         self.words = app.saying
-        self.ears = SimpleNamespace(words=app.saying, deaf="")
+        self.ears, self.mind = SimpleNamespace(words=app.saying, deaf=""), SimpleNamespace(agent=None)
 
     def change(self, **chosen):
         """Only here: nothing is kept."""
@@ -110,7 +110,7 @@ class Pretend(GObject.Object):
     def left(self):
         """Of the plan."""
         now = time.time()
-        return {"five_hour": (.34, now + 2 * 3600), "seven_day": (.21, now + 4 * 86400)} if self.agent.who == "plan" else {}
+        return {"five_hour": (.34, now + 2 * 3600), "seven_day": (.21, now + 4 * 86400)} if self.mind.agent.who == "plan" else {}
 
     def told(self):
         """As the real one, with nothing of its own but the longest fault that a card can have under it."""
@@ -185,7 +185,7 @@ def show(app, name):
 
 def settings(talk, name):
     """Its page, with what the person would have."""
-    talk.agent = Agent("key" if name == "settings-key" else "plan")
+    talk.mind.agent = Agent("key" if name == "settings-key" else "plan")
     if name == "settings-both":
         talk.config.update(mode="custom", custom={"model": "sonnet", "effort": "high"})
     willow_settings.claude.has_both = lambda: name == "settings-both"

@@ -21,10 +21,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from kinobu.apps.i18n import texts  # noqa: E402
-from kinobu.apps.willow_talk import TOOLS  # noqa: E402
 from kinobu.willow import claude, memory, prompt, settings, tools  # noqa: E402
 from kinobu.willow.desk import Desk  # noqa: E402
 from kinobu.willow.languages import spoken  # noqa: E402
+from kinobu.willow.mind import TOOLS  # noqa: E402
 from kinobu.willow.server import Calls  # noqa: E402
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan  # noqa: E402
 from kinobu.willow.windows import same_language  # noqa: E402
