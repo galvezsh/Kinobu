@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from kinobu.willow import process, speak
+from kinobu.willow.voice import Answer
 
 # It answers as the real one, but to some sentences
 VOICES = """#!/usr/bin/python3 -I
@@ -34,6 +35,27 @@ for line in sys.stdin:
             file.writeframes(b"\\x00\\x10" * 80)
     print(json.dumps({key: asked[key] for key in ("out", "warm") if key in asked}), flush=True)
 """
+
+
+class TestAnswer(unittest.TestCase):
+    """The text of an answer, sentence by sentence."""
+
+    def test_as_it_comes(self):
+        """A sentence is said when what follows shows that it has ended; the rest, at the end; each one once."""
+        answer, said = Answer(), []
+        for more, ready in ((" \n", []), ("Son las 14", []), (":30. Que", ["Son las 14:30."]), (" vaya bien.", []), (" ", ["Que vaya bien."]), ("Y ya", [])):
+            answer.add(more)
+            said += (now := list(answer.ready(final=False)))
+            self.assertEqual(now, ready, more)
+        self.assertEqual((list(answer.ready(final=True)), list(answer.ready(final=False)), str(answer)), (["Y ya"], [], "Son las 14:30. Que vaya bien. Y ya"))
+
+    def test_left(self):
+        """What a question cuts is not said after it; what comes then, yes."""
+        answer = Answer()
+        answer.add("Voy a hacerlo. Y luego")
+        answer.skip()
+        answer.add(" Hecho. ")
+        self.assertEqual(list(answer.ready(final=False)), [" Hecho."])
 
 
 class TestSpeaker(unittest.TestCase):

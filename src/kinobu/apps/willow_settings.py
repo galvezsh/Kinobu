@@ -185,12 +185,12 @@ def voice_group(talk: "Conversation") -> Adw.PreferencesGroup:
         talk.change(engine=engines[at], voice=voices_for(engines[at])[0][0])
         engine.set_subtitle(t(ENGINES[engines[at]][1]))
         fill(voice, Gtk.StringList.new(voices()[1]), 0)
-        talk.speaker.warm(talk.config["engine"], talk.config["voice"])
+        talk.voice.warm()
 
     def voice_chosen(at: int) -> None:
         """Another voice."""
         talk.change(voice=voices()[0][at])
-        talk.speaker.warm(talk.config["engine"], talk.config["voice"])
+        talk.voice.warm()
     ids, names = voices()
     engine = combo(t("engine"), [ENGINES[one][0] for one in engines], engines.index(talk.config["engine"]), engine_chosen,
                    t(ENGINES[talk.config["engine"]][1]))

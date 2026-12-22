@@ -377,14 +377,14 @@ class TestSeen(Base):
             self.speaks()
             self.threads.pop()()
             self.quiet()
-            self.assertEqual((talk.speaker.said, talk.state, talk.ear.on, talk.told()[1]), (said, "listening", True, "not_heard. sub_esc"))
+            self.assertEqual((talk.voice.speaker.said, talk.state, talk.ear.on, talk.told()[1]), (said, "listening", True, "not_heard. sub_esc"))
         talk.order("Hola")
         self.says("text", "Dime.")
         self.says("done")
         self.quiet()
         self.speaks()
         self.threads.pop()()
-        self.assertEqual(talk.speaker.said, ["not_heard", "Dime.", "not_heard"])
+        self.assertEqual(talk.voice.speaker.said, ["not_heard", "Dime.", "not_heard"])
 
 
 class TestCannotHear(Base):
@@ -403,7 +403,7 @@ class TestCannotHear(Base):
         self.muted["SOURCE"] = None
         talk = self.talk
         talk.happens("key")
-        self.assertEqual((talk.speaker.said, talk.state, talk.ear.on), (["No: no_microphone.", "0."], "speaking", False))
+        self.assertEqual((talk.voice.speaker.said, talk.state, talk.ear.on), (["No: no_microphone.", "0."], "speaking", False))
         self.quiet()
         self.assertEqual((talk.state, talk.told()[1]), ("paused", "type. sub_esc"))
         self.assertTrue(talk.order("Hola"))
@@ -412,7 +412,7 @@ class TestCannotHear(Base):
         self.quiet()
         self.assertEqual((talk.state, talk.ear.on), ("paused", False))
         talk.happens("key")
-        self.assertEqual(len(talk.speaker.said), 5)
+        self.assertEqual(len(talk.voice.speaker.said), 5)
         self.quiet()
         self.muted["SOURCE"] = False
         talk.sound.look()
@@ -436,13 +436,13 @@ class TestCannotHear(Base):
         talk = self.be("listening")
         self.muted["SOURCE"] = None
         self.gone()
-        self.assertEqual((talk.speaker.said[:1], talk.state), (["No: no_microphone."], "speaking"))
+        self.assertEqual((talk.voice.speaker.said[:1], talk.state), (["No: no_microphone."], "speaking"))
         self.doCleanups()
         self.setUp()
         talk = self.be("thinking")
         self.muted["SOURCE"] = None
         self.gone()
-        self.assertEqual((talk.speaker.said, talk.state), ([], "thinking"))
+        self.assertEqual((talk.voice.speaker.said, talk.state), ([], "thinking"))
 
     def test_looked_apart(self):
         """What the thread brings counts, unless it is older than another look or the window has gone."""
@@ -486,7 +486,7 @@ class TestCannotHear(Base):
             talk.ear.lost = True
             talk.sound.look()
             self.assertEqual(talk.misses, misses)
-        self.assertEqual((talk.deaf, talk.speaker.said[:1]), ("no_microphone", ["No: no_microphone."]))
+        self.assertEqual((talk.deaf, talk.voice.speaker.said[:1]), ("no_microphone", ["No: no_microphone."]))
 
     def test_started_again_while_it_is_written(self):
         """A sentence that is whole and is being written down is not lost with the microphone."""
@@ -502,13 +502,13 @@ class TestCannotHear(Base):
         """Not installed, it is said; installed but it fails, too, and nothing is sent."""
         self.handy = False
         self.talk.happens("key")
-        self.assertEqual(self.talk.speaker.said[0], "No: no_handy.")
+        self.assertEqual(self.talk.voice.speaker.said[0], "No: no_handy.")
         self.doCleanups()
         self.setUp()
         self.heard_as = None
         talk = self.be("writing")
         self.threads.pop()()
-        self.assertEqual((talk.speaker.said[0], talk.agent.send.called), ("No: handy.", False))
+        self.assertEqual((talk.voice.speaker.said[0], talk.agent.send.called), ("No: handy.", False))
         self.quiet()
         self.assertEqual(talk.state, "listening")
 
