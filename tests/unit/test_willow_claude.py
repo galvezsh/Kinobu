@@ -349,7 +349,7 @@ class TestWhoPays(Base):
         for account, who in ((PLAN, "plan"), (KEY, "key"), ({"tokenSource": "none"}, ""), ({}, "")):
             talk = self.talk([init(), DONE], account=account)
             self.order(talk)
-            self.assertEqual(talk.payer(), who)
+            self.assertEqual(talk.account.payer(), who)
 
     def test_models(self):
         """Those it has, with their efforts in order; what comes in another shape is left out."""

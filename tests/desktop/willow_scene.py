@@ -76,8 +76,8 @@ CALENDARS = [Calendar("a", "ana@ejemplo.com", "ana@ejemplo.com", False), Calenda
              Calendar("system-calendar", "Personal", "", True)]
 
 
-class Agent:
-    """What Claude Code says of itself."""
+class Account:
+    """What Claude Code says of who pays."""
 
     models = MODELS
 
@@ -111,7 +111,7 @@ class Pretend(GObject.Object):
     def left(self):
         """Of the plan."""
         now = time.time()
-        return {"five_hour": (.34, now + 2 * 3600), "seven_day": (.21, now + 4 * 86400)} if self.mind.agent.who == "plan" else {}
+        return {"five_hour": (.34, now + 2 * 3600), "seven_day": (.21, now + 4 * 86400)} if self.mind.agent.account.who == "plan" else {}
 
     def told(self):
         """As the real one, with nothing of its own but the longest fault that a card can have under it."""
@@ -186,7 +186,7 @@ def show(app, name):
 
 def settings(talk, name):
     """Its page, with what the person would have."""
-    talk.mind.agent = Agent("key" if name == "settings-key" else "plan")
+    talk.mind.agent = SimpleNamespace(account=Account("key" if name == "settings-key" else "plan"))
     if name == "settings-both":
         talk.config.update(mode="custom", custom={"model": "sonnet", "effort": "high"})
     willow_settings.claude.has_both = lambda: name == "settings-both"

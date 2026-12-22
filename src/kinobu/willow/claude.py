@@ -185,6 +185,48 @@ class Spent:
 spent = Spent()
 
 
+class Account:
+    """Who pays for one process of Claude Code, what is gone of their plan and the models that they have: as it says itself."""
+
+    def __init__(self):
+        """It has not said anything yet."""
+        self.who: dict = {}
+        self.models: list[Model] = []
+        self.limits: dict[str, tuple[float, int]] = {}   # "five_hour", "seven_day": what went (0 to 1), and until when
+        self.until = 0                         # when the plan starts again, if there is nothing left of it
+        self.counted = threading.Event()       # it has said its limits, or a turn has ended without them
+        self.cost = 0.0                        # dollars of this process, as it counts them
+
+    def met(self, answer: dict) -> None:
+        """Its answer to HELLO."""
+        self.who, self.models = account_of(answer), models_of(answer)
+
+    def payer(self) -> str:
+        """"plan" or "key"; "" while it has not said who it is, or with nobody signed in."""
+        somebody = self.who.get("apiKeySource") or self.who.get("tokenSource") != "none"
+        return paid_by(self.who) if self.who and somebody else ""
+
+    def limit(self, said: dict) -> None:
+        """What it says of the plan."""
+        self.until = int(said.get("resetsAt") or 0) if said.get("status") == "rejected" else 0
+        self.limits = {**self.limits, **{                # another one: it is read from other threads
+            name: (window.get("utilization") or 0.0, int(window.get("resetsAt") or 0)) for name, window in (said.get("unifiedWindows") or {}).items()}}
+        self.counted.set()
+
+    def gone(self) -> float:
+        """How much of the plan is spent, 0 to 1: the fuller of the 5 hours and the week. With a key, nothing. It is waited for a moment:
+        in a first order, it comes at the same time as the question."""
+        if paid_by(self.who) == "plan":
+            self.counted.wait(COUNT)
+        return max((part for part, until in self.limits.values() if until > time.time()), default=0.0)
+
+    def charge(self, total: float) -> None:
+        """The money, if it is paid so. It says what the whole process cost, not the turn."""
+        if self.who and paid_by(self.who) == "key":
+            spent.add(total - self.cost)
+        self.cost = total
+
+
 def prompt_file(text: str) -> Any:
     """The instructions go in a file that only the person can read: they have their city and what they want of Willow,
     and every user of the computer can see a command line. It goes when it is closed."""
@@ -306,14 +348,10 @@ class Talk:
         self.cut = 0.0                         # since when the rest of a turn is not told, until its end comes
         self.working: set[str] = set()         # the tools that have not answered yet
         self.heard = 0.0                       # when it last gave a sign of life
-        self.why, self.until = "", 0           # what it said of its last failure; when the plan starts again
+        self.why = ""                          # what it said of its last failure
         self.config, self.up = config, ""      # the mode, and the model that Automatic went up to, until the turn ends
         self.asked: dict[str, queue.Queue] = {}   # the changes whose answer somebody waits for
-        self.account: dict = {}                # who it is, as it says itself
-        self.models: list[Model] = []          # those that it has, as it says itself
-        self.limits: dict[str, tuple[float, int]] = {}   # "five_hour", "seven_day": what went (0 to 1), and until when
-        self.counted = threading.Event()       # it has said them, or a turn has ended without them
-        self.cost = 0.0                        # dollars of this process, as it counts them
+        self.account = Account()
         path = program()
         if not path:
             return
@@ -356,12 +394,10 @@ class Talk:
     def think(self, deep: bool = False) -> str:
         """A stronger model takes this turn, and what to tell the one that asks for it. `deep`: the person asked for
         it. It waits until the change is made, so it is not for the thread that reads."""
-        if paid_by(self.account) == "plan":    # in a first order, the two come at the same time
-            self.counted.wait(COUNT)
+        gone = self.account.gone()             # apart from the lock: it may wait for the thread that reads
         with self.lock:
             if self.config["mode"] != "automatic":
                 return CHOSEN
-            gone = self.gone()
             if gone >= LITTLE and not deep:
                 return NOT_NOW
             model = DEEPEST if deep else STRONGER
@@ -380,15 +416,6 @@ class Talk:
         except queue.Empty:
             return NOT_UP
         return UP + (f" Say too that {max(0, round(100 - gone * 100))} % of the plan is left." if gone >= LITTLE else "")
-
-    def payer(self) -> str:
-        """"plan" or "key"; "" while it has not said who it is, or with nobody signed in."""
-        somebody = self.account.get("apiKeySource") or self.account.get("tokenSource") != "none"
-        return paid_by(self.account) if self.account and somebody else ""
-
-    def gone(self) -> float:
-        """How much of the plan is spent, 0 to 1: the fuller of the 5 hours and the week. With a key, nothing."""
-        return max((part for part, until in self.limits.values() if until > time.time()), default=0.0)
 
     def back(self) -> None:
         """The turn ended: the quick one again."""
@@ -439,7 +466,7 @@ class Talk:
         """The order ends without its answer, and it is said why."""
         if self.open:
             self.open = False
-            self.on_event(Event("failed", reason, self.until if reason == "spent" else 0))
+            self.on_event(Event("failed", reason, self.account.until if reason == "spent" else 0))
         if reason in LOST:
             self.stop()
 
@@ -484,7 +511,7 @@ class Talk:
             self.answered(message.get("response") or {})
             return
         if kind == "result":                   # of a turn that was cut too
-            self.charge(message.get("total_cost_usd") or 0)
+            self.account.charge(message.get("total_cost_usd") or 0)
         if self.cut:
             if kind == "result":               # a new order may already be waiting behind it
                 self.cut, self.heard = 0.0, time.monotonic()
@@ -500,11 +527,7 @@ class Talk:
                 if servers.get("willow") != "connected":
                     self.fail("tools")         # it would go on without them, as if nothing
             elif kind == "rate_limit_event":
-                limit = message.get("rate_limit_info") or {}
-                self.until = int(limit.get("resetsAt") or 0) if limit.get("status") == "rejected" else 0
-                for name, window in (limit.get("unifiedWindows") or {}).items():
-                    self.limits[name] = (window.get("utilization") or 0.0, int(window.get("resetsAt") or 0))
-                self.counted.set()
+                self.account.limit(message.get("rate_limit_info") or {})
             elif kind == "stream_event":
                 self.why = ""
                 self.piece(message.get("event") or {})
@@ -517,15 +540,9 @@ class Talk:
         """What it says to something that was asked of it."""
         number = response.get("request_id")
         if number == HELLO["request_id"]:
-            self.account, self.models = account_of(response), models_of(response)
+            self.account.met(response)
         elif waiting := self.asked.pop(number, None):
             waiting.put(response.get("subtype") == "success")
-
-    def charge(self, total: float) -> None:
-        """The money, if it is paid so. It says what the whole process cost, not the turn."""
-        if self.account and paid_by(self.account) == "key":
-            spent.add(total - self.cost)
-        self.cost = total
 
     def piece(self, event: dict) -> None:
         """The answer, as it is written."""
@@ -553,7 +570,7 @@ class Talk:
     def end(self, message: dict) -> None:
         """The turn is over."""
         self.working.clear()
-        self.counted.set()
+        self.account.counted.set()
         self.back()
         if message.get("is_error"):
             self.fail(self.why or "failed")

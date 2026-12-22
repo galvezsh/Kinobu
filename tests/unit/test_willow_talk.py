@@ -297,7 +297,7 @@ class Base(unittest.TestCase):
 
     def agent(self, *_):
         """Another Claude Code."""
-        self.agents.append(mock.Mock(think=lambda _deep: "", limits={}))
+        self.agents.append(mock.Mock(think=lambda _deep: "", account=mock.Mock(limits={})))
         return self.agents[-1]
 
     def thread(self, target, args=(), **_):
@@ -801,17 +801,17 @@ class TestClosing(Base):
         """Known from a talk to the next, until it starts again; with a key, nothing."""
         self.patch(talks.settings, "save", lambda _config: None)
         talk, soon = self.be("listening"), time.time() + 600
-        talk.mind.agent.limits.update(five_hour=(.3, soon), seven_day=(.5, time.time() - 1))
-        talk.mind.agent.payer.return_value = "plan"
+        talk.mind.agent.account.limits.update(five_hour=(.3, soon), seven_day=(.5, time.time() - 1))
+        talk.mind.agent.account.payer.return_value = "plan"
         self.assertEqual(talk.left(), {"five_hour": (.3, soon)})
         talk.change(mode="deep")
-        talk.mind.agent.payer.return_value = ""
+        talk.mind.agent.account.payer.return_value = ""
         self.assertEqual(talk.left(), {})
-        talk.mind.agent.payer.return_value = "plan"
+        talk.mind.agent.account.payer.return_value = "plan"
         self.assertEqual(talk.left(), {"five_hour": (.3, soon)})
-        talk.mind.agent.limits["five_hour"] = (.4, soon)
+        talk.mind.agent.account.limits["five_hour"] = (.4, soon)
         self.assertEqual(talk.left(), {"five_hour": (.4, soon)})
-        talk.mind.agent.payer.return_value = "key"
+        talk.mind.agent.account.payer.return_value = "key"
         self.assertEqual(talk.left(), {})
 
 

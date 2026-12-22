@@ -67,7 +67,7 @@ class Mind:
             """From its own thread."""
             loop.post(self.on_event, agent, event)
         if self.agent:
-            self.known.update(self.agent.limits)
+            self.known.update(self.agent.account.limits)
         self.desk.offer(tools.for_mode(TOOLS, self.config["mode"]))      # its instructions are of the mode of now: its tools too
         agent = self.agent = Talk(self.config, self.calls.config, tell)
         self.desk.think = agent.think
@@ -144,7 +144,7 @@ class Mind:
     def left(self) -> dict[str, tuple[float, int]]:
         """What has gone of each part of the plan (0 to 1), and until when: what this agent knows, or one before it. With a
         key, nothing."""
-        known = {**self.known, **self.agent.limits} if self.agent.payer() == "plan" else {}
+        known = {**self.known, **self.agent.account.limits} if self.agent.account.payer() == "plan" else {}
         return {name: (gone, until) for name, (gone, until) in known.items() if until > time.time()}
 
     def close(self) -> None:
