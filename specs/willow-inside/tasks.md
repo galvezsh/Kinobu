@@ -12,7 +12,7 @@ The first one is of 0.6.2 itself, so it goes to `dev`, and comes here from there
 - [x] F4. The voice: a program that does not answer is not "speaking" for ever; its threads end; each recording goes once it has sounded; a line that is not an answer does not leave them one behind.
 - [x] F5. Handy's answer without a text ("null") left it writing down for ever.
 - [x] F6. A `voice.json` with a value of another kind, written by hand, is not taken; and it is written whole or not at all.
-- [ ] F7. `mail.known`: an address of few letters passed as said because its pieces were somewhere in what was said.
+- [x] F7. `mail.known`: an address of few letters passed as said because its pieces were somewhere in what was said.
 - [ ] F8. An appointment in a zone with a name that nobody knows ("Brussels/Madrid") could not be moved.
 - [ ] F9. Files: with something inside a folder just made, the reason was lost; a note on a full disk was left cut in half.
 - [ ] F10. Closed, it goes on being drawn; Settings leave their style behind each time that they are opened.
