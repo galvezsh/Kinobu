@@ -11,7 +11,7 @@ from threading import Thread
 from unittest import mock
 
 from kinobu.apps import willow, willow_capsule, willow_menu, willow_orb, willow_settings, willow_talk
-from kinobu.willow import claude, hear, languages, memory, settings, shell, speak, states
+from kinobu.willow import claude, hear, languages, memory, settings, shell, sound, speak, states
 from kinobu.willow import desk as desks
 from kinobu.willow.desk import Card, Work
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, plain, takes
@@ -229,11 +229,14 @@ class Base(unittest.TestCase):
                        "persona": "", "pay": "plan", "calendar": "", "custom": {"model": "haiku", "effort": "high"}}
         self.agents, self.over, self.shown = [], [], []
         for name, value in (("now", lambda: self.clock), ("Listener", Ear), ("Speaker", Voice), ("Calls", mock.Mock()),
-                            ("Gate", mock.Mock()), ("Talk", self.agent), ("muted", lambda _speakers: self.muted["SINK"]),
-                            ("microphone", lambda: self.muted["SOURCE"]),
+                            ("Gate", mock.Mock()), ("Talk", self.agent),
                             ("installed", lambda: self.handy), ("t", lambda key: key), ("remove", mock.Mock()),
                             ("threading", mock.Mock(Thread=self.thread))):
             self.patch(willow_talk, name, value)
+        for name, value in (("muted", lambda _speakers: self.muted["SINK"]), ("microphone", lambda: self.muted["SOURCE"]),
+                            ("Watch", mock.Mock(return_value=mock.Mock(is_alive=lambda: False))),     # nobody tells: it is always asked
+                            ("threading", mock.Mock(Thread=self.thread))):
+            self.patch(sound, name, value)
         self.patch(hear, "transcribe", lambda _path: self.heard_as)
         self.patch(hear, "threading", mock.Mock(Thread=self.thread))
         self.patch(willow_talk.settings, "load", lambda: self.config)
@@ -308,7 +311,7 @@ class Base(unittest.TestCase):
             talk.listening = False
         elif moment == "muted":
             self.muted["SOURCE"] = True
-            talk.look()
+            talk.sound.look()
         elif moment == "writing":
             self.speaks()
         elif moment in ("thinking", "looking", "doing", "asking", "speaking"):
@@ -436,7 +439,7 @@ class TestMoments(Base):
                 talk = self.be("listening")
                 for name in ("not_heard", "sound_off"):
                     self.muted["SINK"], self.heard_as = name == "sound_off", ""
-                    talk.look()
+                    talk.sound.look()
                     self.speaks()
                     self.threads.pop()()
                     if name == "sound_off":
@@ -446,7 +449,7 @@ class TestMoments(Base):
                     self.quiet()
                     self.assertTrue(talk.told()[1].startswith(words[name]) and esc in talk.told()[1], (language, talk.told()))
                 self.handy = False
-                talk.look()
+                talk.sound.look()
                 talk.note = ""
                 self.assertIn(esc, talk.told()[1])
             for name in ("sub_erased", "sub_typing", "sub_esc"):
@@ -507,11 +510,11 @@ class TestMoments(Base):
         talk = self.be("muted")
         self.assertEqual((talk.ear.on, talk.told()), (False, ("muted", "sub_muted")))
         self.muted["SOURCE"] = False
-        talk.look()
+        talk.sound.look()
         self.assertEqual((talk.state, talk.ear.on), ("listening", True))
         talk.order("Hola")
         self.muted["SOURCE"] = True
-        talk.look()
+        talk.sound.look()
         self.assertEqual(talk.state, "thinking")
         talk.happens("key")
         self.assertEqual(talk.state, "muted")
@@ -530,11 +533,11 @@ class TestMoments(Base):
             with self.subTest(moment=moment):
                 talk = self.be(moment)
                 self.clock += 59
-                talk.look()
+                talk.sound.look()
                 self.assertNotEqual(talk.state, "closed")
                 self.clock += 61
                 talk.held = moment == "paused"
-                talk.look()
+                talk.sound.look()
                 self.assertEqual(talk.state == "closed", moment in ("listening", "muted"))
             self.doCleanups()
             self.setUp()
@@ -926,11 +929,11 @@ class TestCard(Called):
         """It says that it is muted in place of listening; heard again, it listens."""
         self.muted["SOURCE"] = True
         self.card()
-        self.talk.look()
+        self.talk.sound.look()
         self.talk.happens("key")
         self.assertEqual((self.talk.state, self.talk.ear.on, self.talk.told()), ("asking", False, ("asking", "sub_muted")))
         self.muted["SOURCE"] = False
-        self.talk.look()
+        self.talk.sound.look()
         self.assertTrue(self.talk.ear.on)
 
     def test_nobody(self):
@@ -993,7 +996,7 @@ class TestCard(Called):
         talk.leave_alone(True)
         talk.leave_alone(True)
         self.assertEqual((ear.did, talk.ear), (["start", "stop"], ear))
-        talk.look()                            # it is not taken for one that was unplugged
+        talk.sound.look()                            # it is not taken for one that was unplugged
         self.assertIs(talk.ear, ear)
         talk.leave_alone(False)
         self.assertEqual((talk.ear is ear, talk.ear.did, talk.ear.on), (False, ["start"], False))
@@ -1120,14 +1123,14 @@ class TestUndo(Called):
         self.says("text", "\n")
         self.says("done")
         self.assertEqual((talk.speaker.said[1:], self.shown[-1]), (["no_answer"], ("said", "no_answer")))
-        for does, told, sound in ((True, "it_is_done", "finished"), (False, "no_answer", "failed")):
+        for does, told, rang in ((True, "it_is_done", "finished"), (False, "no_answer", "failed")):
             talk.happens("key")
             talk.order("Otra")
             talk.happens("close")
             if does:
                 self.does("music")
             self.says("done")
-            self.assertEqual((self.notices[-1], self.sounds[-1], talk.state), (told, sound, "closed"))
+            self.assertEqual((self.notices[-1], self.sounds[-1], talk.state), (told, rang, "closed"))
             talk.happens("key")
         talk.order("Adiós")
         said = len(talk.speaker.said)
@@ -1668,7 +1671,7 @@ class TestLimits(Base):
         """The microphone's button, with the system's sound hung."""
         talk, begun = self.be("listening"), time.monotonic()
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict("os.environ", PATH=f"{folder}:/usr/bin:/bin"), \
-                mock.patch.object(hear, "WPCTL", 0.1, create=True):
+                mock.patch.object(sound, "WPCTL", 0.1):
             (Path(folder) / "wpctl").write_text("#!/bin/sh\nexec sleep 3\n")
             (Path(folder) / "wpctl").chmod(0o755)
             talk.mute(True)

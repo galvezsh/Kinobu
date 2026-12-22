@@ -3,7 +3,6 @@
 import json
 import math
 import os
-import re
 import shutil
 import subprocess
 import threading
@@ -14,36 +13,9 @@ from collections.abc import Callable
 
 from gi.repository import GLib
 
-from kinobu.tools.do import A_MICROPHONE
 from kinobu.willow import process
 
 SLOTS = threading.Semaphore(2)                 # how many recordings are written down at once
-MICROPHONE, SPEAKERS = "@DEFAULT_AUDIO_SOURCE@", "@DEFAULT_AUDIO_SINK@"     # the system's, for wpctl
-
-
-WPCTL = 2                                      # seconds that it has to answer
-
-
-def wpctl(*args: str) -> str | None:
-    """What it says of the system's sound, or None if it says nothing in time."""
-    try:
-        return subprocess.run(["wpctl", *args], capture_output=True, text=True, timeout=WPCTL, check=False).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-
-
-def muted(target: str) -> bool:
-    """True when the system has this microphone or speaker muted."""
-    return "[MUTED]" in (wpctl("get-volume", target) or "")
-
-
-def microphone() -> bool | None:
-    """True when it is muted, False when it is not, None when there is none. PipeWire then gives what sounds in the
-    speakers in its place, and that is never the person."""
-    about = wpctl("inspect", MICROPHONE)
-    if about is not None and not re.search(A_MICROPHONE, about):
-        return None
-    return muted(MICROPHONE)
 
 
 def remove(path: str) -> None:

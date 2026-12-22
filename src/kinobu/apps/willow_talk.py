@@ -31,21 +31,12 @@ from kinobu.willow import (
 )
 from kinobu.willow.claude import Talk
 from kinobu.willow.desk import Card, Deed, Desk, Work, meant
-from kinobu.willow.hear import (
-    MICROPHONE,
-    SPEAKERS,
-    Listener,
-    Sentence,
-    installed,
-    microphone,
-    muted,
-    remove,
-    wpctl,
-)
+from kinobu.willow.hear import Listener, Sentence, installed, remove
 from kinobu.willow.languages import spoken
 from kinobu.willow.prompt import gender_note, language_note
 from kinobu.willow.server import Calls
 from kinobu.willow.settings import ENGINES, t
+from kinobu.willow.sound import Sound
 from kinobu.willow.speak import Speaker, unspoken
 from kinobu.willow.tools import DO, Plan
 
@@ -123,7 +114,7 @@ class Conversation(GObject.Object):
         self.answer, self.spoken, self.note = "", 0, ""
         self.tongue = settings.LANG            # the language of the last sentence of the answer
         self.mic_muted, self.sound_muted = False, False
-        self.looks, self.looking = 0, False    # how many times `look` has been; whether `look_apart` is on its way
+        self.sound = Sound(self.looked)
         self.misses = 0                        # how many looks in a row found no microphone, or it went away by itself
         self.deaf = ""                         # why it cannot hear: "no_microphone" or "no_handy"
         self.env, self.env_start, self.last = [], 0.0, now()
@@ -275,8 +266,9 @@ class Conversation(GObject.Object):
         if self.asked:                         # it was in Gate
             self.asked.place = ""
         self.misses = MISSES                   # with none when it opens, it is said at once
-        self.look()
-        self.later("look", 0.5, self.look_apart, again=True)
+        self.sound.look()
+        self.sound.open()
+        self.later("look", 0.5, self.sound.tick, again=True)
 
     def listen(self) -> None:
         """Another ear, deaf until it is told; with the screen locked, the microphone is not even opened."""
@@ -297,6 +289,7 @@ class Conversation(GObject.Object):
             self.settle("no")
         self.open_now = False
         self.cancel("look")
+        self.sound.close()
         self.ear.stop()
         self.ear = None
         if self.awaiting:                      # it was half said
@@ -396,6 +389,7 @@ class Conversation(GObject.Object):
         if self.ear:
             self.ear.stop()
             self.ear = None
+        self.sound.close()
         self.agent.stop()
         if self.asked:
             self.asked.give("nobody")
@@ -425,30 +419,6 @@ class Conversation(GObject.Object):
         """That call does not come."""
         if timer := self.timers.pop(name, None):
             GLib.source_remove(timer)
-
-    def look(self) -> None:
-        """What the system has muted, now."""
-        self.looks += 1
-        self.looked(microphone(), muted(SPEAKERS))
-
-    def look_apart(self) -> None:
-        """The same, from time to time, on a thread: the system takes 0.06 s to say it, and the orb would stop. One at
-        a time, and what it brings does not count if `look` came meanwhile."""
-        if self.looking:
-            return
-        self.looking, looks = True, self.looks
-
-        def work() -> None:
-            """From a thread of its own."""
-            sound = microphone(), muted(SPEAKERS)
-            self.post(lambda: came(*sound))
-
-        def came(*sound: bool | None) -> None:
-            """In the window's thread."""
-            self.looking = False
-            if self.open_now and looks == self.looks:
-                self.looked(*sound)
-        threading.Thread(target=work, daemon=True).start()
 
     def looked(self, mic: bool | None, sound_muted: bool) -> None:
         """What the system has muted or has not got, and whether nobody is there any more."""
@@ -481,9 +451,7 @@ class Conversation(GObject.Object):
 
     def mute(self, off: bool) -> None:
         """The button mutes the system's microphone, so that nothing hears."""
-        if microphone() is not None:           # with none, it would be the speakers
-            wpctl("set-mute", MICROPHONE, "1" if off else "0")
-        self.look()
+        self.sound.mute(off)
 
     # ---- what is said ------------------------------------------------------------------------
     def on_piece(self, path: str) -> None:

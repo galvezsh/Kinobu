@@ -56,8 +56,9 @@ them, and through each event in each moment.
 **What takes time (AC6).** Every program goes through `W/process.py`: `end()` asks it to end, waits `GRACE` (2 s) on a thread of its own and then kills it, and always waits for it, so that none is left
 as a zombie; whoever reads from it has a limit. Every thread belongs to a part, and its part's `close()` ends it. `Conversation.end` closes the parts, and there is no other place.
 
-**The sound (figure of the 6 programs).** `pactl subscribe` (of `pulseaudio-utils`, in Ubuntu's desktop) tells a line for each change; only after one is it asked again what is muted. Without
-that program, or when it ends, it is asked each half second, as before. What does not come from there stays on its clock: closing by itself, and whether the microphone went away.
+**The sound (figure of the 6 programs).** `pw-dump --monitor` (of `pipewire-bin`, where `pw-record` is) tells each change; only after one of a device, a stream or the default ones is it
+asked again what is muted. Without that program, or when it ends, it is asked each half second, as before. What does not come from there stays on its clock: closing by itself, and whether
+the microphone went away. (`pactl subscribe`, the first idea, is of a package that Ubuntu's desktop does not bring; `pw-mon` does not tell another default device: facts.md.)
 
 ## Decisions
 - D6: The outer face of the talk (its signals, `happens`, `order`, `told`, `level`, …) stays as it is: the capsule, the menu and Settings do not have to change for the talk to be rebuilt, and each
@@ -73,5 +74,5 @@ Written at the end, by the last task.
 
 ## Risks
 - **A race that the tests do not see**: the parts are tried with their real threads in a test of their own, a hundred times, and in the VM at the end.
-- **`pactl` says too much**: only the lines of a microphone, a speaker or the server count, and one look answers all those that come together.
+- **`pw-dump` says too much**, and whoever asks is told too, as a client: that kind does not count, or it would ask for ever. One look answers all the changes that come together.
 - **A trial that takes names that have moved** (`drafts/willow-trials/`): they are changed when they are used, in the last part.

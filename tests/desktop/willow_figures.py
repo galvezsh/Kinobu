@@ -71,6 +71,7 @@ FAKES = {
     "pw-record": SPEECH, "claude": CLAUDE, "uv": VOICE,
     "handy": "#!/bin/sh\necho '{\"text\": \"¿Qué hora es?\"}'\n",
     "pw-play": "#!/bin/sh\nread -r now _ </proc/uptime\npython3 -Ic 'import time; print(time.monotonic())' >>\"$FAKES/sounded\"\nexec sleep 0.3\n",
+    "pw-dump": "#!/bin/sh\necho '\"type\": \"PipeWire:Interface:Node\"'\nexec sleep 3600\n",
     "wpctl": "#!/bin/sh\necho x >>\"$FAKES/asked\"\n[ \"$1\" = inspect ] && echo 'media.class = \"Audio/Source\"' || echo 'Volume: 0.50'\n",
 }
 
@@ -215,11 +216,12 @@ def main() -> None:
     say("key → capsule, warm", f"{statistics.median(warms):.0f} ms   {[round(one) for one in warms]}")
     time.sleep(3)
     say("at rest", left(app.pid))
-    (folder / "asked").unlink(missing_ok=True)
+    asked = folder / "asked"
+    asked.unlink(missing_ok=True)
     before = used(shell)[0]
     say("processor, listening", spends(app.pid, 10))
     say("GNOME meanwhile", f"{10 * (used(shell)[0] - before):.1f} %")
-    say("wpctl, in a second", f"{len((folder / 'asked').read_text().split()) / 10:.1f} times")
+    say("wpctl, in a second", f"{len(asked.read_text().split()) / 10 if asked.exists() else 0:.1f} times")
     waits = [ask(turn) for turn in range(1, 11)]
     say("end of the sentence → voice", f"{statistics.median(waits):.0f} ms   {[round(one) for one in waits]}")
     say("after ten questions", left(app.pid))
