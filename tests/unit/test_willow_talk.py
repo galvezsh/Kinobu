@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Thread
 from unittest import mock
 
-from kinobu.apps import willow, willow_capsule, willow_menu, willow_talk
+from kinobu.apps import willow, willow_capsule, willow_menu, willow_settings, willow_talk
 from kinobu.willow import claude, hear, languages, memory, settings, shell, speak, states
 from kinobu.willow import desk as desks
 from kinobu.willow.desk import Card, Work
@@ -93,6 +93,21 @@ class TestWindow(unittest.TestCase):
             willow_capsule.Capsule.on_letter(capsule, None, text)
             self.assertEqual(capsule.set_focus.called, touched)
             self.assertEqual(capsule.entry.set_text.called, over is None)
+
+    def test_drawn_only_in_sight(self):
+        """Hidden, it has not a frame more; back, again, and never twice at a time. Settings bring their style once."""
+        capsule = mock.Mock(drawing=0)
+        capsule.add_tick_callback.side_effect = (7, 8)
+        for there in (True, True, False, False, True):
+            capsule.get_mapped.return_value = there
+            willow_capsule.Capsule.on_sight(capsule)
+        self.assertEqual((capsule.add_tick_callback.call_count, capsule.drawing), (2, 8))
+        capsule.remove_tick_callback.assert_called_once_with(7)
+        self.addCleanup(willow_settings.dress.cache_clear)
+        with mock.patch.object(willow_settings, "Gtk") as gtk, mock.patch.object(willow_settings, "Gdk"):
+            willow_settings.dress()
+            willow_settings.dress()
+        gtk.StyleContext.add_provider_for_display.assert_called_once()
 
     def test_notice(self):
         """The agents' sound and a notice like theirs; Gate's, only the sound. Its click and the key take it away."""

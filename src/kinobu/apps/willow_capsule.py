@@ -191,7 +191,9 @@ class Capsule(Adw.ApplicationWindow):
         touch.connect("pressed", lambda *_: GLib.idle_add(self.on_touch))   # after what was clicked takes the keyboard
         self.add_controller(touch)
         self.connect("close-request", lambda *_: talk.happens("close") or True)
-        self.add_tick_callback(self.on_frame)
+        self.drawing = 0                       # its frames, while it is in sight: hidden, a window goes on having them
+        self.connect("map", self.on_sight)
+        self.connect("unmap", self.on_sight)
         talk.connect("heard", self.on_heard)
         talk.connect("said", self.on_said)
         talk.connect("card", self.on_card)
@@ -283,10 +285,19 @@ class Capsule(Adw.ApplicationWindow):
         self.card.set_child(card)
         self.card.set_visible(card is not None)
 
+    def on_sight(self, *_) -> None:
+        """It is drawn while somebody can see it, and not a frame more."""
+        if self.get_mapped() and not self.drawing:
+            self.drawing = self.add_tick_callback(self.on_frame)
+        elif self.drawing and not self.get_mapped():
+            self.remove_tick_callback(self.drawing)
+            self.drawing = 0
+
     def on_frame(self, *_) -> bool:
         """The orb and the bars follow the voice."""
-        self.sphere.level = self.talk.level()
-        self.wave.push(self.sphere.level)
+        level = self.talk.level()
+        self.sphere.follow(level)
+        self.wave.push(level)
         return True
 
     # ---- the keyboard, when the capsule has it -----------------------------------------------

@@ -3,6 +3,7 @@ spent of the plan or with a key. Each change counts at once, and the talk goes o
 
 import threading
 from collections.abc import Callable
+from functools import cache
 from typing import TYPE_CHECKING
 
 import gi
@@ -299,12 +300,17 @@ class Paying:
 
 
 # --- The page ------------------------------------------------------------------------------------------
-def show(talk: "Conversation") -> Adw.Dialog:
-    """A window of their own: the capsule is too small for them, and is not there meanwhile (Willow.aside)."""
+@cache
+def dress() -> None:
+    """Its own style, once: it stays with the screen, and they are opened many times."""
     style = Gtk.CssProvider()
     style.load_from_string(CSS)
-    display = Gdk.Display.get_default()
-    Gtk.StyleContext.add_provider_for_display(display, style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+
+def show(talk: "Conversation") -> Adw.Dialog:
+    """A window of their own: the capsule is too small for them, and is not there meanwhile (Willow.aside)."""
+    dress()
     thinking, where, paying = Thinking(talk), Where(talk), Paying(talk)
     going = Adw.PreferencesGroup(title=t("talk_group"))
     listening = Adw.SwitchRow(title=t("continuous"), subtitle=t("continuous_note"), active=bool(talk.config["continuous"]))
@@ -315,7 +321,7 @@ def show(talk: "Conversation") -> Adw.Dialog:
     page = Adw.PreferencesPage()
     for group in (thinking.group, voice_group(talk), going, manner, paying.group):
         page.add(group)
-    room = min((monitor.get_geometry().height for monitor in display.get_monitors()), default=0) - AROUND
+    room = min((monitor.get_geometry().height for monitor in Gdk.Display.get_default().get_monitors()), default=0) - AROUND
     dialog = Adw.PreferencesDialog(title=t("settings_title"), content_width=600, content_height=max(SHORT, min(TALL, room)), search_enabled=False)
     dialog.add(page)
     known: list[claude.Model] = []

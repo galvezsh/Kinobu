@@ -78,7 +78,11 @@ class Sphere(Gtk.Widget):
         self.state, self.level, self.shown, self.phase = "listening", 0.0, 0.0, 0.0
         self.last = time.monotonic()
         self.style = list(STYLE["listening"])
-        self.add_tick_callback(lambda *_: self.queue_draw() or True)
+
+    def follow(self, level: float) -> None:
+        """One more frame, with the voice as loud as this."""
+        self.level = level
+        self.queue_draw()
 
     def accent(self):
         """The accent of the theme, which its CSS gives to the orb as the colour of its text."""
