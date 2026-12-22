@@ -16,8 +16,8 @@ The first one is of 0.6.2 itself, so it goes to `dev`, and comes here from there
 - [x] F8. An appointment in a zone with a name that nobody knows ("Brussels/Madrid") could not be moved.
 - [x] F9. Files: with something inside a folder just made, the reason was lost; a note on a full disk was left cut in half.
 - [x] F10. Closed, it goes on being drawn; Settings leave their style behind each time that they are opened.
-- [ ] F11. With an API key in the environment, asking Claude Code who pays could stop the window for 10 s.
-- [ ] F12. The extension: an app that has the clipboard and does not answer; what was to be written came late, by itself.
+- [ ] F11. With an API key in the environment, asking Claude Code who pays could stop the window for 10 s (after R9, which rebuilds how it begins).
+- [x] F12. The extension: an app that has the clipboard and does not answer; what was to be written came late, by itself. (`tests/desktop/scenes/hung-clipboard.sh`.)
 
 ## Lighter
 - [x] L1. At rest, half of the frames (D8); the wave, only when a bar changes.
