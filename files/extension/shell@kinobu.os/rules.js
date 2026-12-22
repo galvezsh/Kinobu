@@ -56,6 +56,7 @@ export function coverLost(blurOn, blurSwitch, inUse, calledByCube) {
 
 // --- Willow's capsule ---
 const MARGIN = 12, ICONS = 40;      // px over what is under it, and what Ubuntu's dock has around its icons
+const NEAR = 40;                    // px: left so near its usual place, it is there
 
 // Whether Ubuntu's dock is out, or coming: one that goes away is not.
 // Just made, it is all out and does not know yet that it is
@@ -67,6 +68,31 @@ export function dockSeen(dock) {
 // The room at the bottom that Ubuntu's dock takes while it is seen: one that stays is already out of the work area
 export function dockRoom({position, fixed, icons, shown}) {
     return shown && position === 'BOTTOM' && !fixed ? icons + ICONS : 0;
+}
+
+// Left almost in its usual place: nobody wants it 10 px away from it
+export function isHome(place, [x, y]) {
+    return Math.abs(place.x - x) <= NEAR && Math.abs(place.y - y) <= NEAR;
+}
+
+// All of it inside the area; larger than it, its beginning
+function inside(area, {x, y, width, height}) {
+    const within = (at, from, room) => Math.max(from, Math.min(at, from + room));
+    return [within(x, area.x, area.width - width), within(y, area.y, area.height - height)];
+}
+
+// Where the person left it, said so that it is as good for another screen: how far its middle is from that of the work area,
+// and its bottom from the bottom
+export function movedFrom(area, place) {
+    const [x, y] = inside(area, place);
+    return {across: x + place.width / 2 - area.x - area.width / 2, up: area.y + area.height - y - place.height};
+}
+
+// Its place there. Null if this screen does not reach so far
+export function movedPlace(area, {width, height}, {across, up}) {
+    if (Math.abs(across) > area.width / 2 || up >= area.height)
+        return null;
+    return inside(area, {x: Math.round(area.x + area.width / 2 + across - width / 2), y: area.y + area.height - up - height, width, height});
 }
 
 // The pointer is on it, or between it and what is under it

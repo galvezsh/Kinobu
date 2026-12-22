@@ -106,6 +106,38 @@ class TestRules(unittest.TestCase):
         self.assertEqual(json.loads(done.stdout), [seen for _state, _out, seen in docks])
         self.assertFalse(self.call("dockSeen", None))
 
+    def test_moved(self):
+        """Left anywhere, it is there again, whole inside; and grows upwards, or downwards at the top."""
+        area, size = {"x": 0, "y": 32, "width": 1280, "height": 768}, {"width": 620, "height": 75}
+        for left, place in (([200, 300], [200, 300]), ([0, 32], [0, 32]), ([660, 725], [660, 725]),       # the corners
+                            ([-300, 100], [0, 100]), ([1100, 790], [660, 725]), ([330, -20], [330, 32])):  # dropped half out
+            at = self.call("movedFrom", area, size | {"x": left[0], "y": left[1]})
+            self.assertEqual(self.call("movedPlace", area, size, at), place, left)
+        middle = self.call("movedFrom", area, size | {"x": 200, "y": 400})
+        self.assertEqual(self.call("movedPlace", area, size | {"height": 300}, middle), [200, 175])      # its bottom stays
+        top = self.call("movedFrom", area, size | {"x": 330, "y": 32})
+        self.assertEqual(self.call("movedPlace", area, size | {"height": 300}, top), [330, 32])
+        self.assertEqual(self.call("movedPlace", area, size, top), [330, 32])                            # and short again
+        self.assertEqual(self.call("movedPlace", area, size | {"height": 2000}, top), [330, 32])
+
+    def test_moved_on_another_screen(self):
+        """The same place of it, one at the left too; or none, if it does not reach so far."""
+        area, size = {"x": 0, "y": 32, "width": 1920, "height": 1048}, {"width": 620, "height": 75}
+        near = self.call("movedFrom", area, size | {"x": 850, "y": 805})                                  # 200 to the right, 200 up
+        left = {"x": -1600, "y": 0, "width": 1600, "height": 900}
+        self.assertEqual(self.call("movedPlace", left, size, near), [-910, 625])
+        small = {"x": 0, "y": 0, "width": 1280, "height": 800}
+        edge = self.call("movedFrom", area, size | {"x": 1050, "y": 805})                                 # 400 to the right: it fits by its edge
+        self.assertEqual(self.call("movedPlace", small, size, edge), [660, 525])
+        for far in ({"x": 1300, "y": 805}, {"x": 650, "y": 40}):
+            self.assertIsNone(self.call("movedPlace", small, size, self.call("movedFrom", area, size | far)), far)
+
+    def test_is_home(self):
+        """Almost in its usual place, it is there."""
+        for place, home in (((330, 713), True), ((370, 713), True), ((371, 713), False), ((289, 713), False), ((330, 673), True),
+                            ((330, 672), False), ((369, 752), True)):
+            self.assertIs(self.call("isHome", {"x": place[0], "y": place[1]}, [330, 713]), home, place)
+
     def test_is_over(self):
         """The pointer on the capsule, or in the gap under it."""
         place = {"x": 330, "y": 718, "width": 620, "height": 70}

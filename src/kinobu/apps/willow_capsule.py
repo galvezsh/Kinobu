@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from kinobu.willow.tools import Plan
 
 WIDTH = 620
+GRIP = 18                                      # px at the top by which it is moved: what the answer leaves free there
 HEARD = 108                                    # px of what was heard: some six lines; from there on it is scrolled
 CSS = """
 window.kinobu-capsule { border-radius: 26px; }
@@ -32,6 +33,9 @@ window.kinobu-capsule { border-radius: 26px; }
 .kinobu-capsule .kinobu-said { font-size: 130%; font-weight: 600; }
 .kinobu-capsule .kinobu-answer scrollbar slider { min-height: 12px; }
 .kinobu-capsule .kinobu-bar { padding: 9px 14px 9px 10px; }
+.kinobu-capsule .kinobu-bar.kinobu-alone { padding-top: 14px; }
+.kinobu-capsule .kinobu-pill { min-width: 38px; min-height: 4px; margin-top: 7px; border-radius: 4px;
+    background-color: color-mix(in srgb, currentColor 32%, transparent); }
 .kinobu-capsule .kinobu-title { font-weight: 600; font-size: 102%; }
 .kinobu-capsule .kinobu-sub { font-size: 82%; }
 .kinobu-capsule .kinobu-wave { color: var(--accent-color); }
@@ -123,6 +127,7 @@ class Capsule(Adw.ApplicationWindow):
         self.card = Adw.Bin(margin_top=14, visible=False)
         self.plan, self.done = None, (None, "")   # what it has: the question, or else what was done
         self.above = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["kinobu-answer"], visible=False)
+        self.above.connect("notify::visible", self.on_above)
         for part in (self.asked, self.long, self.card):
             self.above.append(part)
 
@@ -149,14 +154,19 @@ class Capsule(Adw.ApplicationWindow):
         self.menu = Gtk.MenuButton(icon_name="view-more-symbolic", tooltip_text=t("menu"), valign=Gtk.Align.CENTER, css_classes=["flat"],
                                    direction=Gtk.ArrowType.UP, popover=menu(talk, show_settings))
         self.menu.update_property([Gtk.AccessibleProperty.LABEL], [t("menu")])
-        bar = Gtk.Box(spacing=12, css_classes=["kinobu-bar"])
+        self.bar = bar = Gtk.Box(spacing=12, css_classes=["kinobu-bar", "kinobu-alone"])
         for part in (orb, self.middle, self.wave, self.halt, self.mic, self.menu):
             bar.append(part)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=WIDTH)
         box.append(self.above)
-        box.append(Gtk.WindowHandle(child=bar))   # it is moved by its lower part
-        self.set_content(box)
+        box.append(Gtk.WindowHandle(child=bar))
+        # It is moved by its lower part, and by a line at the top that shows it, over whatever is there
+        pill = Gtk.Box(halign=Gtk.Align.CENTER, valign=Gtk.Align.START, css_classes=["kinobu-pill"])
+        grip = Gtk.WindowHandle(child=pill, height_request=GRIP, valign=Gtk.Align.START, cursor=Gdk.Cursor.new_from_name("grab"))
+        whole = Gtk.Overlay(child=box)
+        whole.add_overlay(grip)
+        self.set_content(whole)
 
         self.letters = Gtk.IMContextSimple()   # what the keys write, with their accents
         self.letters.connect("commit", self.on_letter)
@@ -174,6 +184,13 @@ class Capsule(Adw.ApplicationWindow):
         talk.connect("card", self.on_card)
         talk.connect("did", self.on_did)
         talk.connect("state", self.on_state)
+
+    def on_above(self, *_) -> None:
+        """With nothing over it, the bar leaves its place to the line."""
+        if self.above.get_visible():
+            self.bar.remove_css_class("kinobu-alone")
+        else:
+            self.bar.add_css_class("kinobu-alone")
 
     def come(self) -> None:
         """In sight, with the keyboard on nothing of it: neither a key nor a click on its way chooses anything."""

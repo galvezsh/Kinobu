@@ -8,18 +8,22 @@ import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {capsulePlace, dockRoom, dockSeen, isOver} from './rules.js';
+import {capsulePlace, dockRoom, dockSeen, isHome, isOver, movedFrom, movedPlace} from './rules.js';
 
 const APP = 'os.kinobu.Voice', TITLE = 'Willow';    // its other windows have other titles
 const DOCK = 'org.gnome.shell.extensions.dash-to-dock', DOCK_ACTOR = 'dashtodockContainer';
 const LOOK = 200;           // ms, while the pointer keeps it where it is
+const PACE = 200;           // ms to go to its place, if no dock says how many
+
+// Where the person left it, until the session ends: here a lock, which turns the extension off, does not lose it
+let moved = null;
 
 // What its settings say of Ubuntu's dock, which may not be installed
 function dock() {
     const schema = Gio.SettingsSchemaSource.get_default().lookup(DOCK, true);
     const settings = schema && new Gio.Settings({settings_schema: schema});
     return settings ? {position: settings.get_string('dock-position'), fixed: settings.get_boolean('dock-fixed'),
-        icons: settings.get_int('dash-max-icon-size'), pace: settings.get_double('animation-time') * 1000} : {};
+        icons: settings.get_int('dash-max-icon-size'), pace: settings.get_double('animation-time') * 1000} : {pace: PACE};
 }
 
 const isCapsule = window => window.get_wm_class() === APP && window.get_title() === TITLE;
@@ -33,16 +37,24 @@ export class Capsule {
         this._dock = null;          // Ubuntu's, on its screen
         this._raised = false;       // it is over the dock
         this._wait = 0;
+        this._dragged = false;
         this.turn = 0;              // how many times another window came in front
         this._last = global.display.focus_window;
         global.display.connectObject(
             'notify::focus-window', () => this._focusChanged(),
             'window-created', (_display, window) => this._born(window),
             'workareas-changed', () => this._home(),
-            'grab-op-end', (_display, window) => {
-                this._moved(window);
+            'grab-op-begin', (_display, window) => (this._dragged = Boolean(window) && window === this.window),
+            'grab-op-end', () => {
+                if (this._dragged)
+                    this._left();
                 this._follow(true);
             }, this);
+        Main.layoutManager.connectObject('monitors-changed', () => {
+            this._monitor = null;       // the one it was on may be gone, or have another number
+            this._watchDock();
+            this._home();
+        }, this);
         Main.overview.connectObject('hidden', () => this._follow(), this);
         // The dock is made again when one of its settings changes
         Main.layoutManager.uiGroup.connectObject('child-added', (_group, actor) => {
@@ -61,6 +73,7 @@ export class Capsule {
     destroy() {
         global.display.disconnectObject(this);
         global.workspace_manager.disconnectObject(this);
+        Main.layoutManager.disconnectObject(this);
         Main.overview.disconnectObject(this);
         Main.layoutManager.uiGroup.disconnectObject(this);
         this._leaveDock();
@@ -99,11 +112,11 @@ export class Capsule {
     _take(window) {
         this.window?.disconnectObject(this);
         this.window = window;
-        this._anchor = null;
+        this._dragged = false;
         this._seen = false;
         window.connectObject(
             'shown', () => this._shown(),               // before it, mutter complains of make_above
-            'size-changed', () => this._grow(),
+            'size-changed', () => this._home(),         // a longer answer or a card
             'unmanaged', () => {
                 this.window = null;
                 this._leaveDock();
@@ -112,7 +125,7 @@ export class Capsule {
             this._seen = true;
             this._watchDock();
             this._raised = dockSeen(this._dock);
-            this._moved(window);
+            this._home();
         } else if (window.get_compositor_private()?.visible) {
             this._shown();
         }
@@ -132,14 +145,33 @@ export class Capsule {
         return Main.layoutManager.monitors[this._monitor ?? this.window.get_monitor()] ?? Main.layoutManager.primaryMonitor;
     }
 
-    // Where it belongs, unless the person has moved it. Not before it is shown: mutter would put it in a corner then.
-    // `slowly`: with the dock, at its pace
+    // Where the person left it, or where it belongs: over its bottom, so it grows upwards. Not before it is shown: mutter would
+    // put it in a corner then. Nor in the person's hand. `slowly`: with the dock, at its pace
     _home(slowly = false) {
-        if (!this._seen || !this.window || this._anchor)
+        if (!this._seen || !this.window || this._dragged)
             return;
-        const monitor = this._screen, its = dock();
-        const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
-        this._put(capsulePlace(area, monitor, this.window.get_frame_rect(), dockRoom({...its, shown: this._raised})), slowly ? its.pace : 0);
+        const {area, home, pace} = this._around(), size = this.window.get_frame_rect();
+        this._put(moved && movedPlace(area, size, moved) || home, slowly ? pace : 0);
+    }
+
+    // Its screen without the bars, its usual place there, and the dock's pace
+    _around() {
+        const monitor = this._screen, its = dock(), area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+        const home = capsulePlace(area, monitor, this.window.get_frame_rect(), dockRoom({...its, shown: this._raised}));
+        return {area, home, pace: its.pace};
+    }
+
+    // The person has let it go, perhaps on another screen
+    _left() {
+        this._dragged = false;
+        if (!this.window)
+            return;
+        this._monitor = this.window.get_monitor();
+        this._watchDock();
+        this._raised = dockSeen(this._dock);
+        const {area, home} = this._around(), place = this.window.get_frame_rect();
+        moved = isHome(place, home) ? null : movedFrom(area, place);
+        this._home(true);
     }
 
     // --- the dock ---
@@ -185,34 +217,17 @@ export class Capsule {
         this._home(true);
     }
 
-    _moved(window) {
-        if (window !== this.window)
-            return;
-        const {x, y, width, height} = window.get_frame_rect();
-        this._anchor = {middle: x + width / 2, bottom: y + height};
-    }
-
-    // A longer answer or a card: it grows upwards
-    _grow() {
-        if (!this._anchor) {
-            this._home();
-            return;
-        }
-        const {width, height} = this.window.get_frame_rect();
-        this._put([Math.round(this._anchor.middle - width / 2), this._anchor.bottom - height]);
-    }
-
     // The window goes there at once, and what is seen of it takes `pace` ms from where it was
     _put([x, y], pace = 0) {
         const now = this.window.get_frame_rect(), actor = this.window.get_compositor_private();
         if (!now.width || now.x === x && now.y === y)
             return;
-        const from = now.y + actor.translation_y;
+        const from = [now.x + actor.translation_x, now.y + actor.translation_y];
         this.window.move_frame(false, x, y);
         if (!pace)
             return;
-        actor.translation_y = from - y;
-        actor.ease({translation_y: 0, duration: pace, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        [actor.translation_x, actor.translation_y] = [from[0] - x, from[1] - y];
+        actor.ease({translation_x: 0, translation_y: 0, duration: pace, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
     }
 
     // --- the keyboard ---
