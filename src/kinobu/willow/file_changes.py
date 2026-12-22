@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -158,6 +159,13 @@ def failures(failed: list[tuple[str, str]]) -> str:
                         + (f"\nand {len(failed) - 20} more" if len(failed) > 20 else ""))
 
 
+def unmake(folders: list[Path]) -> None:
+    """The folders that were made go, the last one first, while nothing is in them."""
+    with suppress(OSError):
+        for folder in reversed(folders):
+            folder.rmdir()
+
+
 def back(desk: "Desk", done: list[tuple[Path, Path | None, tuple]], made: list[Path]) -> Callable[[], str]:
     """The undo: each one to its place, the last one first, if it is as Willow left it and its place is free."""
     def undo() -> str:
@@ -183,11 +191,7 @@ def back(desk: "Desk", done: list[tuple[Path, Path | None, tuple]], made: list[P
             if now.parent.name == "files" and now.parent.parent in trashes(path.parent):
                 forget(now)
             renamed(desk, now, path)
-        for folder in reversed(made):
-            try:
-                folder.rmdir()                 # only if nothing is in it
-            except OSError:
-                break
+        unmake(made)
         if len(failed) == len(done):
             raise Refused(f"Nothing was touched:\n{failures(failed)}", outside=True)
         return f"{len(done) - len(failed)} of {len(done)} are back in their place." + (f" Not these:\n{failures(failed)}" if failed else "") \
@@ -208,8 +212,7 @@ def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
                 folder.mkdir()
                 made.append(folder)
     except OSError as error:
-        for folder in reversed(made):
-            folder.rmdir()
+        unmake(made)
         raise Refused(f"That folder could not be made: {why(error)}. Nothing was moved.") from error
     for step in steps:
         try:
@@ -232,8 +235,7 @@ def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
         if place:
             renamed(desk, step.path, place)
     if not done:
-        for folder in reversed(made):
-            folder.rmdir()
+        unmake(made)
         raise Refused(f"Nothing was done:\n{failures(failed)}", outside=True)
     where = "in the trash" if steps[0].to is None else "done"
     text = f"{len(done)} of {len(steps)} {where}." + (f" Not these, which are where they were; tell the person:\n{failures(failed)}" if failed else "")
@@ -360,7 +362,13 @@ def note_new(desk: "Desk", title: str, text: str) -> Plan:
             folder.mkdir(exist_ok=True)
             place = free(folder / f"{name}.txt", False)
             with place.open("x", encoding="utf-8") as file:
-                file.write(text.rstrip() + "\n")
+                try:
+                    file.write(text.rstrip() + "\n")
+                    file.flush()
+                    os.fsync(file.fileno())
+                except OSError:                # the disk is full: half a note is none
+                    place.unlink()
+                    raise
         except OSError as error:
             raise Refused(f"The note could not be written: {why(error)}.") from error
         was = identity(place)

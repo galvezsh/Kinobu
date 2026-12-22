@@ -258,6 +258,19 @@ class TestChange(Base):
             self.assertIn("Nothing was moved", self.change("move", paths, str(self.home / "viajes/playa")))
         self.assertEqual(self.tree(), {**before, "Descargas/a.txt": "Descargas/a.txt"})
 
+    def test_folder_no_longer_empty(self):
+        """Nothing could be moved, and somebody has put something in the new folder meanwhile: it is said why, and theirs stays."""
+        paths = self.put("Descargas/a.txt")
+
+        def somebody(_path, to):
+            """Puts it, and the move fails."""
+            (to.parent / "theirs.txt").write_text("x")
+            raise file_changes.Not("the disk is full")
+        with mock.patch.object(file_changes, "moved", somebody):
+            said = self.change("move", paths, str(self.home / "viajes"))
+        self.assertIn("a.txt: the disk is full", said)
+        self.assertIn("viajes/theirs.txt", self.tree())
+
     @unittest.skipIf(os.getuid() == 0, "root may write anywhere")
     def test_no_permission(self):
         """Said, nothing done, and the folder that was made for it goes."""
@@ -375,6 +388,12 @@ class TestNote(Base):
         (self.home / "Documentos/Compra del 3-4.txt").write_text("más")
         self.assertIn("Nothing was touched", self.call("undo"))
         self.assertIn("Documentos/Compra del 3-4.txt", self.tree())
+
+    def test_full_disk(self):
+        """It cannot be written to its end: it is said, and half of it does not stay."""
+        with mock.patch.object(file_changes.os, "fsync", side_effect=OSError(28, "No space left on device")):
+            self.assertIn("could not be written: No space", self.call("note_new", title="Compra", text="pan"))
+        self.assertEqual([name for name in self.tree() if name.endswith(".txt")], [])
 
     def test_refused(self):
         """No name, no text, or the name of a secret."""
