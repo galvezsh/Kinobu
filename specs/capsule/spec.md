@@ -1,5 +1,5 @@
 # The capsule out of the way (0.6.2)
-Status: **approved** (the author, 2026-12-22). It changes AC1, AC2, AC7 and the first table of [../willow/](../willow/spec.md), which are rewritten with the code.
+Status: **built** in 0.6.2 (approved by the author, 2026-12-22; it waits for their trial). It changes AC1, AC2, AC7 and the first table of [../willow/](../willow/spec.md), rewritten with the code.
 
 ## Goal
 Using 0.6.1, the author found that the capsule covers its own settings, floats over an empty place when the dock is hidden, does not look movable, and does not always close with Esc; and, asked to update Ubuntu or to look at the computer, that it sends them elsewhere. It has to leave when it is told to and never be in the middle.

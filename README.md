@@ -13,10 +13,10 @@
 
 **It is not an operating system**, nor another Linux distribution: it is a customisation layer on top of Ubuntu, as Samsung's One UI is on top of Android. Underneath there is still the same Ubuntu, with its updates, its apps and its support. Kinobu sets it up, gives it its look, adds its own apps and keeps it all up to date.
 
-By **Alberto Gálvez** ([agalvezsh](https://github.com/galvezsh)) · version **0.6.1** (in development) · [AGPL-3.0-or-later](LICENSE)
+By **Alberto Gálvez** ([agalvezsh](https://github.com/galvezsh)) · version **0.6.2** (in development) · [AGPL-3.0-or-later](LICENSE)
 
 > [!WARNING]
-> Kinobu 0.6.1 is still in development and tested in simulation and on a test computer: do not use it on a computer you care about yet.
+> Kinobu 0.6.2 is still in development and tested in simulation and on a test computer: do not use it on a computer you care about yet.
 
 ## Why it exists
 

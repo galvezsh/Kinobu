@@ -305,6 +305,9 @@ class Conversation(GObject.Object):
 
     def give_up(self) -> None:
         """Esc: what it was thinking, looking up or saying is left there, and nobody is told. Its window goes."""
+        if self.work(changes=True):            # with a question of another thing up: this one is finished, and told
+            self.close()
+            return
         self.kept = ""
         self.stop()
         self.close()

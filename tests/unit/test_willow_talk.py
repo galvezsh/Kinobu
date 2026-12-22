@@ -1561,6 +1561,18 @@ class TestAside(Base):
         self.assertIsNone(self.talk.asked)
         self.assertEqual(self.talk.state, "closed")
 
+    def test_esc_over_both(self):
+        """A question up while something else is being changed: Esc is a no to one, and lets the other end, which is told."""
+        self.be("asking")
+        card, work = self.talk.asked, self.works(DO, "sound")
+        self.talk.happens("esc")
+        self.assertEqual((self.talk.state, card.over()), ("closed", True))
+        self.talk.agent.interrupt.assert_not_called()
+        self.ends(work)
+        self.says("text", "El sonido está bajo. ")
+        self.says("done")
+        self.assertEqual(self.notices, ["El sonido está bajo."])
+
     def test_after_goodbye(self):
         """Opened before it had gone: somebody is there."""
         self.be("listening")
