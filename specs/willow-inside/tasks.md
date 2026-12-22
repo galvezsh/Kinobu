@@ -34,7 +34,7 @@ The first one is of 0.6.2 itself, so it goes to `dev`, and comes here from there
 - [x] R8. `W/hear.py`: `Cutter` and `Listener`; a recording that cannot be written ends it, and is not a traceback.
 - [x] R9. `W/claude.py`: `Account` and `Talk`.
 - [x] R10. `Desk`: `Names` and `Deeds`.
-- [ ] R11. The capsule in its parts.
+- [x] R11. The capsule in its parts: `Words`, `Typing`, `Bar`, and `Capsule` with the keyboard and the frames. Its 56 pictures, the same but for what moves (the clock, the orb, the bars).
 - [ ] R12. `test_willow_borders.py`, stricter: who writes the moment, who starts a program, the size of each class against the list of plan.md.
 
 ## Close

@@ -168,7 +168,7 @@ def show(app, name):
     capsule = Capsule(app, talk, lambda _show: None)
     talk.emit("heard", heard)
     talk.emit("said", said)
-    capsule.show_card(card() if card else None)
+    capsule.words.show_card(card() if card else None)
     talk.emit("state", state)
     if name == "examples" or name.startswith("settings"):
         app.hold()                             # they are in the capsule's place
@@ -177,7 +177,7 @@ def show(app, name):
     if name == "typing":
         GLib.timeout_add(500, lambda: capsule.on_letter(None, "¿Qué trae Ubuntu de nuevo?") and False)
     if name == "menu":
-        GLib.timeout_add(700, lambda: capsule.menu.popup() and False)
+        GLib.timeout_add(700, lambda: capsule.bar.menu.popup() and False)
     if name == "examples":
         willow_menu.show_examples(talk)
     if name.startswith("settings"):

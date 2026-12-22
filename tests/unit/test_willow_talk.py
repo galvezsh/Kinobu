@@ -126,10 +126,10 @@ class TestWindow(unittest.TestCase):
         capsule, card = mock.Mock(), mock.Mock(spec=willow_capsule.Question)
         for over, text, touched in ((card, "n", True), (card, " ", False), (None, "n", False)):
             capsule.reset_mock()
-            capsule.card.get_child.return_value = over
+            capsule.words.question.return_value = over
             willow_capsule.Capsule.on_letter(capsule, None, text)
             self.assertEqual(capsule.set_focus.called, touched)
-            self.assertEqual(capsule.entry.set_text.called, over is None)
+            self.assertEqual(capsule.bar.type.called, over is None)
 
     def test_drawn_only_in_sight(self):
         """Hidden, it has not a frame more; back, again, and never twice at a time. Settings bring their style once."""
@@ -1294,28 +1294,29 @@ class TestCapsule(unittest.TestCase):
             if state in ("closed", "talking"):
                 continue
             for has, words in ((True, False), (False, False), (False, True)):
-                capsule = mock.Mock()
-                capsule.get_focus.return_value = capsule.halt if has else capsule.erase
-                willow_capsule.Capsule.on_state(capsule, mock.Mock(told=lambda: ("", ""), mic_muted=False, can_erase=lambda words=words: words), state)
-                capsule.halt.set_visible.assert_called_once_with(state in states.STOPS)
-                capsule.erase.set_visible.assert_called_once_with(words)
-                self.assertEqual(capsule.set_focus.called, has and state not in states.STOPS or not has and not words, state)
+                bar = mock.Mock()
+                root = bar.get_root.return_value
+                root.get_focus.return_value = bar.halt if has else bar.erase
+                willow_capsule.Bar.on_state(bar, mock.Mock(told=lambda: ("", ""), mic_muted=False, can_erase=lambda words=words: words), state)
+                bar.halt.set_visible.assert_called_once_with(state in states.STOPS)
+                bar.erase.set_visible.assert_called_once_with(words)
+                self.assertEqual(root.set_focus.called, has and state not in states.STOPS or not has and not words, state)
 
     def test_its_menu_goes_with_it(self):
         """If not, it would count as open for ever, and Willow would not close by itself again."""
-        capsule = mock.Mock()
-        willow_capsule.Capsule.on_state(capsule, mock.Mock(), "closed")
-        capsule.menu.popdown.assert_called_once()
+        bar = mock.Mock()
+        willow_capsule.Bar.on_state(bar, mock.Mock(), "closed")
+        bar.menu.popdown.assert_called_once()
 
     def test_delete_while_typing(self):
         """At the end, where it would do nothing, it empties it; in the middle, or with something chosen, it is that of any text."""
         for at, chosen, key, empties in ((4, (), "Delete", True), (4, (), "KP_Delete", True), (2, (), "Delete", False),
                                          (4, (0, 4), "Delete", False), (4, (), "BackSpace", False)):
-            capsule = mock.Mock()
-            capsule.entry.get_text.return_value, capsule.entry.get_position.return_value = "hola", at
-            capsule.entry.get_selection_bounds.return_value = chosen
-            got = willow_capsule.Capsule.on_delete(capsule, None, getattr(willow_capsule.Gdk, f"KEY_{key}"), 0, 0)
-            self.assertEqual((got, capsule.entry.set_text.called), (empties, empties), (at, chosen, key))
+            typing = mock.Mock()
+            typing.entry.get_text.return_value, typing.entry.get_position.return_value = "hola", at
+            typing.entry.get_selection_bounds.return_value = chosen
+            got = willow_capsule.Typing.on_delete(typing, None, getattr(willow_capsule.Gdk, f"KEY_{key}"), 0, 0)
+            self.assertEqual((got, typing.entry.set_text.called), (empties, empties), (at, chosen, key))
 
     def test_keys_without_the_extension(self):
         """Esc closes, also while it is typed; Delete only erases, and only while there is something to erase."""
@@ -1329,7 +1330,7 @@ class TestCapsule(unittest.TestCase):
         """Its end while it is being said, its beginning afterwards."""
         for words, at in (("said", 500), ("", 0)):
             place = mock.Mock(get_upper=lambda: 500)
-            willow_capsule.Capsule.on_longer(mock.Mock(talk=mock.Mock(ears=mock.Mock(words=words))), place)
+            willow_capsule.Words.on_longer(mock.Mock(talk=mock.Mock(ears=mock.Mock(words=words))), place)
             place.set_value.assert_called_once_with(at)
 
 
