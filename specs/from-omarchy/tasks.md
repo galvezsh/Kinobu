@@ -3,7 +3,7 @@ One commit each, with its tests, its texts in the six languages, the documents, 
 
 ## Part 1: 0.6.1
 In this order. The names, the numbers and the texts are in [plan.md](plan.md). Done in 0.6.0: T3, the terminal (without `ble.sh`: D3), and T5, Sprout's page.
-- [x] T1 `[author]`: the ways of marking the area tried in the VM (2026-12-22; pictures: `drafts/screen-text/propuesta.png`). Left: their yes to D7 and D10
+- [x] T1 `[author]`: the ways of marking the area, tried in the VM and chosen (2026-12-22): Kinobu's own (D7)
 - [ ] T8: a step that fails says so (AC20)
   - Files: `engine/step.py`, `engine/runner.py`, `blocks/common.py`, every block with an `optional` step, `specs/rebuild/core.md`
   - Check: unit: in the whole runs of `world.py` (install, update, remove; everything chosen) every optional step has `failed`, and none says "already", "up to date", "is there" or "kept"; one that fails writes "Google Chrome could not be installed: …"
@@ -24,11 +24,8 @@ In this order. The names, the numbers and the texts are in [plan.md](plan.md). D
 - [ ] T2c: the key and its packages (AC1, AC19)
   - Files: `blocks/shortcuts.py`, `apps/keys.py`, `apps/welcome.py`, `blocks/own.py`, `catalogue.py`, `files/i18n/*.json`, README.md, `files/skills/kinobu-system/shortcuts.md`
   - Check: unit: the rule of the shortcuts (`test_blocks.py`), an update from 0.6.0 brings the packages and the key, without internet it is a warning, `test_remove.py`; pictures of Trail and Sprout, light and dark
-- [ ] T4: Packet (AC12, AC13)
-  - Files: `system/__init__.py`, `catalogue.py`, `blocks/apps.py`, `blocks/remove.py`, `blocks/finish.py`, `blocks/desktop.py`, `adopt.py`, `listing.py`, `tools/notify.py`, README.md
-  - Check: unit: chosen, not chosen (no `flatpak` command runs), chosen twice, the key with another fingerprint, the download cut, Packet or Flathub there before Kinobu; `test_remove.py`. The VM: installed, listed, updated, taken out: `/var/lib/flatpak` with 132 KB and no package left; with another app of Flathub, that one still opens. `[author]`: with their Android phone, a photo and a file of 1 GB, both ways, three times; with Bluetooth off; after a suspend
 - [ ] T11: 0.6.1 as a whole
-  - Does: `VERSION`; every document (`README.md`, `AGENTS.md`, `specs/facts.md`, the skill); 0.6.0 → 0.6.1 → `kinobu rollback` → 0.6.1 in the VM, an install from `clean` with Packet, and `remove`
+  - Does: `VERSION`; every document (`README.md`, `AGENTS.md`, `specs/facts.md`, the skill); 0.6.0 → 0.6.1 → `kinobu rollback` → 0.6.1 in the VM, an install from `clean`, and `remove`
   - Check: `bash tests/run`; `kinobu plan` after each one changes nothing; the door (`tests/vm/willow.sh door`)
 
 ## Part 2: later
@@ -37,3 +34,8 @@ In this order. The names, the numbers and the texts are in [plan.md](plan.md). D
 - [ ] T7: Déjà Dup (AC18)
   - Files: `catalogue.py`, `apps/welcome.py`, README.md
   - Check: installed in the VM and taken out, with a copy made by hand in between that stays
+
+## Parked (D10): not to be built without the author's word
+- [ ] T4: Packet (AC12, AC13)
+  - Files: `system/__init__.py`, `catalogue.py`, `blocks/apps.py`, `blocks/remove.py`, `blocks/finish.py`, `blocks/desktop.py`, `adopt.py`, `listing.py`, `tools/notify.py`, README.md
+  - Check: unit: chosen, not chosen (no `flatpak` command runs), chosen twice, the key with another fingerprint, the download cut, Packet or Flathub there before Kinobu; `test_remove.py`. The VM: installed, listed, updated, taken out: `/var/lib/flatpak` with 132 KB and no package left; with another app of Flathub, that one still opens. `[author]`: with their Android phone, a photo and a file of 1 GB, both ways, three times; with Bluetooth off; after a suspend

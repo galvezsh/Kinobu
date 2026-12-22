@@ -1,5 +1,5 @@
 # What Omarchy does well, brought to Kinobu
-Status: **agreed with the author** (2026-12-18); the terminal and Sprout's page are in 0.6.0; what is left of part 1 is 0.6.1, tried on 2026-12-22 and **waiting for the author's yes to D7 and D10**; part 2, later. How: [plan.md](plan.md); the steps: [tasks.md](tasks.md).
+Status: **approved** (2026-12-18, and part 1 as it is now on 2026-12-22); the terminal and Sprout's page are in 0.6.0, the rest of part 1 is 0.6.1; part 2, later; the phone, **parked**. How: [plan.md](plan.md); the steps: [tasks.md](tasks.md).
 What was read: Omarchy's manual and release notes up to 4.6.1, and a dozen opinions of people who moved to it or left it.
 
 ## Goal
@@ -29,10 +29,6 @@ The author's rule: useful and stable, nothing odd that an update breaks.
 - AC10: `kinobu update` brings them to a computer that already had Kinobu. If one is missing, the terminal opens the same and without an error. `kinobu remove` leaves the computer as it was.
 - AC11: Trail shows Ctrl+R and Ctrl+T among the terminal's.
 
-### Part 1: the phone
-- AC12: **Packet** is in the software menu, not ticked: files to and from an Android phone with its own Quick Share, with nothing to install on it. The menu says what it takes on the disk (1.8 GB), and at the end of its installation a line says that both must be on the same Wi-Fi and the computer with Bluetooth on.
-- AC13: `kinobu list` shows it, `kinobu update` brings its new versions and `kinobu remove` takes it out, with what came only for it. Without it, there is no Flatpak on the computer. A Flatpak that the person had, its apps and its sources stay.
-
 ### Part 1: what was already there
 - AC14: Sprout has a page with what the desktop already does and is hard to find: recording the screen, a Wi-Fi's QR code, a sound for each app, and caring for the battery only on a computer that can.
 
@@ -49,6 +45,10 @@ The author's rule: useful and stable, nothing odd that an update breaks.
 ### Part 2: copies
 - AC18: **Déjà Dup** (Ubuntu's own, for the person's documents) is in the software menu, and Sprout says why it matters. Kinobu never sets up a copy by itself.
 
+### Parked: the phone (optional, neither decided nor discarded: D10)
+- AC12: **Packet** is in the software menu, not ticked: files to and from an Android phone with its own Quick Share, with nothing to install on it. The menu says what it takes on the disk (1.8 GB), and at the end of its installation a line says that both must be on the same Wi-Fi and the computer with Bluetooth on.
+- AC13: `kinobu list` shows it, `kinobu update` brings its new versions and `kinobu remove` takes it out, with what came only for it. Without it, there is no Flatpak on the computer. A Flatpak that the person had, its apps and its sources stay.
+
 ## Out of scope
 - Web pages as apps: the browser already does it, with its shortcuts and its bookmarks (the author, 2026-12-18).
 - What is left of the Claude plan shown by the system: it is Willow's alone (D32 of [willow/spec.md](../willow/spec.md)).
@@ -62,12 +62,10 @@ The author's rule: useful and stable, nothing odd that an update breaks.
 - D4 (the author, 2026-12-18): **Packet** for Android: it is the most used of the free ones, a GNOME app, and the phone needs nothing. Google has no version for Linux; the others of plan.md are too young.
 - D5: AirDrop by way of Quick Share is made by the phones (Pixel, some Galaxy), not by the protocol that the programs for Linux speak: no free one was found that does it. For the iPhone, LocalSend (its app on both sides) is a candidate: **not decided** (the author, 2026-12-18).
 - D6: Copies of the system before an update (Timeshift) wait: to choose one when starting, the boot menu would have to be touched, which Kinobu never does. `kinobu rollback` is there for Kinobu's own.
-- D7 (**proposed, the author chooses**; pictures of both ways in the VM, 2026-12-22): the area is marked **inside GNOME, by Kinobu's extension**: one gesture, nothing on the disk, what was copied stays. Not GNOME's own selector by the portal: it needs a second step (Enter), and by itself it saves the picture in Pictures, puts it in the clipboard in place of what was there (Clipboard Indicator keeps it too) and gives a notice of its own: AC3 and AC4 cannot be met. Not a window of ours (not tried): GNOME asks for permission first, and in Wayland a window that closes takes what it copied with it. **Its price**: it uses what GNOME's own selector uses inside, which is not a documented door. A GNOME that Kinobu's extension does not name turns it off whole, so nothing breaks: the key gives a notice until it is tried on that GNOME.
+- D7 (the author, 2026-12-22, after seeing pictures of both ways): the area is marked **inside GNOME, by Kinobu's extension**: one gesture, nothing on the disk, what was copied stays. Not GNOME's own selector by the portal: it needs a second step (Enter), and by itself it saves the picture in Pictures, puts it in the clipboard in place of what was there (Clipboard Indicator keeps it too) and gives a notice of its own: AC3 and AC4 cannot be met. Not a window of ours (not tried): GNOME asks for permission first, and in Wayland a window that closes takes what it copied with it. **Its price**: it uses what GNOME's own selector uses inside, which is not a documented door. A GNOME that Kinobu's extension does not name turns it off whole, so nothing breaks: the key gives a notice until it is tried on that GNOME.
 - D8: One model for every language in Latin letters (`tesseract-ocr-script-latn`, 87 MB on the disk) and not the six languages' own (13 MB): it reads French on a Spanish desktop without missing an accent (with Spanish and English alone, 1 letter in 10 is wrong), as quickly as two languages, and Catalan, Galician or Polish too. The six together take more than twice as long.
 - D9: The QR code is read by `python3-zbar` and not by the command `zbarimg`, which brings ImageMagick (25 MB) only to open the file.
-- D10 (**to be confirmed by the author**): Packet stays as an option although it takes 1.8 GB (the app, 10 MB; GNOME's runtime for Flatpak, the rest): nothing smaller does it and is as mature (plan.md).
-- D11: After `kinobu rollback` to 0.6.0, Packet stays, as any other program; 0.6.0 does not name it in its list, and it is there again with 0.6.1.
+- D10 (the author, 2026-12-22): **Packet waits, and is not discarded**. It comes only as a Flatpak: a third manager of programs, after APT and the snaps, that Kinobu would have to install, update, list and take out, with a key to renew, and 1.8 GB on the disk for an app of 10 MB. Its design, tried in the VM, stays written. It is looked at again if it comes as a snap or a `.deb`, if one of the others of plan.md grows up, or if Kinobu needs Flatpak for something else.
 
 ## Open questions
-- D7 and D10, before building.
-- The iPhone (D5): later.
+- The phone: Packet (D10), and the iPhone (D5). None of it stops 0.6.1.

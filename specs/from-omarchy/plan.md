@@ -47,7 +47,7 @@ What it gave (49 pictures, the six languages, letters wrong): pages at 12 to 19 
 - **`ble.sh` is out** (D3): ready to type in 0.14 s without it and 0.47 with it (ten terminals each, twice, in a pseudo-terminal: `drafts/screen-text/prompt.py`).
 - `tldr` fetches its pages from the internet the first time (`tldr --update`): the person does it, never Kinobu.
 
-## The phone
+## The phone (parked: D10 of the spec)
 - **Packet comes only as a Flatpak** (Flathub, `io.github.nozwock.Packet` 0.7.3, checked by Flathub as its author's). Each command tried in the VM on 2026-12-22 (`drafts/screen-text/packet.txt`): 39 s to install, 1.8 GB on the disk, of which the app is 10 MB.
 - `CATALOGUE`: `S("apps", "Your phone")` and `W("apps", "packet", "Packet", "files to and from an Android phone, 1.8 GB on the disk", source="flatpak:io.github.nozwock.Packet")`, at the end of the menu "Applications". `packages_of("packet")` → `("flatpak", ["io.github.nozwock.Packet"])`.
 - `system/__init__.py`, beside the snaps and like them:
