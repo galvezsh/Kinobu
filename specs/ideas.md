@@ -11,15 +11,29 @@ Not to be forgotten when it is prepared, with T14 of [rebuild/tasks.md](rebuild/
 - [ ] **Echo tells when there is a new Kinobu** (the author, 2026-12-12). It needs published releases, and the first one will be 1.0. With it, `kinobu update` must tell "nothing is published yet" (GitHub answers 404) from "GitHub could not be asked": today it says the second for both.
   - What the user sees: a notice, "Kinobu 1.1 is available" and "To install it, type kinobu update in the terminal" (a sample was shown to the author on 2026-12-12); once per version, never again for the same one. A fourth switch in Echo, on by default; off means that nothing is asked.
   - How: GitHub is asked for the latest release at most once a day, through `selfupdate.latest()` (it warns on screen when it cannot ask: here it must stay silent). Nothing about the user or the computer is sent.
+  - The author, 2026-12-22: it must not need a program that is always running. It does not: something that runs for a second when the computer starts and once a day, and ends.
   - To decide: what asks. A systemd user timer (daily, `Persistent=true`, with a random delay) running a small tool, with the notice given by it, is the first candidate: GNOME's extension must not go to the network. Also whether the notice has a button that opens a terminal with the update.
   - Work: the tool and its wrapper in `run.py`, the timer in the block `own`, `NOTICES` in `echo.py`, the texts in every `files/i18n/*.json`, where the last version told is kept (`~/.local/state/kinobu/`), and README. Tests: newer, same and older version, no internet, switch off, told once.
 
 ## From Omarchy (the author, 2026-12-18)
 
-Agreed, with its spec: [from-omarchy/](from-omarchy/spec.md). In 0.6.0, a better terminal, Sprout's page and the new shortcuts; in 0.6.1 (0.5.4 was never a version of its own): the text from the screen (Super+Shift+T). The shortcuts: [shortcuts/](shortcuts/spec.md). Later: Kinobu's actions in GNOME's search, and Déjà Dup. Parked on 2026-12-22, not discarded: files to and from an Android phone with Packet, because it brings Flatpak (D10 of its spec). Not decided, seen that day:
+Agreed, with its spec: [from-omarchy/](from-omarchy/spec.md). In 0.6.0, a better terminal, Sprout's page and the new shortcuts; in 0.6.1 (0.5.4 was never a version of its own): the text from the screen (Super+Shift+T). The shortcuts: [shortcuts/](shortcuts/spec.md). Later: Kinobu's actions in GNOME's search, and Déjà Dup.
 
-- **Claude Code's own sandbox**, which limits what its commands can touch ([its docs](https://code.claude.com/docs/en/sandboxing)). It needs `bubblewrap`, `socat` and, on Ubuntu, a profile for AppArmor. Kinobu would leave it ready, and the person would turn it on: Kinobu never changes the agents' permissions.
-- **fish as a profile of the terminal**, for who asks for it (D1 of its spec).
+## Open, not confirmed (the author, 2026-12-22)
+
+They went through every idea that day: these stay for some day, and none is agreed. Willow's and the agents' (below, "Later") stay as they were.
+
+- **Files between the phone and the computer**: Packet for Android, which would bring Flatpak (its whole design is written: D10 of [from-omarchy/](from-omarchy/spec.md)), and LocalSend for the iPhone (D5).
+- **One sound, when the computer starts**, as Windows 11, in place of those of coming in and leaving: "After 0.6", below.
+- **Claude Code's own sandbox, left ready**: it limits what its commands can touch ([its docs](https://code.claude.com/docs/en/sandboxing)). It needs `bubblewrap`, `socat` and, on Ubuntu, a profile for AppArmor. The person would turn it on: Kinobu never changes the agents' permissions.
+- **A notice when Ubuntu updates itself in the background**, one of GNOME's: that it is updating, so if the internet goes slower for a while, that is why. To be seen: how to know it (APT's daily services, and the snaps, which are another thing), that it comes only when there is something large to download, and that it is not one more notice each day: a switch in Echo.
+- **A theme for the start-up menu (GRUB)**: they would like it, and know that it is hard. It touches the boot, with Secure Boot on, and a large update of Ubuntu must not be able to break it. Never without trying it first in a virtual machine, a change of Ubuntu's version too. Until then, the rule stays: Kinobu does not touch GRUB.
+- **More icon packs**: `kinobu-assets`, below.
+- **More options for the themes**, perhaps: "Look", below.
+- **One bar at the bottom for the Windows theme** (the author, 2026-12-22): the top bar and the dock in a single one, as in Windows, and chosen in Seasons. Hard, and perhaps not possible as it should be.
+  To begin with: the extension [Dash to Panel](https://extensions.gnome.org/extension/1160/dash-to-panel/) does this and names GNOME 50 and 51 (looked at that day; not tried; Ubuntu has no package of it). To be seen in the VM: that a theme can put it and take it out without logging out and leaves the person's dock as it was; Kinobu's colours in the panels, Willow's capsule (it stands on the dock), the blur, the cube and the menus Applications and Places; and what happens in a GNOME that it does not name yet.
+
+Dropped that day, not to be offered again: fish as a profile of the terminal, Kinobu's own alert sounds, passkeys with the face or the fingerprint, and `kinobu update` telling that the folder has a newer Kinobu.
 
 ## For 0.6 (the author, 2026-12-12): built in a branch of its own, merged on 2026-12-19
 
@@ -36,8 +50,6 @@ The big step of Willow: [willow/](willow/spec.md).
   - To try by ear, on real computers: the speakers, HDMI (the first three seconds may be lost, as at login) and Bluetooth.
 
 ## Look
-
-- [ ] Possible, not required: **Kinobu's own alert sounds** for GNOME's alerts (the agents' notices have theirs, [notices/spec.md](notices/spec.md)), drawn by `tools/login_sound.py` in the same family as the login sound, as a sound theme that inherits Ubuntu's (Yaru) so any sound not drawn keeps Ubuntu's; chosen in the same Seasons section.
 
 - [ ] Later for your own themes, if they are missed: the terminal's own colours, a new palette in a theme, and the theme's own icons, cursor, fonts and wallpapers in the editor (decided on 2026-11-19 to leave them in Seasons' tabs, where they are the user's over any theme; `theme.toml` already takes them by hand).
 
@@ -60,9 +72,6 @@ The author considered Willow done on 2026-11-19; on 2026-11-26 they asked for th
   5. Updating a pack: change its tag and SHA-256 in `packs.toml`, run the workflow, copy the new SHA-256 into Kinobu.
   6. Then: the Windows theme back on Fluent and the macOS theme on WhiteSur. The same repository can serve the themes' wallpapers.
 - **More agents**, once Claude Code is complete and there is an account of each to test with (the author, 2026-12-12): Codex, then Antigravity CLI (installer, skill, note, subagent, hooks, the approval window and Willow in their headless modes). They were integrated in early 0.1 and taken out to finish one agent first; the facts found for them are in `specs/facts.md`.
-- **The boot menu (GRUB)**: left alone for now (decided on 2026-11-18). A theme and showing Windows would touch the boot, with Secure Boot on; only with a test in a virtual machine first.
 - **Version names.** From 1.0 on, each major version is named after a fruit (`Kinobu v1.0 (Yuzu)`).
 - Willow: more languages, a private mode with a local model (not in 0.6: D9 of its spec), and interrupting it by voice while it speaks (it would hear itself without echo cancellation; the stop button, Esc and the shortcut do it today).
-- A desktop notice when Ubuntu's automatic updates start in the background.
 - [ ] Iris turns on the infrared light of the laptops that need it (`linux-enable-ir-emitter`, see facts.md), if someone finds one that does.
-- [ ] **Passkeys with the face or the fingerprint**, as Windows Hello does on web pages (the author, 2026-12-12). Not possible yet: the Linux desktop has no standard way for browsers to ask for them. [Credentials for Linux](https://fosdem.org/2026/schedule/event/credentials-for-linux-bringing-passkeys-to-linux) (`credentialsd`, a portal) is working on it, unfinished in 2026. Look again when GNOME or Ubuntu ship it. Meanwhile: a phone (the QR code the browser shows), a security key or a password manager.
