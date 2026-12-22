@@ -48,7 +48,7 @@ They delegate simple things; it is not a tool to work with. Nothing important ha
 - AC12: A program that is open is not taken out: it says that it has to be closed first. One that came by another way (an AppImage, a web page as an app, Wine) is not touched, and it says so.
 - AC13: One thing at a time: asked for another while one is being installed, it says what it is doing. If Ubuntu is installing its updates, it waits for them, and says so.
 - AC14: What Willow installs from Kinobu's catalogue is in `kinobu list`, as if it had been ticked at the start. The rest is the person's, as if they had installed it from the App Center, and `kinobu remove` does not touch it.
-- AC15: "Update the computer" opens Ubuntu's own updater. Willow updates nothing.
+- AC15: "Update the computer" opens Ubuntu's own updater. Willow updates nothing. **In 0.6.2 already (AC24 of [../capsule/](../capsule/spec.md)); the author's yes of 2026-12-22 changes it here: Willow updates by itself, with its question in Gate and the password asked by GNOME. To be designed before this version is begun** (one more order of `kinobu-care`, `update`, that takes nothing from who asks).
 
 ### When something does not work
 - AC16: Before mending, it looks (as today), and says the cause in one sentence.
