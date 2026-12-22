@@ -1,6 +1,40 @@
-"""What the key, Esc, Delete, a sentence and closing do in each moment: the first table of specs/willow/states.md, whole."""
+"""The moment that Willow is in, worked out of what is going on, and what the key, Esc, Delete, a sentence and closing do in each one: the
+first table of specs/willow/states.md, whole."""
 
 from dataclasses import dataclass
+from typing import Literal
+
+
+@dataclass(frozen=True)
+class Now:
+    """What is going on. Several things can be at a time (it speaks while Claude Code goes on writing), but each part says only one, so
+    that two that contradict each other cannot be written."""
+
+    seen: Literal["open", "away", "closed"] = "open"               # its window; "away": locked or asleep, nobody sees it
+    words: Literal["", "said", "sent", "written"] = ""             # the person's: being said; on their way from the microphone; Handy has them
+    mic: Literal["on", "off", "muted", "none"] = "on"              # "off": it waits for the key; "none": it cannot hear
+    card: bool = False                                             # its question is in the window
+    speaks: bool = False
+    does: Literal["", "answers", "looks", "changes"] = ""          # Claude Code: nothing; the answer; a tool that only looks; one that changes something
+
+
+def moment(now: Now) -> str:
+    """The row of the table. What weighs more goes first: this is the only place that says it."""
+    if now.seen == "closed":
+        return "closed"
+    if now.card:
+        return "asking"
+    if now.does == "changes":
+        return "doing"
+    if now.words in ("sent", "written"):
+        return "writing"
+    if now.speaks:
+        return "speaking"
+    if now.does:
+        return "looking" if now.does == "looks" else "thinking"
+    if now.seen == "away" or now.mic in ("off", "none"):
+        return "paused"
+    return "muted" if now.mic == "muted" else "listening"
 
 
 @dataclass(frozen=True)

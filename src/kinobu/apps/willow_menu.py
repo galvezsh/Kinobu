@@ -59,8 +59,8 @@ def menu(talk: "Conversation", aside: Callable[[Callable], None]) -> Gtk.Popover
     item("dialog-question-symbolic", t("menu_examples"), lambda: aside(show_examples))
     item("emblem-system-symbolic", t("settings"), lambda: aside(willow_settings.show))
     popover.set_child(items)
-    popover.connect("show", lambda *_: (aloud.set_active(bool(talk.config["aloud"])), talk.hold(True)))
-    popover.connect("closed", lambda *_: talk.hold(False))
+    popover.connect("show", lambda *_: (aloud.set_active(bool(talk.config["aloud"])), talk.hold("menu", True)))
+    popover.connect("closed", lambda *_: talk.hold("menu", False))
     return popover
 
 

@@ -144,7 +144,7 @@ class Pretend(GObject.Object):
         self.emit("heard", text)
         return True
 
-    def hold(self, on):
+    def hold(self, name, on):
         """Nothing closes it by itself."""
 
     def speak_aloud(self, on):

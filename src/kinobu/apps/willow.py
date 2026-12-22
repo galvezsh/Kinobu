@@ -72,7 +72,7 @@ class Willow(Adw.Application):
     def aside(self, show: Callable[[Conversation], Adw.Dialog]) -> None:
         """A window of its own in the capsule's place. Willow closes, and is back with the same talk when that one is
         closed, however long it was open."""
-        self.talk.hold(True)
+        self.talk.hold("window", True)
         self.talk.happens("close")
         self.other = show(self.talk)
         self.other.connect("closed", self.back)
@@ -82,7 +82,7 @@ class Willow(Adw.Application):
         self.other = None
         self.seen()
         self.talk.happens("key")
-        self.talk.hold(False)
+        self.talk.hold("window", False)
 
     def do_shutdown(self) -> None:
         """The session ends, or it is told to."""

@@ -24,8 +24,8 @@ The first one is of 0.6.2 itself, so it goes to `dev`, and comes here from there
 - [x] L2. `W/sound.py`: told, and not asked.
 
 ## Rebuild
-- [ ] R1. `Now` and the moment in `W/states.py`; the talk uses them. Every mix, and every event in every moment, tested.
-- [ ] R2. `held`, by its names.
+- [x] R1. `Now` and the moment in `W/states.py`; the talk uses them. Every mix, and every event in every moment, tested.
+- [x] R2. `held`, by its names.
 - [ ] R3. `W/gate.py`, `W/asking.py`.
 - [ ] R4. `W/voice.py`.
 - [ ] R5. `W/ears.py`.

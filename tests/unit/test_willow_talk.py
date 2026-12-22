@@ -1,10 +1,14 @@
 """Willow's talk apart from its window: every cell of the table of specs/willow/states.md, closing, and a turn."""
 
+import collections
+import dataclasses
+import itertools
 import json
 import queue
 import tempfile
 import threading
 import time
+import typing
 import unittest
 from pathlib import Path
 from threading import Thread
@@ -48,6 +52,22 @@ class TestTable(unittest.TestCase):
                 with self.subTest(moment=moment, event=event):
                     step = states.next(moment, event)
                     self.assertEqual((step.do, step.then), cell or ("", moment))
+
+    def test_every_mix(self):
+        """The moment that each mix of what is going on is: 768 of them, and each one of a single moment."""
+        parts = {field.name: typing.get_args(field.type) or (False, True) for field in dataclasses.fields(states.Now)}
+        rows = (("closed", {"seen": "closed"}), ("asking", {"card": True}), ("doing", {"does": "changes"}), ("writing", {"words": "sent"}),
+                ("writing", {"words": "written"}), ("speaking", {"speaks": True}), ("looking", {"does": "looks"}), ("thinking", {"does": "answers"}),
+                ("paused", {"seen": "away"}), ("paused", {"mic": "off"}), ("paused", {"mic": "none"}), ("muted", {"mic": "muted"}), ("listening", {}))
+        seen = collections.Counter()
+        for values in itertools.product(*parts.values()):
+            now = dict(zip(parts, values, strict=True))
+            moment = states.moment(states.Now(**now))
+            self.assertEqual(moment, next(row for row, what in rows if what.items() <= now.items()), now)       # the first one that is so
+            seen[moment] += 1
+        self.assertEqual((seen.total(), set(seen)), (768, set(states.TABLE) - {"talking"}))
+        # With nothing under way and somebody there, only the microphone says; it listens in no other
+        self.assertEqual(seen["listening"], 2)
 
     def test_muted(self):
         """Where it would listen, it says that it is muted."""
@@ -1482,15 +1502,10 @@ class TestMenu(Base):
 
     def test_open_windows(self):
         """From the menu to the settings: while one of them is open it does not close by itself."""
-        self.talk.hold(True)
-        self.talk.hold(True)
-        self.talk.hold(False)
-        self.assertTrue(self.talk.held)
-        self.talk.hold(False)
-        self.talk.hold(False)
-        self.assertFalse(self.talk.held)
-        self.talk.hold(True)
-        self.assertTrue(self.talk.held)
+        for name, on, held in (("menu", True, True), ("window", True, True), ("menu", False, True), ("menu", False, True), ("window", False, False),
+                               ("window", False, False), ("menu", True, True), ("menu", True, True), ("menu", False, False)):
+            self.talk.hold(name, on)
+            self.assertEqual(bool(self.talk.held), held, (name, on))
 
     def test_examples(self):
         """Each one has its text and its kind; a click says it, as if it had been said."""
@@ -1566,7 +1581,7 @@ class TestAside(Base):
         talk.refresh()
         self.assertNotIn("end", talk.timers)
         other.close()
-        self.assertEqual((talk.state, talk.ear.on, talk.desk is desk, app.other, talk.held), ("listening", True, True, None, 0))
+        self.assertEqual((talk.state, talk.ear.on, talk.desk is desk, app.other, talk.held), ("listening", True, True, None, set()))
         self.assertEqual(self.over, [])
         app.seen.assert_called_once()
         talk.happens("close")
@@ -1627,10 +1642,10 @@ class TestAside(Base):
     def test_menu_open_when_it_closes(self):
         """The menu goes a moment after the capsule: its five minutes begin then."""
         talk = self.be("listening")
-        talk.hold(True)
+        talk.hold("menu", True)
         talk.happens("close")
         self.assertNotIn("end", talk.timers)
-        talk.hold(False)
+        talk.hold("menu", False)
         self.assertIn("end", talk.timers)
 
     def test_voice_heard(self):

@@ -84,7 +84,7 @@ class Conversation(GObject.Object):
         self.tell = tell
         self.door: shell.Door | None = None    # GNOME's, when there is one
         self.config = settings.load()
-        self.state, self.line = "closed", ("", "")
+        self.state, self.line = "closed", ("", "")       # the moment: only `see` writes it from here on
         self.open_now, self.since = False, None   # its window; since when it is closed with nothing under way
         self.listening = False                 # it listens as soon as nothing is under way
         self.awaiting = False                  # what was said so far was sent, and is on its way from the microphone
@@ -103,7 +103,7 @@ class Conversation(GObject.Object):
         self.unseen = False                    # out of sight before its answer, or something was done since: to be told
         self.agent: Talk | None = None
         self.known: dict[str, tuple[float, int]] = {}    # what is gone of the plan, as the talks before this one knew it
-        self.held = 0                          # windows of its own that are open (the menu, the settings): it does not close by itself, nor end
+        self.held: set[str] = set()            # what is open of its own, "menu" or "window": it does not close by itself, nor end
         self.fresh = True                      # nothing said in this talk yet
         self.words: Sentence | None = None     # what is being said, or written down
         self.sentence = ""                     # the one that was answered last
@@ -127,26 +127,20 @@ class Conversation(GObject.Object):
         self.new_talk()
 
     # ---- the moment it is in -----------------------------------------------------------------
-    def moment(self) -> str:
-        """The row of the table, from what is going on now."""
-        if not self.open_now:
-            return "closed"
-        if self.asked and self.asked.place == "here":
-            return "asking"
-        if self.work(changes=True):
-            return "doing"
-        if self.writing:
-            return "writing"
-        if self.speaker.busy():
-            return "speaking"
-        if self.answering:
-            work = self.work()
-            return "looking" if work and work.name in LOOKING else "thinking"
-        if self.away:
-            return "paused"
-        if self.mic_muted:
-            return "muted"
-        return "listening" if self.listening and not self.deaf else "paused"
+    def going_on(self) -> states.Now:
+        """What each part says of itself."""
+        work = self.work()
+        return states.Now(
+            seen="closed" if not self.open_now else "away" if self.away else "open",
+            words="sent" if self.awaiting else "written" if self.writing else "said" if self.words else "",
+            mic="muted" if self.mic_muted else "none" if self.deaf else "on" if self.listening else "off",
+            card=bool(self.asked and self.asked.place == "here"),
+            speaks=self.speaker.busy(),
+            does="changes" if self.work(changes=True) else "" if not self.answering else "looks" if work and work.name in LOOKING else "answers")
+
+    def see(self) -> None:
+        """The moment that it is: the only place where it is written."""
+        self.state = states.moment(self.going_on())
 
     def work(self, changes: bool = False) -> Work | None:
         """What a tool is doing now; `changes`: only one that changes something, which is not stopped halfway.
@@ -196,7 +190,7 @@ class Conversation(GObject.Object):
             text, self.kept = self.kept, ""
             self.order(text)                   # which looks again
             return
-        self.state = self.moment()
+        self.see()
         if self.state in states.REST:
             if self.leaving and "leave" not in self.timers:
                 self.later("leave", GOODBYE, self.leave)
@@ -238,7 +232,7 @@ class Conversation(GObject.Object):
     def happens(self, event: str) -> None:
         """"key", "esc", "erase" or "close", in the moment it is in."""
         self.touched()
-        self.state = self.moment()
+        self.see()
         if event == "erase" and not self.can_erase():
             return
         if event == "key":                     # they still need something
@@ -383,7 +377,8 @@ class Conversation(GObject.Object):
         """Nothing is left of it."""
         if not self.folder:
             return
-        folder, self.folder, self.open_now, self.state = self.folder, "", False, "closed"
+        folder, self.folder, self.open_now = self.folder, "", False
+        self.see()
         for name in tuple(self.timers):
             self.cancel(name)
         if self.ear:
@@ -841,10 +836,10 @@ class Conversation(GObject.Object):
             self.speaker.say(t("sample"), self.config["engine"], self.config["voice"])
             self.refresh()
 
-    def hold(self, on: bool) -> None:
-        """Its menu, its settings or its examples are open, or no longer: meanwhile it does not close by itself, and Esc
-        is theirs. Closed, its five minutes begin when the last one goes."""
-        self.held = max(0, self.held + (1 if on else -1))
+    def hold(self, name: str, on: bool) -> None:
+        """Its "menu", or a "window" of its own (the settings, the examples), is open, or no longer: meanwhile it does not close by
+        itself, and Esc is theirs. Closed, its five minutes begin when the last one goes."""
+        (self.held.add if on else self.held.discard)(name)
         if on:
             self.leaving = False               # somebody is there, also after a goodbye
         self.emit("state", self.state)
