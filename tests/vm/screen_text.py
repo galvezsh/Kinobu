@@ -230,7 +230,7 @@ def main(part: str) -> int:
             scale_to("1")
     else:
         {"leaving": leaving, "missing": missing}[part]()
-    new = {f for f in files() - before if not re.search(r"/(\.cache/(fontconfig|mesa_shader_cache|gstreamer|gtk)|__pycache__|\.local/share/(nautilus|gvfs-metadata))", f)}
+    new = {f for f in files() - before if not re.search(r"/(\.cache/(clipboard-indicator@tudmotu\.com|fontconfig|mesa_shader_cache|gstreamer|gtk)|__pycache__|\.local/share/(nautilus|gvfs-metadata))", f)}
     check("no new file", not new, sorted(new) or "")
     log = subprocess.run(["journalctl", "-b", "--no-pager", "-o", "cat", f"--since={began}", "_COMM=gnome-shell"], capture_output=True, text=True,
                          check=False).stdout.splitlines()

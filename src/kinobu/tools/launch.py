@@ -16,7 +16,7 @@ from pathlib import Path
 
 from kinobu import NAME
 from kinobu.paths import ROOT, Paths
-from kinobu.tools.do import AT_ONCE
+from kinobu.tools.do import AT_ONCE, LET_GO
 
 APPS = {"keys": "keys", "welcome": "welcome", "themes": "seasons", "gestures": "ripple", "notices": "echo",
         "voice": "willow", "face": "iris"}
@@ -71,6 +71,7 @@ def terminal(*command: str) -> int:
     except subprocess.TimeoutExpired:              # it goes on: this one is the terminal itself
         failed = False
     if failed:
+        time.sleep(LET_GO)
         os.execvp(argv[0], argv)
     return 0
 

@@ -29,7 +29,7 @@ def keys(*names: str) -> None:
 
 def windows() -> str:
     """The apps that have a window."""
-    return js("global.get_window_actors().map(a => a.meta_window.get_gtk_application_id() || a.meta_window.get_wm_class()).join(' ')")
+    return js("global.get_window_actors().map(a => a.meta_window.get_gtk_application_id() || a.meta_window.get_wm_class() || a.meta_window.title).join(' ')")
 
 
 def front() -> str:

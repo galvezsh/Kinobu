@@ -29,6 +29,7 @@ SWITCHES = {
     "bluetooth": ("Powered: yes", "Powered: no", "bluetoothctl", "show"),
 }
 AT_ONCE = 5                                    # seconds in which a program that fails never opened its window
+LET_GO = 0.2                                   # seconds before asking it again: the one that was closing is gone by then
 SINK, SOURCE = "@DEFAULT_AUDIO_SINK@", "@DEFAULT_AUDIO_SOURCE@"
 A_MICROPHONE = r'media\.class = "Audio/(Source|Duplex)'     # in what `wpctl inspect` says of one
 LONGEST = 10                                   # seconds for a command: some wait for ever for what is not there
@@ -110,6 +111,7 @@ def background(*argv: str, again: bool = False) -> None:
         """Its first seconds: one that goes on, or that ends well, has opened it."""
         with suppress(subprocess.TimeoutExpired):
             if child.wait(AT_ONCE):
+                time.sleep(LET_GO)
                 start()
     child = start()
     if again:

@@ -87,7 +87,7 @@ What it gave (49 pictures, the six languages, letters wrong): pages at 12 to 19 
 | `shortcuts.welcome-open` | The welcome tour could not be opened |
 | `voice.prepare` | Willow's voice engine could not be prepared |
 
-- **The terminal just after the last one closed** (AC21): `terminal()` in `tools/launch.py` hands over with `exec`, so nobody sees Ptyxis lose the order (facts.md, "Ptyxis"). It starts it as a child and waits: well or 5 s going on (`AT_ONCE` of `tools/do.py`) → done; an error before that → it hands over to a second one with `exec`, as today.
+- **The terminal just after the last one closed** (AC21): `terminal()` in `tools/launch.py` hands over with `exec`, so nobody sees Ptyxis lose the order (facts.md, "Ptyxis"). It starts it as a child and waits: well or 5 s going on (`AT_ONCE` of `tools/do.py`) → done; an error before that → 0.2 s later (`LET_GO`: the second order was seen to come 26 ms after the first, with the one that closes still there) it hands over to a second one with `exec`, as today. Willow's (`do.background`) waits the same.
 - **Names** (AC22): "Quick settings menu", Menú de ajustes rápidos, Schnelleinstellungsmenü, Menu des réglages rapides, Menu delle impostazioni rapide, Menu de definições rápidas (the action in `SHORTCUTS` and its key in `trail`; Ripple's stays). In `es.json`, "Shift" → "Mayús" in Sprout (`p5.body`, `p5.assistant`) and in Willow's texts, and "Intro" → "Enter" in `p5.body`, which is what Trail shows.
 
 ## Everything from Super

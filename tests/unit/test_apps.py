@@ -583,6 +583,7 @@ class TestLaunch(unittest.TestCase):
             for what, more in (("terminal", []), ("agent", ["-x", "bash -lc 'exec /bin/true'"])):
                 for end, again in ((0, 0), (slow, 0), (1, 1)):
                     with self.subTest(what=what, end=end), mock.patch.object(launch.os, "chdir"), \
+                            mock.patch.object(launch.time, "sleep") as pause, \
                             mock.patch.object(launch.os, "execvp") as second, \
                             mock.patch.object(launch.subprocess, "Popen") as first:
                         first.return_value.wait.side_effect = [end]
@@ -590,6 +591,7 @@ class TestLaunch(unittest.TestCase):
                         argv = ["ptyxis", "--new-window", "--maximize", *more]
                         first.assert_called_once_with(argv)
                         self.assertEqual(second.call_args_list, [mock.call("ptyxis", argv)] * again)
+                        self.assertEqual(pause.call_count, again)
 
     def test_user_setup(self):
         """Same versions: nothing; different: kinobu user in a terminal."""

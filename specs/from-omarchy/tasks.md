@@ -24,7 +24,7 @@ In this order. The names, the numbers and the texts are in [plan.md](plan.md). D
 - [x] T2c: the key and its packages (AC1, AC19)
   - Files: `blocks/shortcuts.py`, `apps/keys.py`, `apps/welcome.py`, `blocks/own.py`, `catalogue.py`, `files/i18n/*.json`, README.md, `files/skills/kinobu-system/shortcuts.md`
   - Check: unit: the rule of the shortcuts (`test_blocks.py`), an update from 0.6.0 brings the packages and the key, without internet it is a warning, `test_remove.py`; pictures of Trail and Sprout, light and dark
-- [ ] T11: 0.6.1 as a whole
+- [x] T11: 0.6.1 as a whole
   - Does: `VERSION`; every document (`README.md`, `AGENTS.md`, `specs/facts.md`, the skill); 0.6.0 → 0.6.1 → `kinobu rollback` → 0.6.1 in the VM, an install from `clean`, and `remove`
   - Check: `bash tests/run`; `kinobu plan` after each one changes nothing; the door (`tests/vm/willow.sh door`)
 

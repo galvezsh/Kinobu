@@ -1,5 +1,5 @@
 # What Omarchy does well, brought to Kinobu
-Status: **approved** (2026-12-18, and part 1 as it is now on 2026-12-22); the terminal and Sprout's page are in 0.6.0, the rest of part 1 is 0.6.1; part 2, later; the phone, **parked**. How: [plan.md](plan.md); the steps: [tasks.md](tasks.md).
+Status: **approved** (2026-12-18, and part 1 as it is now on 2026-12-22); part 1 is built (the terminal and Sprout's page in 0.6.0, the rest in 0.6.1); part 2, later; the phone, **parked**. How: [plan.md](plan.md); the steps: [tasks.md](tasks.md).
 What was read: Omarchy's manual and release notes up to 4.6.1, and a dozen opinions of people who moved to it or left it.
 
 ## Goal
