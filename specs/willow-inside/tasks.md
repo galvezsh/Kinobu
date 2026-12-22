@@ -20,7 +20,7 @@ The first one is of 0.6.2 itself, so it goes to `dev`, and comes here from there
 - [ ] F12. The extension: an app that has the clipboard and does not answer; what was to be written came late, by itself.
 
 ## Lighter
-- [ ] L1. The orb: the same outline from tables (D8); its colours, only when they change.
+- [x] L1. At rest, half of the frames (D8); the wave, only when a bar changes.
 - [ ] L2. `W/sound.py`: told, and not asked.
 
 ## Rebuild

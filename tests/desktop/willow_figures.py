@@ -148,12 +148,19 @@ def left(pid: int) -> str:
     return f"{len(tasks)} threads, {len(list(Path(f'/proc/{pid}/fd').iterdir()))} files, {len(started)} programs, {memory(pid):.0f} MB"
 
 
-def percent(pid: int, seconds: float) -> tuple[float, float]:
-    """The part of one processor that it takes, and that of what it starts."""
+def spends(pid: int, seconds: float) -> str:
+    """The part of one processor that it takes, and what it starts; and in cycles, for a processor with little to do goes slower and the
+    part looks larger. All of it on one core, for they are not alike."""
+    core = min(os.sched_getaffinity(0))
+    for task in Path(f"/proc/{pid}/task").iterdir():
+        os.sched_setaffinity(int(task.name), {core})
+    speeds, pace = [], Path(f"/sys/devices/system/cpu/cpu{core}/cpufreq/scaling_cur_freq")
     before, at = used(pid), time.monotonic()
-    time.sleep(seconds)
-    after, spent = used(pid), time.monotonic() - at
-    return tuple(100 * (b - a) / spent for a, b in zip(before, after, strict=True))
+    while time.monotonic() - at < seconds:
+        speeds.append(int(pace.read_text()) / 1000 if pace.exists() else 0)
+        time.sleep(0.02)
+    own, others = ((b - a) / (time.monotonic() - at) for a, b in zip(before, used(pid), strict=True))
+    return f"{own * statistics.mean(speeds):.0f} million cycles in a second ({100 * own:.1f} %); what it starts, {100 * others:.1f} %"
 
 
 def ask(turn: int) -> float:
@@ -210,8 +217,8 @@ def main() -> None:
     say("at rest", left(app.pid))
     (folder / "asked").unlink(missing_ok=True)
     before = used(shell)[0]
-    own, others = percent(app.pid, 10)
-    say("processor, listening", f"Willow {own:.1f} %, what it starts {others:.1f} %, GNOME {10 * (used(shell)[0] - before):.1f} %")
+    say("processor, listening", spends(app.pid, 10))
+    say("GNOME meanwhile", f"{10 * (used(shell)[0] - before):.1f} %")
     say("wpctl, in a second", f"{len((folder / 'asked').read_text().split()) / 10:.1f} times")
     waits = [ask(turn) for turn in range(1, 11)]
     say("end of the sentence → voice", f"{statistics.median(waits):.0f} ms   {[round(one) for one in waits]}")
@@ -224,8 +231,7 @@ def main() -> None:
     close()
     time.sleep(3)
     say("closed", left(app.pid))
-    own, others = percent(app.pid, 10)
-    say("processor, closed", f"Willow {own:.1f} %, what it starts {others:.1f} %")
+    say("processor, closed", spends(app.pid, 10))
     stop(app)
 
 

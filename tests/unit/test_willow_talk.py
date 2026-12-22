@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Thread
 from unittest import mock
 
-from kinobu.apps import willow, willow_capsule, willow_menu, willow_settings, willow_talk
+from kinobu.apps import willow, willow_capsule, willow_menu, willow_orb, willow_settings, willow_talk
 from kinobu.willow import claude, hear, languages, memory, settings, shell, speak, states
 from kinobu.willow import desk as desks
 from kinobu.willow.desk import Card, Work
@@ -103,6 +103,26 @@ class TestWindow(unittest.TestCase):
             willow_capsule.Capsule.on_sight(capsule)
         self.assertEqual((capsule.add_tick_callback.call_count, capsule.drawing), (2, 8))
         capsule.remove_tick_callback.assert_called_once_with(7)
+        with mock.patch.object(willow_capsule, "time") as clock, mock.patch.object(willow_capsule.Wave, "queue_draw") as drawn:
+            wave, draws = willow_capsule.Wave(), []
+            for tick, level in enumerate([0.01] * 4 + [0.5] + [0.0] * (wave.BARS + 3)):       # silence is not drawn
+                clock.monotonic.return_value = 1 + tick * 0.05
+                wave.push(level)
+                draws.append(drawn.call_count)
+        self.assertEqual((draws[3], draws[4], draws[-1]), (0, 1, wave.BARS + 1))
+        with mock.patch.object(willow_orb, "time") as clock, mock.patch.object(willow_orb.Sphere, "queue_draw") as drawn:
+            clock.monotonic.return_value = 5
+            orb = willow_orb.Sphere(52)
+            for state, level, shown, draws in (("listening", 0.01, 0.0, False), ("listening", 0.5, 0.0, True), ("listening", 0.0, 0.5, True),
+                                               ("thinking", 0.0, 0.0, True), ("speaking", 0.0, 0.0, True)):
+                orb.state, orb.shown = state, shown
+                drawn.reset_mock()
+                orb.follow(level)
+                self.assertEqual(drawn.called, draws, (state, level, shown))
+            clock.monotonic.return_value = 5.04                 # its time has come, though nothing happens
+            orb.state, orb.shown = "listening", 0.0
+            orb.follow(0.0)
+            self.assertTrue(drawn.called)
         self.addCleanup(willow_settings.dress.cache_clear)
         with mock.patch.object(willow_settings, "Gtk") as gtk, mock.patch.object(willow_settings, "Gdk"):
             willow_settings.dress()

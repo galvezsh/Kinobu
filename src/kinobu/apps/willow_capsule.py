@@ -1,6 +1,7 @@
 """The capsule: Willow's small window. Above, what was heard, what it says and one card; below, the orb, what is
 happening, the level of the voice, the microphone and the menu. It only draws the talk (willow_talk.Conversation)."""
 
+import time
 from collections import deque
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -70,29 +71,35 @@ def linked(text: str) -> str:
 class Wave(Gtk.Widget):
     """The level of the voice, its last moments at the right."""
 
-    BARS, WIDE, GAP, HIGH, EACH = 26, 3, 3, 26, 3     # EACH: frames of the screen for each bar
+    BARS, WIDE, GAP, HIGH = 26, 3, 3, 26
+    EACH = 0.049                               # seconds of each bar
 
     def __init__(self):
         """Silent."""
         super().__init__(width_request=self.BARS * (self.WIDE + self.GAP) - self.GAP, height_request=self.HIGH,
                          valign=Gtk.Align.CENTER, css_classes=["kinobu-wave"])
-        self.bars = deque([0.0] * self.BARS, self.BARS)
-        self.top, self.frames = 0.0, 0
+        self.bars = deque([self.half(0.0)] * self.BARS, self.BARS)
+        self.top, self.since = 0.0, 0.0
+
+    def half(self, level: float) -> float:
+        """How high half a bar is, in px; a point, at the least."""
+        return max(0.1, (self.HIGH * min(level, 1) ** 0.8 - self.WIDE) / 2)
 
     def push(self, level: float) -> None:
-        """One more frame: each bar is the loudest of its own."""
-        self.top, self.frames = max(self.top, level), self.frames + 1
-        if self.frames >= self.EACH:
-            self.bars.append(self.top)
-            self.top, self.frames = 0.0, 0
-            self.queue_draw()
+        """One more frame: each bar is the loudest of its own. In silence they are all points, and there is nothing to draw."""
+        self.top, now = max(self.top, level), time.monotonic()
+        if now - self.since >= self.EACH:
+            last = self.half(self.top)
+            if last != self.bars[-1] or len(set(self.bars)) > 1:
+                self.queue_draw()
+            self.bars.append(last)
+            self.top, self.since = 0.0, now
 
     def do_snapshot(self, snap: Gtk.Snapshot) -> None:
         """Round bars, in the accent colour."""
         path, middle = Gsk.PathBuilder.new(), self.get_height() / 2
-        for i, level in enumerate(self.bars):
+        for i, half in enumerate(self.bars):
             x = i * (self.WIDE + self.GAP) + self.WIDE / 2
-            half = max(0.1, (self.HIGH * min(level, 1) ** 0.8 - self.WIDE) / 2)
             path.move_to(x, middle - half)
             path.line_to(x, middle + half)
         stroke = Gsk.Stroke.new(self.WIDE)

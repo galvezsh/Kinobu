@@ -11,13 +11,14 @@ that what is measured is Willow's own. On the author's laptop, plugged in, 1440�
 | Key → capsule, warm | 34 ms | no worse |
 | End of the sentence → voice (0.9 s of them are the silence that ends it) | 930 ms | no worse |
 | Memory at rest, and after ten questions | 52 and 62 MB | no worse |
-| Processor, listening: Willow | 17 to 19 % of one | **10 % or less** |
+| Processor, listening: Willow | 17 to 19 % of one, some 145 million cycles in a second | **half** |
 | Programs that it starts while listening | 6 in a second, some 10 ms of processor each | **none** while nothing changes |
 | Processor, closed | 0.8 to 1.2 % | **0** |
 | After 100 times opened and closed | 13 threads, 43 files, 2 programs, 62 MB: nothing grows | the same |
 
-What is heavy without need: the orb's outlines, worked out in Python at each frame (0.7 s of every 8); `wpctl`, asked three times each half second whether something is muted; and
-the capsule, which goes on being drawn 60 times a second while it is closed.
+What is heavy without need: each frame that is drawn, which costs the same however little has moved in it (3 to 4 ms of a slow core; the orb's outlines in Python are 0.1 of them,
+though a profiler says otherwise), and there are 60 in a second with nobody speaking; `wpctl`, asked three times each half second whether something is muted; and the capsule, which goes
+on being drawn while it is closed. The part of a processor misleads, for one with little to do goes slower: it is measured in cycles too.
 
 **The faults**: 20, none serious. Each one is a task of its own in tasks.md. Read and found right, with nothing to correct: `desk`, `server`, `tools`, `web`, `windows`, `languages`,
 `memory`, `prompt`, `settings_tools`, `agenda`, `calendars`, `files`, `projects`, `documents`, `computer`, and the extension's `door.js` and `rules.js`.
@@ -62,8 +63,9 @@ that program, or when it ends, it is asked each half second, as before. What doe
 - D6: The outer face of the talk (its signals, `happens`, `order`, `told`, `level`, …) stays as it is: the capsule, the menu and Settings do not have to change for the talk to be rebuilt, and each
   task leaves a Willow that works (AC9).
 - D7: `desk.py` stays, but for its names (`Names`) and for what was done and its undo (`Deeds`), each with its own lock today. It is the wall (AC2), and it was found right.
-- D8: The orb draws the same outline, to the pixel: its sines come from tables made once, by the sum of angles. Fewer points or fewer frames would be cheaper, but it is another look, and the
-  look is the author's.
+- D8: At rest (listening to nobody, paused, muted) the orb is drawn 30 times in a second, and 60 as soon as somebody is heard or something begins; the wave, only when a bar changes. The outline
+  moves 1 px in a second then: 0.03 px from one frame to the next. Its shape, its colours and its pace are the same ones, to the pixel. Its outlines stay in Python: tables of sines gave a fifth
+  of a tenth.
 - D9: `A/willow_talk.py` goes. What a trial or a test took from it is taken from where it is now.
 
 ## What goes over the guide of AC5, and why
