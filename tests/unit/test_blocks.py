@@ -265,6 +265,27 @@ class TestShortcuts(unittest.TestCase):
         self.assertEqual(sorted(found), sorted(set(found)))
         self.assertEqual({row[0] for row in shortcuts.SHORTCUTS}, set(shortcuts.GROUPS))
 
+    def test_one_name_in_spanish(self):
+        """Trail, Sprout and Willow call a key the same: "Mayús" and "Enter" (specs/from-omarchy, AC22)."""
+        texts = json.loads((files_dir() / "i18n/es.json").read_text())
+        said = {f"{part}.{key}": text for part, rows in texts.items() for key, text in rows.items()}
+        self.assertEqual([key for key, text in said.items() if "Shift" in str(text) or "Intro" in str(text)], [])
+        self.assertEqual((said["trail.Shift"], "trail.Enter" in said), ("Mayús", False))            # Enter, as it is
+        self.assertIn("Super+Mayús+Enter", said["welcome.p5.body"])
+
+    def test_another_name_keeps_the_keys(self):
+        """From 0.6.0, where Super+M had another name: no key changes."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        was = tuple((group, keys, "Quick settings" if keys == "<Super>m" else action, target)
+                    for group, keys, action, target in shortcuts.SHORTCUTS)
+        with mock.patch.object(shortcuts, "SHORTCUTS", was):
+            run(w)
+        before = {k: v for k, v in w.m.sys.dconf.db.items() if "keybinding" in k}
+        run(w, UPDATE)
+        self.assertEqual({k: v for k, v in w.m.sys.dconf.db.items() if "keybinding" in k}, before)
+        self.assertIn("Quick settings menu", w.m.sys.files.read_text(w.ctx.paths.data / "shortcuts.tsv"))
+
     def test_update(self):
         """From the shortcuts of 0.5.3: the new ones come, each key of a shortcut with a folder of its own, and what the person
         changed stays."""

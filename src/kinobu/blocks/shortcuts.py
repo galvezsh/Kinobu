@@ -25,7 +25,7 @@ SHORTCUTS = (
     ("Apps", "<Super>period", "Emoji and special characters", "launch:emoji"),
     ("System", "<Super>r <Alt>F2", "Run a command", "/org/gnome/desktop/wm/keybindings/panel-run-dialog"),
     ("System", "<Super>i", "Settings", f"{MEDIA}/control-center"),
-    ("System", "<Super>m", "Quick settings", "/org/gnome/shell/keybindings/toggle-quick-settings"),
+    ("System", "<Super>m", "Quick settings menu", "/org/gnome/shell/keybindings/toggle-quick-settings"),
     ("System", "<Super><Alt>k <Super><Alt>m", "Mute the microphone (on/off)", f"{MEDIA}/mic-mute"),
     ("System", "<Super><Alt>a", "Mute the sound (on/off)", f"{MEDIA}/volume-mute"),
     ("System", "<Super>n", "Notifications", "/org/gnome/shell/keybindings/toggle-message-tray"),

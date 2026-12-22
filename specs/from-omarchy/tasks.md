@@ -10,7 +10,7 @@ In this order. The names, the numbers and the texts are in [plan.md](plan.md). D
 - [x] T9: the terminal after the last one (AC21)
   - Files: `tools/launch.py`
   - Check: unit: it ends well at once, goes on, ends with an error (a second one, once), for the terminal and for the agent; the VM: `tests/vm/shortcuts.py terminal`, 20 of 20, ten of them with a Ptyxis that is made to be closing (0.6.0: none of those ten)
-- [ ] T10: the names of the keys (AC22)
+- [x] T10: the names of the keys (AC22)
   - Files: `blocks/shortcuts.py`, `files/i18n/*.json`
   - Check: unit: no "Shift" nor "Intro" in `es.json` but the key `trail.Shift`; an update from 0.6.0 keeps every key; `bash tests/desktop/shots.sh tests/desktop/scenes/trail.sh OUT`
 - [ ] T2a: the reader (AC2, AC4, AC5)
