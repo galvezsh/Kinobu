@@ -1,7 +1,9 @@
 """The keys that open something, pressed in the test VM as a person would, with Kinobu installed in it and its GNOME in --unsafe-mode
 (lock.sh prepare). In its session: python3 ~/kinobu/tests/vm/shortcuts.py [terminal]"""
 
+import ast
 import json
+import re
 import subprocess
 import sys
 import time
@@ -14,7 +16,8 @@ def js(code: str) -> str:
     """Something done inside GNOME Shell, and what it gives."""
     out = subprocess.run(["gdbus", "call", "--session", "--dest", "org.gnome.Shell", "--object-path", "/org/gnome/Shell",
                           "--method", "org.gnome.Shell.Eval", code], capture_output=True, text=True, check=False).stdout
-    return out.partition("'")[2].rpartition("'")[0].strip('"')          # a text comes in its own quotes: "" is none
+    said = re.fullmatch(r"\(\w+, (.*)\)\s*", out, re.DOTALL)
+    return ast.literal_eval(said[1]).strip('"') if said else ""                            # a text comes in its own quotes: "" is none
 
 
 def keys(*names: str) -> None:

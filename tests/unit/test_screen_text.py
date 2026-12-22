@@ -163,8 +163,13 @@ class TestScreenText(unittest.TestCase):
             self.assertEqual(screen_text.read(png(100, 40))["kind"], "none")
         self.assertEqual(list(home.rglob("*")), [])
 
-    def test_its_door(self):
-        """kinobu-launch text read, and nothing else after it."""
+    def test_its_doors(self):
+        """kinobu-launch text asks GNOME for the marking, and says what to do when nobody answers there (AC19); text read is this."""
+        for code, told in ((0, 0), (1, 1)):
+            with mock.patch.object(launch.subprocess, "run", return_value=mock.Mock(returncode=code)) as asked, \
+                    mock.patch.object(launch, "notice", return_value=1) as notice:
+                self.assertEqual((launch.main(["text"]), notice.call_count), (told, told))
+                self.assertEqual(asked.call_args.args[0][-1], "os.kinobu.Text.Mark")
         with mock.patch.object(launch, "run_app", return_value=0) as went:
             launch.main(["text", "read"])
             went.assert_called_once_with("text")

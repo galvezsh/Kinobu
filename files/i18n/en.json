@@ -626,6 +626,17 @@
     "lock_hello": "Hello, {}",
     "lock_looking": "Looking for your face"
   },
+  "text": {
+    "hint": "Mark the text you want to copy · Esc to leave",
+    "reading": "Reading…",
+    "copied": "Text copied",
+    "qr": "QR code copied",
+    "qr_body": "Paste it with Ctrl+V",
+    "none": "No text found there",
+    "none_body": "Try a slightly larger area",
+    "missing": "A piece is missing",
+    "missing_body": "Run kinobu update in a terminal"
+  },
   "trail": {
     "title": "Keyboard shortcuts",
     "Apps": "Apps",

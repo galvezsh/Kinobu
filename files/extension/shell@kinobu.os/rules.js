@@ -89,3 +89,24 @@ export function clipboardKind(kinds) {
     return ['image/png', 'x-special/gnome-copied-files', 'text/uri-list', 'text/plain;charset=utf-8', 'UTF8_STRING', 'text/plain']
         .find(kind => kinds.includes(kind)) ?? kinds[0] ?? null;
 }
+
+// --- the text of the screen ---
+const LEAST = 8, WORDS = 80;        // px on a side; letters of a text that a notice shows
+
+// What is between two points, [x, y, width, height], in whole numbers and inside the stage
+export function areaOf(from, to, stage) {
+    const near = [0, 1].map(i => Math.max(Math.floor(Math.min(from[i], to[i])), 0));
+    const far = [0, 1].map(i => Math.min(Math.ceil(Math.max(from[i], to[i])), stage[i]));
+    return [...near, far[0] - near[0], far[1] - near[1]];
+}
+
+// A click, or a hand that slipped: not an area
+export function tooSmall([, , width, height]) {
+    return width < LEAST || height < LEAST;
+}
+
+// A text in one line, as much of it as a notice shows
+export function firstWords(text) {
+    const letters = [...text.replace(/\s+/g, ' ').trim()];
+    return letters.length > WORDS ? `${letters.slice(0, WORDS).join('').trimEnd()}…` : letters.join('');
+}

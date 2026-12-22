@@ -626,6 +626,17 @@
     "lock_hello": "Ciao, {}",
     "lock_looking": "Cerco il tuo volto"
   },
+  "text": {
+    "hint": "Seleziona il testo da copiare · Esc per uscire",
+    "reading": "Lettura…",
+    "copied": "Testo copiato",
+    "qr": "Codice QR copiato",
+    "qr_body": "Incollalo con Ctrl+V",
+    "none": "Non ho trovato testo lì",
+    "none_body": "Prova con un'area un po' più grande",
+    "missing": "Manca un componente",
+    "missing_body": "Esegui kinobu update in un terminale"
+  },
   "trail": {
     "title": "Scorciatoie da tastiera",
     "Apps": "App",

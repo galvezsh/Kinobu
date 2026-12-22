@@ -626,6 +626,17 @@
     "lock_hello": "Olá, {}",
     "lock_looking": "À procura do seu rosto"
   },
+  "text": {
+    "hint": "Marca o texto que queres copiar · Esc para sair",
+    "reading": "A ler…",
+    "copied": "Texto copiado",
+    "qr": "Código QR copiado",
+    "qr_body": "Cola-o com Ctrl+V",
+    "none": "Não encontrei texto aí",
+    "none_body": "Experimenta com uma área um pouco maior",
+    "missing": "Falta uma peça",
+    "missing_body": "Executa kinobu update num terminal"
+  },
   "trail": {
     "title": "Atalhos de teclado",
     "Apps": "Aplicações",

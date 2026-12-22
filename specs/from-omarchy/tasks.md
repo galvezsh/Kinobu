@@ -17,8 +17,8 @@ In this order. The names, the numbers and the texts are in [plan.md](plan.md). D
   - Files: `apps/screen_text.py`, `run.py`, `tools/launch.py` (`text read`)
   - Like: `drafts/screen-text/read.py`, which is this procedure
   - Check: unit, with a pretend `tesseract` and `zbar`: small and large area, sure at first, sure at the second, never sure, a QR, both, none, the command missing, the model missing, 15 s without an answer; nothing written on the disk. In the VM, `drafts/screen-text/all.py`: the table of plan.md
-- [ ] T2b: the marking (AC1, AC3, AC4, AC19)
-  - Files: `files/extension/shell@kinobu.os/marker.js`, `extension.js`, `rules.js`, `tools/launch.py` (`text`), `files/i18n/*.json` (`text`)
+- [x] T2b: the marking (AC1, AC3, AC4, AC19)
+  - Files: `files/extension/shell@kinobu.os/marker.js`, `texts.js` (from `notices.js`), `extension.js`, `rules.js`, `tools/launch.py` (`text`), `files/i18n/*.json` (`text`)
   - Like: `drafts/screen-text/mark.js` for the marking, `notices.js` for the texts and the notice
   - Check: unit: `areaOf`, `tooSmall`, the notice when GNOME does not answer. The VM, `tests/vm/screen_text.py` (a GTK window with a sentence in each language, `tests/vm/qr.png`): each text whole in the clipboard, the QR, an empty area (what was copied stays), Esc, too small, a finger, at 100 % and 125 %, the packages missing, the screen locked while it is open; opened in less than 0.3 s from the key; no new file in the home folder nor in `/tmp`; no error of GNOME Shell's in the journal of the VM
 - [ ] T2c: the key and its packages (AC1, AC19)

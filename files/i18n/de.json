@@ -626,6 +626,17 @@
     "lock_hello": "Hallo, {}",
     "lock_looking": "Dein Gesicht wird gesucht"
   },
+  "text": {
+    "hint": "Markiere den Text, den du kopieren möchtest · Esc zum Beenden",
+    "reading": "Wird gelesen…",
+    "copied": "Text kopiert",
+    "qr": "QR-Code kopiert",
+    "qr_body": "Füge ihn mit Strg+V ein",
+    "none": "Dort wurde kein Text gefunden",
+    "none_body": "Versuche es mit einem etwas größeren Bereich",
+    "missing": "Ein Teil fehlt",
+    "missing_body": "Führe kinobu update in einem Terminal aus"
+  },
   "trail": {
     "title": "Tastenkürzel",
     "Apps": "Apps",

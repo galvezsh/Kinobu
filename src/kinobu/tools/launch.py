@@ -2,7 +2,7 @@
 so changing the default browser or terminal needs no new setup.
 
 Usage: kinobu-launch terminal|files|browser|mail|calendar|music|editor|monitor|agent|dictation|emoji|keys|welcome
-                     |voice|gestures|notices|themes [page]|settings PAGE|repair DEVICE|sound login|logout|user-setup
+                     |voice|gestures|notices|themes [page]|text [read]|settings PAGE|repair DEVICE|sound login|logout|user-setup
 """
 
 import os
@@ -26,7 +26,7 @@ DEFAULTS = {"mail": (("x-scheme-handler/mailto",), "mail"), "calendar": (("text/
 MONITORS = ("mission-center", "resources", "gnome-system-monitor")
 SOUND_LIMIT = {"login": 10, "logout": 4}    # seconds: the session waits 5 s for the goodbye at most
 USAGE = ("Usage: kinobu-launch terminal|files|browser|mail|calendar|music|editor|monitor|agent|dictation|emoji|keys|welcome"
-         "|voice|gestures|notices|face|themes|settings|repair|sound|user-setup")
+         "|voice|gestures|notices|face|themes|text|settings|repair|sound|user-setup")
 
 
 def notice(text: str) -> int:
@@ -78,6 +78,15 @@ def terminal(*command: str) -> int:
 def first(*commands: str) -> str | None:
     """The first of these commands that is installed."""
     return next((c for c in commands if shutil.which(c)), None)
+
+
+def screen_text() -> int:
+    """The marking of the screen's text, which Kinobu's extension has inside GNOME (marker.js)."""
+    done = subprocess.run(["gdbus", "call", "--session", "--timeout", "5", "--dest", "org.gnome.Shell", "--object-path",
+                           "/os/kinobu/Text", "--method", "os.kinobu.Text.Mark"], capture_output=True, check=False)
+    if done.returncode == 0:
+        return 0
+    return notice("To copy the text of the screen, log out and in again: Kinobu's extension for GNOME is not running")
 
 
 def default(what: str) -> int:
@@ -205,8 +214,8 @@ def main(argv: list[str]) -> int:
         return run_app(APPS[what], *page)
     if what == "repair" and len(argv) > 1 and re.fullmatch("[a-z0-9]+", argv[1]):
         return run_app("repair", argv[1])
-    if what == "text" and argv[1:] == ["read"]:           # the extension's: a picture by the input
-        return run_app("text")
+    if what == "text":
+        return run_app("text") if argv[1:] == ["read"] else screen_text()     # read: the extension's, a picture by the input
     if what == "sound":
         return sound(argv[1] if len(argv) > 1 else "")
     if what == "user-setup":

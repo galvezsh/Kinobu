@@ -8,6 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
 import {cannotOpen, diskFailing, drains, slowUsb, usbName} from './rules.js';
+import {launcher, texts} from './texts.js';
 import {Watch} from './watch.js';
 
 // Ubuntu's package gir1.2-gudev-1.0: without it only the notice of the USB devices is missing
@@ -31,19 +32,6 @@ const UDISKS = 'org.freedesktop.UDisks2';
 const toldDisks = new Set();
 const toldUsb = new Map();      // the folder of the USB device (its port) → which device it was
 
-// The texts of Kinobu's apps, in the desktop's language over English
-function texts(folder) {
-    const out = {};
-    for (const language of ['en', GLib.get_language_names()[0].split(/[_.@]/)[0]]) {
-        try {
-            const [, bytes] = GLib.file_get_contents(`${folder}/${language}.json`);
-            Object.assign(out, JSON.parse(new TextDecoder().decode(bytes)).echo);
-        } catch {   // a language Kinobu does not speak
-        }
-    }
-    return out;
-}
-
 // The bytes of a file of sysfs, none when it is not there
 function sysfs(path) {
     try {
@@ -57,8 +45,8 @@ const sysfsText = path => new TextDecoder().decode(sysfs(path)).trim();
 
 export class Notices {
     constructor(extension) {
-        this._texts = texts(`${extension.path}/../../../kinobu/current/files/i18n`);
-        this._launcher = `${extension.path}/../../../../bin/kinobu-launch`;
+        this._texts = texts(extension, 'echo');
+        this._launcher = launcher(extension);
         this._off = new Set();
         this._watch = new Watch([GLib.get_user_config_dir(), 'kinobu', 'echo.json'], file => this._read(file));
         this._cancel = new Gio.Cancellable();

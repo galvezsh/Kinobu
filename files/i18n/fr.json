@@ -626,6 +626,17 @@
     "lock_hello": "Bonjour, {}",
     "lock_looking": "Recherche de votre visage"
   },
+  "text": {
+    "hint": "Sélectionne le texte à copier · Échap pour quitter",
+    "reading": "Lecture…",
+    "copied": "Texte copié",
+    "qr": "Code QR copié",
+    "qr_body": "Colle-le avec Ctrl+V",
+    "none": "Aucun texte trouvé à cet endroit",
+    "none_body": "Essaie avec une zone un peu plus grande",
+    "missing": "Il manque un élément",
+    "missing_body": "Lance kinobu update dans un terminal"
+  },
   "trail": {
     "title": "Raccourcis clavier",
     "Apps": "Applications",

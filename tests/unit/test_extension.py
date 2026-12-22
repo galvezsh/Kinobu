@@ -118,6 +118,21 @@ class TestRules(unittest.TestCase):
             self.assertEqual(self.call("clipboardKind", kinds), kept)
 
 
+    def test_area_of(self):
+        """The screen's text: from any corner to the opposite one, whole and inside the stage; a click is not an area."""
+        stage = [1536, 960]
+        for start, end in (([100.6, 50.2], [300.2, 90.9]), ([300.2, 90.9], [100.6, 50.2]), ([300.2, 50.2], [100.6, 90.9])):
+            self.assertEqual(self.call("areaOf", start, end, stage), [100, 50, 201, 41])
+        self.assertEqual(self.call("areaOf", [-3, 950], [1540, 965], stage), [0, 950, 1536, 10])
+        for area, small in (([5, 5, 8, 8], False), ([5, 5, 7, 200], True), ([5, 5, 200, 7], True), ([5, 5, 0, 0], True)):
+            self.assertEqual(self.call("tooSmall", area), small, area)
+
+    def test_first_words(self):
+        """What the notice shows of a text: one line, 80 letters at most, no letter cut in two."""
+        self.assertEqual(self.call("firstWords", " Hola,\n¿qué  tal?\n"), "Hola, ¿qué tal?")
+        self.assertEqual(self.call("firstWords", "🌲" * 80), "🌲" * 80)
+        self.assertEqual(self.call("firstWords", "🌲" * 79 + " y más"), "🌲" * 79 + "…")
+
     def test_still_there(self):
         """Ctrl+Z only if what is before the cursor is what was written, as far as the app tells."""
         self.assertTrue(self.call("stillThere", "uno", "lo de antes", "lo de antes"))          # a GTK app, with nothing done since
