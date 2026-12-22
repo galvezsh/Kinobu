@@ -1,5 +1,6 @@
 """Hearing: the microphone cut into sentences and these into pieces, and Handy that writes them down."""
 
+import contextlib
 import json
 import math
 import os
@@ -9,7 +10,7 @@ import threading
 import time
 import wave
 from array import array
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from gi.repository import GLib
 
@@ -196,15 +197,92 @@ def record(path: str, pcm: bytes) -> None:
         w.writeframes(pcm)
 
 
-class Listener(threading.Thread):
-    """Reads the microphone (16 kHz mono) and cuts it into sentences: speech that rises above the room's noise and ends
-    after a short silence, or when it is told to send it. Each pause of it ends a piece, which goes ahead."""
+class Cutter:
+    """Cuts what is heard, frame by frame, into sentences and these into pieces. It has no microphone, no files and no threads.
+
+    A sentence is speech that rises above the room's noise, and ends after a short silence, or when it is told to send it. Each pause of it
+    ends a piece, which goes ahead."""
+
     FRAME = 480                                               # 30 ms
     PAUSE, OVER, LONGEST = 17, 30, 4000                       # frames: 0.5 s, 0.9 s and 2 minutes
     EARLY = 8                                                 # 0.24 s: what may be a pause begins to be written down
     LEAST, MORE = 5, 3                                        # from its first sound to its last, or it is a noise;
                                                               # after the first piece, where it may be a short word
-    TAIL, STILL = 5, 3                                        # see `listen`
+    TAIL, STILL = 5, 3                                        # the last of Willow's own voice, 0.15 s, is not somebody speaking
+
+    def __init__(self):
+        """A room that it does not know."""
+        self.floor = 200.0                                    # its noise
+        self.again()
+
+    def again(self) -> None:
+        """Its ears were closed, and what was half said is of nobody."""
+        self.speech: list[bytes] | None = None                # the piece that is being said
+        self.before: list[bytes] = []                         # 0.3 s before the voice
+        self.voiced, self.quiet, self.lead = 0, 0, 0          # lead: the frames of the piece before its first sound
+        self.length, self.pieces = 0, 0                       # of the sentence, with the pieces that went ahead
+        self.opened, self.loud, self.still = False, 0, 0      # since its ears opened: what sounded, and the silence after it
+
+    def hear(self, chunk: bytes, rms: float, after: bool = False, send: bool = False) -> Iterator[tuple[str, bytes]]:
+        """One more frame, as loud as `rms`. What happens with it: "begins", somebody speaks; "goes on", it was not a pause; "early", what
+        there is if this is one; "piece", what was said up to a pause; "ends", nothing more is said; "nothing", it was told to `send` and there
+        is nothing; "noise", it was not speech. `after`: what was already being said when its ears opened is not heard until its end."""
+        start = max(self.floor * 3.0, 350)
+        if after and not self.opened:
+            self.wait(rms > start)
+            if not send:
+                return
+        if self.speech is None:
+            began = self.begin(chunk, rms, start)
+            if began:
+                yield "begins", b""
+            elif send:
+                yield "nothing", b""
+            if not began:
+                return
+        elif self.more(chunk, rms >= start * 0.7):
+            yield "goes on", b""
+        over = send or self.quiet >= self.OVER or self.length >= self.LONGEST
+        enough = len(self.speech) - min(self.quiet, len(self.speech)) - self.lead >= (self.MORE if self.pieces else self.LEAST)
+        if enough and self.quiet == self.EARLY and not over:
+            # With the silence that it will have if it is a pause, so that it is written the same
+            yield "early", b"".join((*self.speech, *(self.speech[-self.quiet:] * 3)[:self.PAUSE - self.quiet]))
+        if enough and (over or self.quiet == self.PAUSE):
+            yield "piece", b"".join(self.speech)
+            self.speech, self.lead, self.pieces = [], 0, self.pieces + 1
+        if over:
+            yield "ends" if self.pieces else "nothing" if send else "noise", b""
+            self.speech, self.before, self.voiced = None, [], 0
+
+    def wait(self, sounds: bool) -> None:
+        """Until what was being said when its ears opened has ended."""
+        self.loud, self.still = (self.loud + 1, 0) if sounds else (self.loud, self.still + 1)
+        self.opened = self.still >= (self.STILL if self.loud <= self.TAIL else self.OVER)
+
+    def begin(self, chunk: bytes, rms: float, start: float) -> bool:
+        """Whether somebody begins to speak. If not, the room's noise is learnt."""
+        if rms < start:
+            self.floor = self.floor * 0.97 + rms * 0.03
+        self.before = (self.before + [chunk])[-10:]
+        self.voiced = self.voiced + 1 if rms > start else 0
+        if self.voiced < 3:
+            return False
+        self.speech, self.lead, self.quiet = self.before, len(self.before) - self.voiced, 0
+        self.length, self.pieces = len(self.before), 0
+        return True
+
+    def more(self, chunk: bytes, sounds: bool) -> bool:
+        """One more frame of a sentence. Whether they are speaking in it."""
+        self.speech.append(chunk)
+        self.length += 1
+        self.quiet = 0 if sounds else self.quiet + 1
+        if self.quiet >= len(self.speech):                    # still nothing in this piece
+            self.lead = len(self.speech)
+        return sounds
+
+
+class Listener(threading.Thread):
+    """The microphone (16 kHz mono), on a thread of its own: what `Cutter` hears in it goes to files, and to the window's thread."""
 
     def __init__(self, on_piece: Callable[[str], object], on_end: Callable[[bool], object], folder: str):
         """Both in the window's thread. on_piece gets the recording of each piece, whose it is from then on; on_end comes
@@ -221,8 +299,7 @@ class Listener(threading.Thread):
 
     def listen(self, on: bool, after: bool = False) -> None:
         """Opens or closes its ears. What was half said is thrown away when they close, unless it is being sent.
-        `after`: what was already being said when they open is not heard until its end (0.9 s of silence). The last
-        of Willow's own voice, 0.15 s, is not somebody speaking."""
+        `after`: what was already being said when they open is not heard until its end (0.9 s of silence)."""
         with self.lock:
             if on:
                 self.mode, self.after = "on", after
@@ -253,7 +330,8 @@ class Listener(threading.Thread):
         return self.running and self.ident is not None and not self.is_alive()
 
     def run(self) -> None:
-        """Reads until it is stopped."""
+        """Reads until it is stopped. If a recording cannot be written (a full disk, or its folder went with Willow), it ends as if the
+        microphone had gone."""
         try:
             self.proc = process.start(["pw-record", "--rate", "16000", "--channels", "1", "--format", "s16", "-"],
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -261,70 +339,42 @@ class Listener(threading.Thread):
             return
         if not self.running:                                  # stopped while it started
             process.end(self.proc)
-        floor, batch = 200.0, self.batch
-        speech: list[bytes] | None = None                     # the piece that is being said
-        before, voiced, quiet, lead = [], 0, 0, 0             # lead: its frames before its first sound
-        length, pieces = 0, 0                                 # of the sentence, with the pieces that went ahead
-        opened, loud, still = False, 0, 0                     # since its ears opened: what sounded, and the silence after it
-        while self.running:
-            chunk = self.proc.stdout.read(self.FRAME * 2)
-            if not chunk:
-                break
+        with contextlib.suppress(OSError):
+            self.read()
+        self.go_on()
+        process.bury(self.proc)
+
+    def read(self) -> None:
+        """Frame by frame, while there are."""
+        cutter, batch = Cutter(), self.batch
+        while self.running and (chunk := self.proc.stdout.read(cutter.FRAME * 2)):
             frame = array("h", chunk)
             rms = math.sqrt(sum(x * x for x in frame) / max(len(frame), 1))
             mode = self.mode
             self.level = min(rms / 3000, 1.0) if mode == "on" else 0.0
             if mode == "off" or batch != self.batch:
                 self.go_on()
-                speech, before, voiced, batch = None, [], 0, self.batch
-                opened, loud, still = False, 0, 0
+                cutter.again()
+                batch = self.batch
                 continue
-            start = max(floor * 3.0, 350)
-            if self.after and not opened:
-                loud, still = (loud + 1, 0) if rms > start else (loud, still + 1)
-                opened = still >= (self.STILL if loud <= self.TAIL else self.OVER)
-                if mode != "send":
-                    continue
-            if speech is None:
-                if rms < start:
-                    floor = floor * 0.97 + rms * 0.03           # learn the room's noise
-                before = (before + [chunk])[-10:]               # keep 0.3 s before the voice
-                voiced = voiced + 1 if rms > start else 0
-                if voiced >= 3:
-                    speech, lead, quiet, self.talking = before, len(before) - voiced, 0, True
-                    length, pieces = len(before), 0
-            else:
-                speech.append(chunk)
-                length += 1
-                if rms >= start * 0.7:
-                    quiet = 0
-                    self.go_on()
-                else:
-                    quiet += 1
-                    if quiet >= len(speech):                    # still nothing in this piece
-                        lead = len(speech)
-            if speech is None:
-                if mode == "send":
-                    self.post(False, batch)
-                continue
-            over = mode == "send" or quiet >= self.OVER or length >= self.LONGEST
-            enough = len(speech) - min(quiet, len(speech)) - lead >= (self.MORE if pieces else self.LEAST)
-            if enough and quiet == self.EARLY and not over:
-                # With the silence that it will have if it is a pause, so that it is written the same
-                self.early = self.save(b"".join((*speech, *(speech[-quiet:] * 3)[:self.PAUSE - quiet])))
-                Ahead(self.early)
-            if enough and (over or quiet == self.PAUSE):
-                self.piece(b"".join(speech), batch)
-                speech, lead, pieces = [], 0, pieces + 1
-            if over:
-                if pieces or mode == "send":
-                    self.post(pieces > 0, batch)
-                else:
-                    self.talking = False                      # a noise
-                speech, before, voiced = None, [], 0
+            for what, pcm in cutter.hear(chunk, rms, self.after, mode == "send"):
+                self.happens(what, pcm, batch)
 
-        self.go_on()
-        process.bury(self.proc)
+    def happens(self, what: str, pcm: bytes, batch: int) -> None:
+        """What `Cutter` says."""
+        if what == "begins":
+            self.talking = True
+        elif what == "goes on":
+            self.go_on()
+        elif what == "early":
+            self.early = self.save(pcm)
+            Ahead(self.early)
+        elif what == "piece":
+            self.piece(pcm, batch)
+        elif what == "noise":
+            self.talking = False
+        else:
+            self.post(what == "ends", batch)
 
     def save(self, pcm: bytes) -> str:
         """A recording, in a file of its own."""

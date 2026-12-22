@@ -72,6 +72,13 @@ class TestListener(unittest.TestCase):
         came, _talking, _ear, _left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 12, {40: lambda ear: ear.send()})
         self.assertEqual((came, self.ahead), ([7 + 20 + 17, True], [7 + 20 + 17]))
 
+    def test_nowhere_to_write(self):
+        """Its folder has gone with Willow, or the disk is full: it ends as if the microphone had gone, and lets it go."""
+        with mock.patch.object(hear, "record", side_effect=FileNotFoundError), mock.patch.object(hear.process, "bury") as bury:
+            came, _talking, ear, left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 40)
+        self.assertEqual((came, left), ([], 0))
+        bury.assert_called_once_with(ear.proc)
+
     def test_pieces(self):
         """One at each pause of 0.5 s, with nothing lost between them; a shorter one cuts nothing, and a noise after
         the last is not waited for."""
