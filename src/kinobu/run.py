@@ -27,6 +27,7 @@ TOOLS = {
     "gate": "kinobu.apps.gate",
     "notice": "kinobu.apps.notice",
     "screenshot": "kinobu.apps.screenshot",
+    "text": "kinobu.apps.screen_text",
 }
 
 

@@ -13,7 +13,7 @@ In this order. The names, the numbers and the texts are in [plan.md](plan.md). D
 - [x] T10: the names of the keys (AC22)
   - Files: `blocks/shortcuts.py`, `files/i18n/*.json`
   - Check: unit: no "Shift" nor "Intro" in `es.json` but the key `trail.Shift`; an update from 0.6.0 keeps every key; `bash tests/desktop/shots.sh tests/desktop/scenes/trail.sh OUT`
-- [ ] T2a: the reader (AC2, AC4, AC5)
+- [x] T2a: the reader (AC2, AC4, AC5)
   - Files: `apps/screen_text.py`, `run.py`, `tools/launch.py` (`text read`)
   - Like: `drafts/screen-text/read.py`, which is this procedure
   - Check: unit, with a pretend `tesseract` and `zbar`: small and large area, sure at first, sure at the second, never sure, a QR, both, none, the command missing, the model missing, 15 s without an answer; nothing written on the disk. In the VM, `drafts/screen-text/all.py`: the table of plan.md

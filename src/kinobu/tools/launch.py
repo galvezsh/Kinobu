@@ -205,6 +205,8 @@ def main(argv: list[str]) -> int:
         return run_app(APPS[what], *page)
     if what == "repair" and len(argv) > 1 and re.fullmatch("[a-z0-9]+", argv[1]):
         return run_app("repair", argv[1])
+    if what == "text" and argv[1:] == ["read"]:           # the extension's: a picture by the input
+        return run_app("text")
     if what == "sound":
         return sound(argv[1] if len(argv) > 1 else "")
     if what == "user-setup":

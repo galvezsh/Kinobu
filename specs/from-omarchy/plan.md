@@ -17,9 +17,9 @@ The way of it: key → `kinobu-launch text` → the extension marks → the PNG 
 **`apps/screen_text.py`** (no window, no GTK; `run.py text`): reads a PNG by its input and prints `{"kind": "text" | "qr" | "none" | "missing", "text": "…"}`.
 1. `GdkPixbuf.PixbufLoader`; the grey is its green channel.
 2. QR: `zbar.ImageScanner`, only `qrcode` on, over a `Y800` image. Several: one on each line. Without the module `zbar`, it goes on.
-3. Text: `tesseract - - -l Latin --psm N tsv`, a PGM by its input, `OMP_THREAD_LIMIT=1`, 15 s at most. The lines come from the words of level 5 by block, paragraph and line; how sure it is, from the mean `conf` weighed by the letters of **every** word (without the doubtful ones it chose worse).
+3. Text: `tesseract - - -l Latin --psm N tsv`, a PGM by its input, `OMP_THREAD_LIMIT=1`, 15 s at most for all the readings: what was read before then counts. The lines come from the words of level 5 by block, paragraph and line; how sure it is, from the mean `conf` weighed by the letters of **every** word (without the doubtful ones it chose worse).
    - 600,000 pixels or less: twice the size (bilinear), `--psm 6`. More: as it is, `--psm 3`.
-   - Less than 85 sure: also, at the same time, as it is with `--psm 3`, and only its almost white points (215 or more) as black on white with `--psm 6`, which is what reads a film's subtitles. The surest one stays.
+   - Less than 85 sure: also, at the same time, as it is with `--psm 3` (if it was not the first), and only its almost white points (215 or more) as black on white with `--psm 6`, which is what reads a film's subtitles. The surest one stays.
    - Less than 50 sure: nothing found.
 4. Without the command `tesseract` or its model `Latin`: `missing`.
 
@@ -38,7 +38,7 @@ The way of it: key → `kinobu-launch text` → the extension marks → the PNG 
 | Trail | Copy the text of the screen | Copiar el texto de la pantalla |
 | Sprout: `more.text`, `more.text.sub` | Copy the text of any picture · **Super+Shift+T**: mark it and it is copied. It reads QR codes too. | Copia el texto de cualquier imagen · **Super+Mayús+T**: márcalo y queda copiado. También lee códigos QR. |
 
-What it gave (49 pictures, the six languages, letters wrong): pages at 12 to 19 px 0.3 %, light on dark 0.5 %, subtitles 2.5 %, a crooked photo of a paper with a shadow 13 %, a picture without text: nothing. A quarter of a screen 1.1 s, half 2.0, a whole one of 1920 × 1200 full of text 4.3. Two columns side by side are read line by line across both.
+What it gave (49 pictures, the six languages, letters wrong): pages at 12 to 19 px 0.3 %, light on dark 0.5 %, subtitles 2.5 %, a crooked photo of a paper with a shadow 13 %, a picture without text: nothing. With the reader as it was built, from its order to its answer: a quarter of a screen full of text 1.9 s, half 2.3, a whole one of 1920 × 1200 4.6. Two columns side by side are read line by line across both.
 
 ## The terminal
 - Packages: `fzf`, `zoxide`, `eza`, `bat`, `btop`, `tealdeer`; in `ELSEWHERE` and with `packages_step` in the block `shell`.
