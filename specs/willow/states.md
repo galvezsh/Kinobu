@@ -25,6 +25,7 @@ Each key, one thing (the author, 2026-12-22): Esc closes, always, and Delete era
 - **Opening by itself after each answer** (`continuous`): also for a card, when its question has been spoken.
 - While it listens, speaks or has a card, the screen does not go off by itself (talking moves no mouse).
 - The capsule closes after 60 s with nobody speaking; never with a card up or a tool at work.
+- **Its settings and its examples** come in the capsule's place: opening them is closing it (the column "Closing"), and closing them, or the key, opens it again. The five minutes of the talk begin when they are closed.
 
 - **With a card up** (T5c): the key while the question is being said does not cut it: it listens when it ends. With `continuous` off, the card waits for the key or a click. With the sound off or no voice, the question is only written, and it listens at once.
   The capsule clicked, or Tab, leaves the keyboard on the yes, and it is seen; a click or a key in its first 0.8 s answers nothing, as in Gate. A letter typed then takes the keyboard off the yes: "no" and Enter must not be a yes. While something said to it is being written down, a click goes first.

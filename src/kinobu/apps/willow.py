@@ -13,6 +13,7 @@ import signal
 import sys
 import textwrap
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 import gi
@@ -21,7 +22,6 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from kinobu.apps import willow_settings  # noqa: E402
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
 from kinobu.apps.willow_talk import Conversation  # noqa: E402
 from kinobu.tools import notify  # noqa: E402
@@ -45,15 +45,20 @@ class Willow(Adw.Application):
     def __init__(self):
         """Nothing open."""
         super().__init__(application_id=APP_ID)
+        GLib.set_prgname(APP_ID)               # its settings are not one of its windows for GTK: "python3" in the dock
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self.quit)
         self.talk, self.capsule, self.door, self.presence, self.awake = None, None, None, None, 0
+        self.other = None                      # its settings or its examples, while they are open in the capsule's place
 
     def do_activate(self) -> None:
         """The key: the first time, and each time after."""
+        if self.other:
+            self.other.close()                 # which brings the capsule back
+            return
         if self.talk is None:
             self.hold()                        # closed, it stays a while
             self.talk = Conversation(self.notice)
-            self.capsule = Capsule(self, self.talk, lambda: willow_settings.show(self.talk))
+            self.capsule = Capsule(self, self.talk, self.aside)
             self.door = shell.Door(self.get_dbus_connection(), lambda: self.talk.happens("esc"), lambda: self.talk.happens("erase"))
             self.talk.door = self.talk.desk.door = self.door
             self.presence = shell.Presence(self.get_dbus_connection(), self.talk.leave_alone)
@@ -63,6 +68,21 @@ class Willow(Adw.Application):
             self.capsule.come()             # it may be behind
         self.seen()
         self.talk.happens("key")
+
+    def aside(self, show: Callable[[Conversation], Adw.Dialog]) -> None:
+        """A window of its own in the capsule's place. Willow closes, and is back with the same talk when that one is
+        closed, however long it was open."""
+        self.talk.hold(True)
+        self.talk.happens("close")
+        self.other = show(self.talk)
+        self.other.connect("closed", self.back)
+
+    def back(self, _other: Adw.Dialog) -> None:
+        """As if the key had been pressed; only then is the talk let go."""
+        self.other = None
+        self.seen()
+        self.talk.happens("key")
+        self.talk.hold(False)
 
     def do_shutdown(self) -> None:
         """The session ends, or it is told to."""

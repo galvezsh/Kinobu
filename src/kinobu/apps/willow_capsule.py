@@ -110,8 +110,8 @@ def icon_button(icon: str, name: str, *css: str) -> Gtk.Button:
 class Capsule(Adw.ApplicationWindow):
     """One talk, drawn."""
 
-    def __init__(self, app: Gtk.Application, talk: "Conversation", show_settings: Callable[[], None]):
-        """Not shown yet. `show_settings`: what the last line of the menu opens."""
+    def __init__(self, app: Gtk.Application, talk: "Conversation", aside: Callable[[Callable], None]):
+        """Not shown yet. `aside`: opens a window of Willow's in its place."""
         super().__init__(application=app, title=t("app"), default_width=WIDTH, height_request=1, resizable=False)
         self.add_css_class("kinobu-capsule")   # added: css_classes= would drop "background"
         style = Gtk.CssProvider()
@@ -163,7 +163,7 @@ class Capsule(Adw.ApplicationWindow):
         self.mic = icon_button("audio-input-microphone-symbolic", t("mute"))
         self.mic.connect("clicked", lambda *_: talk.mute(not talk.mic_muted))
         self.menu = Gtk.MenuButton(icon_name="view-more-symbolic", tooltip_text=t("menu"), valign=Gtk.Align.CENTER, css_classes=["flat"],
-                                   direction=Gtk.ArrowType.UP, popover=menu(talk, show_settings))
+                                   direction=Gtk.ArrowType.UP, popover=menu(talk, aside))
         self.menu.update_property([Gtk.AccessibleProperty.LABEL], [t("menu")])
         shut = icon_button("window-close-symbolic", t("close"))
         shut.connect("clicked", lambda *_: talk.happens("close"))

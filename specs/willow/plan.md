@@ -33,7 +33,7 @@ Nothing of the web, no Node, no Electron, one new package.
 | `willow/file_changes.py` | Moving, renaming, throwing away and the new note. What is thrown away is found again in its disk's trash by its number (`st_ino`) |
 | `willow/windows.py`, `files.py`, `computer.py`, `settings_tools.py`, `projects.py`, `memory.py`, `web.py` | What the tools do, one subject each |
 | `willow/hear.py`, `speak.py` | `Listener` (`listen(on)`, `send()` what was said so far, `drop()` it; for a card, `listen(True, after=True)`: only what begins once its ears are open) gives a recording at each pause and tells the end; `Sentence` has them written down, two at once, and gives the text so far and the whole one (`end(exact=True)`: written down again whole); `microphone()`, `transcribe`, `Speaker` (`trim()`: the sentence that sounds ends, the rest is dropped) |
-| `apps/willow.py` | `main`, the `Adw.Application`: the key, the window that comes and goes, the notices |
+| `apps/willow.py` | `main`, the `Adw.Application`: the key, the window that comes and goes, the notices. `aside(show)`: a window of Willow's (its settings, its examples) in the capsule's place: Willow closes, held (the talk does not end, however long), and is back when that one is closed |
 | `apps/willow_talk.py` | The talk (`Conversation`), and `TOOLS`, all the tools put together |
 | `apps/willow_menu.py` | The menu (D17), "What you can ask me" and the opening of the memory's file |
 | `apps/willow_settings.py` | Its settings, in a window of their own (pictures: `tests/desktop/scenes/willow.sh`). Each row calls `Conversation.change`, which keeps it and goes on with the talk |

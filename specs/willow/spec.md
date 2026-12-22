@@ -161,7 +161,7 @@ The level belongs to each tool, **in the code, never in the prompt**: whatever t
 - AC35: "Open the shop in Claude Code" opens a terminal there; "go on with" takes up its last talk. If it is open already, it says so and opens nothing. Two projects that fit: it asks which, and the whole name settles it.
 
 **Settings and help**
-- AC41: Settings changes, without losing the talk: the voice and its engine, its manner, the microphone that opens by itself, the calendar (D22) and, with a plan and a key, who pays (D21). "What you can ask me" shows one example of each kind of thing (the user stories and the tables), and a click says it.
+- AC41: Settings changes, without losing the talk: the voice and its engine, its manner, the microphone that opens by itself, the calendar (D22) and, with a plan and a key, who pays (D21). "What you can ask me" shows one example of each kind of thing (the user stories and the tables), and a click says it. While one of the two is open, the capsule is not there and the microphone is closed; it is back, with the same talk, when it is closed (../capsule/spec.md, AC17 to AC20).
 
 **Kinobu**
 - AC36: A voice.json of 0.5.1 is read and its voice and manner kept; 0.5.1 reads the one of 0.6 (`kinobu rollback`).

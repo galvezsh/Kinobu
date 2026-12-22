@@ -162,12 +162,15 @@ def show(app, name):
     state, heard, said, card = SCENES[name]
     app.saying, app.scene = name.endswith("saying"), name
     talk = Pretend(app, state, not heard)
-    capsule = Capsule(app, talk, lambda: None)
+    capsule = Capsule(app, talk, lambda _show: None)
     talk.emit("heard", heard)
     talk.emit("said", said)
     capsule.show_card(card() if card else None)
     talk.emit("state", state)
-    capsule.present()
+    if name == "examples" or name.startswith("settings"):
+        app.hold()                             # they are in the capsule's place
+    else:
+        capsule.present()
     if name == "typing":
         GLib.timeout_add(500, lambda: capsule.on_letter(None, "¿Qué trae Ubuntu de nuevo?") and False)
     if name == "menu":

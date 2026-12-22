@@ -9,6 +9,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 
+from kinobu.apps import willow_settings  # noqa: E402
 from kinobu.willow import memory  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.tools import Refused  # noqa: E402
@@ -37,8 +38,9 @@ def row(icon: str, text: str, end: Gtk.Widget | None = None) -> Gtk.Box:
     return line
 
 
-def menu(talk: "Conversation", show_settings: Callable[[], None]) -> Gtk.Popover:
-    """What the three dots open. While it is open, Willow does not close by itself, and Esc is the menu's."""
+def menu(talk: "Conversation", aside: Callable[[Callable], None]) -> Gtk.Popover:
+    """What the three dots open. While it is open, Willow does not close by itself, and Esc is the menu's. `aside`: opens
+    a window of Willow's in the capsule's place."""
     popover = Gtk.Popover(has_arrow=False, position=Gtk.PositionType.TOP, css_classes=["menu", "kinobu-menu"])
     items = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     aloud = Gtk.Switch(active=bool(talk.config["aloud"]), valign=Gtk.Align.CENTER, margin_start=18)
@@ -53,21 +55,23 @@ def menu(talk: "Conversation", show_settings: Callable[[], None]) -> Gtk.Popover
         button.connect("clicked", lambda *_: (popover.popdown(), do()))
         items.append(button)
     items.append(Gtk.Separator())
-    item("user-bookmarks-symbolic", t("menu_memory"), lambda: open_memory(popover))
-    item("dialog-question-symbolic", t("menu_examples"), lambda: show_examples(talk))
-    item("emblem-system-symbolic", t("settings"), show_settings)
+    item("user-bookmarks-symbolic", t("menu_memory"), lambda: open_memory(talk, popover))
+    item("dialog-question-symbolic", t("menu_examples"), lambda: aside(show_examples))
+    item("emblem-system-symbolic", t("settings"), lambda: aside(willow_settings.show))
     popover.set_child(items)
     popover.connect("show", lambda *_: (aloud.set_active(bool(talk.config["aloud"])), talk.hold(True)))
     popover.connect("closed", lambda *_: talk.hold(False))
     return popover
 
 
-def open_memory(near: Gtk.Widget) -> None:
-    """Its file, in the person's text editor; made empty the first time."""
+def open_memory(talk: "Conversation", near: Gtk.Widget) -> None:
+    """Its file, in the person's text editor; made empty the first time. Willow closes, out of its way."""
     try:
         memory.show()
     except (Refused, OSError):
         near.error_bell()
+    else:
+        talk.happens("close")
 
 
 def show_examples(talk: "Conversation") -> Adw.Dialog:
@@ -76,11 +80,10 @@ def show_examples(talk: "Conversation") -> Adw.Dialog:
     dialog = Adw.PreferencesDialog(title=t("menu_examples"), content_width=540, content_height=640, search_enabled=False)
 
     def say(one: Adw.ActionRow) -> None:
-        """As if it had been said. While something cannot be left halfway, it stays there."""
-        if talk.order(one.get_title()):
-            dialog.close()
-        else:
-            one.error_bell()
+        """As if it had been said, once the capsule is back: of those that are told that this closed, it is the last."""
+        text = one.get_title()
+        dialog.connect("closed", lambda *_: talk.on_heard(text))
+        dialog.close()
     for kind, icon, examples in EXAMPLES:
         group = Adw.PreferencesGroup(title=t(f"examples_{kind}"))
         for name in examples:
@@ -90,9 +93,5 @@ def show_examples(talk: "Conversation") -> Adw.Dialog:
             group.add(one)
         page.add(group)
     dialog.add(page)
-    # Willow closed: nobody would see what it answers
-    seen = talk.connect("state", lambda *_: None if talk.open_now else dialog.force_close())
-    dialog.connect("closed", lambda *_: (talk.disconnect(seen), talk.hold(False)))
-    talk.hold(True)
     dialog.present(None)
     return dialog

@@ -102,7 +102,7 @@ class Conversation(GObject.Object):
         self.unseen = False                    # out of sight before its answer, or something was done since: to be told
         self.agent: Talk | None = None
         self.known: dict[str, tuple[float, int]] = {}    # what is gone of the plan, as the talks before this one knew it
-        self.held = 0                          # windows of its own that are open (the menu, the settings): it does not close by itself
+        self.held = 0                          # windows of its own that are open (the menu, the settings): it does not close by itself, nor end
         self.fresh = True                      # nothing said in this talk yet
         self.words: Sentence | None = None     # what is being said, or written down
         self.sentence = ""                     # the one that was answered last
@@ -207,7 +207,7 @@ class Conversation(GObject.Object):
         if line != self.line:
             self.line = line
             self.emit("state", self.state)
-        if not self.open_now and self.since is None and not self.under_way():
+        if not self.open_now and self.since is None and not self.held and not self.under_way():
             self.rest()
 
     def under_way(self) -> bool:
@@ -257,6 +257,7 @@ class Conversation(GObject.Object):
     def open(self) -> None:
         """Its window comes: the same talk, if it was closed a moment ago. What was under way goes on, in sight."""
         self.cancel("end")
+        self.quiet()                           # the sample of a voice, from the settings
         if self.since is not None and now() - self.since > KEEP:
             self.new_talk()
         self.open_now, self.since, self.unseen, self.erased, self.note = True, None, False, False, ""
@@ -853,17 +854,20 @@ class Conversation(GObject.Object):
 
     # ---- settings ----------------------------------------------------------------------------
     def try_voice(self) -> None:
-        """The sample of the voice chosen. While an answer is being written, not now."""
-        if self.state in states.REST or self.state == "speaking" and not self.answering:
+        """The sample of the voice chosen, also closed: its settings are open. While an answer is being written, not now."""
+        if self.state in (*states.REST, "closed") or self.state == "speaking" and not self.answering:
             self.speaker.stop()
             self.speaker.say(t("sample"), self.config["engine"], self.config["voice"])
             self.refresh()
 
     def hold(self, on: bool) -> None:
         """Its menu, its settings or its examples are open, or no longer: meanwhile it does not close by itself, and Esc
-        is theirs."""
+        is theirs. Closed, its five minutes begin when the last one goes."""
         self.held = max(0, self.held + (1 if on else -1))
+        if on:
+            self.leaving = False               # somebody is there, also after a goodbye
         self.emit("state", self.state)
+        self.refresh()
 
     def change(self, **chosen: object) -> None:
         """The person changed a setting: it is kept, and the talk goes on with it. Who pays, and Automatic after a model of

@@ -1463,27 +1463,155 @@ class TestMenu(Base):
             self.assertEqual({key for key in words if key.startswith("example_")}, {f"example_{name}" for name in names})
             self.assertLessEqual({f"examples_{kind}" for kind, _icon, _some in willow_menu.EXAMPLES}, words.keys())
 
-    def test_examples_closed(self):
-        """They go with Willow: nobody would see the answer."""
-        dialog = mock.Mock()
-        with mock.patch.object(willow_menu, "Adw") as adw, mock.patch.object(willow_menu, "Gtk"):
-            adw.PreferencesDialog.return_value = dialog
-            self.talk.happens("key")
-            willow_menu.show_examples(self.talk)
-        dialog.force_close.assert_not_called()
-        self.talk.happens("close")
-        dialog.force_close.assert_called()
-
     def test_memory_file(self):
         """Opened for the person, and made empty the first time."""
         with tempfile.TemporaryDirectory() as folder:
             place, opened = Path(folder) / "kinobu" / "willow-memory.md", []
             self.patch(memory, "PLACE", place)
             self.patch(memory, "launch", opened.append)
-            willow_menu.open_memory(mock.Mock())
+            talk, near = self.be("listening"), mock.Mock()
+            willow_menu.open_memory(talk, near)
+            self.assertEqual(talk.state, "closed")     # out of its way
+            talk.happens("key")
             place.write_text("- algo\n")
-            willow_menu.open_memory(mock.Mock())
+            willow_menu.open_memory(talk, near)
             self.assertEqual((opened, place.read_text()), ([place.resolve().as_uri()] * 2, "- algo\n"))
+            near.error_bell.assert_not_called()
+            talk.happens("key")
+            self.patch(memory, "launch", mock.Mock(side_effect=Refused("x")))
+            willow_menu.open_memory(talk, near)
+            near.error_bell.assert_called_once()
+            self.assertEqual(talk.state, "listening")
+
+
+class Other:
+    """A window of Willow's that the test closes."""
+
+    def __init__(self):
+        """Open."""
+        self.told = []
+
+    def connect(self, signal, func):
+        """Told when it closes, in order."""
+        assert signal == "closed"
+        self.told.append(func)
+
+    def close(self):
+        """Each one is told."""
+        for func in tuple(self.told):
+            func(self)
+
+
+class TestAside(Base):
+    """Its settings and its examples, in the capsule's place (specs/capsule/spec.md, AC17 to AC19)."""
+
+    def app(self):
+        """The process, without GTK."""
+        app = mock.Mock(talk=self.talk, other=None)
+        app.back = lambda other: willow.Willow.back(app, other)
+        return app
+
+    def opened(self, moment):
+        """In that moment, one of them is opened."""
+        self.be(moment)
+        app, other = self.app(), Other()
+        willow.Willow.aside(app, lambda _talk: other)
+        self.assertEqual((self.talk.state, self.talk.ear, app.other), ("closed", None, other))
+        return app, other
+
+    def test_however_long(self):
+        """Six minutes there, and the same talk when it is closed; its five minutes begin only when it is let go."""
+        app, other = self.opened("listening")
+        talk, desk = self.talk, self.talk.desk
+        self.assertNotIn("end", talk.timers)
+        self.clock += 360
+        talk.refresh()
+        self.assertNotIn("end", talk.timers)
+        other.close()
+        self.assertEqual((talk.state, talk.ear.on, talk.desk is desk, app.other, talk.held), ("listening", True, True, None, 0))
+        self.assertEqual(self.over, [])
+        app.seen.assert_called_once()
+        talk.happens("close")
+        self.assertIn("end", talk.timers)
+
+    def test_the_key(self):
+        """It closes that window, which brings the capsule, once."""
+        app, _other = self.opened("paused")
+        willow.Willow.do_activate(app)
+        self.assertEqual((self.talk.state, app.other), ("listening", None))
+        app.capsule.come.assert_not_called()   # it is not there yet: the state brings it
+
+    def test_under_way(self):
+        """What was under way ends by itself, and is told; the talk waits all the same."""
+        _app, other = self.opened("thinking")
+        self.talk.agent.interrupt.assert_not_called()
+        self.says("text", "Hecho. ")
+        self.says("done")
+        self.assertEqual(self.notices, ["Hecho."])
+        self.assertNotIn("end", self.talk.timers)
+        other.close()
+        self.assertEqual(self.talk.state, "listening")
+
+    def test_a_question(self):
+        """One that was up is a no."""
+        self.be("asking")
+        card = self.talk.asked
+        willow.Willow.aside(self.app(), lambda _talk: Other())
+        self.assertTrue(card.over())
+        self.assertIsNone(self.talk.asked)
+        self.assertEqual(self.talk.state, "closed")
+
+    def test_after_goodbye(self):
+        """Opened before it had gone: somebody is there."""
+        self.be("listening")
+        self.talk.leaving = True
+        self.talk.refresh()
+        self.assertIn("leave", self.talk.timers)
+        other = Other()
+        willow.Willow.aside(self.app(), lambda _talk: other)
+        self.talk.leave()                      # the end of its goodbye
+        self.assertEqual(self.over, [])
+        other.close()
+        self.assertEqual(self.talk.state, "listening")
+
+    def test_menu_open_when_it_closes(self):
+        """The menu goes a moment after the capsule: its five minutes begin then."""
+        talk = self.be("listening")
+        talk.hold(True)
+        talk.happens("close")
+        self.assertNotIn("end", talk.timers)
+        talk.hold(False)
+        self.assertIn("end", talk.timers)
+
+    def test_voice_heard(self):
+        """The sample of a voice sounds with the capsule closed, and is cut when it is back: Willow would hear it."""
+        _app, other = self.opened("listening")
+        self.talk.try_voice()
+        self.assertEqual(self.talk.speaker.said, ["sample"])
+        self.assertTrue(self.talk.speaker.busy())
+        other.close()
+        self.assertEqual((self.talk.speaker.busy(), self.talk.state), (False, "listening"))
+
+    def test_an_example(self):
+        """A click closes them, and it is said when the capsule is back: also over what cannot be left halfway, after it."""
+        for moment in ("listening", "doing"):
+            with self.subTest(moment=moment):
+                self.be(moment)
+                app, other = self.app(), Other()
+                other.add, other.present = mock.Mock(), mock.Mock()
+                with mock.patch.object(willow_menu, "Adw") as adw, mock.patch.object(willow_menu, "Gtk"):
+                    adw.PreferencesDialog.return_value = other
+                    willow.Willow.aside(app, willow_menu.show_examples)
+                    signal, say = adw.ActionRow.return_value.connect.call_args_list[0][0]
+                    self.assertEqual(signal, "activated")
+                    say(mock.Mock(**{"get_title.return_value": "¿Qué tengo esta semana?"}))
+                self.assertTrue(self.talk.open_now)
+                if moment == "doing":
+                    self.assertEqual((self.talk.state, self.talk.kept), ("doing", "¿Qué tengo esta semana?"))
+                    self.ends(self.talk.desk.working[0])
+                self.assertEqual((self.talk.sentence, self.talk.state), ("¿Qué tengo esta semana?", "thinking"))
+            self.doCleanups()
+            self.setUp()
 
 
 class TestTrim(unittest.TestCase):

@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 WAYS = (*settings.MODES, "custom")
 STEPS = {"quick": 1, "balanced": 2, "deep": 3}   # of intelligence, as dots
-TALL, SHORT, AROUND = 760, 480, 250              # the page's height, and what it leaves free: the capsule is under it
+TALL, SHORT, AROUND = 760, 480, 130              # the page's height, and what it leaves free: the top bar and some air
 CSS = """
 .kinobu-dot { min-width: 7px; min-height: 7px; border-radius: 7px; background: color-mix(in srgb, currentColor 22%, transparent); }
 .kinobu-dot.on { background: var(--accent-color); }
@@ -300,7 +300,7 @@ class Paying:
 
 # --- The page ------------------------------------------------------------------------------------------
 def show(talk: "Conversation") -> Adw.Dialog:
-    """A window of their own: the capsule is too small for them. While it is open, Willow does not close by itself."""
+    """A window of their own: the capsule is too small for them, and is not there meanwhile (Willow.aside)."""
     style = Gtk.CssProvider()
     style.load_from_string(CSS)
     display = Gdk.Display.get_default()
@@ -337,7 +337,6 @@ def show(talk: "Conversation") -> Adw.Dialog:
     look()
     looking = GLib.timeout_add_seconds(1, look)
     threading.Thread(target=ask, daemon=True).start()
-    dialog.connect("closed", lambda *_: (GLib.source_remove(looking), keep(), talk.hold(False)))
-    talk.hold(True)
+    dialog.connect("closed", lambda *_: (GLib.source_remove(looking), keep()))
     dialog.present(None)
     return dialog
