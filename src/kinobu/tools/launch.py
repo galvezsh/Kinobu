@@ -16,6 +16,7 @@ from pathlib import Path
 
 from kinobu import NAME
 from kinobu.paths import ROOT, Paths
+from kinobu.tools.do import AT_ONCE
 
 APPS = {"keys": "keys", "welcome": "welcome", "themes": "seasons", "gestures": "ripple", "notices": "echo",
         "voice": "willow", "face": "iris"}
@@ -57,14 +58,20 @@ def pressed(app_id: str) -> bool:
 
 
 def terminal(*command: str) -> int:
-    """A maximised terminal, running a command when given."""
+    """A maximised terminal, running a command when given. Asked for while its last window closes, Ptyxis ends with an
+    error and opens nothing (specs/facts.md): then it is asked once more, in place of this process."""
     if shutil.which("ptyxis"):
         argv = ["ptyxis", "--new-window", "--maximize"] + (["-x", shlex.join(command)] if command else [])
     elif shutil.which("gnome-terminal"):
         argv = ["gnome-terminal", "--window", "--maximize"] + (["--", *command] if command else [])
     else:
         argv = ["x-terminal-emulator"] + (["-e", *command] if command else [])
-    os.execvp(argv[0], argv)
+    try:
+        failed = subprocess.Popen(argv).wait(AT_ONCE) != 0
+    except subprocess.TimeoutExpired:              # it goes on: this one is the terminal itself
+        failed = False
+    if failed:
+        os.execvp(argv[0], argv)
     return 0
 
 

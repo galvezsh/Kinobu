@@ -571,7 +571,25 @@ class TestDo(unittest.TestCase):
 
 
 class TestLaunch(unittest.TestCase):
-    """kinobu-launch user-setup opens a terminal only when the user is behind."""
+    """kinobu-launch: the terminal, and `user-setup`, which opens one only when the user is behind."""
+
+    def test_terminal(self):
+        """One that ends well or goes on is enough; one that fails at once is asked for again, once (AC21)."""
+        slow = launch.subprocess.TimeoutExpired("ptyxis", launch.AT_ONCE)
+        with tempfile.TemporaryDirectory() as home, mock.patch.object(launch.Path, "home", return_value=Path(home)), \
+                mock.patch.object(launch.shutil, "which", lambda name: name):
+            (Path(home) / ".config/kinobu").mkdir(parents=True)
+            (Path(home) / ".config/kinobu/agent").write_text("/bin/true\n")
+            for what, more in (("terminal", []), ("agent", ["-x", "bash -lc 'exec /bin/true'"])):
+                for end, again in ((0, 0), (slow, 0), (1, 1)):
+                    with self.subTest(what=what, end=end), mock.patch.object(launch.os, "chdir"), \
+                            mock.patch.object(launch.os, "execvp") as second, \
+                            mock.patch.object(launch.subprocess, "Popen") as first:
+                        first.return_value.wait.side_effect = [end]
+                        self.assertEqual(launch.main([what]), 0)
+                        argv = ["ptyxis", "--new-window", "--maximize", *more]
+                        first.assert_called_once_with(argv)
+                        self.assertEqual(second.call_args_list, [mock.call("ptyxis", argv)] * again)
 
     def test_user_setup(self):
         """Same versions: nothing; different: kinobu user in a terminal."""

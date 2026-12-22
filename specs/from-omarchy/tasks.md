@@ -7,9 +7,9 @@ In this order. The names, the numbers and the texts are in [plan.md](plan.md). D
 - [x] T8: a step that fails says so (AC20)
   - Files: `engine/step.py`, `engine/runner.py`, `blocks/common.py`, every block with an `optional` step, `specs/rebuild/core.md`
   - Check: unit: in the whole runs of `world.py` (install, update, remove; everything chosen) every optional step has `failed`, and none says "already", "up to date", "is there" or "kept"; one that fails writes "Google Chrome could not be installed: …"
-- [ ] T9: the terminal after the last one (AC21)
+- [x] T9: the terminal after the last one (AC21)
   - Files: `tools/launch.py`
-  - Check: unit: it ends well at once, goes on, ends with an error (a second one, once), for the terminal and for the agent; the VM: `drafts/review-0.6/projects-cold.sh`'s way with Super+Enter, 20 of 20
+  - Check: unit: it ends well at once, goes on, ends with an error (a second one, once), for the terminal and for the agent; the VM: `tests/vm/shortcuts.py terminal`, 20 of 20, ten of them with a Ptyxis that is made to be closing (0.6.0: none of those ten)
 - [ ] T10: the names of the keys (AC22)
   - Files: `blocks/shortcuts.py`, `files/i18n/*.json`
   - Check: unit: no "Shift" nor "Intro" in `es.json` but the key `trail.Shift`; an update from 0.6.0 keeps every key; `bash tests/desktop/shots.sh tests/desktop/scenes/trail.sh OUT`

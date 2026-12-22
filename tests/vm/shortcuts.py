@@ -1,8 +1,9 @@
 """The keys that open something, pressed in the test VM as a person would, with Kinobu installed in it and its GNOME in --unsafe-mode
-(lock.sh prepare). In its session: python3 ~/kinobu/tests/vm/shortcuts.py"""
+(lock.sh prepare). In its session: python3 ~/kinobu/tests/vm/shortcuts.py [terminal]"""
 
 import json
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 
@@ -13,7 +14,7 @@ def js(code: str) -> str:
     """Something done inside GNOME Shell, and what it gives."""
     out = subprocess.run(["gdbus", "call", "--session", "--dest", "org.gnome.Shell", "--object-path", "/org/gnome/Shell",
                           "--method", "org.gnome.Shell.Eval", code], capture_output=True, text=True, check=False).stdout
-    return out.partition("'")[2].rpartition("'")[0]
+    return out.partition("'")[2].rpartition("'")[0].strip('"')          # a text comes in its own quotes: "" is none
 
 
 def keys(*names: str) -> None:
@@ -75,6 +76,45 @@ def default(kind: str) -> str:
     return subprocess.run(["xdg-mime", "query", "default", kind], capture_output=True, text=True, check=False).stdout.strip()
 
 
+CLOSING = """import gi
+from gi.repository import Gio, GLib
+loop, bus = GLib.MainLoop(), Gio.bus_get_sync(Gio.BusType.SESSION)
+seen = Gio.DBusNodeInfo.new_for_xml("<node><interface name='org.gtk.Actions'><method name='DescribeAll'>"
+                                    "<arg type='a{s(bgav)}' direction='out'/></method></interface></node>").interfaces[0]
+def asked(_bus, _who, _path, _interface, _method, _values, call):
+    call.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", "No such method")
+    GLib.timeout_add(20, loop.quit)
+bus.register_object("/org/gnome/Ptyxis", seen, asked, None, None)
+Gio.bus_own_name_on_connection(bus, "org.gnome.Ptyxis", Gio.BusNameOwnerFlags.NONE, lambda *_: print("here", flush=True), None)
+loop.run()"""
+
+
+def terminals() -> int:
+    """Super+Enter just after the last terminal went (AC21 of specs/from-omarchy). A Ptyxis that is closing answers with an
+    error, but only for some milliseconds: ten times as it comes, and ten with one that always answers so before it goes."""
+    clear()
+    opened = {"as it comes": 0, "one that is closing": 0}
+    for what in opened:
+        for turn in range(10):
+            closing = None
+            if what != "as it comes":
+                closing = subprocess.Popen([sys.executable, "-W", "ignore", "-c", CLOSING], stdout=subprocess.PIPE, text=True)
+                closing.stdout.readline()
+            else:
+                time.sleep(turn * 0.01)
+            keys("Super_L", "Return")
+            opened[what] += soon(lambda: "Ptyxis" in front(), 4)
+            if closing:
+                closing.terminate()
+            time.sleep(0.5)                                   # its shell reads what is typed
+            keys("Control_L", "d")
+            soon(lambda: not windows().strip(), 4)
+    clear()
+    for what, times in opened.items():
+        print(f"{'ok  ' if times == 10 else 'FAIL'} the terminal after the last one, {what}: {times} of 10")
+    return 0 if set(opened.values()) == {10} else 1
+
+
 def main() -> int:
     """Each one of specs/shortcuts (AC1 to AC4)."""
     app = ("Super_L", "Shift_L")
@@ -109,4 +149,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(terminals() if sys.argv[1:] == ["terminal"] else main())
