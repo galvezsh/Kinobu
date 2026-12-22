@@ -5,6 +5,7 @@ import re
 import unittest
 from pathlib import Path
 
+from kinobu.willow import claude, memory, settings
 from kinobu.willow.mind import TOOLS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -120,6 +121,12 @@ class TestBorders(unittest.TestCase):
         for file in (*WILLOW.glob("*.py"), *APPS.glob("willow*.py")):
             if file != WILLOW / "shell.py":
                 self.assertNotIn("os.kinobu.Shell", file.read_text(), file.name)
+
+    def test_nothing_of_the_person(self):
+        """No test reaches the settings, the memory nor the money of whoever runs it (tests/unit/__init__.py): one of them once left
+        the author's Willow without its voice."""
+        for place in (settings.CONFIG, memory.PLACE, claude.Spent.path()):
+            self.assertFalse(Path(place).is_relative_to(Path.home()), place)
 
     def test_who_writes_the_moment(self):
         """The moment is worked out in one place, and nobody else says which one it is."""
