@@ -1,5 +1,5 @@
-"""The programs that Willow starts and that stay for a while. Whoever starts one ends it, always by here: it is told to, and one that does not
-listen is put down when its time is over. Nobody has to wait for it, and none is left behind, not even as a zombie."""
+"""The programs that Willow starts and does not wait for, all of them by here. Whoever starts one ends it: with `end` it is told to, and one that
+does not listen is put down when its time is over. Nobody has to wait for it, and none is left behind, not even as a zombie."""
 
 import subprocess
 import threading

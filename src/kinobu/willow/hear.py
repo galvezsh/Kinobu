@@ -38,7 +38,7 @@ def transcribe(path: str, begun: Callable[[subprocess.Popen], object] = lambda _
     """Handy turns the recording into text with the model and device chosen in Handy. "": no words; None: it failed, or
     took 20 s more than what it lasts. `begun` gets who writes it, to stop it."""
     try:
-        with subprocess.Popen(["handy", "-f", path, "--json"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as proc:
+        with process.start(["handy", "-f", path, "--json"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as proc:
             begun(proc)
             try:
                 out, _ = proc.communicate(timeout=20 + os.path.getsize(path) / 32000)

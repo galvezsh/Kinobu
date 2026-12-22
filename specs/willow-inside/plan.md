@@ -37,7 +37,7 @@ was given.
 | `W/loop.py` | What is done in the window's thread, at once (`post`) or in a while (`Clock`), and the time | `later`, `cancel`, `post`, `now` |
 | `W/asking.py` | `Asking`: the question that waits for its yes, in the capsule or in Gate, and its time | `asked`, `card_ear`, `card_note`, `comes` … `choose` |
 | `W/gate.py` | `Gate`: the question in a process of its own | `A/willow_cards.py` |
-| `W/done.py` | `Done`: which thing is shown as done, and what came of its undo | `seen`, `before`, `deed`, `undone`, `by_hand` |
+| `W/done.py` | `Shown`: which thing is shown as done, and what came of its undo | `seen`, `before`, `deed`, `undone`, `by_hand` |
 | `W/mind.py` | `Mind`: Claude Code with this talk's tools, and what it has not been told yet | `agent`, `calls`, `desk`, `known`, `agent_*`, `timed`, `told_with` |
 | `W/process.py` | `start`, `end`, `bury`, `last`: the programs that stay for a while, with one owner, one way to end and a limit | `Popen` in six places |
 | `W/hear.py` | `Cutter`, which only cuts (a frame in, what happened out), and `Listener`, which only has the microphone | `Listener.run`, 73 lines |
@@ -47,7 +47,7 @@ was given.
 
 **How the moment is known (AC4).** What makes it up is truly several things at a time: it may be speaking while Claude Code goes on writing and a tool ends. So it is not a machine that three
 threads push, which would have to be right in each order of them, but one value worked out of `Now` in **one** function, kept in **one** attribute, `Conversation.state`, that **one** method
-writes (`refresh`; `test_willow_borders.py` looks at it). `Now` is frozen and has six values, each one of a part, that says only one thing at a time: where it is seen (open, away, closed), what
+writes (`see`; `test_willow_borders.py` looks at it). `Now` is frozen and has six values, each one of a part, that says only one thing at a time: where it is seen (open, away, closed), what
 the person's words are at (four), what the microphone is (on, off, muted, not there), whether there is a card, whether it speaks, and what Claude Code does (nothing, answers, looks, changes
 something). What could be written wrong before cannot be now: "sent" and "not being written", "listening" while locked, a card with nothing that waits for it. The test goes through all of
 them, and through each event in each moment.
@@ -71,7 +71,13 @@ the microphone went away. (`pactl subscribe`, the first idea, is of a package th
 - D9: `A/willow_talk.py` goes. What a trial or a test took from it is taken from where it is now.
 
 ## What goes over the guide of AC5, and why
-Written at the end, by the last task.
+The guide: 250 lines, 20 methods and 15 attributes. `test_willow_borders.py` reads this table: a class over it that is not here, or that grows over what is said here, does not pass.
+
+| Class | Most | Why |
+|---|---|---|
+| `Conversation` | 570 lines, 53 methods, 28 attributes | It is the one that decides: a method for each thing that may happen, called by its name from the table of `states.py`, and one for what each part tells. Half of them have two or three lines. What had a subject of its own has gone (it had 814 lines, 69 methods and 56 attributes); to cut the rest would be by its length, and two classes would decide |
+| `Talk` | 268 lines, 22 methods, 16 attributes | One process that speaks one language, with one lock: each message changes what the next one means. Who pays has gone to `Account` |
+| `Desk` | 138 lines, 13 methods, 18 attributes | It is the wall (D7). The marks of the talk (private, outside, whose words they are, which order it is) have to be seen in one place, where it is decided what asks first |
 
 ## Risks
 - **A race that the tests do not see**: the parts are tried with their real threads in a test of their own, a hundred times, and in the VM at the end.

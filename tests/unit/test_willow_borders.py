@@ -17,6 +17,8 @@ CLAUDE = re.compile(r"--(mcp-config|strict-mcp-config|output-format|input-format
                     r"|stream-json|stream_event|control_(request|response)|set_model|apply_flag_settings|can_use_tool"
                     r"|content_block_\w+|tool_use\w*|rate_limit\w*|total_cost_usd|five_hour|seven_day"
                     r"|WebSearch|WebFetch|(CLAUDE|ANTHROPIC)_[A-Z_]+")
+GUIDE = 250, 20, 15                                        # lines, methods and attributes of a class
+OVER = re.compile(r"^\| `(\w+)` \| (\d+) lines, (\d+) methods, (\d+) attributes \|", re.M)
 ROW = re.compile(r"^\| `(\w+)` \|[^|]*\| ([1-4])\b", re.M)
 
 
@@ -58,6 +60,43 @@ def strangers(tools: tuple, page: str) -> list[str]:
     return [tool.name for tool in tools if rows.get(tool.name) != tool.level]
 
 
+def called(node: ast.Call) -> str:
+    """The last name of what is called: "Popen" of subprocess.Popen(…)."""
+    return node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+
+
+def programs(code: str) -> list[str]:
+    """What it starts by itself and not by process.py, and what it waits for with no limit."""
+    calls = [node for node in ast.walk(ast.parse(code)) if isinstance(node, ast.Call)]
+    return [called(node) for node in calls if called(node) in ("Popen", "popen", "system", "spawn_async", "check_output", "call")
+            and ast.unparse(node.func).startswith(("subprocess", "Popen", "os.", "GLib"))
+            or ast.unparse(node.func) == "subprocess.run" and "timeout" not in {word.arg for word in node.keywords}]
+
+
+def moments(code: str) -> list[str]:
+    """The functions that write the moment of the talk, `self.state` or anybody's `talk.state`."""
+    return [function.name for function in ast.walk(ast.parse(code)) if isinstance(function, ast.FunctionDef) for node in ast.walk(function)
+            if isinstance(node, ast.Attribute) and node.attr == "state" and isinstance(node.ctx, ast.Store)
+            and ast.unparse(node.value) in ("self", "talk", "self.talk")]
+
+
+def sizes(code: str) -> dict[str, tuple[int, int, int]]:
+    """Its classes: lines, methods and attributes of each one."""
+    found = {}
+    for one in ast.walk(ast.parse(code)):
+        if isinstance(one, ast.ClassDef):
+            own = {node.attr for node in ast.walk(one) if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store)
+                   and ast.unparse(node.value) == "self"}
+            found[one.name] = one.end_lineno - one.lineno + 1, sum(isinstance(node, ast.FunctionDef) for node in one.body), len(own)
+    return found
+
+
+def too_big(classes: dict[str, tuple[int, int, int]], page: str) -> list[str]:
+    """Those over the guide that the page does not explain, or that have grown over what it says of them."""
+    allowed = {name: tuple(map(int, most)) for name, *most in OVER.findall(page)}
+    return [name for name, size in classes.items() if any(is_ > most for is_, most in zip(size, allowed.get(name, GUIDE), strict=True))]
+
+
 class TestBorders(unittest.TestCase):
     """Each thing in its place, and the test itself sees one that is not."""
 
@@ -81,6 +120,29 @@ class TestBorders(unittest.TestCase):
         for file in (*WILLOW.glob("*.py"), *APPS.glob("willow*.py")):
             if file != WILLOW / "shell.py":
                 self.assertNotIn("os.kinobu.Shell", file.read_text(), file.name)
+
+    def test_who_writes_the_moment(self):
+        """The moment is worked out in one place, and nobody else says which one it is."""
+        for file in (*WILLOW.glob("*.py"), *APPS.glob("willow*.py")):
+            self.assertEqual(moments(file.read_text()), {"talk.py": ["__init__", "see"], "willow_orb.py": ["__init__"]}.get(file.name, []), file.name)
+        self.assertEqual(moments("def happens(self):\n    self.talk.state, x = 'paused', 1\ndef told(self):\n    return self.state"), ["happens"])
+
+    def test_programs(self):
+        """What stays for a while is started in one place, that knows how to end it; what is waited for has a limit."""
+        for file in (*WILLOW.glob("*.py"), *APPS.glob("willow*.py")):
+            self.assertEqual(programs(file.read_text()), ["Popen"] if file.name == "process.py" else [], file.name)
+        self.assertEqual(programs("subprocess.run(x)\nsubprocess.run(x, timeout=3)\nsubprocess.Popen(x)\nprocess.start(x)"), ["run", "Popen"])
+
+    def test_sizes(self):
+        """A class has one subject. One over the guide has its reason in plan.md, and does not go on growing."""
+        page = (ROOT / "specs/willow-inside/plan.md").read_text()
+        classes = {}
+        for file in (*WILLOW.glob("*.py"), *APPS.glob("willow*.py")):
+            classes |= sizes(file.read_text())
+        self.assertEqual(too_big(classes, page), [])
+        self.assertEqual(sizes("class A:\n    def a(self):\n        self.b = self.c = 1\n        x.d = 1"), {"A": (4, 1, 2)})
+        self.assertEqual(too_big({"A": (251, 1, 1), "B": (251, 1, 1), "C": (252, 1, 1), "D": (250, 20, 15)},
+                                 "| `B` | 251 lines, 1 methods, 1 attributes | x |\n| `C` | 251 lines, 1 methods, 1 attributes | x |"), ["A", "C"])
 
     def test_tools(self):
         """Each tool has its row in plan.md, with its level."""

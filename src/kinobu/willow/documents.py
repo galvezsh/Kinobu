@@ -17,6 +17,7 @@ import gi
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf, Gio, GLib  # noqa: E402
 
+from kinobu.willow import process  # noqa: E402
 from kinobu.willow.tools import Refused  # noqa: E402
 
 MOST = 20_000                                  # characters of one file for the model
@@ -60,7 +61,7 @@ def picture(path: str) -> bytes:
 # --- PDF -----------------------------------------------------------------------------------------------
 def said(argv: tuple[str, ...], path: Path, most: int) -> bytes:
     """What a program says of a file, which it gets by its input: its name is not to be seen in the list of processes."""
-    with path.open("rb") as file, subprocess.Popen(argv, stdin=file, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as program:
+    with path.open("rb") as file, process.start(argv, stdin=file, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as program:
         late = threading.Timer(SECONDS, program.kill)
         late.start()
         try:

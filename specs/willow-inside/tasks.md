@@ -35,7 +35,7 @@ The first one is of 0.6.2 itself, so it goes to `dev`, and comes here from there
 - [x] R9. `W/claude.py`: `Account` and `Talk`.
 - [x] R10. `Desk`: `Names` and `Deeds`.
 - [x] R11. The capsule in its parts: `Words`, `Typing`, `Bar`, and `Capsule` with the keyboard and the frames. Its 56 pictures, the same but for what moves (the clock, the orb, the bars).
-- [ ] R12. `test_willow_borders.py`, stricter: who writes the moment, who starts a program, the size of each class against the list of plan.md.
+- [x] R12. `test_willow_borders.py`, stricter: who writes the moment, who starts a program, the size of each class against the list of plan.md.
 
 ## Close
 - [ ] C1. The figures of after, beside those of before; what goes over the guide, with its reason.

@@ -254,7 +254,7 @@ def ask_once(system: str, text: str, tools: tuple[str, ...], model: str,
             "--tools", ",".join(tools), "--strict-mcp-config",
             "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence"]
     try:
-        with prompt_file(system) as file, subprocess.Popen(
+        with prompt_file(system) as file, process.start(
                 [*args, "--system-prompt-file", file.name], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, text=True, bufsize=1, cwd=folder(), env=surroundings()) as proc:
             over, end = threading.Event(), time.monotonic() + LONGEST_WAIT
