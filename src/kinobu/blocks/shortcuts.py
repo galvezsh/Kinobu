@@ -12,7 +12,7 @@ MEDIA = "/org/gnome/settings-daemon/plugins/media-keys"
 # (group, accelerators, action, target). The first accelerator is the main one. target: "launch:<what>"
 # (kinobu-launch), a dconf key, or "" (GNOME's own, only listed). A new "launch:" goes at the end: its place among
 # them is its name in GNOME's settings, where the person may have given another key to one of before.
-# The rule that Trail teaches (apps/keys.py, RULES; specs/shortcuts): Super+Shift + letter opens an app, and with S and R
+# The rule that Trail teaches (apps/keys.py, RULES; specs/shortcuts): Super+Shift + letter opens an app, and with S, R and T
 # takes something from the screen; Super+Ctrl + letter, a page of Settings; Super+Alt + letter, mute.
 SHORTCUTS = (
     ("Apps", "<Super>Return", "Terminal (maximised)", "launch:terminal"),
@@ -80,6 +80,7 @@ SHORTCUTS = (
     ("Settings", "<Super><Primary>d", "Displays", "launch:settings display"),
     ("Settings", "<Super><Primary>p", "Power", "launch:settings power"),
     ("Settings", "<Super><Primary>t", "Themes (Seasons)", "launch:themes"),
+    ("System", "<Super><Shift>t", "Copy the text of the screen", "launch:text"),
 )
 GROUPS = ("Apps", "System", "Settings", "Windows", "Workspaces", "Terminal")        # as they are listed
 # GNOME defaults that clash with the shortcuts above: (dconf key, new value)

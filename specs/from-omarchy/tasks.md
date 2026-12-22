@@ -21,7 +21,7 @@ In this order. The names, the numbers and the texts are in [plan.md](plan.md). D
   - Files: `files/extension/shell@kinobu.os/marker.js`, `texts.js` (from `notices.js`), `extension.js`, `rules.js`, `tools/launch.py` (`text`), `files/i18n/*.json` (`text`)
   - Like: `drafts/screen-text/mark.js` for the marking, `notices.js` for the texts and the notice
   - Check: unit: `areaOf`, `tooSmall`, the notice when GNOME does not answer. The VM, `tests/vm/screen_text.py` (a GTK window with a sentence in each language, `tests/vm/qr.png`): each text whole in the clipboard, the QR, an empty area (what was copied stays), Esc, too small, a finger, at 100 % and 125 %, the packages missing, the screen locked while it is open; opened in less than 0.3 s from the key; no new file in the home folder nor in `/tmp`; no error of GNOME Shell's in the journal of the VM
-- [ ] T2c: the key and its packages (AC1, AC19)
+- [x] T2c: the key and its packages (AC1, AC19)
   - Files: `blocks/shortcuts.py`, `apps/keys.py`, `apps/welcome.py`, `blocks/own.py`, `catalogue.py`, `files/i18n/*.json`, README.md, `files/skills/kinobu-system/shortcuts.md`
   - Check: unit: the rule of the shortcuts (`test_blocks.py`), an update from 0.6.0 brings the packages and the key, without internet it is a warning, `test_remove.py`; pictures of Trail and Sprout, light and dark
 - [ ] T11: 0.6.1 as a whole

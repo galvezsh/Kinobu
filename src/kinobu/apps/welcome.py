@@ -162,6 +162,7 @@ def hidden_widgets():
     """What the desktop already does and is hard to find."""
     group = Adw.PreferencesGroup()
     group.add(step_row("camera-video-symbolic", t("more.record"), t("more.record.sub")))
+    group.add(step_row("edit-copy-symbolic", t("more.text"), t("more.text.sub")))
     group.add(step_row("network-wireless-symbolic", t("more.wifi"), t("more.wifi.sub"), ["gnome-control-center", "wifi"]))
     group.add(step_row("multimedia-volume-control-symbolic", t("more.sound"), t("more.sound.sub"),
                        ["gnome-control-center", "sound"]))

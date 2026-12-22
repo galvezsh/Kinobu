@@ -44,6 +44,9 @@ that file GNOME Shell starts as Ubuntu ships it.
 Willow's window stays at the bottom, over the others, through the same extension: the window in front keeps the keyboard, and Esc
 is Willow's only while it listens or asks. Without the extension it is an ordinary window.
 
+Super+Shift+T copies the text of an area of the screen, or what its QR code says (`@LAUNCHER@ text`): the same extension marks it and
+Tesseract reads it on this computer. It says so when a piece is missing: `kinobu update` brings the packages, a new login the extension.
+
 Echo's notices about the computer come from the same extension; the ones turned off are in
 `~/.config/kinobu/echo.json` (`{"off": ["charger", "disk", "usb", "unplugged", "windows"]}`). They sound like Ubuntu's alerts; the
 agents' have their own sounds ([agents.md](agents.md)). `disk` is the health of NVMe disks (UDisks' `SmartCriticalWarning`; see it

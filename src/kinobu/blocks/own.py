@@ -1,15 +1,16 @@
-"""Block "own": Ripple and Echo, and what Kinobu puts inside GNOME Shell for them and for the theme. It runs in
+"""Block "own": Ripple, Echo and the text of the screen, and what Kinobu puts inside GNOME Shell for them and for the theme. It runs in
 updates too, unlike "desktop", whose settings are the user's after the first install."""
 
 import hashlib
 from pathlib import Path
 
+from kinobu import catalogue
 from kinobu.blocks.common import packages_step, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Step
 from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
 
-OWN_EXTENSION = "shell@kinobu.os"          # files/extension: the panels' colours, the gestures, the notices
+OWN_EXTENSION = "shell@kinobu.os"          # files/extension: the panels' colours, the gestures, the notices, the screen's text
 SCROLL_LIBRARY = "libkinobu-scroll.so"     # files/scroll; its name is also in apps/ripple_settings.py
 USER_THEMES = "user-theme@gnome-shell-extensions.gcampax.github.com"
 USER_THEME = "/org/gnome/shell/extensions/user-theme/name"     # the theme chosen in it
@@ -104,6 +105,9 @@ def steps(ctx: Ctx):
     """The block's steps."""
     # Tells the extension when a USB device is plugged in (Echo). Here and not in "apps": updates must bring it too
     yield packages_step("own.gudev", "Echo can see the USB devices", lambda c: ["gir1.2-gudev-1.0"])
+    yield packages_step("own.text", "The text of the screen can be copied", lambda c: list(catalogue.packages_of("screentext")[1]),
+                        lean=True, optional=True, failed="What reads the text of the screen could not be installed",
+                        hint="kinobu update tries again")
     yield own_extension_step(ctx)
     yield enable_step()
     yield user_themes_step()

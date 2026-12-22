@@ -17,7 +17,7 @@ T = texts("trail")
 # What to learn in place of the list (specs/shortcuts): every key of blocks/shortcuts.py keeps to it
 RULES = (
     ("Super + key", "The system, the windows and what is used most"),
-    ("Super + Shift + letter", "Open an app; with S and R, take something from the screen"),
+    ("Super + Shift + letter", "Open an app; with S, R and T, take something from the screen"),
     ("Super + Ctrl + letter", "Open a page of Settings"),
     ("Super + Alt + letter", "Mute"),
 )

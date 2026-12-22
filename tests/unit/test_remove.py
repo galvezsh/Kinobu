@@ -13,8 +13,9 @@ from kinobu.willow import memory
 from tests.unit.fake import HOME
 from tests.unit.world import World
 
-EVERYTHING = {"cli", "terminal", "devbase", "gnomeapps", "geary", "helpers", "handy", "java", "uv", "extensions", "looks", "support"}
-BY_DEFAULT = {"extensions", "looks", "support"}
+EVERYTHING = {"cli", "terminal", "devbase", "gnomeapps", "geary", "helpers", "handy", "java", "uv", "extensions", "looks", "support",
+              "screentext"}
+BY_DEFAULT = {"extensions", "looks", "support", "screentext"}
 UBUNTU = {"/usr/local", "/usr/local/bin", "/usr/local/lib", "/usr/local/share", "/etc/systemd", "/etc/systemd/user",
           "/etc/systemd/user/graphical-session.target.wants",
           *(f"{HOME}/{f}" for f in (".config", ".local/bin", ".local/state", ".local/state/kinobu"))}    # a real one has them

@@ -9,7 +9,7 @@ Set by @APP_NAME@. Super+K shows them on screen.
 
 ## How they work
 
-- How they are chosen: Super + key, the system and the windows; Super+Shift + letter, an app (S and R take something from
+- How they are chosen: Super + key, the system and the windows; Super+Shift + letter, an app (S, R and T take something from
   the screen); Super+Ctrl + letter, a page of Settings; Super+Alt + letter, mute.
 - App shortcuts are custom keybindings at
   `/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/@APP_ID@-N/` (and `-N-2`, the second key of the same one), running

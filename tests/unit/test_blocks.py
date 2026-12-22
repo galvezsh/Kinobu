@@ -7,10 +7,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from kinobu import blocks
+from kinobu import blocks, catalogue
 from kinobu.blocks import apps, common, context, desktop, own, shell, shortcuts, voice
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import UPDATE, USER, USER_UPDATE
+from kinobu.errors import KinobuError
 from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
 from tests.unit.world import HANDY_DEB, World
@@ -87,7 +88,9 @@ class TestWholeRuns(unittest.TestCase):
         for path in new:
             self.assertTrue(files.exists(path), path)
             files.remove(path)
-        needs = ("gir1.2-gudev-1.0", "gir1.2-ecal-2.0")             # Echo, for the USB devices; Willow, for the calendar
+        # Echo, for the USB devices; Willow, for the calendar; the text of the screen
+        needs = ("gir1.2-gudev-1.0", "gir1.2-ecal-2.0", *catalogue.packages_of("screentext")[1])
+        self.assertEqual(len(needs), 5)
         self.w.ctx.sys.apt.get("remove", *needs)
         others = [e for e in from_gvariant(dconf.read(own.ENABLED)) if e != own.OWN_EXTENSION]
         dconf.write(own.ENABLED, to_gvariant(others))
@@ -252,8 +255,8 @@ class TestShortcuts(unittest.TestCase):
                 said = (accels, action)
                 match sorted(mods):
                     case ["shift", "super"]:
-                        self.assertEqual(group == "Apps", key not in "sr", said)
-                        self.assertTrue(group == "Apps" or action in ("Screenshot", "Record the screen"), said)
+                        self.assertEqual(group == "Apps", key not in "srt", said)
+                        self.assertTrue(group == "Apps" or action in ("Screenshot", "Record the screen", "Copy the text of the screen"), said)
                     case ["primary", "super"]:
                         self.assertTrue(target.startswith(("launch:settings ", "launch:themes")), said)
                     case ["alt", "super"]:
@@ -272,6 +275,31 @@ class TestShortcuts(unittest.TestCase):
         self.assertEqual([key for key, text in said.items() if "Shift" in str(text) or "Intro" in str(text)], [])
         self.assertEqual((said["trail.Shift"], "trail.Enter" in said), ("Mayús", False))            # Enter, as it is
         self.assertIn("Super+Mayús+Enter", said["welcome.p5.body"])
+
+    def test_the_text_of_the_screen(self):
+        """An update from 0.6.0 brings its key and its packages; without internet that is a warning, and the update goes on."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        packages = catalogue.packages_of("screentext")[1]
+        self.assertEqual(shortcuts.SHORTCUTS[-1][3], "launch:text")
+        real = w.m.sys.apt.install
+
+        def cut(names, **more):
+            """No internet for these."""
+            if set(names) & set(packages):
+                raise KinobuError("E-APT", "no internet")
+            real(names, **more)
+        with mock.patch.object(shortcuts, "SHORTCUTS", shortcuts.SHORTCUTS[:-1]), mock.patch.object(w.m.sys.apt, "install", cut):
+            run(w)
+        report, db = w.ctx.ui.report, w.m.sys.dconf.db
+        self.assertEqual(report.warnings, ["What reads the text of the screen could not be installed: no internet (kinobu update tries again)"])
+        path = shortcuts.custom_path(sum(target.startswith("launch:") for *_, target in shortcuts.SHORTCUTS) - 1)
+        self.assertNotIn(path + "binding", db)
+        report.warnings.clear()
+        run(w, UPDATE)
+        self.assertEqual((db[path + "binding"], report.warnings), ("'<Super><Shift>t'", []))
+        self.assertTrue(db[path + "command"].endswith("kinobu-launch text'"))
+        self.assertTrue(all(map(w.m.sys.apt.installed, packages)))
 
     def test_another_name_keeps_the_keys(self):
         """From 0.6.0, where Super+M had another name: no key changes."""

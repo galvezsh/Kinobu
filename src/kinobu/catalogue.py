@@ -148,6 +148,8 @@ PROGRAMS = (
     Program("looks", "Icons, cursors and fonts", "the ones the themes use",
             ("papirus-icon-theme", "numix-icon-theme-circle", "elementary-icon-theme", "bibata-cursor-theme",
              "breeze-cursor-theme", "fonts-inter", "fonts-jetbrains-mono"), True),
+    Program("screentext", "Text from the screen", "reads the text of a picture (Super+Shift+T)",
+            ("tesseract-ocr", "tesseract-ocr-script-latn", "python3-zbar"), True),
     # kinobu-do's music and brightness, the login screen's builder, GTK 4 and libadwaita from Python
     Program("support", "What Kinobu's own apps use", "nothing you open by yourself",
             ("playerctl", "brightnessctl", "libgio-2.0-dev-bin", "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1",
@@ -159,7 +161,7 @@ FACE_PACKAGES = ("python3-opencv", "python3-numpy", "libinireader0", "libevdev2"
                  "python3-setuptools", "python3-wheel")
 # Installed by a block of their own (Handy comes from GitHub), not with the rest of the base
 ELSEWHERE = ("handy", "gir1.2-gudev-1.0", "gir1.2-ecal-2.0", "ca-certificates", "gnupg", "ubuntu-drivers-common",
-             "fzf", "zoxide", "eza", "bat", "btop", "tealdeer")
+             "fzf", "zoxide", "eza", "bat", "btop", "tealdeer", "tesseract-ocr", "tesseract-ocr-script-latn", "python3-zbar")
 # Browsers that can become the default one, in order of preference: (software id, launcher)
 BROWSERS = (("helium", "helium.desktop"), ("chrome", "google-chrome.desktop"))
 

@@ -137,6 +137,7 @@ class Program:
 | `uv` | uv (Python tools) | (a tool) | |
 | `extensions` | GNOME extensions | gnome-shell-extensions gnome-shell-ubuntu-extensions gnome-browser-connector, and the `extension` items | yes |
 | `looks` | Icons, cursors and fonts of the themes | papirus-icon-theme numix-icon-theme-circle elementary-icon-theme bibata-cursor-theme breeze-cursor-theme fonts-inter fonts-jetbrains-mono | yes |
+| `screentext` | Text from the screen | tesseract-ocr tesseract-ocr-script-latn python3-zbar | yes |
 | `support` | What Kinobu's own apps use | playerctl brightnessctl libgio-2.0-dev-bin python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gudev-1.0 ca-certificates gnupg ubuntu-drivers-common | yes |
 
 - `APT_PACKAGES` of `blocks/apps.py` is built from this table (`catalogue.base_packages()`: every package but `handy` and the ones other blocks install: `gir1.2-gudev-1.0`, `ca-certificates`, `gnupg`, `ubuntu-drivers-common`),
