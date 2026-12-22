@@ -138,7 +138,7 @@ def opened(command: str, name: str) -> Done:
 def open_(desk: "Desk", what: str) -> Plan:
     """Says by itself which of the four it is."""
     what = what.strip()
-    if found := desk.thing(what, Path):        # one of files_find
+    if found := desk.names.thing(what, Path):        # one of files_find
         return place(str(found))
     if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", what):
         return address(desk, what)

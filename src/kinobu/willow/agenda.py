@@ -146,7 +146,7 @@ def untaken(calendar: Calendar, left: bool = False) -> Refused:
 # --- The tools -----------------------------------------------------------------------------------------
 def named(desk: "Desk", time: Time) -> str:
     """The short name that the model uses for it."""
-    return desk.named("a", (time.calendar.uid, time.uid, time.rid), time)
+    return desk.names.of("a", (time.calendar.uid, time.uid, time.rid), time)
 
 
 def week(day: datetime) -> str:
@@ -340,7 +340,7 @@ def remind(desk: "Desk", text: str, when: str = "", minutes: int = 0, here: bool
 # --- What is there already -------------------------------------------------------------------------------
 def found(desk: "Desk", book: Calendars, name: str) -> tuple[Time, list[str]]:
     """An appointment by its short name, as it is now, and its texts. `Refused` if it is not for Willow to change."""
-    time = desk.thing(name, Time)
+    time = desk.names.thing(name, Time)
     if time is None:
         raise Refused(f"There is no appointment {name[:20]!a}: look at the calendar, and use the id that it gives. Nothing was done.")
     if time.calendar.uid not in {one.uid for one in book.all()}:

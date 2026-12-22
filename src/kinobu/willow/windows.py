@@ -48,7 +48,7 @@ def reaching(desk: "Desk", after: str = "Nothing was done.") -> Iterator[Door]:
 def described(desk: "Desk", window: dict, all_of_them: dict) -> str:
     """One window, in one line for the model."""
     return " · ".join(filter(None, (
-        desk.named("w", window["id"], window), window["name"] or "?", window["title"][:80], window["front"] and "in front",
+        desk.names.of("w", window["id"], window), window["name"] or "?", window["title"][:80], window["front"] and "in front",
         "minimized" if window["minimized"] else "full screen" if window["full"] else window["maximized"] and "maximized",
         not window["everywhere"] and window["workspace"] != all_of_them["workspace"] and f"in workspace {window['workspace'] + 1}",
         all_of_them["screens"] > 1 and f"screen {window['screen'] + 1}")))
@@ -69,7 +69,7 @@ def windows(desk: "Desk") -> Plan:
 
 def chosen(desk: "Desk", there: dict, which: str) -> dict:
     """The window that is meant: by its id, `front`, or the name of its app. `Refused` if it is none, or more than one."""
-    known = desk.thing(which.strip(), dict)
+    known = desk.names.thing(which.strip(), dict)
     if known:
         if now := next((one for one in there["windows"] if one["id"] == known["id"]), None):
             return now

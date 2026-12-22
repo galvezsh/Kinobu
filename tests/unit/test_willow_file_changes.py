@@ -360,9 +360,9 @@ class TestChange(Base):
         """Those that the model has are still of the same files, there and back."""
         self.put("Descargas/v/a.txt")
         self.call("files_find", words="a v")
-        name = next(name for name, (_key, path) in self.desk.names.items() if path.name == "a.txt")
+        name = next(name for name, (_key, path) in self.desk.names.all.items() if path.name == "a.txt")
         self.change("move", [str(self.home / "Descargas/v")], "documents")
-        self.assertEqual(self.desk.thing(name, Path), self.home / "Documentos/v/a.txt")
+        self.assertEqual(self.desk.names.thing(name, Path), self.home / "Documentos/v/a.txt")
         self.assertIn("a.txt", self.call("file_read", path=name))
         self.call("undo")
         self.assertIn("a.txt", self.call("file_read", path=name))

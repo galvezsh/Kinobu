@@ -106,6 +106,65 @@ def both(*undos: Callable[[], str]) -> Callable[[], str]:
     return undo
 
 
+class Deeds(list):
+    """What was done in a talk, the last one at the end, from whatever thread. One undo at a time, and nothing is added meanwhile."""
+
+    def __init__(self):
+        """Nothing."""
+        super().__init__()
+        self.lock = threading.Lock()
+
+    def add(self, deed: Deed, joins: bool) -> None:
+        """One more. `joins`: with the last one, if it is of the same tool and order, it is one thing."""
+        with self.lock:
+            last = self[-1] if self else None
+            if joins and last and (last.name, last.turn) == (deed.name, deed.turn):
+                self[-1] = replace(deed, say=f"{last.say} · {deed.say}", undo=both(deed.undo, last.undo))
+            else:
+                self.append(deed)
+
+    def undo(self, deed: Deed | None = None) -> str:
+        """Puts back one, the last one by default, and says it. `Refused`: nothing was touched."""
+        with self.lock:
+            if not self or (deed and deed not in self):
+                raise Refused("There is nothing to undo.")
+            deed = deed or self[-1]
+            if deed.undo is None:
+                raise Refused(f"The last thing done ({deed.name}) cannot be undone. Nothing was touched.")
+            text = deed.undo()                 # changed since: Refused, and it stays in the list
+            self.remove(deed)
+            return text
+
+
+class Names:
+    """The short names that the model uses for long things: a letter and a number, always the same for the same thing."""
+
+    def __init__(self):
+        """None yet."""
+        self.lock = threading.Lock()
+        self.all: dict[str, tuple[object, object]] = {}    # what each one is (its key), and the thing
+
+    def of(self, letter: str, key: object, thing: object) -> str:
+        """That of this thing."""
+        with self.lock:
+            name = next((name for name, (other, _thing) in self.all.items() if name[0] == letter and other == key), "")
+            name = name or f"{letter}{sum(one[0] == letter for one in self.all) + 1}"
+            self.all[name] = key, thing
+            return name
+
+    def thing(self, name: str, kind: type) -> object:
+        """What has that name, or None."""
+        thing = self.all.get(name, (None, None))[1]
+        return thing if isinstance(thing, kind) else None
+
+    def move(self, moved: Callable[[object], tuple[object, object] | None]) -> None:
+        """Those things that are another now keep their name. `moved` gives the key and the thing, or None if it is the same."""
+        with self.lock:
+            for name, (_key, thing) in tuple(self.all.items()):
+                if now := moved(thing):
+                    self.all[name] = now
+
+
 class Turns:
     """Who waits for a card: one at a time, in the order they came."""
 
@@ -143,13 +202,10 @@ class Desk:
         self.outside = False                   # or words that are neither ours nor theirs
         self.leaving = False                   # it has said goodbye: to be closed when it goes quiet
         self.think: Callable[[bool], str] = lambda _deep: ""   # the talk's way to a stronger model (claude.Talk.think)
-        self.deeds: list[Deed] = []
-        self.names: dict[str, tuple[object, object]] = {}      # the short names of long things: what each one is, and the thing
-        self.naming = threading.Lock()
+        self.deeds, self.names = Deeds(), Names()
         self.door: Door | None = None          # GNOME's, of whoever has the windows
         self.read: object = None               # what was selected and read last (windows.Read), until it is written over
         self.turns = Turns()
-        self.undoing = threading.Lock()
         self.mine = threading.local()          # `cancelled` of the call of each thread: what takes long looks at it
         self.working: list[Work] = []          # what is being done now
         self.changed: Callable[[], None] = lambda: None   # told each time that something begins or ends, from any thread
@@ -169,19 +225,6 @@ class Desk:
         """Another order."""
         self.turn += 1
         self.heard = (*self.heard[1:], words)
-
-    def named(self, letter: str, key: object, thing: object) -> str:
-        """The short name that the model uses for something, always the same: its letter and a number."""
-        with self.naming:
-            name = next((name for name, (other, _thing) in self.names.items() if name[0] == letter and other == key), "")
-            name = name or f"{letter}{sum(one[0] == letter for one in self.names) + 1}"
-            self.names[name] = key, thing
-            return name
-
-    def thing(self, name: str, kind: type) -> object:
-        """What has that short name, or None."""
-        thing = self.names.get(name, (None, None))[1]
-        return thing if isinstance(thing, kind) else None
 
     def listed(self) -> list[dict]:
         """The tools, as the model sees them."""
@@ -250,12 +293,7 @@ class Desk:
         if tool.level >= DO and tool.name != "undo" and not plan.only_looks:     # nor a look that had to ask
             deed = Deed(tool.name, done.what or plan.what or plan.say, done.undo, "" if done.what else plan.detail,
                         None if done.what else plan.day, self.turn)
-            with self.undoing:
-                last = self.deeds[-1] if self.deeds else None
-                if done.joins and last and (last.name, last.turn) == (deed.name, deed.turn):
-                    self.deeds[-1] = replace(deed, say=f"{last.say} · {deed.say}", undo=both(deed.undo, last.undo))
-                else:
-                    self.deeds.append(deed)
+            self.deeds.add(deed, done.joins)
             self.changed()
         return done
 
@@ -284,15 +322,8 @@ class Desk:
                 return "undo_failed"
 
     def undo(self, deed: Deed | None = None) -> str:
-        """Puts back one thing done, the last one by default, and says it. `Refused`: nothing was touched."""
-        with self.undoing:
-            if not self.deeds or (deed and deed not in self.deeds):
-                raise Refused("There is nothing to undo.")
-            deed = deed or self.deeds[-1]
-            if deed.undo is None:
-                raise Refused(f"The last thing done ({deed.name}) cannot be undone. Nothing was touched.")
-            text = deed.undo()                 # changed since: Refused, and it stays in the list
-            self.deeds.remove(deed)
-            if "<from-outside" in (text or ""):        # the names of what could not go back
-                self.outside = True
-            return text
+        """The same, from a tool."""
+        text = self.deeds.undo(deed)
+        if "<from-outside" in (text or ""):    # the names of what could not go back
+            self.outside = True
+        return text

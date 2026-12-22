@@ -145,11 +145,13 @@ def forget(place: Path) -> None:
 
 def renamed(desk: "Desk", old: Path, new: Path) -> None:
     """The short names that the model has go on being of the same files."""
-    with desk.naming:
-        for name, (_key, thing) in list(desk.names.items()):
-            if isinstance(thing, Path) and thing.is_relative_to(old):
-                now = new / thing.relative_to(old)
-                desk.names[name] = str(now), now
+    def moved(thing: object) -> tuple[str, Path] | None:
+        """Where it is now."""
+        if not isinstance(thing, Path) or not thing.is_relative_to(old):
+            return None
+        now = new / thing.relative_to(old)
+        return str(now), now
+    desk.names.move(moved)
 
 
 # --- Doing and undoing ----------------------------------------------------------------------------------
@@ -382,7 +384,7 @@ def note_new(desk: "Desk", title: str, text: str) -> Plan:
             except (OSError, Not) as error:
                 raise Refused(f"The note was not thrown away: {why(error)}.") from error
             return "The note is in the trash."
-        return Done(f"It is written: {desk.named('f', str(place), place)} · {place}", undo)
+        return Done(f"It is written: {desk.names.of('f', str(place), place)} · {place}", undo)
     return Plan(run, t("what_note").format(title=name), (text,))
 
 
