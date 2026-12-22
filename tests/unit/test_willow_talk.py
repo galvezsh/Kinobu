@@ -1626,6 +1626,20 @@ class TestAside(Base):
             self.setUp()
 
 
+class TestLimits(Base):
+    """A program that does not answer does not stop the window."""
+
+    def test_mute(self):
+        """The microphone's button, with the system's sound hung."""
+        talk, begun = self.be("listening"), time.monotonic()
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict("os.environ", PATH=f"{folder}:/usr/bin:/bin"), \
+                mock.patch.object(hear, "WPCTL", 0.1, create=True):
+            (Path(folder) / "wpctl").write_text("#!/bin/sh\nexec sleep 3\n")
+            (Path(folder) / "wpctl").chmod(0o755)
+            talk.mute(True)
+        self.assertLess(time.monotonic() - begun, 2)
+
+
 class TestTrim(unittest.TestCase):
     """The real speaker, with a worker and a player of the test."""
 

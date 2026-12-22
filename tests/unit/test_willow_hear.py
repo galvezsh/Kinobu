@@ -412,9 +412,9 @@ class TestCannotHear(Base):
     def test_its_button(self):
         """With no microphone it mutes nothing: it would be the speakers."""
         talk = self.be("listening")
-        with mock.patch.object(willow_talk.subprocess, "run") as run:
+        with mock.patch.object(willow_talk, "wpctl") as run:
             talk.mute(True)
-            self.assertEqual(run.call_args.args[0], ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "1"])
+            self.assertEqual(run.call_args.args, ("set-mute", "@DEFAULT_AUDIO_SOURCE@", "1"))
             run.reset_mock()
             self.muted["SOURCE"] = None
             talk.mute(True)

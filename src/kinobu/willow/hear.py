@@ -20,10 +20,13 @@ SLOTS = threading.Semaphore(2)                 # how many recordings are written
 MICROPHONE, SPEAKERS = "@DEFAULT_AUDIO_SOURCE@", "@DEFAULT_AUDIO_SINK@"     # the system's, for wpctl
 
 
+WPCTL = 2                                      # seconds that it has to answer
+
+
 def wpctl(*args: str) -> str | None:
     """What it says of the system's sound, or None if it says nothing in time."""
     try:
-        return subprocess.run(["wpctl", *args], capture_output=True, text=True, timeout=2, check=False).stdout
+        return subprocess.run(["wpctl", *args], capture_output=True, text=True, timeout=WPCTL, check=False).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
 

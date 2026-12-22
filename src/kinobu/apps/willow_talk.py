@@ -3,7 +3,6 @@
 
 import re
 import shutil
-import subprocess
 import tempfile
 import threading
 import time
@@ -32,7 +31,17 @@ from kinobu.willow import (
 )
 from kinobu.willow.claude import Talk
 from kinobu.willow.desk import Card, Deed, Desk, Work, meant
-from kinobu.willow.hear import MICROPHONE, SPEAKERS, Listener, Sentence, installed, microphone, muted, remove
+from kinobu.willow.hear import (
+    MICROPHONE,
+    SPEAKERS,
+    Listener,
+    Sentence,
+    installed,
+    microphone,
+    muted,
+    remove,
+    wpctl,
+)
 from kinobu.willow.languages import spoken
 from kinobu.willow.prompt import gender_note, language_note
 from kinobu.willow.server import Calls
@@ -473,7 +482,7 @@ class Conversation(GObject.Object):
     def mute(self, off: bool) -> None:
         """The button mutes the system's microphone, so that nothing hears."""
         if microphone() is not None:           # with none, it would be the speakers
-            subprocess.run(["wpctl", "set-mute", MICROPHONE, "1" if off else "0"], check=False)
+            wpctl("set-mute", MICROPHONE, "1" if off else "0")
         self.look()
 
     # ---- what is said ------------------------------------------------------------------------
