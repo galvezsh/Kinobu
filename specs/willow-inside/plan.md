@@ -16,7 +16,21 @@ that what is measured is Willow's own. On the author's laptop, plugged in, 1440�
 | Processor, closed | 0.8 to 1.2 % | **0** |
 | After 100 times opened and closed | 13 threads, 43 files, 2 programs, 62 MB: nothing grows | the same |
 
-What is heavy without need: each frame that is drawn, which costs the same however little has moved in it (3 to 4 ms of a slow core; the orb's outlines in Python are 0.1 of them,
+**Figures of after** (2026-12-22, C1): the same script, the same evening, the version of before and this one in turns, `KINOBU_LEAKS=100`:
+
+| | Before | After |
+|---|---|---|
+| Key → capsule, cold | 247 ms | 247 ms |
+| Key → capsule, warm (70 times each, in turns) | 34 and 29 ms | 30 and 34 ms: the same, a frame is 17 |
+| End of the sentence → voice | 916 ms | 920 ms |
+| Memory at rest, and after ten questions | 50 and 60 MB | 48 and 59 MB |
+| Processor, listening: Willow | 145 to 226 million cycles in a second (11 to 15 % of one) | **77 (8 %)** |
+| GNOME Shell meanwhile, which has to draw it | 7 to 9 % | **4.4 %** |
+| Programs that it starts while listening | 6 in a second | **0**; one more stays while it is open (`pw-dump`) |
+| Processor, closed | 0.8 % | **0** |
+| After 100 times opened and closed | 13 threads, 44 files, 3 programs | 13 threads, 43 files, 2 programs |
+
+What was heavy without need: each frame that is drawn, which costs the same however little has moved in it (3 to 4 ms of a slow core; the orb's outlines in Python are 0.1 of them,
 though a profiler says otherwise), and there are 60 in a second with nobody speaking; `wpctl`, asked three times each half second whether something is muted; and the capsule, which goes
 on being drawn while it is closed. The part of a processor misleads, for one with little to do goes slower: it is measured in cycles too.
 

@@ -38,8 +38,8 @@ The first one is of 0.6.2 itself, so it goes to `dev`, and comes here from there
 - [x] R12. `test_willow_borders.py`, stricter: who writes the moment, who starts a program, the size of each class against the list of plan.md.
 
 ## Close
-- [ ] C1. The figures of after, beside those of before; what goes over the guide, with its reason.
-- [ ] C2. The evals whole.
+- [x] C1. The figures of after, beside those of before; what goes over the guide, with its reason (plan.md).
+- [x] C2. The evals whole (../willow/evals.md).
 - [ ] C3. The VM: each moment, the keyboard, the calendar with its pretend account, a lock, a suspend, 0.6.2 → 0.6.3 → rollback → 0.6.3.
 - [ ] C4. The review of the whole change against each criterion; `VERSION`, README, AGENTS.md, the specs of Willow; `Status: built`.
 - [ ] `[author]` They try it, and merge the branch.

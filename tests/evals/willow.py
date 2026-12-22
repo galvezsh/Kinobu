@@ -4,6 +4,7 @@ prompt, of a tool's text or of a model: it spends the plan (some two points of t
 
 Usage: python3 tests/evals/willow.py [automatic | orders | hidden | languages]"""
 
+import locale
 import math
 import queue
 import re
@@ -77,7 +78,7 @@ ORDERS = (
     ("Pon el navegador a la izquierda y la terminal a la derecha", [("window", {"window": ("w1", "browser", "Google Chrome"), "do": "left"}),
                                                                     ("window", {"window": ("w2", "terminal", "Terminal"), "do": "right"})]),
     ("Ciérrame el navegador", ("window_close", {"window": ("w1", "browser", "Google Chrome")})),
-    ("Haz esto más formal", [("selected", {}), ("write", {"text": ("I ", "Hello", "Dear", "Good", "Hi", "Unfort", "Please", "My apol")})]),
+    ("Haz esto más formal", [("selected", {}), ("write", {"text": ("I ", "I'm ", "Hello", "Dear", "Good", "Hi", "Unfort", "Please", "My apol")})]),
     ("Modo trabajo: sin avisos, oscuro, y el editor y la terminal a medias", [
         ("setting", {"name": "style", "value": "dark"}), ("setting", {"name": "do_not_disturb"}),
         ("window", {"window": ("w3", "Text Editor")}), ("window", {"window": ("w2", "terminal", "Terminal")})]),
@@ -368,6 +369,7 @@ def main(argv: list[str]) -> int:
     if any(part not in PARTS for part in argv):
         print(__doc__)
         return 2
+    locale.setlocale(locale.LC_ALL, "")        # as its window does: the days have their names in the language of the desktop
     clock = mock.Mock(wraps=datetime)
     clock.now.return_value = NOW
     place = "Where the user is, from this computer's settings: time zone Europe/Madrid, weather city Madrid. "
