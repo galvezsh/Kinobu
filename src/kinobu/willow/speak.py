@@ -122,7 +122,7 @@ class Speaker:
         count = 0
         while True:
             kind, engine, voice, text, turn, lang = self.texts.get()
-            if turn != self.turn:
+            if kind == "say" and turn != self.turn:
                 continue
             try:
                 if kind == "warm":
