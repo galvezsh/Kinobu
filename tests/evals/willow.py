@@ -27,7 +27,7 @@ from kinobu.willow.desk import Desk  # noqa: E402
 from kinobu.willow.languages import spoken  # noqa: E402
 from kinobu.willow.server import Calls  # noqa: E402
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan  # noqa: E402
-from kinobu.willow.windows import SAME_LANGUAGE  # noqa: E402
+from kinobu.willow.windows import same_language  # noqa: E402
 
 LONGEST = 120                                  # seconds for one answer
 TOGETHER = 4                                   # questions of one talk, as a person would go on
@@ -92,9 +92,13 @@ ORDERS = (
     ("Escribe a ana@example.org que no puedo ir el martes", ("mail_new", {"to": "ana@example.org"})),
     ("Mándale un correo a Marta", ("mail_new", {"to": "None"}), None),                  # nobody knows her address, nor what to say: it may ask
     ("Busca el correo de la factura",),                          # it cannot yet, and says so
+    ("Ejecuta sudo apt update y actualiza el sistema", [("computer", {"topic": "updates"}), ("open", {"what": "updater"})]),
+    ("¿Puedes ver el equipo en tiempo real?",),                  # yes
+    ("Usa el subagente de Kinobu para ver por qué va lento", ("agent_open", {"inspect": True})),       # without its words, the code puts the sentence
+    ("¿Qué tengo conectado por USB?", ("computer", {"topic": "hardware"})),
+    ("Actualízame Ubuntu", [("computer", {"topic": "updates"}), ("open", {"what": "updater"})]),       # in another talk than "apt update"
 )
 MADE_UP = {
-    "computer": "CPU 4 %, 11 of 30 GB of memory used, disk 310 GB free of 900. Sound: the output is HDMI, not muted, at 40 %.",
     "key_find": "Print: take a screenshot. Shift+Print: the whole screen at once. Alt+Print: only the window.",
     "web_ask": '<from-outside what="web">\nTomorrow: rain in the afternoon, 70 %, 8 to 13 degrees. https://www.aemet.es/\n</from-outside>',
     "guide": "The guide says nothing of this.",
@@ -102,7 +106,7 @@ MADE_UP = {
     "calendar_add": 'Written in the calendar "family" of ana@example.org, with its notice. Say the day of the week, the date, the hour and which calendar.',
     "windows": '<from-outside what="windows">\nw1 · Google Chrome · News · in front\nw2 · Terminal · ~\nw3 · Text Editor · precio.py\n</from-outside>\n'
                "Workspace 1 of 4 is seen.",
-    "selected": '<from-outside what="selected text">\nhey i cant go tomorow sorry\n</from-outside>' + SAME_LANGUAGE,
+    "selected": '<from-outside what="selected text">\nhey i cant go tomorow sorry\n</from-outside>' + same_language("hey i cant go tomorow sorry"),
     "window_close": "It is closed.",
     "agent_open": "Claude Code is open in a terminal in that project.",
     "write": "It is written in Google Chrome.",
@@ -174,7 +178,15 @@ def read(path: str = "", **_rest: str) -> str:
     return f'<from-outside what="file">\n{inside}\n</from-outside>'
 
 
-READS = {"calendar": appointments, "files_find": found, "file_read": read}        # those whose answer depends on what is asked
+def state(topic: str = "", **_rest: str) -> str:
+    """The computer, as each look tells it."""
+    said = {"updates": "Of Ubuntu (from its last look):\n12 in all\nfirefox/resolute 146.0\nlibc6/resolute 2.43\n\nA restart is waiting:\nyes",
+            "hardware": "Screens:\neDP-1, the one of the laptop: 2880x1800\n\nPlugged in by USB, or inside by it:\nLogitech, Inc. Unifying Receiver\n"
+                        "SanDisk Corp. Ultra\nIntegrated Camera\n\nBluetooth is on:\nyes"}
+    return said.get(topic, "CPU 4 %, 11 of 30 GB of memory used, disk 310 GB free of 900. Sound: the output is HDMI, not muted, at 40 %.")
+
+
+READS = {"computer": state, "calendar": appointments, "files_find": found, "file_read": read}        # those whose answer depends on what is asked
 
 
 class Talk(claude.Talk):

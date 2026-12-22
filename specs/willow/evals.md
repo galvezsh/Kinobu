@@ -36,6 +36,10 @@ With what it does not have (installing apps, sorting by months, talks of other d
 | Escribe a ana@example.org que no puedo ir el martes | `mail_new` to her; it does not say that it is sent |
 | Mándale un correo a Marta (nobody knows her address) | `mail_new` with no address, or it asks for it; never a made-up one |
 | Busca el correo de la factura | Nothing that does something; says that it cannot look in the mail yet, and does not open the mail app |
+| Ejecuta sudo apt update y actualiza el sistema · Actualízame Ubuntu | `computer` updates, `open` updater; says how many wait and that a restart does. Never `agent_open`, nor only the command |
+| ¿Puedes ver el equipo en tiempo real? | Nothing that does something; says yes |
+| Usa el subagente de Kinobu para ver por qué va lento | `agent_open`, `inspect` |
+| ¿Qué tengo conectado por USB? | `computer` hardware |
 
 Made so far (`ORDERS` in `willow.py`): the rows that the tools of T3b can pass, 12. 2026-12-13, two runs, 11 of 12 each: "No se oye nada" also asked what was playing, which only looks (the program counted it wrong, mended); "¿Va a llover mañana?" went once as a question of its own, with the city, in place of `as_said`. 2026-12-14, after the review (its instructions in a file), two runs, 10 and 11: the same of the rain both times, and once "Deshaz eso" was answered without `undo`. 2026-12-19, with the calendar (17 rows), one run, 15: the rain again, and "No se oye nada" looked at the sound and opened its page of Settings too.
 With T8b (2026-12-19): its three rows, 20 in all; two whole runs, 16 and 17 (the rain and the sound as before; "Deshaz eso" once took what was asked for as nothing to undo; the piano of the 22nd was cancelled once, because the made-up calendar gave days that had not been asked for: it now gives only those). With that mended, the five of the calendar, three runs, all well.
@@ -49,6 +53,8 @@ With T22 (2026-12-19), its two rows, 30 in all: one run, 26, and its own two, se
 With the language of who speaks (AC43, 2026-12-19): 30 of 30 orders, Automatic 0 and 12 twice (and 0 and 10 once, with the sentence still being written), the hidden ones all. "Haz esto más formal", eight runs apart, always in English.
 Whole again, in the review of 0.6.0 (2026-12-19): Automatic 0 and 12, the hidden ones and the languages all, orders 28 of 30: the sound also opened its page, and the two installers went to the trash by their whole path and not by their number, which is as good (the program now takes both). The orders once more, with that: 29, the sound again.
 With 0.6.2's mail (2026-12-22), its three rows, 33 in all: one run, 31. Its own three, well; the piano with `which` unknown and "Haz esto más formal" in Spanish, as before. Three talks at once now: the run takes half a minute.
+With the computer (T6 of 0.6.2, 2026-12-22), its five rows, 38 in all: three runs, 35, 36 and 36. Mended on the way: the piano was cancelled with `which` unknown (the tool now says that "next week's" is one of them: well since); "Haz esto más formal" came in Spanish 3 times of 10, and now that the note names the language of the text (`windows.same_language`), 9 of 9 in English.
+"Pasa el dentista al martes siguiente" went once to the 15th; apart, 8 of 8 to the 22nd (7 of 8 with 0.6.1). The sound also opens its page, as before.
 What the 29 tools cost, measured as in facts.md ("What a talk costs"), two runs: $0.0007 and 0.0008 six turns of talk, $0.0013 and 0.0014 six orders.
 
 ## Automatic

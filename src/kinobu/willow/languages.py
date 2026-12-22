@@ -8,7 +8,7 @@ WORDS = {name: frozenset(words.split()) for name, words in {
     "es": "el la los las un una unos unas de del al en con por para y o que qué es son está están estoy hay ha he has han no sí se me te le lo mi tu su "
           "como cómo cuál cuándo cuánto cuánta cuántos dónde quién este esta esto ese esa eso muy más pero porque si ya también hoy mañana ahora "
           "puedes puedo quiero tengo tienes tiene pon abre dime hola gracias hecho listo recuérdame recuerda apunta apúntame busca sube baja quita cierra minutos horas hora día lunes martes miércoles jueves viernes sábado domingo",
-    "en": "the a an of to in on at for with and or that this these those is are am was were be been it its he she they we you i my your his her our "
+    "en": "sorry cant cannot im hey go the a an of to in on at for with and or that this these those is are am was were be been it its he she they we you i my your his her our "
           "not no yes do does did don what which who when where why how can could will would should have has had there here if but so some any just "
           "up down me them let please about from by as today tomorrow now open turn tell hello hi thanks done remind remember search close minutes hours hour day monday tuesday wednesday thursday friday saturday sunday",
     "fr": "le la les un une des du de au aux en dans avec pour par sur et ou où que qui quoi est sont suis es il elle on nous vous je tu ce cet cette ces "

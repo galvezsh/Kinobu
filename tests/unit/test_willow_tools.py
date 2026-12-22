@@ -557,6 +557,67 @@ class TestComputer(Base):
             self.assertNotIn("shell", call.kwargs)
         self.refused("computer", topic="; rm")
 
+    def says(self, **commands):
+        """The computer's commands, by their first word: what each one prints; the rest are not there."""
+        def run(argv, **_):
+            """Pretended."""
+            if argv[0] not in commands:
+                raise FileNotFoundError(argv[0])
+            return mock.Mock(stdout=commands[argv[0]])
+        self.patch(computer.subprocess, "run", run)
+
+    def files(self, **contents):
+        """A computer whose /sys and /run have only these files."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for name, text in contents.items():
+            place = Path(folder.name) / name
+            place.parent.mkdir(parents=True, exist_ok=True)
+            place.write_text(text)
+        self.patch(computer, "Path", lambda path: Path(folder.name) / str(path).lstrip("/"))
+
+    def test_hardware(self):
+        """Names and sizes: no address nor serial number of anything, nor what is not plugged in."""
+        self.files(**{"sys/class/drm/card1-eDP-1/status": "connected\n", "sys/class/drm/card1-eDP-1/modes": "2880x1800\n1920x1200\n",
+                      "sys/class/drm/card1-HDMI-A-1/status": "connected\n", "sys/class/drm/card1-HDMI-A-1/modes": "",
+                      "sys/class/drm/card1-DP-1/status": "disconnected\n", "sys/class/drm/card1-DP-1/modes": "",
+                      "sys/class/video4linux/video0/name": "Integrated Camera: C\n", "sys/class/video4linux/video1/name": "Integrated Camera: C\n"})
+        self.says(lsusb="Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub\nBus 001 Device 004: ID 046d:c52b Logitech, Inc. Unifying Receiver\n",
+                  bluetoothctl="Controller A0:B1:C2:D3:E4:F5 (public)\n\tName: ana-laptop\n\tPowered: yes\n",
+                  lsblk="MODEL SIZE ROTA\nSAMSUNG MZVL21T0HCLR-00B00 953,9G 0\n",
+                  lpstat="printer HP_ENVY_5000_A1B2C3 is idle.  enabled since Mon\n")
+        self.assertEqual(self.plan("computer", topic="hardware").level, LOOK)
+        text = self.call("computer", topic="hardware")
+        for there in ("HDMI-A-1: size not known\neDP-1, the one of the laptop: 2880x1800\n\n", "Logitech, Inc. Unifying Receiver", "Cameras:\nIntegrated Camera: C\n\n",
+                      "Bluetooth is on:\nyes", "SAMSUNG MZVL21T0HCLR-00B00 953,9G 0", "HP_ENVY_5000_… is idle"):
+            self.assertIn(there, text)
+        for hidden in ("A0:B1", "ana-laptop", "046d", "root hub", "DP-1: ", "A1B2C3", "Bus 001"):
+            self.assertNotIn(hidden, text.replace("eDP-1", ""))
+        self.assertEqual((self.desk.private, self.desk.outside), (False, True))
+
+    def test_updates(self):
+        """How many in all, though not all of them are told, and whether a restart waits, also when nothing does."""
+        self.files()
+        self.says(apt="Listing...\n" + "".join(f"lib{n}/resolute 2 amd64\n" for n in range(92)), snap="")
+        text = self.call("computer", topic="updates")
+        self.assertIn("92 in all\nlib0/resolute", text)
+        self.assertIn("A restart is waiting:\nno", text)
+        self.assertEqual(text.count("/resolute"), 20)
+        self.files(**{"run/reboot-required": "*** System restart required ***\n"})
+        self.says(apt="Listing...\n")
+        text = self.call("computer", topic="updates")
+        self.assertIn("0 in all", text)
+        self.assertIn("A restart is waiting:\nyes", text)
+
+    def test_updater(self):
+        """Ubuntu's own, whatever the desktop calls it; without it, the command is said."""
+        one = mock.Mock(**{"get_id.return_value": "update-manager.desktop", "get_name.return_value": "Actualización de software"})
+        with mock.patch.object(computer.Gio.AppInfo, "get_all", return_value=[mock.Mock(), one]):
+            self.assertIn("Actualización de software is open", self.call("open", what="Updater"))
+        one.launch.assert_called_once()
+        with mock.patch.object(computer.Gio.AppInfo, "get_all", return_value=[mock.Mock()]):
+            self.assertIn("kinobu update", self.refused("open", what="updater"))
+
     def test_silent_commands(self):
         """What is missing or hangs is left out, and that nothing came is said."""
         for error in (FileNotFoundError(), computer.subprocess.TimeoutExpired("x", 1)):
@@ -652,6 +713,28 @@ class TestComputer(Base):
         self.assertEqual(len(self.cards), cards)
         self.patch(projects, "agent_path", lambda: None)
         self.refused("agent_open")
+
+    def test_inspector(self):
+        """Claude Code is told who has to look, after the person's words and seen on the card; another agent has none."""
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.patch(Path, "home", lambda: Path(home.name))
+        self.patch(projects, "agent_path", lambda: "/opt/claude")
+        self.desk.sentence = "Usa el subagente de Kinobu para ver por qué va lento"
+        asked = {"words": "ver por qué va lento", "inspect": True}
+        self.assertEqual(self.plan("agent_open", **asked).lines, ("ver por qué va lento",))      # it is not there
+        place = Path(home.name) / ".claude/agents/kinobu-inspector.md"
+        place.parent.mkdir(parents=True)
+        place.touch()
+        plan = self.plan("agent_open", **asked)
+        self.assertEqual((plan.level, plan.voice_yes, plan.lines), (ASK, False, ("ver por qué va lento. Use the kinobu-inspector subagent.",)))
+        self.assertEqual(self.plan("agent_open", words="ver por qué va lento").lines, ("ver por qué va lento",))
+        self.desk.sentence = "Sí, ábrelo"
+        for other in ({}, {"words": "por qué va lento este ordenador"}):        # not theirs: what they said, whole
+            self.assertEqual(self.plan("agent_open", inspect=True, **other).lines,
+                             ("Usa el subagente de Kinobu para ver por qué va lento. Use the kinobu-inspector subagent.",))
+        self.patch(projects, "agent_path", lambda: "/opt/codex")
+        self.assertEqual(self.plan("agent_open", **asked).lines, ("ver por qué va lento",))
 
     def test_projects(self):
         """By its name, whole or by its words; never one that is open, nor one of two without asking."""

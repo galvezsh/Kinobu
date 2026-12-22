@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gio
 
-from kinobu.willow.settings import t
+from kinobu.willow.languages import spoken
+from kinobu.willow.settings import LANGUAGE_NAMES, t
 from kinobu.willow.shell import Door, NoDoor
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, from_outside, plain, takes
 
@@ -20,7 +21,6 @@ MOST = 20_000                                  # characters of what is selected 
 SOON = 2.0                                     # seconds for a window to come in front
 GOES = 3.0                                     # and for one to close, if it asks nothing
 ONE_UNDO = 60                                  # seconds that Ctrl+Z is surely of what Willow wrote
-SAME_LANGUAGE = "\n(What you write in its place goes in the language of this text, whatever you two speak.)"
 NO_DOOR = ("The windows and the text of other apps cannot be reached: Kinobu's extension is not running in GNOME, or the screen is "
            "locked. ")
 
@@ -152,6 +152,14 @@ def soon(good: Callable[[], object], seconds: float) -> bool:
 
 
 # --- Text ----------------------------------------------------------------------------------------------
+def same_language(text: str) -> str:
+    """What the model is told of the language of a text to be written again: by its name when it is clear, or now and then it goes in the
+    one that is spoken."""
+    name = LANGUAGE_NAMES.get(spoken(text[:MOST], ""), "")
+    return f"\n(This text is in {name}: what you write in its place is in {name} too, whatever you two speak.)" if name else \
+        "\n(What you write in its place goes in the language of this text, whatever you two speak.)"
+
+
 def selected(desk: "Desk", **inputs: str) -> Plan:
     """What the person has selected, or copied. Where it was selected is kept, for `write`."""
     copied = inputs.get("from") == "clipboard"
@@ -167,7 +175,7 @@ def selected(desk: "Desk", **inputs: str) -> Plan:
         if not copied:
             desk.read = Read(text, where)
         more = f"\n(There are {len(text) - MOST} characters more.)" if len(text) > MOST else ""
-        more += "" if copied else SAME_LANGUAGE
+        more += "" if copied else same_language(text)
         return Done(from_outside("copied text" if copied else "selected text", text[:MOST]) + more, private=True, outside=True)
     return Plan(run)
 

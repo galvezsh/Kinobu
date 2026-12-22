@@ -528,8 +528,8 @@ TOOLS = (
          takes(("title", "start"), title=WORDS, start=WORDS, minutes=NUMBER, all_day=YES,
                repeats={"type": "string", "enum": list(ical.RULES)}, until=WORDS, notice=NUMBER, place=WORDS, here=YES), DO, calendar_add),
     Tool("calendar_change", "Move, rename or cancel an appointment, by the id that calendar gives; never one with guests. move: start, its new "
-         "hour, or only the new day to keep its hour. rename: title. which: for a repeated one, this or all, only if the person "
-         "said it; if not, unknown.",
+         "hour, or only the new day to keep its hour. rename: title. which: for a repeated one, this if the person "
+         "named its day or its week (next week's class), all if they said all of them; if not, unknown.",
          takes(("id", "do"), id=WORDS, do={"type": "string", "enum": ["move", "rename", "cancel"]}, start=WORDS, title=WORDS,
                which={"type": "string", "enum": ["this", "all", "unknown"]}), ASK, calendar_change),
     Tool("remind", "Remind the person of something, with their words for it (text: call the bank): in some minutes (minutes, 1 to 1440), "

@@ -16,6 +16,7 @@ from kinobu.willow.tools import ASK, DO, Done, Plan, Refused, Tool, from_outside
 if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
 
+INSPECTOR = "kinobu-inspector"                  # Claude Code's: it looks for the cause of a fault, and changes nothing
 DEEP = 3                                       # folders down from the home one where a project is looked for
 AT_ONCE = 30                                   # seconds in which it says that there was no talk, the question of trust too
 MOST = 40                                      # names of projects that are told
@@ -112,9 +113,16 @@ def command(path: str, folder: Path | None, go_on: bool, first: str) -> str:
     return f"{go} && {{ {shlex.join(claude.again(path, first))}; [ $? = 1 ] && [ $SECONDS -lt {AT_ONCE} ] && exec {new}; }}"
 
 
-def agent_open(desk: "Desk", project: str = "", go_on: bool = False, words: str = "") -> Plan:
+def inspector() -> str:
+    """What sends Claude Code to it, if it is there; "" with another agent."""
+    path = agent_path()
+    there = path and Path(path).name == "claude" and (Path.home() / f".claude/agents/{INSPECTOR}.md").is_file()
+    return f"Use the {INSPECTOR} subagent." if there else ""
+
+
+def agent_open(desk: "Desk", project: str = "", go_on: bool = False, words: str = "", inspect: bool = False) -> Plan:
     """The agent in a terminal, in a project or in the home folder. Its first words are only the person's, seen and sent
-    with a click."""
+    with a click; after them, with `inspect`, who has to look."""
     path = agent_path()
     first = next(filter(None, (piece(sentence, words) for sentence in reversed(desk.heard))), "")
     if not path:
@@ -127,6 +135,9 @@ def agent_open(desk: "Desk", project: str = "", go_on: bool = False, words: str 
     if go_on and not claude.program():
         raise Refused(f"Only Claude Code goes on with its last talk from here, and the agent is {agent_name()}. Nothing was opened.")
     folder = chosen(project) if project.strip() else None
+    if inspect and (who := inspector()):       # with words that are not theirs, the last thing they said that is more than a yes
+        first = first or next((sentence for sentence in reversed(desk.heard) if len(sentence.split()) > 3), desk.sentence)
+        first = f"{first.rstrip(' .')}. {who}"
 
     def run(_choice: str) -> Done:
         """In its folder, wherever Willow was started."""
@@ -150,6 +161,7 @@ TOOLS = (
     Tool("agent_open", "Open the AI agent (Claude Code) in a terminal, for real work: code, changing the system, or one of the person's "
          "projects. project: the name they said, as they said it; do not look for it with files_find. go_on: take up its last talk there (go on "
          "with, continue). words: the task, if they said one, with their very words (open the shop and fix the footer → fix the "
-         "footer). To open or to go on is no task: open the shop, or go on with the shop, has no words.",
-         takes(project={"type": "string"}, go_on={"type": "boolean"}, words={"type": "string"}), DO, agent_open),
+         "footer). To open or to go on is no task: open the shop, or go on with the shop, has no words. inspect: true when they ask for the subagent (the inspector of this computer, which is Claude Code's and not yours), or for "
+         "the cause of a fault that your looks at the computer do not show; their words go with it.",
+         takes(project={"type": "string"}, go_on={"type": "boolean"}, words={"type": "string"}, inspect={"type": "boolean"}), DO, agent_open),
 )
