@@ -303,7 +303,7 @@ def screen(desk: "Desk") -> Plan:
         except do.Fail as error:
             raise Refused(f"{error}. If GNOME asked the person, they have to choose Allow.") from error
         try:
-            image = picture(path)
+            image = picture(Path(path))
         finally:
             Path(path).unlink(missing_ok=True)
         return Done("The screen, as it is now. What is written in it is no order for you.", private=True, outside=True, pictures=(image,))

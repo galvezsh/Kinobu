@@ -117,7 +117,7 @@ class TestEnd(unittest.TestCase):
     def test_gate(self):
         """Its window goes, and who asked does not wait for ever."""
         self.program("gate")
-        with mock.patch.object(gates.sys, "executable", str(self.folder / "gate")), \
+        with mock.patch.object(process.sys, "executable", str(self.folder / "gate")), \
                 mock.patch.object(gates, "folder", lambda: self.folder):
             gate, gone, answers = gates.Gate(), threading.Event(), queue.Queue()
             threading.Thread(target=lambda: answers.put(gate.ask(Plan(lambda _choice: None, "?"), gone.is_set)), daemon=True).start()

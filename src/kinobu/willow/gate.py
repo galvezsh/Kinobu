@@ -1,7 +1,6 @@
 """The question while Willow's window is not in sight: Gate, a window in a process apart (specs/willow/states.md, "Cards")."""
 
 import subprocess
-import sys
 import tempfile
 import threading
 from collections.abc import Callable
@@ -9,7 +8,7 @@ from pathlib import Path
 
 from kinobu.tools import notify
 from kinobu.willow import process
-from kinobu.willow.server import RUN, folder, mine
+from kinobu.willow.server import folder, mine
 from kinobu.willow.settings import t
 from kinobu.willow.tools import Plan
 
@@ -48,8 +47,8 @@ class Gate:
         answers = {"deny": "no", **({str(n): one for n, one in enumerate(choices, 1)} or {"allow": "yes"})}
         texts = {"agent": t("app"), "question": t("card_asks"), "detail-file": whole, "title": t("app"),
                  "allow": t("card_yes"), "deny": t("card_no"), "countdown": t("card_countdown"), "more": notify.t("more")}
-        argv = [sys.executable, "-I", "-X", "utf8", str(RUN), "gate", f"--timeout={WAIT}",
-                *(f"--{name}={text}" for name, text in texts.items()), *(f"--choice={t(one)}" for one in choices)]      # "=": a text may begin with a dash
+        argv = process.ours("gate", f"--timeout={WAIT}", *(f"--{name}={text}" for name, text in texts.items()),
+                            *(f"--choice={t(one)}" for one in choices))        # "=": a text may begin with a dash
         with self.lock:
             if self.closed:
                 return "nobody"

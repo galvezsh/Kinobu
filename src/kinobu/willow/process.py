@@ -2,14 +2,23 @@
 does not listen is put down when its time is over. Nobody has to wait for it, and none is left behind, not even as a zombie."""
 
 import subprocess
+import sys
 import threading
 import time
+from collections.abc import Sequence
+from pathlib import Path
 
+RUN = Path(__file__).resolve().parents[1] / "run.py"
 GRACE = 2.0                                    # seconds that one has to end by itself
 ending: set[subprocess.Popen] = set()          # those that were told, and go on
 
 
-def start(argv: list[str], **more: object) -> subprocess.Popen:
+def ours(name: str, *args: str) -> tuple[str, ...]:
+    """How one of Kinobu's own is started, by its name in run.py, with this same version."""
+    return sys.executable, "-I", "-X", "utf8", str(RUN), name, *args
+
+
+def start(argv: Sequence[str], **more: object) -> subprocess.Popen:
     """Another one. OSError if it cannot be."""
     return subprocess.Popen(argv, **more)
 

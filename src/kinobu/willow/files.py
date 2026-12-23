@@ -220,13 +220,13 @@ def search(top: Path, words: list[str], kind: str, since: float | None, until: f
         all_of_them.append(one)
     whole = time.monotonic() < end
     if words:
-        until_then = time.monotonic() + INSIDE
+        end = time.monotonic() + INSIDE
         for one in sorted((one for one in all_of_them if one.path.suffix.lower() in documents.OFFICE and len(one.words) < len(words)),
                           key=lambda one: -one.when):
-            if time.monotonic() > until_then:
+            if time.monotonic() > end:
                 break
             try:
-                text = bare(documents.office(one.path, 200_000).text)
+                text = bare(documents.office(one.path, 200_000, end - time.monotonic()).text)
             except Refused:
                 continue
             one.words.update(word for word in words if short(word) in text)

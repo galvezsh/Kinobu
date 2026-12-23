@@ -19,11 +19,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from kinobu.paths import runtime
+from kinobu.willow import process
 
 if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
 
-RUN = Path(__file__).resolve().parents[1] / "run.py"
 SOCKET, WORD = "KINOBU_WILLOW_SOCKET", "KINOBU_WILLOW_WORD"
 LONGEST = 8 * 1024 * 1024                      # of a line: more is not a call
 START = 5                                      # seconds for the desk to give its list
@@ -71,8 +71,8 @@ class Calls:
         self.desk, self.word, self.lines = desk, secrets.token_hex(32), set()
         place, name = folder(), mine() + secrets.token_hex(8)
         self.path, self.config = place / f"{name}.sock", place / f"{name}.json"
-        server = {"command": sys.executable, "args": ["-I", "-X", "utf8", str(RUN), "willow-server"],
-                  "env": {SOCKET: str(self.path), WORD: self.word}}
+        program, *args = process.ours("willow-server")
+        server = {"command": program, "args": args, "env": {SOCKET: str(self.path), WORD: self.word}}
         with open(os.open(self.config, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
             json.dump({"mcpServers": {"willow": server}}, f)
         self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)

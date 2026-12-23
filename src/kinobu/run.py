@@ -21,6 +21,7 @@ TOOLS = {
     "ripple": "kinobu.apps.ripple",
     "willow": "kinobu.apps.willow",
     "willow-server": "kinobu.willow.server",
+    "picture": "kinobu.willow.pictures",
     "tts-worker": "kinobu.apps.tts_worker",
     "welcome": "kinobu.apps.welcome",
     "keys": "kinobu.apps.keys",
