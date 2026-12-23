@@ -18,10 +18,14 @@ const PACE = 200;           // ms to go to its place, if no dock says how many
 // Where the person left it, until the session ends: here a lock, which turns the extension off, does not lose it
 let moved = null;
 
+// Its settings, one object for the whole session: each one that is thrown away is a chance for GNOME to stop for ever (facts.md)
+let settings = null;
+
 // What its settings say of Ubuntu's dock, which may not be installed
 function dock() {
-    const schema = Gio.SettingsSchemaSource.get_default().lookup(DOCK, true);
-    const settings = schema && new Gio.Settings({settings_schema: schema});
+    const schema = !settings && Gio.SettingsSchemaSource.get_default().lookup(DOCK, true);
+    if (schema)
+        settings = new Gio.Settings({settings_schema: schema});
     return settings ? {position: settings.get_string('dock-position'), fixed: settings.get_boolean('dock-fixed'),
         icons: settings.get_int('dash-max-icon-size'), pace: settings.get_double('animation-time') * 1000} : {pace: PACE};
 }

@@ -1655,9 +1655,9 @@ def pick_sound(which, value):
     return []
 
 
-def wanted(theme_id, palette, mode):
+def wanted(theme_id, palette, mode, now=""):
     """What is asked for: the look as it is, the theme, its palette, and the palette that is seen. They are the same, but for the theme
-    in use put on again (no `theme_id`): in the mode where GNOME's own dark-style switch has it, the pair is seen and the choice stays."""
+    in use put on again (no `theme_id`): in the mode where GNOME's own dark-style switch has it (`now`), the pair is seen and the choice stays."""
     again = not theme_id
     look = look_to_change() if again else read_look()
     if again and not look["theme"]:
@@ -1667,13 +1667,13 @@ def wanted(theme_id, palette, mode):
     if problems:
         raise ThemeError(f"{theme['id']}: " + "; ".join(problems))
     chosen = resolve(theme, palette, mode, look["palette"] if look["theme"] == theme["id"] else None)
-    return look, theme, chosen, seen_palette(theme, chosen) if again else chosen
+    return look, theme, chosen, seen_palette(theme, chosen, now) if again else chosen
 
 
-def seen_palette(theme, chosen):
-    """The palette in use as GNOME shows it: its pair, when the dark-style switch is in the other mode."""
+def seen_palette(theme, chosen, now=""):
+    """The palette in use as GNOME shows it: its pair, when the dark-style switch is in the other mode (`now`, if it was already asked)."""
     pair = pair_of(theme, chosen)
-    return pair if pair and mode_of(theme, pair) == mode_now() else chosen
+    return pair if pair and mode_of(theme, pair) == (now or mode_now()) else chosen
 
 
 def mode_now():
@@ -1691,7 +1691,8 @@ def apply(theme_id=None, palette=None, mode=None, quiet=False, picked=None):
     with alone():
         if broken := kept_apart():
             notes.append(say("kept_apart", file=broken))
-        look, theme, chosen, seen = wanted(theme_id, palette, mode)
+        now = "" if theme_id else mode_now()                    # asked once: whoever presses GNOME's switch meanwhile is seen by the extension
+        look, theme, chosen, seen = wanted(theme_id, palette, mode, now)
         left = Left(LEFT, not theme_id or (look["theme"] == theme["id"] and (bool(mode) or look["palette"] != chosen)), picked or ())
         look["theme"], look["palette"] = theme["id"], chosen
         use = effective(look, theme, seen)
@@ -1705,7 +1706,6 @@ def apply(theme_id=None, palette=None, mode=None, quiet=False, picked=None):
         write_look(look)                                       # what is finished at the next login, if this is cut, is what was chosen
         notes += dress_apps(sheets, bool(theme_id))
         write_shell_css(theme, chosen, look["panels"] != "off")
-        now = "" if theme_id else mode_now()
         notes += dress_gnome(theme, seen, use, now, left)
         notes += hang_wallpapers(use["wallpapers"], left, quiet or bool(wallpapers_to_download(theme, seen)), cut)
         dress_terminal(theme, chosen, *terminal, left)

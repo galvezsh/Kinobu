@@ -6,7 +6,7 @@ from unittest import mock
 
 from kinobu.willow import settings, tools, windows
 from kinobu.willow.desk import Desk
-from kinobu.willow.shell import NoDoor
+from kinobu.willow.shell import NoDoor, Secret
 from kinobu.willow.tools import ASK, DO, LOOK
 
 
@@ -367,6 +367,11 @@ class TestText(Base):
         self.assertEqual(self.gnome.clip, "suyo")
         self.call("copy", text="ls" + " " * 900 + "\n" * 50 + "; echo " + "x" * 300)
         self.assertEqual(self.desk.deeds[-1].detail, "ls ; echo " + "x" * 190 + "… (+110)")
+
+    def test_a_password(self):
+        """What comes from a password manager is not read, and it is said why."""
+        with mock.patch.object(self.gnome, "clipboard", side_effect=Secret):
+            self.assertIn("password manager", self.call("selected", **{"from": "clipboard"}))
 
 
 if __name__ == "__main__":

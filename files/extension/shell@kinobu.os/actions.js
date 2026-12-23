@@ -27,18 +27,18 @@ function focused(act) {
         act(window);
 }
 
-// Hides every window; the second time brings those back, the one that was in use in front
+// Hides every window of this workspace; the second time brings back all those it hid here, the one that was in use in front
 let hidden = [];
 function desktop() {
-    const open = windows().filter(w => w.can_minimize());
+    const open = windows().filter(w => w.can_minimize()), alive = new Set(global.get_window_actors().map(a => a.meta_window));
+    hidden = hidden.filter(w => alive.has(w) && w.minimized);
     if (open.length) {
-        hidden = open.sort((a, b) => a.get_user_time() - b.get_user_time());
-        hidden.forEach(w => w.minimize());
+        hidden.push(...open.sort((a, b) => a.get_user_time() - b.get_user_time()));
+        open.forEach(w => w.minimize());
         return;
     }
-    const alive = new Set(global.get_window_actors().map(a => a.meta_window));
-    const back = hidden.filter(w => alive.has(w) && w.minimized);
-    hidden = [];
+    const here = global.workspace_manager.get_active_workspace(), back = hidden.filter(w => w.located_on_workspace(here));
+    hidden = hidden.filter(w => !back.includes(w));
     back.forEach(w => w.unminimize());
     if (back.length)
         Main.activateWindow(back[back.length - 1]);

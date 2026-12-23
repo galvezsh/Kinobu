@@ -15,6 +15,7 @@ export class BothModes {
         this._engine = program(extension, 'kinobu-theme');
         this._timer = 0;
         this._running = false;
+        this._again = false;        // something changed while the engine was running: it may have read what there was before
         this._settings = St.Settings.get();
         this._settings.connectObject('notify::color-scheme', () => this._later(), this);
         this._watch = new Watch([GLib.get_user_state_dir(), 'kinobu', 'look.mode'], file => {
@@ -47,16 +48,21 @@ export class BothModes {
     }
 
     _look() {
-        const mode = this._mode, dressed = this._dressed();
-        if (this._running || !['dark', 'light'].includes(dressed) || dressed === mode)
+        if (this._running) {
+            this._again = true;
+            return;
+        }
+        const dressed = this._dressed();
+        if (!['dark', 'light'].includes(dressed) || dressed === this._mode)
             return;
         const {NONE, STDOUT_SILENCE, STDERR_SILENCE} = Gio.SubprocessFlags;
         const engine = Gio.Subprocess.new([this._engine, 'refresh'], NONE | STDOUT_SILENCE | STDERR_SILENCE);
         this._running = true;
         engine.wait_async(null, () => {
             this._running = false;
-            if (!this._gone && this._mode !== mode)     // changed again meanwhile. One that fails is not asked for the same again
+            if (!this._gone && this._again)     // one that fails changes nothing, and is not asked for the same again
                 this._later();
+            this._again = false;
         });
     }
 

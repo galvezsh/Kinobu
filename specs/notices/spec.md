@@ -62,7 +62,7 @@ the data, it was seen working in the test VM or on real hardware, and it does no
 
 - **A slow charger** (the author, 2026-12-12): from what goes into the battery nobody can tell a weak charger from a good
   one that is giving little (a busy computer, a battery that limits itself), and most computers do not say what the charger can
-  give. Only what is measured is told: the battery goes down although it is plugged in.
+  give. Only what is measured is told: the battery goes down although it is plugged in. One plugged in with the screen locked is measured after it (2026-12-24); one that was there when the session began, no.
 
 ## Out of scope
 Repairing disks other than a removable NTFS one; anything that reads the system's log all the time.

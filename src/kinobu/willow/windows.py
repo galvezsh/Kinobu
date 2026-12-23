@@ -11,7 +11,7 @@ from gi.repository import Gio
 
 from kinobu.willow.languages import spoken
 from kinobu.willow.settings import LANGUAGE_NAMES, t
-from kinobu.willow.shell import Door, NoDoor
+from kinobu.willow.shell import Door, NoDoor, Secret
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, from_outside, plain, takes
 
 if TYPE_CHECKING:
@@ -41,6 +41,8 @@ def reaching(desk: "Desk", after: str = "Nothing was done.") -> Iterator[Door]:
         raise Refused(NO_DOOR + after)
     try:
         yield desk.door
+    except Secret as why:
+        raise Refused("What the person copied comes from their password manager, and you are never given it: say so. " + after) from why
     except NoDoor as why:
         raise Refused(NO_DOOR + after) from why
 

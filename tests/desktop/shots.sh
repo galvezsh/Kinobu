@@ -91,7 +91,7 @@ EOF
 
 before=$(mktemp)
 dconf dump / >"$before"
-env -i PATH="$PATH" LANG="${LANG:-C.UTF-8}" KINOBU="$KINOBU" KINOBU_SCREENS="${KINOBU_SCREENS:-}" KINOBU_LEAKS="${KINOBU_LEAKS:-0}" HOME="$fake" \
+env -i PATH="$PATH" LANG="${LANG:-C.UTF-8}" KINOBU="$KINOBU" KINOBU_SCREENS="${KINOBU_SCREENS:-}" KINOBU_LEAKS="${KINOBU_LEAKS:-0}" KINOBU_HANDS="${KINOBU_HANDS:-files copies busy}" HOME="$fake" \
     XDG_CONFIG_HOME="$fake/.config" XDG_DATA_HOME="$fake/.local/share" XDG_CACHE_HOME="$fake/.cache" \
     XDG_STATE_HOME="$fake/.local/state" XDG_RUNTIME_DIR="$run" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME \
     timeout 600 dbus-run-session -- bash "$0" --inside "$scene" "$out" >/dev/null 2>&1

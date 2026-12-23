@@ -3,7 +3,9 @@
 # shellcheck shell=bash disable=SC2154  # js, shot, $KINOBU and $out come from shots.sh
 cd "$KINOBU" || exit 1
 mkdir -p "$HOME/.local/bin"
-printf '#!/bin/sh\nexec python3 -I -X utf8 "%s/src/kinobu/run.py" theme "$@"\n' "$KINOBU" >"$HOME/.local/bin/kinobu-theme"
+# With a file `slow` in the home, it takes its time to begin, as in a computer that is busy
+# shellcheck disable=SC2016  # $HOME and $@ are for the program that is written
+printf '#!/bin/sh\n[ ! -e "$HOME/slow" ] || sleep 0.6\nexec python3 -I -X utf8 "%s/src/kinobu/run.py" theme "$@"\n' "$KINOBU" >"$HOME/.local/bin/kinobu-theme"
 chmod +x "$HOME/.local/bin/kinobu-theme"
 export KINOBU_NO_DOWNLOAD=1
 theme() { "$HOME/.local/bin/kinobu-theme" "$@" >/dev/null 2>&1; }
@@ -26,5 +28,9 @@ look() {     # look WHAT: what there is now
         press; sleep 2.5; look "  Dark Style on"
         press; sleep 0.5; press; sleep 0.4; press; sleep 3; look "  three times in a hurry"
         press; sleep 2.5; look "  and once more"
+        touch "$HOME/slow"
+        press; sleep 0.5; press; sleep 0.45; press; sleep 4; look "  in a hurry, with a slow engine"
+        press; sleep 0.5; press; sleep 0.65; press; sleep 4; look "  the same, a moment later"
+        rm "$HOME/slow"
     done
 } >"$out/dark-style.txt" 2>&1

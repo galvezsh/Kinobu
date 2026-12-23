@@ -4,6 +4,8 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
 import {Watch} from './watch.js';
 
 export class PanelColours {
@@ -16,13 +18,15 @@ export class PanelColours {
             new Watch([GLib.get_user_data_dir(), 'kinobu', `shell-${mode}.css`], () => this._ready && mode === this._mode && this._load()));
         this._settings.connectObject(
             'notify::color-scheme', () => this._load(),
+            'notify::shell-color-scheme', () => this._load(),       // Ubuntu's: only the panels
             'notify::high-contrast', () => this._load(), this);
         this._ready = true;     // each watch calls back at once: the look is worked out only here
         this._load();
     }
 
+    // Of the panels, which may not be that of the apps
     get _mode() {
-        return this._settings.color_scheme === St.SystemColorScheme.PREFER_DARK ? 'dark' : 'light';
+        return Main.getStyleVariant() === 'dark' ? 'dark' : 'light';
     }
 
     // The file of the mode in use; none with high contrast, whose colours are there to be read
@@ -50,6 +54,8 @@ export class PanelColours {
         if (!file)
             return;
         try {
+            // With a byte that is not UTF-8, GNOME would never come back from reading it: at this login, and at the next one
+            new TextDecoder('utf-8', {fatal: true}).decode(file.load_contents(null)[1]);
             St.ThemeContext.get_for_stage(global.stage).get_theme().load_stylesheet(file);
             this._loaded = file;
         } catch (e) {

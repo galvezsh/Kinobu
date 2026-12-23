@@ -350,11 +350,18 @@ All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubun
 - **Of a use that is seen**: U+200D and U+FE0F inside an emoji ("👩‍💻"), U+200C and U+200D between letters of Persian or Hindi, the tags after 🏴 in three flags (England's, Scotland's, Wales's).
 - A language model reads them all: 128 signs of the tags (U+E0000 on) are ASCII one by one.
 
-## The extensions' states, and the language (2026-12-24)
+## The extensions' states, the language, and what GNOME Shell does not forgive (2026-12-24)
 - `org.gnome.Shell.Extensions.GetExtensionInfo` on GNOME 50.1, tried in a session of nobody's: `state` 2 or 6 when it is off, by its own switch or by `disable-user-extensions`; `{}` for one that GNOME does not know yet. The
   property `UserExtensionsEnabled` can be written, and `EnableExtension` then has it working in less than a second, with no new login.
 - `LANGUAGE` is a list in the person's order (`ca_ES:ca:es_ES:es:en`): GNOME takes the first one that each app has, and so does Kinobu since then (`i18n.language`, `texts.js`).
 - A `GtkLabel` does not cut a run of tabs, and needs their whole width; a word of 20,000 letters with no place to be cut takes it, or a `GtkTextView` with `WORD_CHAR`, 11 s. With `WrapMode.CHAR`, 0.1 s.
+- **The largest message of the session's bus is 128 MiB** (Ubuntu's `session.conf`): a program that sends more is thrown out of it, and when it is GNOME Shell, the session ends (140 MB of copied text, asked by D-Bus, in a session of nobody's).
+- **`St.Theme.load_stylesheet` never comes back from a file with a byte that is not UTF-8** (libcroco): the desktop stays still, and there is no error to catch.
+- `notify_keyval` presses nothing, and does not say it, when the keyboard in use has not that letter (Russian, Greek): `No keycode found for keyval` in the log. Shift+Insert goes in all of them, and GTK 4, Qt and the browsers paste with it (seen in GTK 4). By the number of the key
+  instead of its letter, another layout of the same person decides which it is: with French, the Z's is Ctrl+W.
+- `Main.getStyleVariant()` says the mode of GNOME's own panels, which Ubuntu lets be another than the apps' (`org.gnome.shell.ubuntu color-scheme`).
+- LibreOffice Calc offers a picture with each copy of cells (`sc/source/ui/app/transobj.cxx`); a browser's picture comes with `text/html`. KeePassXC and others mark what they copy with `x-kde-passwordManagerHint`.
+- A `GtkTextView` undoes together what was pasted and what had been typed just before it, if no space or new line begins it.
 - Only one started with `SUPPORTS_STARTUP_NOTIFICATION` and the display's launch context gets GNOME's leave to come to the front (`XDG_ACTIVATION_TOKEN`).
 
 ## Reading mail through GNOME's accounts (2026-12-22, read, not tried)

@@ -1,9 +1,11 @@
 """The decisions of Kinobu's GNOME extension (rules.js), run with node when it is installed, and Willow's side of its door."""
 
+import ctypes
 import json
 import shutil
 import subprocess
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from kinobu.paths import files_dir
@@ -164,9 +166,71 @@ class TestRules(unittest.TestCase):
     def test_clipboard_kind(self):
         """A picture before its address, files before their names, and whatever there is if it is nothing known."""
         for kinds, kept in ((["text/html", "image/png"], "image/png"), (["text/plain", "x-special/gnome-copied-files"], "x-special/gnome-copied-files"),
-                            (["text/html", "text/plain;charset=utf-8"], "text/plain;charset=utf-8"), (["audio/x"], "audio/x"), ([], None)):
+                            (["text/html", "text/plain;charset=utf-8"], "text/plain;charset=utf-8"), (["audio/x"], "audio/x"), ([], None),
+                            (["text/plain;charset=utf-8", "text/rtf", "text/html", "image/png"], "text/plain;charset=utf-8"),        # cells of a sheet, with their picture
+                            (["application/x-openoffice-embed-source-xml", "image/png"], "image/png")):
             self.assertEqual(self.call("clipboardKind", kinds), kept)
 
+    def test_secret(self):
+        """What a password manager marks."""
+        self.assertTrue(self.call("isSecret", ["text/plain", "x-kde-passwordManagerHint"]))
+        self.assertFalse(self.call("isSecret", ["text/plain"]))
+
+    def test_up_to(self):
+        """The beginning of a text, with no letter cut in two."""
+        for text, given in (("ñandú", "ñandú"), ("ñandúes", "ñandú"), ("ñand🌲", "ñand"), ("", "")):
+            self.assertEqual(self.call("upTo", text, 5), given)
+
+    def test_has_latin(self):
+        """Whether a keyboard has a V, for all those that Ubuntu has: as the library that GNOME reads them with says."""
+        wrong, seen = [], self.layouts()
+        script = (f"import {{hasLatin}} from {json.dumps(RULES.as_uri())}; console.log(JSON.stringify({json.dumps(list(seen))}.map(hasLatin)));")
+        said = subprocess.run(["node", "--input-type=module", "--no-warnings", "-e", script], capture_output=True, text=True, check=True).stdout
+        for (name, there), told in zip(seen.items(), json.loads(said), strict=True):
+            if there != told and name not in self.FEW:
+                wrong.append((name, there))
+        self.assertEqual(wrong, [])
+        self.assertGreater(len(seen), 300)
+
+    # With our letters but for a V or a Z, or kept by very few: their names say nothing
+    FEW = ("al+veqilharxhi", "ca+ike", "cz+ucw", "gh+fula", "gh+hausa", "id+javanese", "id+melayu-phonetic", "id+melayu-phoneticx", "id+pegon-phonetic", "ie+ogam", "jp+kana",
+           "jp+mac", "lv+modern-cyr", "ng+hausa", "ng+yoruba", "ph+capewell-dvorak-bay", "ph+capewell-qwerf2k6-bay", "ph+colemak-bay", "ph+dvorak-bay", "ph+qwerty-bay",
+           "pl+ru_phonetic_dvorak", "se+swl", "us+chr")
+
+    def layouts(self) -> dict[str, bool]:
+        """Each keyboard of the computer, and whether it has a v and a z with no other key."""
+        rules = Path("/usr/share/X11/xkb/rules/evdev.lst")
+        try:
+            xkb = ctypes.CDLL("libxkbcommon.so.0")
+        except OSError:
+            self.skipTest("needs libxkbcommon")
+        if not rules.exists():
+            self.skipTest("needs the list of keyboards")
+
+        class Names(ctypes.Structure):
+            """xkb_rule_names."""
+            _fields_ = [(name, ctypes.c_char_p) for name in ("rules", "model", "layout", "variant", "options")]
+        symbols = ctypes.POINTER(ctypes.c_uint32)
+        xkb.xkb_context_new.restype = xkb.xkb_keymap_new_from_names.restype = ctypes.c_void_p
+        xkb.xkb_context_set_log_level.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        xkb.xkb_keymap_new_from_names.argtypes = [ctypes.c_void_p, ctypes.POINTER(Names), ctypes.c_int]
+        xkb.xkb_keymap_key_get_syms_by_level.argtypes = [ctypes.c_void_p, *[ctypes.c_uint32] * 3, ctypes.POINTER(symbols)]
+        xkb.xkb_keymap_unref.argtypes = xkb.xkb_context_unref.argtypes = [ctypes.c_void_p]
+        context, seen, got = xkb.xkb_context_new(0), {}, symbols()
+        xkb.xkb_context_set_log_level(context, 10)
+        sections = dict(part.split("\n", 1) for part in rules.read_text("utf-8").split("! ") if "\n" in part)
+        names = [line.split()[0] for line in sections["layout"].splitlines() if line.strip()]
+        names += [f"{line.split()[1].rstrip(':')}+{line.split()[0]}" for line in sections["variant"].splitlines() if line.strip()]
+        for name in names:
+            country, _, variant = name.partition("+")
+            keymap = xkb.xkb_keymap_new_from_names(context, ctypes.byref(Names(b"evdev", b"pc105", country.encode(), variant.encode(), b"")), 0)
+            if not keymap:                     # "custom", which is empty
+                continue
+            found = {got[at] for key in range(9, 130) for at in range(xkb.xkb_keymap_key_get_syms_by_level(keymap, key, 0, 0, ctypes.byref(got)))}
+            seen[name] = {ord("v"), ord("z")} <= found
+            xkb.xkb_keymap_unref(keymap)
+        xkb.xkb_context_unref(context)
+        return seen
 
     def test_area_of(self):
         """The screen's text: from any corner to the opposite one, whole and inside the stage; a click is not an area."""
@@ -261,6 +325,11 @@ class TestDoor(unittest.TestCase):
         for name, args in calls.items():
             with self.assertRaises(shell.NoDoor):
                 getattr(self.door, name)(*args)
+        for error, kind in ((shell.SECRET, shell.Secret), ("org.freedesktop.DBus.Error.Failed", shell.NoDoor)):
+            self.bus.call_sync.side_effect = shell.Gio.DBusError.new_for_dbus_error(error, "x")
+            with self.assertRaises(shell.NoDoor) as told:
+                self.door.clipboard()
+            self.assertIs(type(told.exception), kind)
 
     def test_escaped(self):
         """One that was on its way when its key was given back is of nobody."""

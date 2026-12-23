@@ -9,12 +9,17 @@ from gi.repository import Gio, GLib
 
 NAME, PATH = "os.kinobu.Shell", "/os/kinobu/Shell"
 GNOME = "org.gnome.Shell"                      # who is asked and heard: the same one, but the door's name is free with the screen locked, and this never is
-WAIT, SOON = 5000, 500                         # ms for an answer
+WAIT, SOON = 8000, 500                         # ms for an answer: more than all that the door itself may wait for (hands.js), or it would do it later
+SECRET = f"{NAME}.Secret"                      # what it answers when what was copied is a password
 KEYS = {"Esc": "Escaped", "Erase": "Erased"}   # what asks for a key, Esc or Delete, and what says that it was pressed
 
 
 class NoDoor(Exception):
     """GNOME cannot be asked: without Kinobu's extension, with the screen locked, or it did not answer."""
+
+
+class Secret(NoDoor):
+    """What the person copied comes from their password manager: it is not given."""
 
 
 class Door:
@@ -73,7 +78,7 @@ class Door:
             got = self.bus.call_sync(GNOME, PATH, NAME, method, GLib.Variant(f"({kind})", args) if kind else None, None,
                                      Gio.DBusCallFlags.NO_AUTO_START, WAIT, None).unpack()
         except GLib.Error as why:
-            raise NoDoor(method) from why
+            raise (Secret if Gio.DBusError.get_remote_error(why) == SECRET else NoDoor)(method) from why
         return got[0] if got else None
 
     def windows(self) -> dict:

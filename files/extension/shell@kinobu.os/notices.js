@@ -32,6 +32,7 @@ const UDISKS = 'org.freedesktop.UDisks2';
 // Notices anew: these live until the session ends
 const toldDisks = new Set();
 const toldUsb = new Map();      // the folder of the USB device (its port) → which device it was
+let measured = null;            // whether the charger that is plugged in was: one that was there before the session is taken as so
 
 // The bytes of a file of sysfs, none when it is not there
 function sysfs(path) {
@@ -129,6 +130,9 @@ export class Notices {
         proxy('/org/freedesktop/UPower', UPOWER, upower => {
             this._upower = upower;
             this._plugged = !upower.get_cached_property('OnBattery')?.deepUnpack();
+            measured = this._plugged && (measured ?? true);
+            if (this._plugged && !measured)         // plugged in with the screen locked, or locked while it was measured
+                this._measure();
             this._upowerId = upower.connect('g-properties-changed', () => this._powerChanged());
         });
     }
@@ -138,8 +142,14 @@ export class Notices {
         if (plugged === this._plugged)
             return;
         this._plugged = plugged;
+        measured = false;
         this._stopReading();
-        if (!plugged || this._off.has('charger'))
+        if (plugged)
+            this._measure();
+    }
+
+    _measure() {
+        if (this._off.has('charger'))
             return;
         this._readings = [];
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, SETTLE, () => {
@@ -164,6 +174,7 @@ export class Notices {
         if (this._readings.length < TIMES)
             return GLib.SOURCE_CONTINUE;
         this._timer = 0;
+        measured = true;
         if (drains(this._readings))
             this._tell('charger', 'charger_drains', 'battery-caution-charging-symbolic');
         return GLib.SOURCE_REMOVE;

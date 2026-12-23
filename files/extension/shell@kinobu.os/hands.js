@@ -7,19 +7,28 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {getInputSourceManager} from 'resource:///org/gnome/shell/ui/status/keyboard.js';
 
-import {clipboardKind, halfOf, stillThere} from './rules.js';
+import {clipboardKind, halfOf, hasLatin, isSecret, upTo, stillThere} from './rules.js';
 
 const KEPT = 5;             // clipboards of before, the last ones
 const WAIT = 1000, STEP = 20;       // ms for the window in front to say that it takes text
-const LENT = 1000;          // ms that an app has to take what is pasted, before the clipboard is given back
+const LENT = 1000;          // ms that an app has to take what is pasted, from when it draws again, before the clipboard is given back
+const BUSY = 10000;         // ms for a busy app to draw again: until then it would paste what it finds there when it wakes up
 const ASKED = 1500;         // ms that the app that has the clipboard has to give it: a hung one never does
+const NEXT = 2500;          // ms that who comes next waits for it to be given back. All of them together, less than Willow's own wait (shell.py)
 const TELLS = 300;            // ms for an app to tell what is before its cursor
+// In a keyboard with no Latin letters there is no V to press, and by its place it would be another letter for some: Ctrl+W closes. There,
+// the other keys of pasting; undoing has no others
 const KEYS = {
     'undo': [Clutter.KEY_Control_L, Clutter.KEY_z],
     'paste': [Clutter.KEY_Control_L, Clutter.KEY_v],
+    'paste, with no letters': [Clutter.KEY_Shift_L, Clutter.KEY_Insert],
 };
 const {CLIPBOARD, PRIMARY} = St.ClipboardType;
+
+// What the person copied is a password
+export class Secret extends Error {}
 
 export class Hands {
     constructor(capsule) {
@@ -29,12 +38,16 @@ export class Hands {
         this._waits = new Set();
         this._lent = null;          // the clipboard has what is being pasted: [the text, what there was]
         this._back = null;          // until it is given back
+        this._busy = null;          // the window that has not drawn since then
     }
 
     destroy() {
-        if (this._lent)
-            this._set(this._lent[1]);
+        if (this._lent) {
+            const [text, before] = this._lent;      // unless the person has copied something else
+            St.Clipboard.get_default().get_text(CLIPBOARD, (_clipboard, now) => now === text && this._set(before));
+        }
         this._lent = null;
+        this._drew();
         this._waits.forEach(id => GLib.source_remove(id));
         this._waits.clear();
         this._kept.clear();
@@ -165,8 +178,8 @@ export class Hands {
 
     // --- text ---
     // What an app gives, or an error: whoever waits for it is told in time, and nothing is done by itself when the app is back
-    _within(given) {
-        return Promise.race([given, this._pause(ASKED).then(() => {
+    _within(given, ms = ASKED) {
+        return Promise.race([given, this._pause(ms).then(() => {
             throw new Error('The app that has the clipboard does not answer');
         })]);
     }
@@ -175,22 +188,38 @@ export class Hands {
         return this._within(new Promise(resolve => St.Clipboard.get_default().get_text(type, (_clipboard, text) => resolve(text ?? ''))));
     }
 
-    selected() {
-        return this._read(PRIMARY);
+    // Once what was lent is back; of an app that is still busy, whoever waits is told in time
+    async _mine() {
+        if (this._back)
+            await this._within(this._back, NEXT);
     }
 
+    // Of both, only a part if it is enormous: a message over the bus's limit ends the whole session
+    async selected() {
+        return upTo(await this._read(PRIMARY));
+    }
+
+    // Not what a password manager put there
     async clipboard() {
-        await this._back;
-        return this._read(CLIPBOARD);
+        await this._mine();
+        if (this._secret())
+            throw new Secret();
+        return upTo(await this._read(CLIPBOARD));
+    }
+
+    _secret() {
+        return isSecret(St.Clipboard.get_default().get_mimetypes(CLIPBOARD));
     }
 
     async copy(text) {
-        await this._back;
+        await this._mine();
         St.Clipboard.get_default().set_text(CLIPBOARD, text);
     }
 
-    // What is in the clipboard now, whatever it is
+    // What is in the clipboard now, whatever it is; but a password: given back without its mark, whoever keeps what is copied would keep it
     async _content() {
+        if (this._secret())
+            return null;
         const clipboard = St.Clipboard.get_default(), kind = clipboardKind(clipboard.get_mimetypes(CLIPBOARD));
         // A copy, made at once: what comes is only there during the call, and GNOME Shell goes down if it is used after it
         const bytes = kind && await this._within(new Promise(resolve => clipboard.get_content(CLIPBOARD, kind,
@@ -207,7 +236,7 @@ export class Hands {
 
     // Kept, with a number to give it back
     async keep() {
-        await this._back;
+        await this._mine();
         const number = ++this._last;        // of this one: another may come while it is read
         this._kept.set(number, await this._content());
         for (const id of [...this._kept.keys()].slice(0, -KEPT))
@@ -216,7 +245,7 @@ export class Hands {
     }
 
     async give(id) {
-        await this._back;
+        await this._mine();
         if (!this._kept.has(id))
             return false;
         this._set(this._kept.get(id));
@@ -257,7 +286,7 @@ export class Hands {
     // Into what has the cursor there, in the place of what is selected. Pasted: it is the only way that one Ctrl+Z takes it
     // back in every app, however long it is (facts.md). The clipboard of before comes back
     async type(id, text) {
-        await this._back;
+        await this._mine();
         if (!await this._ready(id, true))
             return false;
         const before = await this._content(), told = await this._beforeCursor();
@@ -265,13 +294,20 @@ export class Hands {
             return false;
         this._lent = [text, before];
         St.Clipboard.get_default().set_text(CLIPBOARD, text);
-        this._keys('paste');
+        this._keys(this._letters() ? 'paste' : 'paste, with no letters');
         this._wrote = [text, told];
-        this._back = this._giveBack();
+        this._back = this._giveBack(this._find(id).get_compositor_private());
         return true;
     }
 
-    async _giveBack() {
+    // `actor`: of the window that was written in. When it draws, its app is awake and has seen the keys
+    async _giveBack(actor) {
+        this._busy = actor;
+        await Promise.race([this._pause(BUSY), new Promise(drew => actor.connectObject('damaged', () => drew(), 'destroy', () => {
+            this._busy = null;
+            drew();
+        }, this))]);
+        this._drew();
         await this._pause(LENT);
         const [text, before] = this._lent;
         this._lent = null;
@@ -282,11 +318,17 @@ export class Hands {
         this._back = null;
     }
 
+    _drew() {
+        this._busy?.disconnectObject(this);
+        this._busy = null;
+    }
+
     async press(id, what) {
-        if (what !== 'undo' || !await this._ready(id, false))
+        // After a lock nobody knows any more what was written
+        if (what !== 'undo' || !this._wrote || !this._letters() || !await this._ready(id, false))
             return false;
         // Looking takes a moment: after it, again whether it is the one in front
-        if (!stillThere(...this._wrote ?? ['', null], await this._beforeCursor()) || !await this._ready(id, false))
+        if (!stillThere(...this._wrote, await this._beforeCursor()) || !await this._ready(id, false))
             return false;
         this._keys(what);
         return true;
@@ -302,6 +344,10 @@ export class Hands {
             await this._pause(STEP);
         }
         return null;
+    }
+
+    _letters() {
+        return hasLatin(getInputSourceManager().currentSource?.xkbId ?? '');
     }
 
     _keys(what) {

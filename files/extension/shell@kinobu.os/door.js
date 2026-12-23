@@ -9,7 +9,7 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Capsule} from './capsule.js';
-import {Hands} from './hands.js';
+import {Hands, Secret} from './hands.js';
 
 const NAME = 'os.kinobu.Shell', PATH = '/os/kinobu/Shell', WILLOW = 'os.kinobu.Voice';
 const INTERFACE = `<node><interface name="${NAME}">
@@ -147,8 +147,9 @@ export class Door {
             const got = await act();
             call.return_value(kind ? new GLib.Variant(`(${kind})`, [got]) : null);
         } catch (e) {
-            console.error(`Kinobu: ${call.get_method_name()}: ${e}`);
-            call.return_dbus_error('org.freedesktop.DBus.Error.Failed', `${e}`);
+            if (!(e instanceof Secret))
+                console.error(`Kinobu: ${call.get_method_name()}: ${e}`);
+            call.return_dbus_error(e instanceof Secret ? `${NAME}.Secret` : 'org.freedesktop.DBus.Error.Failed', `${e}`);
         }
     }
 

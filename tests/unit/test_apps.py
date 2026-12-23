@@ -581,6 +581,18 @@ class TestCutWhileItIsPutOn(InAnotherHome):
                 self.engine.apply("nord", mode="light")
         self.assertEqual(Path(self.engine.MODE).read_text(), "dark\n")
 
+    def test_switched_while_it_is_dressed(self):
+        """GNOME's switch pressed in the middle: all of it is of the mode that there was at the beginning, and that one is written down. The
+        extension sees that it is not GNOME's any more."""
+        dressed = []
+        with mock.patch.object(self.engine, "hang_wallpapers", lambda *_: []), mock.patch.object(self.engine, "bring_wallpapers", list), \
+                mock.patch.object(self.engine, "dress_gnome", lambda theme, seen, _use, now, _left: dressed.append((self.engine.mode_of(theme, seen), now)) or []):
+            self.engine.apply("nord", mode="dark")
+            dressed.clear()
+            with mock.patch.object(self.engine, "mode_now", side_effect=["light", *["dark"] * 9]):
+                self.engine.apply()
+        self.assertEqual((dressed, Path(self.engine.MODE).read_text()), ([("light", "light")], "light\n"))
+
     def test_folders_in_colour(self):
         """A copy of Papirus' folders that was cut goes with the next one, whatever its colour is."""
         base, icons = self.home / "Papirus", self.home / ".local/share/icons"

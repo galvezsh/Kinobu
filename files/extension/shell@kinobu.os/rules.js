@@ -122,10 +122,31 @@ export function stillThere(written, told, before) {
     return seen !== '' && (seen.endsWith(wrote) || wrote.endsWith(seen));
 }
 
-// Which of the kinds that the clipboard offers is kept, to be given back: only one can be
+// Which of the kinds that the clipboard offers is kept, to be given back: only one can be. An office's cells come with a picture of
+// them, and then the text goes first; a browser's picture comes with its address
 export function clipboardKind(kinds) {
-    return ['image/png', 'x-special/gnome-copied-files', 'text/uri-list', 'text/plain;charset=utf-8', 'UTF8_STRING', 'text/plain']
-        .find(kind => kinds.includes(kind)) ?? kinds[0] ?? null;
+    const texts = ['text/plain;charset=utf-8', 'UTF8_STRING', 'text/plain'], files = ['x-special/gnome-copied-files', 'text/uri-list'];
+    const office = kinds.some(kind => ['text/rtf', 'text/richtext'].includes(kind) || kind.startsWith('application/x-openoffice'));
+    return (office ? [...files, ...texts, 'image/png'] : ['image/png', ...files, ...texts]).find(kind => kinds.includes(kind)) ?? kinds[0] ?? null;
+}
+
+// Password managers mark what they copy
+export function isSecret(kinds) {
+    return kinds.includes('x-kde-passwordManagerHint');
+}
+
+// The beginning of a text, as much of it as goes in one message of D-Bus, with no letter cut in two
+const MOST = 1000000;
+export function upTo(text, most = MOST) {
+    return text.length > most ? text.slice(0, most).replace(/[\ud800-\udbff]$/, '') : text;
+}
+
+// Whether a keyboard has our letters, by the name that GNOME gives it: "es", "ru", "rs+latin"
+const NOT_LATIN = ('af am ara bd bg brai bt by eg et ge gn gr il in iq ir kg kh kz la lk ma mk mm mn mv my np pk rs ru sy th tj tm tz ua uz').split(' ');
+export function hasLatin(layout) {
+    const [country, variant = ''] = layout.split('+');
+    return NOT_LATIN.includes(country) ? /latin|^(alt|crh.*|eng?|french|ku|ku_alt|ku_f|rif|ruchey_en|us)$/.test(variant)
+        : !/^(ar|ber|cyrillic.*|geo|mon_.*|rus?|tib.*|ug)$/.test(variant);
 }
 
 // --- the text of the screen ---
