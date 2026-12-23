@@ -13,5 +13,6 @@ export function texts(extension, part) {
     return out;
 }
 
-// The command that opens Kinobu's windows and tools
-export const launcher = extension => `${extension.path}/../../../../bin/kinobu-launch`;
+// One of Kinobu's commands, and the one that opens its windows and tools
+export const program = (extension, name) => `${extension.path}/../../../../bin/${name}`;
+export const launcher = extension => program(extension, 'kinobu-launch');

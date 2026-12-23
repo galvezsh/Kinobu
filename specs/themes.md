@@ -35,11 +35,12 @@ Not touched: the GNOME Shell's own styles, snap and Flatpak apps with their own 
 
 A theme has one or more **palettes**, each one **dark or light** and each a whole look: its own colours and terminal (decided on 2026-11-18; before, a theme had one dark and one light "variant"). Tokyo Night has Night, Storm, Moon and Day; Catppuccin has Mocha, Macchiato, Frappé and Latte. **Applying a theme in a palette sets the mode**: the palette decides, not the other way round. In the app a theme is one card with a round button per palette; there is no separate light/dark switch.
 
-Every palette has a **pair**: the palette of the other mode it goes with (Storm ↔ Day). The quick settings dark-style switch still works, **with no program in the background**:
+Every palette has a **pair**: the palette of the other mode it goes with (Storm ↔ Day). The quick settings dark-style switch still works, **with no program in the background** (Kinobu's extension, already in GNOME, is told of it):
 
 - The palette has a pair: everything moves to it on its own. The apps through the CSS (`@media (prefers-color-scheme)`: one file holds the palette and its pair), the terminal through a Ptyxis palette with a `[Dark]` and a `[Light]` section, the wallpaper through GNOME's own `picture-uri-dark`.
 - The theme has no palette of the other mode: its one palette is used in both.
 - `kinobu-do style dark|light` (Willow) and `kinobu-theme set <id> --mode dark|light` go to the pair too, or to the first palette of that mode.
+- **What a sheet cannot do by itself, the extension asks for** (2026-12-24, `modes.js`): the icons, the cursor, GTK 3's colours and the wallpapers of the other mode. At each press Ubuntu writes Yaru's icons over the theme's (`darkMode.js`, facts.md): seven of the eight themes lost theirs, and nothing put them back. The engine writes the mode that it has dressed in `~/.local/state/kinobu/look.mode`; when GNOME's is another one, 0.3 s later the extension runs `kinobu-theme refresh`, once at a time. With the real button: `tests/desktop/scenes/dark-style.sh`.
 - **The switch is the person's** (2026-12-23): what is put on again (`refresh`, a pick) leaves GNOME in the mode where it is, dressed in the pair, and the palette they chose stays in `look.toml`. Only a theme, a palette or a mode that is asked for sets the mode.
 
 ### GNOME's panels

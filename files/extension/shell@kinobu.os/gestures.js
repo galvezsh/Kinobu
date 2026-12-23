@@ -9,6 +9,7 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ACTIONS, PAIRS} from './actions.js';
+import {launcher} from './texts.js';
 import {Watch} from './watch.js';
 
 // In touchpad units: about 12 to a millimetre of the fingers on any touchpad
@@ -19,7 +20,8 @@ const REPEATS = new Set(['windows']);   // the only ones that do: skipping five 
 const GNOME = 'gnome';
 
 export class Gestures {
-    constructor() {
+    constructor(extension) {
+        this._launcher = launcher(extension);
         this._slots = {};
         this._swipe = null;
         this._touchpad = new Gio.Settings({schema_id: 'org.gnome.desktop.peripherals.touchpad'});
@@ -92,7 +94,7 @@ export class Gestures {
         swipe.done++;
         try {
             if (!swipe.sides) {
-                ACTIONS[swipe.action]();
+                ACTIONS[swipe.action](this._launcher);
                 return;
             }
             const rtl = Clutter.get_default_text_direction() === Clutter.TextDirection.RTL;

@@ -567,6 +567,18 @@ class TestCutWhileItIsPutOn(InAnotherHome):
                 self.engine.apply("nord")
         self.assertEqual((told, mark.exists()), ([(False, True), (True, True), (False, True)], False))
 
+    def test_which_mode_is_dressed(self):
+        """It is written down at the end, for Kinobu's extension: that of the palette that was asked for, and of what is put on again, the one
+        that GNOME is in."""
+        with mock.patch.object(self.engine, "hang_wallpapers", lambda *_: []):
+            for asked, now, written in ((("nord", None, "light"), "dark", "light"), ((), "dark", "dark"), ((), "light", "light"), (("nord", None, "dark"), "light", "dark")):
+                with mock.patch.object(self.engine, "mode_now", lambda now=now: now):
+                    self.engine.apply(*asked)
+                self.assertEqual(Path(self.engine.MODE).read_text(), f"{written}\n")
+            with mock.patch.object(self.engine, "dress_terminal", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+                self.engine.apply("nord", mode="light")
+        self.assertEqual(Path(self.engine.MODE).read_text(), "dark\n")
+
     def test_folders_in_colour(self):
         """A copy of Papirus' folders that was cut goes with the next one, whatever its colour is."""
         base, icons = self.home / "Papirus", self.home / ".local/share/icons"

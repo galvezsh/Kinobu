@@ -1315,6 +1315,7 @@ LOOK_HEADER = """# Your look: written by Seasons and kinobu-theme, read on every
 LOCK = os.path.join(STATE, "kinobu", "look.lock")
 APPLYING = os.path.join(STATE, "kinobu", "look.applying")      # there while a theme is put on: one that was cut is finished at the next login
 LEFT = os.path.join(STATE, "kinobu", "look.left")              # what each of GNOME's settings was left with (left.py)
+MODE = os.path.join(STATE, "kinobu", "look.mode")              # the mode that is dressed: Kinobu's extension asks for the other one when GNOME changes it
 HOLDS = threading.local()
 
 
@@ -1704,13 +1705,15 @@ def apply(theme_id=None, palette=None, mode=None, quiet=False, picked=None):
         write_look(look)                                       # what is finished at the next login, if this is cut, is what was chosen
         notes += dress_apps(sheets, bool(theme_id))
         write_shell_css(theme, chosen, look["panels"] != "off")
-        notes += dress_gnome(theme, seen, use, "" if theme_id else mode_now(), left)
+        now = "" if theme_id else mode_now()
+        notes += dress_gnome(theme, seen, use, now, left)
         notes += hang_wallpapers(use["wallpapers"], left, quiet or bool(wallpapers_to_download(theme, seen)), cut)
         dress_terminal(theme, chosen, *terminal, left)
         from gi.repository import Gio
         Gio.Settings.sync()
         left.save()
         os.unlink(APPLYING)
+        write_if_changed(MODE, f"{now or mode_of(theme, seen)}\n")
     if not getattr(HOLDS, "it", False) and (picked is None or picked & {*range(WALL_SLOTS)}):
         notes += bring_wallpapers()                            # who holds the look asks for them when it lets it go
     return notes

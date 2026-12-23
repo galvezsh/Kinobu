@@ -6,8 +6,6 @@ import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Util from 'resource:///org/gnome/shell/misc/util.js';
 
-const LAUNCHER = 'kinobu-launch';
-
 // The windows on this workspace, minimised ones left out, always in the same order
 function windows() {
     return global.display.get_tab_list(Meta.TabList.NORMAL, global.workspace_manager.get_active_workspace())
@@ -56,9 +54,9 @@ function press(key) {
     keyboard.notify_keyval(now, key, Clutter.KeyState.RELEASED);
 }
 
-const open = what => Util.spawn([LAUNCHER, what]);
+const open = what => launcher => Util.spawn([launcher, what]);
 
-// One direction (up or down)
+// One direction (up or down). `launcher`: the command that opens Kinobu's windows, for those that need it
 export const ACTIONS = {
     'nothing': () => {},
     'overview': () => Main.overview.show(),
@@ -72,10 +70,10 @@ export const ACTIONS = {
     'screenshot': () => Main.screenshotUI.open(),
     'lock': () => Main.screenShield?.lock(true),
     'play': () => press(Clutter.KEY_AudioPlay),
-    'terminal': () => open('terminal'),
-    'browser': () => open('browser'),
-    'agent': () => open('agent'),
-    'willow': () => open('voice'),
+    'terminal': open('terminal'),
+    'browser': open('browser'),
+    'agent': open('agent'),
+    'willow': open('voice'),
 };
 
 // Left and right: the same action, forwards or backwards

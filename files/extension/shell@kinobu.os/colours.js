@@ -11,8 +11,9 @@ export class PanelColours {
         this._loaded = null;
         this._ready = false;
         this._settings = St.Settings.get();
+        // A theme writes both: only that of the mode in use is worth working out the look of the whole desktop again
         this._watches = ['dark', 'light'].map(mode =>
-            new Watch([GLib.get_user_data_dir(), 'kinobu', `shell-${mode}.css`], () => this._ready && this._load()));
+            new Watch([GLib.get_user_data_dir(), 'kinobu', `shell-${mode}.css`], () => this._ready && mode === this._mode && this._load()));
         this._settings.connectObject(
             'notify::color-scheme', () => this._load(),
             'notify::high-contrast', () => this._load(), this);
@@ -20,13 +21,16 @@ export class PanelColours {
         this._load();
     }
 
+    get _mode() {
+        return this._settings.color_scheme === St.SystemColorScheme.PREFER_DARK ? 'dark' : 'light';
+    }
+
     // The file of the mode in use; none with high contrast, whose colours are there to be read
     _file() {
         if (this._settings.high_contrast)
             return null;
-        const mode = this._settings.color_scheme === St.SystemColorScheme.PREFER_DARK ? 'dark' : 'light';
         const file = Gio.File.new_for_path(
-            GLib.build_filenamev([GLib.get_user_data_dir(), 'kinobu', `shell-${mode}.css`]));
+            GLib.build_filenamev([GLib.get_user_data_dir(), 'kinobu', `shell-${this._mode}.css`]));
         return file.query_exists(null) ? file : null;
     }
 
