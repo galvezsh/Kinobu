@@ -3,7 +3,7 @@ desktop language, its Python packages through uv)."""
 
 import os
 
-from kinobu.blocks.common import packages_step, render, system_file
+from kinobu.blocks.common import AGAIN, packages_step, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
 from kinobu.paths import PYTHON, ROOT
 
@@ -57,7 +57,7 @@ def model_step(name: str, url: str, sha256: str) -> Step:
 
     return Step(f"voice.model.{name}", f"{name} is there", lambda c: None if whole(c) else Change(f"{name} downloaded"),
                 lambda c: c.sys.net.download(url, path(c), sha256=sha256, resume=True), optional=True,
-                failed=f"{name} could not be downloaded", hint="kinobu update tries again")
+                failed=f"{name} could not be downloaded", hint=AGAIN)
 
 
 def run_py(ctx: Ctx) -> str:
@@ -97,7 +97,8 @@ def steps(ctx: Ctx):
                           lambda c: render("apps/voice.desktop", LAUNCHER=launcher), "Willow is in the app grid")
         yield system_file("voice.icon", str(ctx.paths.icons / "hicolor/scalable/apps/os.kinobu.Voice.svg"),
                           lambda c: render("apps/voice.svg"), "Willow's icon is installed")
-    yield packages_step("voice.calendar", "Willow can read and write the calendar", lambda c: ["gir1.2-ecal-2.0"])
+    yield packages_step("voice.calendar", "Willow can read and write the calendar", lambda c: ["gir1.2-ecal-2.0"], optional=True,
+                        failed="What opens the calendar for Willow could not be installed", hint=AGAIN)
     for name, sha in KOKORO.items():
         yield model_step(name, f"{KOKORO_URL}/{name}", sha)
     for voice, *sums in PIPER[language()]:
@@ -107,7 +108,7 @@ def steps(ctx: Ctx):
                lambda c: c.sys.proc.run([PYTHON, "-I", "-X", "utf8", run_py(c), "willow", "--prepare"],
                                         env={"PATH": f"{c.paths.home}/.local/bin:{os.environ.get('PATH', '')}"}),
                always=True, optional=True, failed="Willow's voice engine could not be prepared",
-               hint="kinobu update tries again")
+               hint=AGAIN)
     yield config_step()
     if not ctx.plan and ctx.sys.system_writes and not ctx.sys.apt.installed("handy"):
         ctx.ui.warn("Willow listens through Handy, which is not installed: run kinobu update")

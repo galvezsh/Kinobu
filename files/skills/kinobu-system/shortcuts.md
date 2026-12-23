@@ -15,8 +15,9 @@ Set by @APP_NAME@. Super+K shows them on screen.
   `/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/@APP_ID@-N/` (and `-N-2`, the second key of the same one), running
   `@LAUNCHER@ <action>`; the rest are GNOME keys such as `/org/gnome/desktop/wm/keybindings/close`.
 - @APP_NAME@ applies them again on every update and they win: a GNOME key or a user's shortcut on
-  the same keys loses them. One of its own that the user changed afterwards stays as they left it. So give the user's own shortcuts free keys (Settings > Keyboard >
-  Custom Shortcuts): they are kept.
+  the same keys loses them. So give the user's own shortcuts free keys (Settings > Keyboard > Custom Shortcuts): they are kept.
+- One of its own that the user changed, deleted or put back to GNOME's own stays as they left it, and its keys are free.
+  `kinobu install` brings back the ones that were deleted or reset.
 
 ```bash
 dconf dump /org/gnome/settings-daemon/plugins/media-keys/

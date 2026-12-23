@@ -127,10 +127,11 @@ class Dconf:
                 self.before.pop(old, None)
         self.waiting[path] = value
 
-    def theirs(self, key: str) -> bool:
-        """True when Kinobu set this key in an earlier run and the user changed it afterwards."""
+    def theirs(self, key: str, emptied: bool = False) -> bool:
+        """True when Kinobu set this key in an earlier run and the user changed it afterwards; emptied: also when they put it
+        back to GNOME's own, or deleted it."""
         item, value = self.ledger.find("setting", key), self.read(key)
-        return bool(item and value and item.data.get("now") and item.data["now"] != value)
+        return bool(item and (value or emptied) and item.data.get("now") and item.data["now"] != value)
 
     def write(self, key: str, value: str) -> bool:
         """Set a key when its value differs; True when it changed."""

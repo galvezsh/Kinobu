@@ -157,7 +157,8 @@ class TestWholeRuns(unittest.TestCase):
         self.assertEqual([files.exists(p) for p in (gestures, speed, unit)], [True, False, False])
 
     def test_extensions_that_are_not_used(self):
-        """Ubuntu's two searches off with an install, left alone by an update; User Themes off only without a theme."""
+        """Ubuntu's two searches off with an install, left alone by an update; User Themes off only without a theme, and in the
+        update from a version that had turned it on."""
         dconf = self.w.ctx.sys.dconf
         enabled = [*from_gvariant(dconf.read(own.ENABLED)), own.USER_THEMES]
         dconf.write(own.ENABLED, to_gvariant([*enabled, desktop.OFF_EXTENSIONS[0]]))
@@ -169,6 +170,9 @@ class TestWholeRuns(unittest.TestCase):
         self.assertEqual(from_gvariant(dconf.read(own.DISABLED)), list(desktop.OFF_EXTENSIONS))
         dconf.write(own.DISABLED, "@as []")
         dconf.write(own.USER_THEME, "''")
+        run(self.w, UPDATE)
+        self.assertIn(own.USER_THEMES, from_gvariant(dconf.read(own.ENABLED)))
+        self.w.m.write(str(self.w.ctx.paths.user_version), "0.5.0\n")
         run(self.w, UPDATE)
         self.assertEqual(from_gvariant(dconf.read(own.ENABLED)), [e for e in now if e != own.USER_THEMES])
         self.assertEqual(from_gvariant(dconf.read(own.DISABLED)), [])
@@ -472,6 +476,22 @@ class TestDrivers(unittest.TestCase):
         self.assertIn('"nvidia-driver-595"', written[0])
 
 
+class TestWhatIsNotEssential(unittest.TestCase):
+    """A package that one of the apps can do without, and that cannot be put now, does not stop an update."""
+
+    def test_without_internet(self):
+        """Each one is a warning, and the rest of the update is done."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        run(w)
+        for name in ("gir1.2-gudev-1.0", "gir1.2-ecal-2.0", "libgio-2.0-dev-bin"):
+            del w.m.sys.apt.pkgs[name]
+        w.ctx.ui.report.warnings.clear()
+        with mock.patch.object(w.m.sys.apt, "install", mock.Mock(side_effect=KinobuError("E-APT", "no internet"))):
+            run(w, UPDATE)
+        self.assertEqual([line.split(":")[1] for line in w.ctx.ui.report.warnings], [" no internet (kinobu update tries again)"] * 3)
+
+
 class TestAdministrator(unittest.TestCase):
     """The one who updates the computer without having set up their own user."""
 
@@ -686,6 +706,30 @@ class TestShortcuts(unittest.TestCase):
         self.assertEqual(db["/org/gnome/desktop/wm/keybindings/lower"], "['<Super>b']")
         self.assertIn("kinobu-1-2/", db[shortcuts.MEDIA + "/custom-keybindings"])
         self.assertEqual([i for i, always in run(w).applied if not always and "shortcuts" in i], [])
+
+    def test_one_that_the_person_took_out(self):
+        """GNOME's Settings empties a shortcut that is deleted, or put back to its own: an update leaves it so, with its key for
+        whatever they gave it to; an install brings Kinobu's back."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        w.m.sys.ledger.open(w.m.paths, VERSION, True)
+        run(w)
+        db, listed = w.m.sys.dconf.db, shortcuts.MEDIA + "/custom-keybindings"
+        before = dict(db)
+        dictation = next(shortcuts.custom_path(n) for n, (_, _, _, target) in enumerate(s for s in shortcuts.SHORTCUTS if s[3].startswith("launch:"))
+                         if target == "launch:dictation")
+        source = "/org/gnome/desktop/wm/keybindings/switch-input-source"
+        for key in ("name", "command", "binding"):
+            del db[dictation + key]
+        db[listed] = db[listed].replace(f"'{dictation}', ", "")
+        del db[source], db["/org/gnome/desktop/wm/keybindings/close"]
+        db["/org/gnome/desktop/wm/keybindings/lower"] = "['<Super>space', '<Super>q']"
+        theirs = dict(db)
+        for mode in (UPDATE, USER_UPDATE):
+            run(w, mode)
+            self.assertEqual({k: v for k, v in db.items() if "keybinding" in k}, {k: v for k, v in theirs.items() if "keybinding" in k}, mode)
+        run(w, INSTALL)
+        self.assertEqual({k: db.get(k) for k in before if "keybinding" in k}, {k: v for k, v in before.items() if "keybinding" in k})
 
     def test_user_shortcut_loses_kinobu_key(self):
         """A custom shortcut on Super+E loses the keys (a warning); one on other keys is kept."""

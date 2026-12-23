@@ -6,9 +6,10 @@ import json
 from pathlib import Path
 
 from kinobu import catalogue
-from kinobu.blocks.common import packages_step, render, system_file
+from kinobu.blocks.common import AGAIN, packages_step, render, system_file
 from kinobu.engine.step import INSTALL, USER, Block, Change, Ctx, Step
 from kinobu.paths import files_dir
+from kinobu.selfupdate import as_tuple
 from kinobu.system.dconf import from_gvariant, to_gvariant
 
 OWN_EXTENSION = "shell@kinobu.os"          # files/extension: the panels' colours, the gestures, the notices, the screen's text
@@ -119,10 +120,12 @@ def enable_step() -> Step:
 
 def user_themes_step() -> Step:
     """User Themes off when no theme is chosen in it: Kinobu turned it on up to 0.5.0 without using it, and it
-    works out the whole look again at each lock and unlock. For updates; out once every computer has passed 0.5.1."""
+    works out the whole look again at each lock and unlock. Only in the update from one of those (later it is the person who
+    turned it on); out once every computer has passed 0.5.1."""
     def check(c: Ctx) -> Change | None:
         """On, and with nothing to do → a change."""
-        idle = c.sys.dconf.read(USER_THEME) in ("", "''")
+        before = as_tuple(c.sys.files.read_text(c.paths.user_version).strip())
+        idle = before < (0, 5, 1) and bool(before) and c.sys.dconf.read(USER_THEME) in ("", "''")
         return Change("a quicker lock and unlock") if idle and USER_THEMES in from_gvariant(c.sys.dconf.read(ENABLED)) else None
 
     def apply(c: Ctx) -> None:
@@ -136,10 +139,10 @@ def user_themes_step() -> Step:
 def steps(ctx: Ctx):
     """The block's steps."""
     # Tells the extension when a USB device is plugged in (Echo). Here and not in "apps": updates must bring it too
-    yield packages_step("own.gudev", "Echo can see the USB devices", lambda c: ["gir1.2-gudev-1.0"])
+    yield packages_step("own.gudev", "Echo can see the USB devices", lambda c: ["gir1.2-gudev-1.0"], optional=True,
+                        failed="What tells Echo about the USB devices could not be installed", hint=AGAIN)
     yield packages_step("own.text", "The text of the screen can be copied", lambda c: list(catalogue.packages_of("screentext")[1]),
-                        lean=True, optional=True, failed="What reads the text of the screen could not be installed",
-                        hint="kinobu update tries again")
+                        lean=True, optional=True, failed="What reads the text of the screen could not be installed", hint=AGAIN)
     yield own_extension_step(ctx)
     yield enable_step()
     yield user_themes_step()

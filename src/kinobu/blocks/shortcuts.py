@@ -138,6 +138,12 @@ def custom_path(n: int, key: int = 0) -> str:
     return f"{MEDIA}/custom-keybindings/{APP_ID}-{n}{f'-{key + 1}' if key else ''}/"
 
 
+def theirs(ctx: Ctx, key: str) -> bool:
+    """True when the person changed this key after Kinobu set it. One that they deleted in Settings, or put back to GNOME's own,
+    an update leaves so; an install brings it again, which is how to have all of Kinobu's back."""
+    return ctx.sys.dconf.theirs(key, emptied=ctx.updating)
+
+
 def wanted(ctx: Ctx) -> dict[str, str]:
     """Every dconf value of the shortcut table (the releases first)."""
     values = dict(RELEASES)
@@ -152,7 +158,8 @@ def wanted(ctx: Ctx) -> dict[str, str]:
                 values[path + "name"] = gv_string(action)
                 values[path + "command"] = gv_string(f"{launcher} {target[7:]}")
                 values[path + "binding"] = gv_string(key)
-                ours.append(path)
+                if ctx.sys.dconf.read(path + "binding") or not theirs(ctx, path + "binding"):        # deleted: not listed either
+                    ours.append(path)
             launched += 1
         elif target:
             values[target] = to_gvariant(keys)
@@ -171,7 +178,7 @@ def missing(ctx: Ctx) -> dict[str, str]:
     ones is not: it has theirs too, and Kinobu's are put next to them."""
     shared = f"{MEDIA}/custom-keybindings"
     return {key: value for key, value in wanted(ctx).items()
-            if ctx.sys.dconf.read(key) != value and (key == shared or not ctx.sys.dconf.theirs(key))}
+            if ctx.sys.dconf.read(key) != value and (key == shared or not theirs(ctx, key))}
 
 
 def taken(ctx: Ctx) -> list[tuple[str, list[str], list[str]]]:
@@ -180,11 +187,11 @@ def taken(ctx: Ctx) -> list[tuple[str, list[str], list[str]]]:
     for _, accels, action, target in SHORTCUTS:
         if target.startswith("launch:"):
             owned.update({accel_id(a): action for which, a in enumerate(accels.split())
-                          if not ctx.sys.dconf.theirs(custom_path(launched, which) + "binding")})
+                          if not theirs(ctx, custom_path(launched, which) + "binding")})
             launched += 1
         elif target:
             targets.add(target)
-            if not ctx.sys.dconf.theirs(target):
+            if not theirs(ctx, target):
                 owned.update({accel_id(a): action for a in accels.split()})
     found = []
     for folder in KEY_FOLDERS:

@@ -2,7 +2,7 @@
 session sounds, for every user (system run only)."""
 
 from kinobu import APP_ID
-from kinobu.blocks.common import packages_step, render, system_file
+from kinobu.blocks.common import AGAIN, packages_step, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
 from kinobu.tools.login_screen import NAME as GDM_NAME
 
@@ -26,7 +26,8 @@ def units_on(c: Ctx) -> None:
 def login_steps(ctx: Ctx):
     """Kinobu's login screen and the units that keep it safe."""
     yield Heading("Login screen")
-    yield packages_step("branding.gio-tools", "The theme builder is there", lambda c: ["libgio-2.0-dev-bin"])
+    yield packages_step("branding.gio-tools", "The theme builder is there", lambda c: ["libgio-2.0-dev-bin"], optional=True,
+                        failed="What builds the login screen could not be installed", hint=AGAIN)
     for name in UNITS:
         yield system_file(f"branding.unit.{name}", str(ctx.paths.system_units / name),
                           lambda c, name=name: unit_text(c, name), f"{name} written")

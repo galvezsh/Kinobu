@@ -176,7 +176,8 @@ templates and the translations are no longer copied: the engine reads them from
 
 ## shortcuts — `configure_shortcuts` (shortcuts.sh)
 SHORTCUTS table, SHORTCUT_RELEASES, custom keybindings `kinobu-N`, `free_kinobu_keys`, the
-cheat sheet data `SYSTEM_DIR/data/shortcuts.tsv`, the welcome tour `.desktop`. **Change**:
+cheat sheet data `SYSTEM_DIR/data/shortcuts.tsv`, the welcome tour `.desktop`. One that the person changed stays theirs; one that they deleted or put
+back to GNOME's own (it is empty then) stays so in an update, and an install brings it again: it is the way back. **Change**:
 stale `custom-keybindings/kinobu-N/` entries beyond the table are reset (`dconf reset -f`).
 
 ## context — `install_context` (context.sh)

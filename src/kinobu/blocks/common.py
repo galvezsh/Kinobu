@@ -8,6 +8,7 @@ from kinobu.errors import E_APT, KinobuError
 from kinobu.paths import files_dir
 
 MARK = re.compile(r"@([A-Z][A-Z0-9_]*)@")
+AGAIN = "kinobu update tries again"         # the hint of what can wait, and that the next update brings
 
 
 def render(name: str, **values: object) -> str:
