@@ -1,6 +1,8 @@
 """Kinobu's apps and commands: the theme engine, Willow's helpers, kinobu-do, kinobu-launch, the texts.
 Nothing here touches the desktop: themes are applied in test_desktop.py, on a private session."""
 
+import contextlib
+import http.server
 import io
 import json
 import os
@@ -9,12 +11,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import tomllib
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 from kinobu.apps import theme, wallhaven
+from kinobu.apps.i18n import texts
 from kinobu.blocks import own
 from kinobu.paths import ROOT, files_dir
 from kinobu.tools import do, launch
@@ -110,6 +115,102 @@ class TestThemes(unittest.TestCase):
             wallhaven.search(colour="notacolour", seed="x; rm")
             self.assertNotIn("colors", asked[1])
             self.assertNotIn("seed", asked[1])
+
+
+class Wall(http.server.BaseHTTPRequestHandler):
+    """Wallhaven as the test wants it: what each address gives (`gives`, by the beginning of its path)."""
+
+    gives: ClassVar[dict] = {}
+
+    def do_GET(self):  # noqa: N802 - the server's own name
+        """A status, a body, how long it says that it is, and where it sends."""
+        found = next((value for path, value in self.gives.items() if self.path.startswith(path)), (404, b""))
+        status, body, *rest = found
+        self.send_response(status)
+        self.send_header("Content-Length", str(rest[0] if rest else len(body)))
+        self.send_header("Content-Type", "image/png" if body.startswith(b"PNG") else "application/json")
+        if len(rest) > 1:
+            self.send_header("Location", rest[1])
+        self.end_headers()
+        with contextlib.suppress(OSError):
+            self.wfile.write(body)
+
+    def log_message(self, *_args):
+        """Quiet."""
+
+
+class TestWallhaven(unittest.TestCase):
+    """What Wallhaven may answer, and what the connection may do: one kind of error, with its words, and nothing left halfway."""
+
+    def setUp(self):
+        """A site of the test's own, and folders of its own."""
+        server = http.server.ThreadingHTTPServer(("localhost", 0), Wall)
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.site, folder = f"http://localhost:{server.server_port}/", tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.path = f"{self.site}full/aaa111.png"
+        self.item = {"id": "aaa111", "purity": "sfw", "path": self.path, "thumbs": {"large": f"{self.site}small.png"}}
+        Wall.gives = {"/api/w/": (200, json.dumps({"data": self.item}).encode()), "/full": (200, b"PNG" * 1000)}
+        for name, value in (("SAFE", self.site), ("API", f"{self.site}api"), ("CACHE", str(self.folder / "cache")), ("MOST", 100_000)):
+            patch = mock.patch.object(wallhaven, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def fails(self, key, what, *args):
+        """It says so with those words."""
+        with self.assertRaises(wallhaven.WallhavenError) as error:
+            what(*args)
+        self.assertEqual(error.exception.key, key)
+        for language in ("en", "es"):
+            self.assertIn(key, texts("seasons", language))
+
+    def test_the_answers(self):
+        """Whatever they are: an error, or only the pictures that can be shown."""
+        whole = json.dumps({"data": [self.item], "meta": {"current_page": 1, "last_page": 2, "seed": None}}).encode()
+        for key, *given in (("wh_offline", 200, whole, len(whole) + 5), ("wh_busy", 429, b""), ("wh_odd", 500, b""), ("wh_odd", 200, b"<html>"),
+                            ("wh_odd", 200, b"[]"), ("wh_odd", 200, b'{"data": ["x"]}'), ("wh_odd", 200, b'{"data": 3}'), ("wh_odd", 200, b"x" * 200_000),
+                            ("wh_odd", 200, b'{"data": [], "meta": {"last_page": "x"}}'), ("wh_odd", 302, b"", 0, "http://127.0.0.1:9/"),
+                            ("wh_odd", 200, json.dumps({"data": [self.item | {"thumbs": "x"}]}).encode())):
+            with self.subTest(given=given[1][:40]):
+                Wall.gives = {"/api/search": tuple(given)}
+                self.fails(key, wallhaven.search)
+        Wall.gives = {"/api/search": (200, whole)}
+        found, after = wallhaven.search()
+        self.assertEqual((found[0]["thumb"], after), (f"{self.site}small.png", (2, "")))
+        for change in ({"path": "http://example.org/x.jpg"}, {"purity": "sketchy"}, {"id": "../../x"}, {"path": None}):
+            Wall.gives = {"/api/search": (200, json.dumps({"data": [self.item | change]}).encode())}
+            self.assertEqual(wallhaven.search()[0], [], change)
+
+    def test_a_theme_with_no_connection(self):
+        """A picture that is cut in the middle leaves the theme without it, and nothing in its folder; the next time it comes."""
+        with mock.patch.object(theme, "WALLPAPERS_DIR", str(self.folder)), mock.patch.object(theme, "theme_wallhaven", lambda *_: ["aaa111"]), \
+                mock.patch.dict(os.environ, KINOBU_NO_DOWNLOAD=""):
+            (self.folder / "wallhaven-aaa111.png").touch()                 # a power cut
+            Wall.gives["/full"] = (200, b"PNG", 3000)
+            self.assertEqual(len(theme.fetch_wallpapers({}, "dark")), 1)
+            self.assertEqual([one.stat().st_size for one in self.folder.iterdir()], [0])
+            Wall.gives["/full"] = (200, b"PNG" * 1000)
+            self.assertEqual((theme.fetch_wallpapers({}, "dark"), theme.wallhaven_file("aaa111")), ([], str(self.folder / "wallhaven-aaa111.png")))
+
+    def test_the_pictures(self):
+        """What was looked at is not asked for again; what is no picture is not kept; a disk that is full is told."""
+        found = wallhaven.picture("aaa111")
+        seen = Path(wallhaven.full(found))
+        Wall.gives = {}
+        self.assertEqual(Path(wallhaven.download(found, str(self.folder / "mine"))).read_bytes(), seen.read_bytes())
+        self.fails("wh_odd", wallhaven.thumbnail, found)
+        self.fails("wh_odd", wallhaven.picture, "../x")
+        Wall.gives = {"/small": (200, b"PNG")}
+        with mock.patch.object(os, "fsync", side_effect=OSError(28, "No space left on device")):
+            self.fails("wh_unsaved", wallhaven.thumbnail, found)
+        self.assertEqual(list(self.folder.rglob("*.part")), [])
+        os.utime(seen, (0, 0))
+        wallhaven.thumbnail(found)
+        wallhaven.tidy()
+        self.assertEqual([one.name for one in (self.folder / "cache").rglob("*.*")], ["aaa111.jpg"])
 
 
 SHEET = """

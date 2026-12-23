@@ -212,9 +212,8 @@ A bar at the bottom with six sections (five decided on 2026-11-17; Sounds added 
 
 ### Wallhaven
 
-Built on 2026-11-18 (`files/apps/kinobu_wallhaven.py`, the window in `seasons.py`). Wallhaven's public API (`https://wallhaven.cc/api/v1/search`, checked that day) needs no account or key for safe pictures. Kinobu asks for every category (`categories=111`: general, anime, people), `purity=100` (safe for work: the rest needs an account), `ratios=landscape` and at least the size of the largest screen, and keeps only results marked `sfw` with an HTTPS file. Random results come with a `seed` that the next pages reuse. Clicking a picture opens it large (the full file, kept in `~/.cache/kinobu/wallhaven`). The user downloads the pictures on their own computer; Kinobu ships none (the author's decision, 2026-11-18: no further filter). Wallhaven allows 45 requests a minute; thumbnails come from its image server, one after another.
-
-Next: a few chosen pictures per theme (Wallhaven ids in `theme.toml`), downloaded only when the user asks.
+Built on 2026-11-18 (`apps/wallhaven.py`, the window in `seasons.py`). Wallhaven's public API (`https://wallhaven.cc/api/v1/search`, checked that day) needs no account or key for safe pictures. Kinobu asks for every category (`categories=111`: general, anime, people), `purity=100` (safe for work: the rest needs an account), `ratios=landscape` and at least the size of the largest screen, and keeps only results marked `sfw` with an HTTPS file. Random results come with a `seed` that the next pages reuse. Clicking a picture opens it large (the full file, kept in `~/.cache/kinobu/wallhaven`, from where what is a month old goes when Seasons opens). The user downloads the pictures on their own computer; Kinobu ships none (the author's decision, 2026-11-18: no further filter). Wallhaven allows 45 requests a minute; thumbnails come from its image server, one after another. Whatever goes wrong (no connection, one that is cut in the middle, an answer of another shape, a full disk) is one kind of error, told in the language of the window (`WallhavenError.key`); a theme is
+applied without the picture that did not come, which comes the next time.
 
 ## 9. Phases
 

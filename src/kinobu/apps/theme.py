@@ -963,7 +963,7 @@ def wallhaven_file(wallhaven_id):
     """The downloaded file of a Wallhaven id, or None."""
     for ext in (".jpg", ".png", ".jpeg", ".webp"):
         path = os.path.join(WALLPAPERS_DIR, f"wallhaven-{wallhaven_id}{ext}")
-        if os.path.isfile(path):
+        if os.path.isfile(path) and os.path.getsize(path):         # one that a power cut left empty comes again
             return path
     return None
 
@@ -987,7 +987,7 @@ def fetch_wallpapers(theme, mode):
         try:
             wallhaven.download(wallhaven.picture(wallhaven_id), WALLPAPERS_DIR)
             return True
-        except (wallhaven.WallhavenError, OSError):
+        except wallhaven.WallhavenError:
             return False
     with ThreadPoolExecutor(max_workers=4) as pool:
         failed = list(pool.map(one, missing)).count(False)

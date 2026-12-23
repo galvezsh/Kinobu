@@ -1150,8 +1150,8 @@ class WallhavenWindow(Adw.Window):
             try:
                 found, nxt = wallhaven.search(query, sorting, page, seed, colour, self.atleast)
                 error = None
-            except (wallhaven.WallhavenError, ValueError) as e:
-                found, nxt, error = [], None, str(e)
+            except wallhaven.WallhavenError as e:
+                found, nxt, error = [], None, t(e.key)
             GLib.idle_add(self.loaded, generation, found, nxt, error)
         threading.Thread(target=work, daemon=True).start()
 
@@ -1207,7 +1207,7 @@ class WallhavenWindow(Adw.Window):
                         notes = engine.pick(wallpaper=(i, path))
                 error = None
             except Exception as e:   # shown to the user, never a crash
-                notes, error = [], str(e)
+                notes, error = [], t(e.key) if isinstance(e, wallhaven.WallhavenError) else str(e)
             GLib.idle_add(done, notes, error)
 
         def done(notes, error):
@@ -1353,6 +1353,7 @@ class Window(Adw.ApplicationWindow):
         view.add_bottom_bar(Adw.ViewSwitcherBar(stack=self.stack, reveal=True))
         self.set_content(view)
 
+        threading.Thread(target=wallhaven.tidy, daemon=True).start()
         self.state = self.read_state(first=True)
         themes_widget, themes_page = page_box(t("intro"))
         self.theme_grid, self.user_grid = flow(), flow()
