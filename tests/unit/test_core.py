@@ -209,11 +209,6 @@ class TestCli(unittest.TestCase):
         self.assertEqual(cli.again_command(UPDATE), "kinobu update")
         self.assertEqual(cli.again_command(USER), "kinobu user")
 
-    def test_version_tuple(self):
-        """Versions compare as numbers."""
-        self.assertLess(cli.version_tuple("0.3.10"), cli.version_tuple("0.4.0"))
-        self.assertGreater(cli.version_tuple("0.10.0"), cli.version_tuple("0.9.9"))
-
     def test_too_old_is_stopped(self):
         """A Kinobu older than this version can update stops every command but check, changing nothing."""
         class Passed(Exception):

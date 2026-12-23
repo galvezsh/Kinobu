@@ -71,6 +71,7 @@ class Net:
         self.sleep = sleep
         self.reached = True                       # once nothing answers, each of the ones that follow asks only once
         self.releases: dict[str, Release | None] = {}
+        self.gone: set[str] = set()               # what a site said that it does not have
 
     def download(self, url: str, dest: str | Path, sha256: str | None = None, resume: bool = False) -> str:
         """Download to dest through dest.part; with resume, what a run before left there is not asked for again. Its SHA-256.
@@ -126,7 +127,9 @@ class Net:
 
     def get_text(self, url: str) -> str | None:
         """A small text answer (an API, a checksum file), None when it fails."""
-        code, _, text = self._curl(url)
+        code, status, text = self._curl(url)
+        if status in GONE:
+            self.gone.add(url)
         return text if code == 0 else None
 
     def get_json(self, url: str):
@@ -140,8 +143,10 @@ class Net:
             return None
 
     def latest(self, repository: str) -> Release | None:
-        """The latest release of a project of GitHub's ("owner/name"), asked for once in a run; None when it cannot be known."""
+        """The latest release of a project of GitHub's ("owner/name"), asked for once in a run: without a version nor files when it has
+        none yet, None when it cannot be known."""
         if repository not in self.releases:
-            data = self.get_json(f"https://api.github.com/repos/{repository}/releases/latest")
-            self.releases[repository] = Release(data) if isinstance(data, dict) and data.get("tag_name") else None
+            url = f"https://api.github.com/repos/{repository}/releases/latest"
+            data = self.get_json(url)
+            self.releases[repository] = Release(data) if isinstance(data, dict) and data.get("tag_name") else Release({}) if url in self.gone else None
         return self.releases[repository]

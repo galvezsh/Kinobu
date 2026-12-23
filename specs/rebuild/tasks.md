@@ -51,7 +51,7 @@ on the branch `rebuild` (merged into `dev` on 2026-12-12) and CONTEXT.md rewritt
          ships it on, every later release must carry `SHA256SUMS.asc` or updates stop.
       2. `bash tests/run` green; the VM runs of testing.md §5 reviewed.
       3. [x] `rebuild` merged into `dev`, signed (2026-12-12). `dev` into `main` when published.
-      4. Tag `v0.4.0` (signed), then `python3 tools/release.py [--sign]` and the
+      4. Tag `v0.4.0` (signed), then `python3 tools/release.py` and the
          `gh release create v0.4.0 …` line it prints, with release notes written on GitHub.
       5. The owner's computer goes from 0.3.3 to 0.4.0 before the release, from the checkout (`./kinobu plan`,
          `./kinobu update`); from then on `kinobu update` alone. The first update that comes from GitHub

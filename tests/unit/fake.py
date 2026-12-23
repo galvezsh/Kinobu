@@ -103,6 +103,7 @@ class FakeNet:
         self.text: dict[str, str] = {}
         self.fail: set[str] = set()
         self.bad: set[str] = set()
+        self.gone: set[str] = set()
         self.got: list[str] = []
 
     def download(self, url, dest, sha256=None, resume=False) -> str:
@@ -124,8 +125,9 @@ class FakeNet:
 
     def latest(self, repository):
         """The release that the JSON fixture of its address says."""
-        data = self.get_json(f"https://api.github.com/repos/{repository}/releases/latest")
-        return Release(data) if isinstance(data, dict) and data.get("tag_name") else None
+        url = f"https://api.github.com/repos/{repository}/releases/latest"
+        data = self.get_json(url)
+        return Release(data) if isinstance(data, dict) and data.get("tag_name") else Release({}) if url in self.gone else None
 
     def get_text(self, url):
         """The text fixture of url, None when there is none."""

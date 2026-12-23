@@ -10,6 +10,7 @@ from kinobu.blocks.common import packages_step, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
 from kinobu.paths import PYTHON, ROOT, installed_prefix
 from kinobu.rollback import skipped
+from kinobu.selfupdate import as_tuple
 
 BOOTSTRAP = ["curl", "ca-certificates", "gnupg"]
 # Kinobu's commands: name → what the wrapper runs ("kinobu" runs the version's own launcher)
@@ -84,24 +85,12 @@ def check_current(ctx: Ctx) -> Change | None:
 
 
 def others(ctx: Ctx) -> list[str]:
-    """Installed versions beyond the KEEP_VERSIONS newest: this one is always kept, and the one the person went
-    back from never is."""
-    names = [n for n in ctx.sys.files.listdir(ctx.paths.versions) if not n.endswith((".new", ".old"))]
-
-    def key(name: str) -> tuple[int, ...]:
-        """Version order."""
-        try:
-            return tuple(int(x) for x in name.split("."))
-        except ValueError:
-            return ()
-
-    keep = {VERSION}
-    for name in sorted(names, key=key, reverse=True):
-        if len(keep) >= KEEP_VERSIONS:
-            break
-        if name != skipped(ctx.sys, ctx.paths):
-            keep.add(name)
-    return [n for n in names if n not in keep]
+    """Installed versions beyond the KEEP_VERSIONS newest: this one is always kept, and the one the person went back from never is.
+    One that is newer was never the active one (an update that was left at its question, or waits for an answer in another
+    window): it neither goes nor takes the place of the one from before, which `kinobu rollback` needs."""
+    names, back_from = ctx.sys.files.listdir(ctx.paths.versions), skipped(ctx.sys, ctx.paths)
+    earlier = sorted((n for n in names if n != back_from and () < as_tuple(n) < as_tuple(VERSION)), key=as_tuple, reverse=True)
+    return [n for n in names if n in earlier[KEEP_VERSIONS - 1:] or n == back_from != VERSION]
 
 
 def wrapper(ctx: Ctx, command: str) -> str:

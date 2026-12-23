@@ -1,8 +1,11 @@
 """kinobu update and GitHub releases: what is checked before a new version runs, and the release tool."""
 
+import functools
 import hashlib
 import importlib.util
+import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -136,6 +139,20 @@ class TestSelfUpdate(unittest.TestCase):
         self.switch()
         self.assertEqual(self.execs, [])
 
+    def test_versions(self):
+        """They compare as numbers; what is not one is before them all."""
+        order = ("nonsense", "0.3.10", "0.4.0", "0.9.9", "0.10.0")
+        self.assertEqual(sorted(reversed(order), key=selfupdate.as_tuple), list(order))
+        self.assertEqual([selfupdate.as_tuple(one) for one in ("0.6", "0.6.5.new", "1.0.0-rc1", "")], [()] * 4)
+
+    def test_no_release_yet(self):
+        """GitHub says that there is none: this one is the latest, and nothing is wrong."""
+        self.m.sys.net.gone.add(API)
+        del self.m.sys.net.json[API]
+        self.switch()
+        self.assertEqual((self.execs, self.m.sys.ui.report.warnings), ([], []))
+        self.assertIn("is the latest", self.m.sys.output())
+
     def test_offline_goes_on(self):
         """GitHub cannot be asked: a warning, the installed version is applied again."""
         del self.m.sys.net.json[API]
@@ -184,6 +201,8 @@ class TestSelfUpdate(unittest.TestCase):
             self.m.sys.proc.rules.clear()
             self.switch()                                       # a good one
             self.assertEqual(len(self.execs), 1)
+            made = next(argv for argv, _ in self.m.sys.proc.calls if "--dearmor" in argv)
+            self.assertIn("--homedir", made)                    # the person's gpg.conf may have a line that gpg does not know
 
     def test_checkout_never_replaced(self):
         """A git checkout (developer mode) is never swapped for a release."""
@@ -209,6 +228,27 @@ class TestReleaseTool(unittest.TestCase):
         self.assertFalse(any(f.startswith(("tests/", "specs/", "lib/")) or f == "CONTEXT.md" for f in files))
         sample = [f for f in files if f.startswith("src/kinobu/") and f.endswith(".py")][:5]
         self.assertEqual(self.tool.archive("kinobu-x", sample), self.tool.archive("kinobu-x", sample))
+
+    @unittest.skipUnless(shutil.which("gpg") and shutil.which("gpgv"), "no gpg here")
+    def test_signed_with_the_key_that_computers_have(self):
+        """The one of files/release-key.asc, though gpg would take another; without that key, no release."""
+        run = functools.partial(subprocess.run, check=True, stderr=subprocess.DEVNULL)
+        with tempfile.TemporaryDirectory(prefix="kgpg") as home, mock.patch.dict(os.environ, GNUPGHOME=home), \
+                mock.patch.object(self.tool.subprocess, "run", run):
+            try:
+                for who in ("another", "release"):
+                    run(["gpg", "--batch", "--passphrase", "", "--quick-gen-key", f"{who}@example.org", "ed25519", "sign", "never"])
+                sums, key = Path(home) / "SHA256SUMS", Path(home) / "key.asc"
+                sums.write_text("x\n")
+                key.write_bytes(run(["gpg", "--armor", "--export", "release@example.org"], stdout=subprocess.PIPE).stdout)
+                self.assertTrue(self.tool.sign(sums, key).is_file())
+                shown = run(["gpg", "--with-colons", "--fingerprint", "release@example.org"], stdout=subprocess.PIPE, text=True).stdout
+                whose = next(line.split(":")[9] for line in shown.splitlines() if line.startswith("fpr:"))
+                run(["gpg", "--batch", "--yes", "--delete-secret-keys", whose])
+                with self.assertRaises(subprocess.CalledProcessError):
+                    self.tool.sign(sums, key)
+            finally:
+                run(["gpgconf", "--kill", "all"])
 
 
 if __name__ == "__main__":

@@ -36,7 +36,7 @@ def newer(release: Release) -> bool:
 
 def latest(ui: Ui, system: System) -> Release | None:
     """The latest release, None when GitHub cannot be asked (the installed version is re-applied)."""
-    release = system.net.latest(REPOSITORY)
+    release = system.net.latest(REPOSITORY)             # with no version when there is none yet: this one is the latest
     if release is None:
         ui.warn(f"GitHub could not be asked for a newer {NAME} (offline, or too many requests): "
                 f"{NAME} {VERSION} is applied again")
@@ -63,7 +63,7 @@ def check_signature(system: System, release: Release, sums: str) -> None:
     tmp = system.files.temp_dir()
     (tmp / "SHA256SUMS").write_text(sums)
     (tmp / "SHA256SUMS.asc").write_text(signature)
-    system.proc.run(["gpg", "--batch", "--yes", "--dearmor", "-o", str(tmp / "release.gpg"), str(key)], live=False)
+    system.proc.run([*system.apt.gpg(), "--yes", "--dearmor", "-o", str(tmp / "release.gpg"), str(key)], live=False)
     done = system.proc.run(["gpgv", "--keyring", str(tmp / "release.gpg"), str(tmp / "SHA256SUMS.asc"),
                             str(tmp / "SHA256SUMS")], check=False, live=False)
     if not done.ok:

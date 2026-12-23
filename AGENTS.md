@@ -133,7 +133,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 - **The logo or wordmark**: `python3 tools/branding.py`, `python3 tools/logo.py`.
 - **A release**: `VERSION` in `src/kinobu/__init__.py`, tests green, the author commits and tags,
   `kinobu rollback` tried in the test VM from it to the one before,
-  then `python3 tools/release.py [--sign]` builds `dist/` and prints the `gh release create` line.
+  then `python3 tools/release.py` builds `dist/` (signed, once `files/release-key.asc` is there: only the author puts it) and prints the `gh release create` line.
 
 ## 6. Tests
 

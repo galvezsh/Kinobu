@@ -89,6 +89,14 @@ class TestGoingBack(RollbackTest):
             self.w.m.write(f"{self.paths.versions}/{name}/kinobu", "")
         self.assertEqual(kinobu_block.others(self.w.ctx), [NEW])
         self.files.remove(self.paths.skipped)
+        self.assertEqual(kinobu_block.others(self.w.ctx), [])
+
+    def test_an_update_left_at_its_question(self):
+        """Its version is there and was never the active one: it does not take the place of the one from before, nor go."""
+        self.files.remove(self.paths.versions)
+        self.files.remove(self.paths.skipped)
+        for name in (VERSION, NEW, "0.4.9", "0.4.10", "0.5.0.new", "theirs"):
+            self.w.m.write(f"{self.paths.versions}/{name}/kinobu", "")
         self.assertEqual(kinobu_block.others(self.w.ctx), ["0.4.9"])
 
     def test_welcome_again(self):

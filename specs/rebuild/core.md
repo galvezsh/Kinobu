@@ -50,8 +50,9 @@ specs/                      designs and decisions; themes.md, facts.md, ideas.md
 ## 2. Installed layout (computer)
 - `$PREFIX` = `/usr/local` (or `KINOBU_PREFIX`, tests). `SYSTEM_DIR = $PREFIX/share/kinobu`.
 - `SYSTEM_DIR/versions/<X.Y.Z>/` = a whole release (launcher, `src/`, `files/`, LICENSE),
-  read-only for users. `SYSTEM_DIR/current` → the active version (relative link). At most two
-  versions are kept: current and the previous one (rollback).
+  read-only for users. `SYSTEM_DIR/current` → the active version (relative link). Two
+  versions are kept: current and the previous one (rollback). One that is newer (an update left at its question) is
+  neither counted nor taken out.
 - What Kinobu installed: `SYSTEM_DIR/data/installed.json` (the computer's) and `~/.local/state/kinobu/installed.json`
   (each user's): ../installed/plan.md.
 - Generated system data: `SYSTEM_DIR/data/shortcuts.tsv`, `SYSTEM_DIR/skills/<name>/` (rendered),
@@ -194,14 +195,15 @@ B/← back, Q/Esc quit), alternate screen, restored on any exit. Without a termi
 
 ## 8. Self-update (selfupdate.py)
 - Source: `https://api.github.com/repos/galvezsh/Kinobu/releases/latest` (no token; on HTTP 403
-  rate limit: warning, re-apply installed). Release assets: `kinobu-X.Y.Z.tar.gz`,
+  rate limit: warning, re-apply installed; on 404, there is no release yet and this one is the latest). Release assets: `kinobu-X.Y.Z.tar.gz`,
   `SHA256SUMS`, and later `SHA256SUMS.asc`.
 - Newer = `X.Y.Z` > installed (tuple compare; pre-releases are ignored).
 - Verify: the archive's SHA-256 against `SHA256SUMS` and against the asset's `digest` field
-  when the API gives one (**Open**: confirm the field exists, facts.md). Signature: when
+  when the API gives one. Signature: when
   `files/release-key.asc` exists in the running version, `SHA256SUMS.asc` must verify with
   `gpgv` against it, else stop (E-SIGNATURE). The key file is added by the owner (it holds the
-  owner's key UID; never added by an agent).
+  owner's key UID; never added by an agent). From then on `tools/release.py` signs with that key and no other, and checks
+  the signature as a computer will before it says how to publish.
 - Install (built): download to the run's temp folder with the SHA-256, unpack with tarfile's
   `data` filter, check the single top folder holds `src/kinobu/__init__.py` with that version,
   ask sudo, `install_tree` it into `versions/X.Y.Z`, **compare root's copy, file by file, with what the checked archive has

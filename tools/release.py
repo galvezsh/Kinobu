@@ -1,9 +1,11 @@
 """Builds a Kinobu release for GitHub: dist/kinobu-X.Y.Z.tar.gz (the launcher, src/, files/, LICENSE and
-README.md, only files git tracks) and dist/SHA256SUMS; with --sign, SHA256SUMS.asc signed with the owner's
-GPG key (gpg asks for it). The archive is reproducible: the same commit gives the same bytes.
+README.md, only files git tracks) and dist/SHA256SUMS. The archive is reproducible: the same commit gives the same bytes.
 
-Usage: python3 tools/release.py [--sign]
-Then:  gh release create vX.Y.Z dist/kinobu-X.Y.Z.tar.gz dist/SHA256SUMS [dist/SHA256SUMS.asc]
+With files/release-key.asc, SHA256SUMS.asc too, signed with that very key (gpg asks for it) and checked as `kinobu update`
+will: a release without it, or with another, would stop every computer that has the key.
+
+Usage: python3 tools/release.py
+Then:  what it prints, `gh release create vX.Y.Z --verify-tag …`: only once its commit has the tag
 """
 
 import gzip
@@ -13,10 +15,12 @@ import re
 import subprocess
 import sys
 import tarfile
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SHIPPED = ("kinobu", "src", "files", "LICENSE", "README.md")
+KEY = ROOT / "files" / "release-key.asc"
 
 
 def version() -> str:
@@ -56,8 +60,30 @@ def archive(name: str, files: list[str]) -> bytes:
     return packed.getvalue()
 
 
-def main(argv: list[str]) -> int:
-    """Build the archive and its checksums (and their signature with --sign)."""
+def tagged(tag: str) -> bool:
+    """True when this very commit has it: `gh` would put a tag that is not there on the last commit of the main branch."""
+    return tag in subprocess.run(["git", "tag", "--points-at", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+
+
+def sign(sums: Path, key: Path) -> Path:
+    """The signature of the checksums, by the key that computers have and no other, checked with what they have."""
+    signature = sums.with_name(f"{sums.name}.asc")
+    with tempfile.TemporaryDirectory() as folder:
+        gpg = ["gpg", "--homedir", folder, "--batch"]
+        shown = subprocess.run([*gpg, "--with-colons", "--show-keys", str(key)], stdout=subprocess.PIPE, text=True, check=True).stdout
+        whose = [line.split(":")[9] for line in shown.splitlines() if line.startswith("fpr:")]
+        if not whose:
+            sys.exit(f"{key} has no key")
+        subprocess.run(["gpg", "--armor", "--detach-sign", "--yes", "-u", whose[0], "-o", str(signature), str(sums)], check=True)
+        subprocess.run([*gpg, "--yes", "--dearmor", "-o", f"{folder}/key.gpg", str(key)], check=True)
+        if subprocess.run(["gpgv", "--keyring", f"{folder}/key.gpg", str(signature), str(sums)], check=False).returncode:
+            signature.unlink()
+            sys.exit(f"The signature is not of {key}: no computer would take this release")
+    return signature
+
+
+def main() -> int:
+    """Build the archive and its checksums, and their signature when computers have the key."""
     if not clean_tree():
         print("Commit the changes first: the release is built from what git tracks", file=sys.stderr)
         return 1
@@ -69,14 +95,14 @@ def main(argv: list[str]) -> int:
     (dist / f"{name}.tar.gz").write_bytes(data)
     sums = dist / "SHA256SUMS"
     sums.write_text(f"{hashlib.sha256(data).hexdigest()}  {name}.tar.gz\n")
-    print(f"dist/{name}.tar.gz ({len(data) // 1024} KB)\ndist/SHA256SUMS")
-    if "--sign" in argv:
-        subprocess.run(["gpg", "--armor", "--detach-sign", "--yes", "-o", str(sums) + ".asc", str(sums)], check=True)
-        print("dist/SHA256SUMS.asc")
-    assets = " ".join(f"dist/{f}" for f in (f"{name}.tar.gz", "SHA256SUMS", *(["SHA256SUMS.asc"] if "--sign" in argv else [])))
-    print(f"\nPublish it with:\n  gh release create v{ver} {assets}")
+    made = [dist / f"{name}.tar.gz", sums, *([sign(sums, KEY)] if KEY.is_file() else [])]
+    print(f"dist/{name}.tar.gz ({len(data) // 1024} KB)", *(f"dist/{one.name}" for one in made[1:]), sep="\n")
+    if not tagged(f"v{ver}"):
+        print(f"\nTo publish it, this commit needs its tag: git tag -s v{ver}, push it, and run this again")
+        return 0
+    print(f"\nPublish it with:\n  gh release create v{ver} --verify-tag {' '.join(f'dist/{one.name}' for one in made)}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

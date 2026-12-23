@@ -136,23 +136,16 @@ def confirm(ui: Ui, ctx: Ctx, blocks) -> bool:
     return wait_enter(ui, "Do you want to continue? Press Enter to start, or Q to quit.")
 
 
-def version_tuple(text: str) -> tuple[int, ...]:
-    """"0.4.0" → (0, 4, 0); anything unreadable → ()."""
-    try:
-        return tuple(int(x) for x in text.strip().split("."))
-    except ValueError:
-        return ()
-
-
 def check_not_too_old(system: System, paths: Paths) -> None:
     """Stop on a computer whose Kinobu is older than this version can update (none at all is fine)."""
     if not system.files.is_file(paths.system_version):
         return
     from kinobu.rollback import set_up
+    from kinobu.selfupdate import as_tuple
     text = set_up(system, paths)
-    if version_tuple(text) >= version_tuple(UPDATES_FROM):
+    if as_tuple(text) >= as_tuple(UPDATES_FROM):
         return
-    found = text if version_tuple(text) else "of an unknown version"
+    found = text if as_tuple(text) else "of an unknown version"
     raise KinobuError(E_TOO_OLD, f"This computer has {NAME} {found}, and this version can only update "
                       f"{UPDATES_FROM} and later.",
                       f"install {NAME} 0.4.0 first (https://github.com/{REPOSITORY}/archive/{LAST_0_4}.tar.gz: "
@@ -434,8 +427,9 @@ def stay_awake(system: System) -> None:
 def not_older(system: System, paths: Paths) -> None:
     """Stop when the computer has a newer Kinobu than this copy."""
     from kinobu import rollback
+    from kinobu.selfupdate import as_tuple
     previous = rollback.set_up(system, paths)
-    if version_tuple(VERSION) < version_tuple(previous):
+    if as_tuple(VERSION) < as_tuple(previous):
         cut = rollback.skipped(system, paths) == previous
         raise KinobuError(E_DOWNGRADE, f"This copy of {NAME} is {VERSION}, but this computer has {previous}.",
                           ("kinobu rollback finishes going back, " if cut else "") + "kinobu update brings the latest one")
