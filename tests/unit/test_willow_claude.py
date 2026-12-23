@@ -11,9 +11,9 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-from kinobu.apps import willow_cards, willow_talk
 from kinobu.paths import files_dir
-from kinobu.willow import claude, memory, prompt, server, settings, tools
+from kinobu.willow import claude, memory, mind, prompt, server, settings, tools
+from kinobu.willow import gate as gates
 from kinobu.willow.claude import Event, Talk
 from kinobu.willow.desk import Desk
 from kinobu.willow.tools import ASK, Done, Plan
@@ -169,7 +169,7 @@ class TestAutomatic(Base):
 
     def asks(self, talk, sentence="¿Qué me conviene más?", **inputs):
         """The model calls think_more, through the desk: what it is told."""
-        desk = Desk(lambda *_: "nobody", willow_talk.TOOLS)
+        desk = Desk(lambda *_: "nobody", mind.TOOLS)
         desk.think, desk.sentence = talk.think, sentence
         return desk.call("think_more", {"why": "x", **inputs}, threading.Event())
 
@@ -265,7 +265,7 @@ class TestAutomatic(Base):
     def test_a_chosen_model(self):
         """The tool and its sentence are not there; chosen halfway, the talk goes on with it and nobody goes up."""
         for mode in ("automatic", "quick", "balanced", "deep", "custom"):
-            names = [tool.name for tool in tools.for_mode(willow_talk.TOOLS, mode)]
+            names = [tool.name for tool in tools.for_mode(mind.TOOLS, mode)]
             self.assertEqual("think_more" in names, mode == "automatic")
             self.assertEqual("think_more" in prompt.talk({**settings.load(), "mode": mode}), mode == "automatic")
         talk = self.talk([init(), DONE], [init(), DONE])
@@ -349,7 +349,7 @@ class TestWhoPays(Base):
         for account, who in ((PLAN, "plan"), (KEY, "key"), ({"tokenSource": "none"}, ""), ({}, "")):
             talk = self.talk([init(), DONE], account=account)
             self.order(talk)
-            self.assertEqual(talk.payer(), who)
+            self.assertEqual(talk.account.payer(), who)
 
     def test_models(self):
         """Those it has, with their efforts in order; what comes in another shape is left out."""
@@ -376,6 +376,40 @@ class TestWhoPays(Base):
             self.patch("agent_path", lambda path=program.path: str(path))
             self.assertEqual(claude.ask_once("s", "q", (), "haiku", lambda *_: True, lambda _: None), "Llueve.")
             self.assertAlmostEqual(self.spent.talk, dollars)
+
+    def test_who_is_asked_apart(self):
+        """With a key around, Claude Code has to say first whether there is a plan, and it may take seconds: nobody waits for it, and what
+        is said meanwhile is answered; what is left meanwhile does not even reach it."""
+        asked = threading.Event()
+        self.patch("signed_in", lambda _env: asked.wait(5))
+        for left in (False, True):
+            asked.clear()
+            self.told.clear()
+            begun = time.monotonic()
+            with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "made-up"}):
+                talk = self.talk([init(), text("Hola."), DONE])
+                self.assertTrue(talk.ready() and talk.send("Hola"))
+                if left:
+                    talk.interrupt()
+                    self.assertTrue(talk.send("Adiós"))
+                self.assertLess(time.monotonic() - begun, 1)
+                self.assertEqual(self.told, [])
+                asked.set()
+                until(lambda: any(one.kind == "done" for one in self.told), 10)
+            self.assertNotIn("ANTHROPIC_API_KEY", self.program.seen()["env"])
+            self.assertEqual([one["message"]["content"] for one in self.program.seen()["heard"]], ["Adiós" if left else "Hola"])
+            self.assertEqual([one.kind for one in self.told], ["text", "done"])
+        asked.clear()
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "made-up"}):
+            talk = self.talk([init(), DONE])
+            talk.stop()                        # Willow goes before it has said it
+            asked.set()
+            until(lambda: talk.pending is None)
+        self.assertEqual((talk.proc, talk.ready(), talk.send("Hola")), (None, False, False))
+        self.patch("agent_path", lambda: "")
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "made-up"}):
+            talk = Talk(settings.load(), self.home / "servers.json", self.told.append)       # there is no Claude Code: known at once
+        self.assertEqual((talk.ready(), talk.send("Hola")), (False, False))
 
     def test_whose_key(self):
         """It goes to Claude Code only if the person said so, or if nobody is signed in."""
@@ -522,11 +556,11 @@ class TestPrompt(Base):
 
     def test_every_tool_is_there(self):
         """All that Willow could do in 0.5 has its tool, and no name is there twice."""
-        names = [tool.name for tool in willow_talk.TOOLS]
+        names = [tool.name for tool in mind.TOOLS]
         self.assertEqual(sorted(names), sorted(set(names)))
         self.assertLessEqual({"open", "computer", "screen", "guide", "key_find", "web_ask", "sound", "music", "setting", "settings_open",
                               "remind", "agent_open", "undo", "goodbye"}, set(names))
-        self.assertLessEqual(set(willow_talk.LOOKING), set(names))
+        self.assertLessEqual(set(mind.LOOKING), set(names))
 
 
 class TestGate(unittest.TestCase):
@@ -540,9 +574,9 @@ class TestGate(unittest.TestCase):
                               f"pathlib.Path({folder!r}, 'texts').write_text(os.environ['KINOBU_TEXTS'])\n"
                               "path = next(one[14:] for one in sys.argv if one.startswith('--detail-file='))\n"
                               f"pathlib.Path({folder!r}, 'list').write_text(oct(os.stat(path).st_mode)[-3:] + open(path).read())\n{body}\n")
-            with mock.patch.object(willow_cards, "RUN", script), mock.patch.object(willow_cards, "folder", lambda: Path(folder)):
+            with mock.patch.object(gates, "RUN", script), mock.patch.object(gates, "folder", lambda: Path(folder)):
                 plan = plan or Plan(lambda _choice: Done("x"), "¿Abro esto?", ("uno", "--dos"), ASK)
-                answer = (gate or willow_cards.Gate()).ask(plan, gone or (lambda: False))
+                answer = (gate or gates.Gate()).ask(plan, gone or (lambda: False))
             self.argv = json.loads((Path(folder) / "argv").read_text()) if (Path(folder) / "argv").exists() else []
             self.list = (Path(folder) / "list").read_text() if self.argv else ""
             self.texts = json.loads((Path(folder) / "texts").read_text()) if self.argv else {}
@@ -596,7 +630,7 @@ class TestGate(unittest.TestCase):
         threading.Timer(0.3, cancelled.set).start()
         start = time.monotonic()
         self.assertEqual(self.ask("time.sleep(30)\nprint('allow')", gone=cancelled.is_set), "")
-        gate = willow_cards.Gate()
+        gate = gates.Gate()
         threading.Timer(0.3, gate.close).start()
         self.assertEqual(self.ask("time.sleep(30)\nprint('allow')", gate=gate), "nobody")
         self.assertLess(time.monotonic() - start, 10)

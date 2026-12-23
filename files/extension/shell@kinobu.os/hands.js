@@ -13,6 +13,7 @@ import {clipboardKind, halfOf, stillThere} from './rules.js';
 const KEPT = 5;             // clipboards of before, the last ones
 const WAIT = 1000, STEP = 20;       // ms for the window in front to say that it takes text
 const LENT = 1000;          // ms that an app has to take what is pasted, before the clipboard is given back
+const ASKED = 1500;         // ms that the app that has the clipboard has to give it: a hung one never does
 const TELLS = 300;            // ms for an app to tell what is before its cursor
 const KEYS = {
     'undo': [Clutter.KEY_Control_L, Clutter.KEY_z],
@@ -163,8 +164,15 @@ export class Hands {
     }
 
     // --- text ---
+    // What an app gives, or an error: whoever waits for it is told in time, and nothing is done by itself when the app is back
+    _within(given) {
+        return Promise.race([given, this._pause(ASKED).then(() => {
+            throw new Error('The app that has the clipboard does not answer');
+        })]);
+    }
+
     _read(type) {
-        return new Promise(resolve => St.Clipboard.get_default().get_text(type, (_clipboard, text) => resolve(text ?? '')));
+        return this._within(new Promise(resolve => St.Clipboard.get_default().get_text(type, (_clipboard, text) => resolve(text ?? ''))));
     }
 
     selected() {
@@ -185,8 +193,8 @@ export class Hands {
     async _content() {
         const clipboard = St.Clipboard.get_default(), kind = clipboardKind(clipboard.get_mimetypes(CLIPBOARD));
         // A copy, made at once: what comes is only there during the call, and GNOME Shell goes down if it is used after it
-        const bytes = kind && await new Promise(resolve => clipboard.get_content(CLIPBOARD, kind,
-            (_clipboard, got) => resolve(got?.get_size() ? new GLib.Bytes(got.get_data()) : null)));
+        const bytes = kind && await this._within(new Promise(resolve => clipboard.get_content(CLIPBOARD, kind,
+            (_clipboard, got) => resolve(got?.get_size() ? new GLib.Bytes(got.get_data()) : null))));
         return bytes ? [kind, bytes] : null;
     }
 
@@ -266,8 +274,10 @@ export class Hands {
         await this._pause(LENT);
         const [text, before] = this._lent;
         this._lent = null;
-        if (await this._read(CLIPBOARD) === text)       // if not, the person has copied something else
-            this._set(before);
+        try {
+            if (await this._read(CLIPBOARD) === text)       // if not, the person has copied something else
+                this._set(before);
+        } catch {}      // of an app that does not answer: something else too
         this._back = null;
     }
 

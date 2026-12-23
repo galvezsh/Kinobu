@@ -3,6 +3,7 @@ spent of the plan or with a key. Each change counts at once, and the talk goes o
 
 import threading
 from collections.abc import Callable
+from functools import cache
 from typing import TYPE_CHECKING
 
 import gi
@@ -16,7 +17,7 @@ from kinobu.willow.calendars import Calendar  # noqa: E402
 from kinobu.willow.settings import ENGINES, t, voices_for  # noqa: E402
 
 if TYPE_CHECKING:
-    from kinobu.apps.willow_talk import Conversation
+    from kinobu.willow.talk import Conversation
 
 WAYS = (*settings.MODES, "custom")
 STEPS = {"quick": 1, "balanced": 2, "deep": 3}   # of intelligence, as dots
@@ -184,12 +185,12 @@ def voice_group(talk: "Conversation") -> Adw.PreferencesGroup:
         talk.change(engine=engines[at], voice=voices_for(engines[at])[0][0])
         engine.set_subtitle(t(ENGINES[engines[at]][1]))
         fill(voice, Gtk.StringList.new(voices()[1]), 0)
-        talk.speaker.warm(talk.config["engine"], talk.config["voice"])
+        talk.voice.warm()
 
     def voice_chosen(at: int) -> None:
         """Another voice."""
         talk.change(voice=voices()[0][at])
-        talk.speaker.warm(talk.config["engine"], talk.config["voice"])
+        talk.voice.warm()
     ids, names = voices()
     engine = combo(t("engine"), [ENGINES[one][0] for one in engines], engines.index(talk.config["engine"]), engine_chosen,
                    t(ENGINES[talk.config["engine"]][1]))
@@ -281,7 +282,7 @@ class Paying:
 
     def show(self) -> None:
         """As it is now."""
-        payer, left = self.talk.agent.payer(), self.talk.left()
+        payer, left = self.talk.mind.agent.account.payer(), self.talk.left()
         self.group.set_title(t("key_group" if payer == "key" else "plan_group"))
         later = payer and payer != self.talk.config["pay"]
         self.who.set_subtitle(t("pays_later" if later else "pays_note"))
@@ -299,12 +300,17 @@ class Paying:
 
 
 # --- The page ------------------------------------------------------------------------------------------
-def show(talk: "Conversation") -> Adw.Dialog:
-    """A window of their own: the capsule is too small for them, and is not there meanwhile (Willow.aside)."""
+@cache
+def dress() -> None:
+    """Its own style, once: it stays with the screen, and they are opened many times."""
     style = Gtk.CssProvider()
     style.load_from_string(CSS)
-    display = Gdk.Display.get_default()
-    Gtk.StyleContext.add_provider_for_display(display, style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+
+def show(talk: "Conversation") -> Adw.Dialog:
+    """A window of their own: the capsule is too small for them, and is not there meanwhile (Willow.aside)."""
+    dress()
     thinking, where, paying = Thinking(talk), Where(talk), Paying(talk)
     going = Adw.PreferencesGroup(title=t("talk_group"))
     listening = Adw.SwitchRow(title=t("continuous"), subtitle=t("continuous_note"), active=bool(talk.config["continuous"]))
@@ -315,15 +321,15 @@ def show(talk: "Conversation") -> Adw.Dialog:
     page = Adw.PreferencesPage()
     for group in (thinking.group, voice_group(talk), going, manner, paying.group):
         page.add(group)
-    room = min((monitor.get_geometry().height for monitor in display.get_monitors()), default=0) - AROUND
+    room = min((monitor.get_geometry().height for monitor in Gdk.Display.get_default().get_monitors()), default=0) - AROUND
     dialog = Adw.PreferencesDialog(title=t("settings_title"), content_width=600, content_height=max(SHORT, min(TALL, room)), search_enabled=False)
     dialog.add(page)
     known: list[claude.Model] = []
 
     def look() -> bool:
         """What Claude Code says comes when it comes: its models a moment after it starts, the plan with each answer."""
-        if talk.agent.models and talk.agent.models != known:
-            known[:] = talk.agent.models
+        if talk.mind.agent.account.models and talk.mind.agent.account.models != known:
+            known[:] = talk.mind.agent.account.models
             thinking.offer(known)
         paying.show()
         return GLib.SOURCE_CONTINUE

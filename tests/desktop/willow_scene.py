@@ -5,6 +5,7 @@ import math
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "src"))
 
@@ -13,11 +14,12 @@ import gi
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
-from kinobu.apps import willow_cards, willow_menu, willow_settings, willow_talk  # noqa: E402
+from kinobu.apps import willow_cards, willow_menu, willow_settings  # noqa: E402
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
 from kinobu.willow.calendars import Calendar  # noqa: E402
 from kinobu.willow.claude import Model  # noqa: E402
 from kinobu.willow.settings import DEFAULTS, EFFORTS, t  # noqa: E402
+from kinobu.willow.talk import with_esc  # noqa: E402
 
 PHOTOS = ("2026-10\tIMG_2041.jpg, IMG_2042.jpg, IMG_2050.jpg…\t19 fotos", "2026-11\tIMG_2107.jpg, captura-mapa.png…\t22 fotos",
           "2026-12\tIMG_2188.jpg, IMG_2190.jpg…\t7 fotos")
@@ -74,8 +76,8 @@ CALENDARS = [Calendar("a", "ana@ejemplo.com", "ana@ejemplo.com", False), Calenda
              Calendar("system-calendar", "Personal", "", True)]
 
 
-class Agent:
-    """What Claude Code says of itself."""
+class Account:
+    """What Claude Code says of who pays."""
 
     models = MODELS
 
@@ -99,7 +101,8 @@ class Pretend(GObject.Object):
         super().__init__()
         self.app, self.state, self.fresh, self.mic_muted, self.frame = app, state, fresh, state == "muted", 0
         self.config = dict(DEFAULTS)
-        self.deaf, self.words = "", app.saying
+        self.words = app.saying
+        self.ears, self.mind = SimpleNamespace(words=app.saying, deaf=""), SimpleNamespace(agent=None)
 
     def change(self, **chosen):
         """Only here: nothing is kept."""
@@ -108,12 +111,12 @@ class Pretend(GObject.Object):
     def left(self):
         """Of the plan."""
         now = time.time()
-        return {"five_hour": (.34, now + 2 * 3600), "seven_day": (.21, now + 4 * 86400)} if self.agent.who == "plan" else {}
+        return {"five_hour": (.34, now + 2 * 3600), "seven_day": (.21, now + 4 * 86400)} if self.mind.agent.account.who == "plan" else {}
 
     def told(self):
         """As the real one, with nothing of its own but the longest fault that a card can have under it."""
         if self.app.scene == "fault":
-            return t(self.state), willow_talk.with_esc(t("fail_handy"))
+            return t(self.state), with_esc(t("fail_handy"))
         return t(self.state), t("sub_talking" if self.words else "sub_erased" if self.app.scene == "erased" else "sub_first" if self.fresh
                                 else f"sub_{self.state}")
 
@@ -144,7 +147,7 @@ class Pretend(GObject.Object):
         self.emit("heard", text)
         return True
 
-    def hold(self, on):
+    def hold(self, name, on):
         """Nothing closes it by itself."""
 
     def speak_aloud(self, on):
@@ -165,7 +168,7 @@ def show(app, name):
     capsule = Capsule(app, talk, lambda _show: None)
     talk.emit("heard", heard)
     talk.emit("said", said)
-    capsule.show_card(card() if card else None)
+    capsule.words.show_card(card() if card else None)
     talk.emit("state", state)
     if name == "examples" or name.startswith("settings"):
         app.hold()                             # they are in the capsule's place
@@ -174,7 +177,7 @@ def show(app, name):
     if name == "typing":
         GLib.timeout_add(500, lambda: capsule.on_letter(None, "¿Qué trae Ubuntu de nuevo?") and False)
     if name == "menu":
-        GLib.timeout_add(700, lambda: capsule.menu.popup() and False)
+        GLib.timeout_add(700, lambda: capsule.bar.menu.popup() and False)
     if name == "examples":
         willow_menu.show_examples(talk)
     if name.startswith("settings"):
@@ -183,7 +186,7 @@ def show(app, name):
 
 def settings(talk, name):
     """Its page, with what the person would have."""
-    talk.agent = Agent("key" if name == "settings-key" else "plan")
+    talk.mind.agent = SimpleNamespace(account=Account("key" if name == "settings-key" else "plan"))
     if name == "settings-both":
         talk.config.update(mode="custom", custom={"model": "sonnet", "effort": "high"})
     willow_settings.claude.has_both = lambda: name == "settings-both"

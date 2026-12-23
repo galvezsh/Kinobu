@@ -704,7 +704,8 @@ class TestText(unittest.TestCase):
                                 (';TZID="/freeassociation.sourceforge.net/Europe/London":20261217T090000',
                                  ';TZID="/freeassociation.sourceforge.net/Europe/London":20270701T110000'),
                                 (":20261217T090000Z", ":20270701T100000Z"), (":20261217T100000", ":20270701T120000"),
-                                (";TZID=Romance Standard Time:20261217T100000", ";TZID=Romance Standard Time:20270701T120000")):
+                                (";TZID=Romance Standard Time:20261217T100000", ";TZID=Romance Standard Time:20270701T120000"),
+                                (";TZID=Brussels/Madrid:20261217T100000", ";TZID=Brussels/Madrid:20270701T120000")):
                 text = f"BEGIN:VEVENT\r\nDTSTART{start}\r\nDURATION:PT1H\r\nX-A:b\r\nEND:VEVENT\r\n"
                 self.assertEqual(ical.moved(text, was, to), f"BEGIN:VEVENT\r\nDTSTART{said}\r\nDURATION:PT1H\r\nX-A:b\r\nEND:VEVENT\r\n")
         time.tzset()

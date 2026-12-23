@@ -1,12 +1,6 @@
-"""Willow's cards: a thing done with its undo, and a question with its exact list. While Willow's window is not in
-sight, the question is Gate, a window in a process apart (specs/willow/states.md, "Cards")."""
+"""Willow's cards: a thing done with its undo, and a question with its exact list (specs/willow/states.md, "Cards")."""
 
-import subprocess
-import sys
-import tempfile
-import threading
 from collections.abc import Callable
-from pathlib import Path
 
 import gi
 
@@ -14,77 +8,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
-from kinobu.tools.notify import private  # noqa: E402
-from kinobu.willow.server import RUN, folder  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
-from kinobu.willow.tools import Plan  # noqa: E402
 
-WAIT = 120                                     # seconds from when it is in sight; then, nobody answered
 READY = 800                                    # ms before a button of a question answers
 LONGEST = 300                                  # px of a list: nine lines; from the tenth on it is scrolled
-
-
-def listed(lines: tuple[str, ...]) -> str:
-    """A file with the whole list, one per line, that only the person can read: a command line has a limit, and
-    everybody on the computer sees it."""
-    number, path = tempfile.mkstemp(dir=folder(), suffix=".list")      # 0600
-    with open(number, "w", encoding="utf-8", errors="replace") as file:
-        # a name with a line break would pass for two
-        file.write("\n".join("  ".join(" ".join(part.splitlines()) for part in one.split("\t")) for one in lines))
-    return path
-
-
-class Gate:
-    """The question in a window of its own: it comes from any thread, one at a time."""
-
-    def __init__(self):
-        """No card up."""
-        self.lock, self.window, self.closed = threading.Lock(), None, False
-
-    def ask(self, plan: Plan, gone: Callable[[], bool]) -> str:
-        """Puts it up and waits. Out of time, or with no window: "nobody". "" when `gone` says that it is not asked here any more."""
-        try:
-            whole = listed(plan.lines)
-        except OSError:
-            return "nobody"
-        try:
-            return self.show(plan.say, whole, gone, plan.choices)
-        finally:
-            Path(whole).unlink(missing_ok=True)
-
-    def show(self, question: str, whole: str, gone: Callable[[], bool], choices: tuple[str, ...] = ()) -> str:
-        """The window, with the list that is in the file `whole`."""
-        answers = {"deny": "no", **({str(n): one for n, one in enumerate(choices, 1)} or {"allow": "yes"})}
-        texts = {"agent": t("app"), "question": t("card_asks"), "detail-file": whole, "title": t("app"),
-                 "allow": t("card_yes"), "deny": t("card_no"), "countdown": t("card_countdown")}
-        argv = [sys.executable, "-I", "-X", "utf8", str(RUN), "gate", f"--timeout={WAIT}",
-                *(f"--{name}={text}" for name, text in texts.items()), *(f"--choice={t(one)}" for one in choices)]      # "=": a text may begin with a dash
-        with self.lock:
-            if self.closed:
-                return "nobody"
-            try:
-                window = self.window = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                                                        env=private(tool=question))
-            except OSError:
-                return "nobody"
-        try:
-            while not gone():
-                try:
-                    return answers.get(window.communicate(timeout=0.2)[0].strip(), "nobody")
-                except subprocess.TimeoutExpired:
-                    continue
-            return ""
-        finally:
-            if window.poll() is None:
-                window.terminate()
-                window.wait()
-
-    def close(self) -> None:
-        """Willow goes, and at once its card with it."""
-        with self.lock:
-            self.closed = True
-            if self.window and self.window.poll() is None:
-                self.window.terminate()
 
 
 def result(title: str, detail: str, undo: Callable[[], object] | None, day: tuple[str, str] | None = None) -> Gtk.Widget:

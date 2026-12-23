@@ -134,6 +134,9 @@ Carried over from Orkestr (October–November 2026); re-check when they may have
 - **`uv run --with …` asks the network again when its cache is over 10 minutes old** (2026-12-14, uv of that day, with a proxy that refuses and one that never answers): refused, it ends in 6 s and runs nothing; with no answer, in 45 s. With `--offline` it starts in 0.1 s with what it has, and it ends at once if something is missing.
 - **With no microphone, PipeWire gives the speakers** (2026-12-13, the test VM, WirePlumber, its card with only an output, and with none): `@DEFAULT_AUDIO_SOURCE@` is then the default sink ("Dummy Output" with no card), `wpctl get-volume` answers as if it were a microphone, `wpctl set-mute` on it mutes the speakers, and `pw-record` records what the computer plays. `wpctl inspect` tells them apart: `media.class` is `Audio/Source` or `Audio/Sink`.
   `pw-record` already running is moved there, and back to the microphone when it returns, by itself; it ends when PipeWire is started again.
+- **Who tells that the sound changed** (2026-12-22, the test VM, PipeWire 1.6.2, two made-up devices of `pw-loopback`): `pw-dump --monitor` writes at once each mute, volume, new device and
+  other default (`PipeWire:Interface:Metadata`), and nothing meanwhile; `pw-mon` says nothing of another default. Both tell of whoever only asks (`wpctl`: a `Client` added and removed), and end when
+  PipeWire is started again. The three are in `pipewire-bin`, as `pw-record` is; `pactl` (`pulseaudio-utils`) is not in Ubuntu's desktop.
 - **From the end of a sentence to the voice** (2026-12-13, the author's laptop on battery, power mode balanced, the real Handy, Claude Code (Automatic) and Kokoro `em_santa`; sentences of Kokoro in place of the microphone, no sound, tools that do nothing). From the last sound of the person:
   | | Without a tool (10) | With one of the computer (5) |
   |---|---|---|

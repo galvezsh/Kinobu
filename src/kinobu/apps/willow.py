@@ -1,7 +1,7 @@
 # Willow, the voice assistant of Kinobu. It listens (PipeWire + Handy), answers with a headless Claude Code (Haiku at
 # low effort by default, or more from its settings) whose only tools are Willow's own (kinobu/willow/: the desk asks
 # before what cannot be undone or goes out) and speaks the answer sentence by sentence (tts_worker.py: Kokoro or Piper).
-# Here is the application; the talk is in willow_talk.py, and its window, willow_capsule.py, only draws it. Closed, what was under way ends by
+# Here is the application; the talk is in willow/talk.py, and its window, willow_capsule.py, only draws it. Closed, what was under way ends by
 # itself and is told in a notice, as with the screen locked; the talk is forgotten five minutes later, and with it this
 # process.
 # The microphone follows the system's mute (Super+Alt+K); with the sound muted it answers in text.
@@ -23,11 +23,11 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
-from kinobu.apps.willow_talk import Conversation  # noqa: E402
 from kinobu.tools import notify  # noqa: E402
-from kinobu.willow import shell, states  # noqa: E402
+from kinobu.willow import process, shell, states  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.speak import prepare  # noqa: E402
+from kinobu.willow.talk import Conversation  # noqa: E402
 
 APP_ID = "os.kinobu.Voice"
 NOTICES = ("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications")
@@ -60,7 +60,7 @@ class Willow(Adw.Application):
             self.talk = Conversation(self.notice)
             self.capsule = Capsule(self, self.talk, self.aside)
             self.door = shell.Door(self.get_dbus_connection(), lambda: self.talk.happens("esc"), lambda: self.talk.happens("erase"))
-            self.talk.door = self.talk.desk.door = self.door
+            self.talk.mind.meet(self.door)
             self.presence = shell.Presence(self.get_dbus_connection(), self.talk.leave_alone)
             self.talk.connect("state", self.on_state)
             self.talk.connect("over", lambda _talk: self.quit())
@@ -72,7 +72,7 @@ class Willow(Adw.Application):
     def aside(self, show: Callable[[Conversation], Adw.Dialog]) -> None:
         """A window of its own in the capsule's place. Willow closes, and is back with the same talk when that one is
         closed, however long it was open."""
-        self.talk.hold(True)
+        self.talk.hold("window", True)
         self.talk.happens("close")
         self.other = show(self.talk)
         self.other.connect("closed", self.back)
@@ -82,7 +82,7 @@ class Willow(Adw.Application):
         self.other = None
         self.seen()
         self.talk.happens("key")
-        self.talk.hold(False)
+        self.talk.hold("window", False)
 
     def do_shutdown(self) -> None:
         """The session ends, or it is told to."""
@@ -90,6 +90,7 @@ class Willow(Adw.Application):
             self.talk.end()
             self.door.close()
             self.presence.close()
+            process.last()
         Adw.Application.do_shutdown(self)
 
     def on_state(self, talk: Conversation, state: str) -> None:

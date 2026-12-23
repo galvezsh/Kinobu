@@ -69,7 +69,7 @@ def own_folder(what: str) -> str | None:
 
 def reach(desk: "Desk", text: str) -> Path:
     """The same, also by the short name that `files_find` gave it."""
-    return reachable(str(desk.thing(text.strip(), Path) or text))
+    return reachable(str(desk.names.thing(text.strip(), Path) or text))
 
 
 def launch(uri: str) -> None:
@@ -254,7 +254,7 @@ def files_find(desk: "Desk", words: str = "", kind: str = "", folder: str = "", 
             return Done("There is none." + part, private=True)
         places = defaultdict(list)
         for one in found[:LISTED]:
-            name = desk.named("f", str(one.path), one.path)
+            name = desk.names.of("f", str(one.path), one.path)
             places[one.path.parent].append(f"{name} · {clean(one.path.name)} · " + (
                 "folder" if one.folder else f"{weight(one.size)} · {datetime.fromtimestamp(one.when):%Y-%m-%d %H:%M}"))
         lines = "\n".join(f"In {clean(str(place))}:\n" + "\n".join(some) for place, some in places.items())

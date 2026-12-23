@@ -28,11 +28,25 @@ def link(to: str, subject: str, text: str) -> str:
     return f"mailto:{quote(to, safe='@')}?subject={quote(subject, safe='')}&body={quote(lines, safe='')}"
 
 
+def said_whole(word: str, given: list[str]) -> bool:
+    """Whether it is one of these words, or several of them, one after the other: Handy joins and parts them as it likes."""
+    for start in range(len(given)):
+        joined = ""
+        for one in given[start:]:
+            joined += one
+            if joined == word:
+                return True
+            if not word.startswith(joined):
+                break
+    return False
+
+
 def known(desk: "Desk", to: str) -> bool:
-    """Whether the address is of the person's: each of its words was said ("ana punto vega arroba…"), or is in what
-    Willow remembers. One that the model or a page made up is not."""
-    given = plain(" ".join((*desk.heard, *memory.lines())))
-    return all(plain(word) in given for word in re.findall(r"[^\W_]+", to))
+    """Whether the address is of the person's: the words before its @, and those after it, were said ("ana punto vega
+    arroba…"), or are in what Willow remembers. One that the model or a page made up is not."""
+    given = [plain(word) for text in (*desk.heard, *memory.lines()) for word in re.findall(r"[^\W_]+", text)]
+    return all(said_whole(plain(part), given) or all(said_whole(plain(word), given) for word in re.findall(r"[^\W_]+", part))
+               for part in to.split("@"))
 
 
 def theirs() -> Gio.AppInfo:

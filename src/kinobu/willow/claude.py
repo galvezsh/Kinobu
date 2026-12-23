@@ -1,6 +1,7 @@
 """All that is Claude Code's: the process that answers in a talk, with Willow's tools and no others, and the one
 that answers a single question."""
 
+import contextlib
 import json
 import os
 import queue
@@ -16,7 +17,7 @@ from typing import Any
 
 from gi.repository import Gio, GLib
 
-from kinobu.willow import memory, prompt, settings
+from kinobu.willow import memory, process, prompt, settings
 from kinobu.willow.server import folder, packed, unpacked
 from kinobu.willow.settings import agent_path, t
 
@@ -75,7 +76,7 @@ def surroundings() -> dict[str, str]:
     only if the person said so, or if it is all that they have. And an "@" before a path, in the words that go, would
     put that file in front of the model with no tool at all."""
     without = keyless()
-    with_key = len(without) < len(os.environ) and (settings.load()["pay"] == "key" or not signed_in(without))
+    with_key = has_key() and (settings.load()["pay"] == "key" or not signed_in(without))
     return {**(os.environ if with_key else without),
             "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1"}
 
@@ -83,6 +84,11 @@ def surroundings() -> dict[str, str]:
 def keyless() -> dict[str, str]:
     """This environment with no key in it."""
     return {name: value for name, value in os.environ.items() if name not in KEYS}
+
+
+def has_key() -> bool:
+    """Whether there is one around. Then it has to be asked who pays, and it may take seconds."""
+    return len(keyless()) < len(os.environ)
 
 
 def login(env: dict[str, str]) -> dict:
@@ -102,8 +108,7 @@ def signed_in(env: dict[str, str]) -> bool:
 
 def has_both() -> bool:
     """True with a plan and a key at once: only then there is something to choose. It waits for Claude Code."""
-    without = keyless()
-    return len(without) < len(os.environ) and bool(login(without).get("subscriptionType"))
+    return has_key() and bool(login(keyless()).get("subscriptionType"))
 
 
 # --- Who pays (D21) -------------------------------------------------------------------------------------
@@ -185,6 +190,48 @@ class Spent:
 spent = Spent()
 
 
+class Account:
+    """Who pays for one process of Claude Code, what is gone of their plan and the models that they have: as it says itself."""
+
+    def __init__(self):
+        """It has not said anything yet."""
+        self.who: dict = {}
+        self.models: list[Model] = []
+        self.limits: dict[str, tuple[float, int]] = {}   # "five_hour", "seven_day": what went (0 to 1), and until when
+        self.until = 0                         # when the plan starts again, if there is nothing left of it
+        self.counted = threading.Event()       # it has said its limits, or a turn has ended without them
+        self.cost = 0.0                        # dollars of this process, as it counts them
+
+    def met(self, answer: dict) -> None:
+        """Its answer to HELLO."""
+        self.who, self.models = account_of(answer), models_of(answer)
+
+    def payer(self) -> str:
+        """"plan" or "key"; "" while it has not said who it is, or with nobody signed in."""
+        somebody = self.who.get("apiKeySource") or self.who.get("tokenSource") != "none"
+        return paid_by(self.who) if self.who and somebody else ""
+
+    def limit(self, said: dict) -> None:
+        """What it says of the plan."""
+        self.until = int(said.get("resetsAt") or 0) if said.get("status") == "rejected" else 0
+        self.limits = {**self.limits, **{                # another one: it is read from other threads
+            name: (window.get("utilization") or 0.0, int(window.get("resetsAt") or 0)) for name, window in (said.get("unifiedWindows") or {}).items()}}
+        self.counted.set()
+
+    def gone(self) -> float:
+        """How much of the plan is spent, 0 to 1: the fuller of the 5 hours and the week. With a key, nothing. It is waited for a moment:
+        in a first order, it comes at the same time as the question."""
+        if paid_by(self.who) == "plan":
+            self.counted.wait(COUNT)
+        return max((part for part, until in self.limits.values() if until > time.time()), default=0.0)
+
+    def charge(self, total: float) -> None:
+        """The money, if it is paid so. It says what the whole process cost, not the turn."""
+        if self.who and paid_by(self.who) == "key":
+            spent.add(total - self.cost)
+        self.cost = total
+
+
 def prompt_file(text: str) -> Any:
     """The instructions go in a file that only the person can read: they have their city and what they want of Willow,
     and every user of the computer can see a command line. It goes when it is closed."""
@@ -207,7 +254,7 @@ def ask_once(system: str, text: str, tools: tuple[str, ...], model: str,
             "--tools", ",".join(tools), "--strict-mcp-config",
             "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence"]
     try:
-        with prompt_file(system) as file, subprocess.Popen(
+        with prompt_file(system) as file, process.start(
                 [*args, "--system-prompt-file", file.name], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, text=True, bufsize=1, cwd=folder(), env=surroundings()) as proc:
             over, end = threading.Event(), time.monotonic() + LONGEST_WAIT
@@ -300,42 +347,57 @@ class Talk:
     def __init__(self, config: dict, servers: Path, on_event: Callable[[Event], None]):
         """Starts it. `servers`: the file that says how to start the tools (`server.Calls.config`). `on_event` is
         called from another thread, and must not wait."""
-        self.on_event, self.proc = on_event, None
+        self.on_event, self.servers = on_event, servers
+        self.proc: subprocess.Popen | None = None
+        self.pending: list[dict] | None = []   # what it has to be told as soon as it is there; None from then on
         self.lock, self.over = threading.RLock(), threading.Event()
         self.open = False                      # an order waits for its end
         self.cut = 0.0                         # since when the rest of a turn is not told, until its end comes
         self.working: set[str] = set()         # the tools that have not answered yet
         self.heard = 0.0                       # when it last gave a sign of life
-        self.why, self.until = "", 0           # what it said of its last failure; when the plan starts again
+        self.why = ""                          # what it said of its last failure
         self.config, self.up = config, ""      # the mode, and the model that Automatic went up to, until the turn ends
         self.asked: dict[str, queue.Queue] = {}   # the changes whose answer somebody waits for
-        self.account: dict = {}                # who it is, as it says itself
-        self.models: list[Model] = []          # those that it has, as it says itself
-        self.limits: dict[str, tuple[float, int]] = {}   # "five_hour", "seven_day": what went (0 to 1), and until when
-        self.counted = threading.Event()       # it has said them, or a turn has ended without them
-        self.cost = 0.0                        # dollars of this process, as it counts them
-        path = program()
-        if not path:
-            return
-        model, effort = settings.model(config)
-        args = [path, "-p", "--model", model, "--effort", effort, "--input-format", "stream-json",
-                "--output-format", "stream-json", "--include-partial-messages", "--verbose",
-                "--tools", "", "--mcp-config", str(servers),
-                "--strict-mcp-config", "--allowedTools", "mcp__willow", "--disable-slash-commands",
-                "--setting-sources", "", "--no-session-persistence"]
-        try:
-            self.prompt = prompt_file(prompt.talk(config, memory.lines()))
-            self.proc = subprocess.Popen([*args, "--system-prompt-file", self.prompt.name], stdin=subprocess.PIPE,
-                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=folder(), env=surroundings())
-        except OSError:
-            return
+        self.account = Account()
         self.tell(HELLO)
+        if program() and has_key():            # nobody waits here to know who pays
+            threading.Thread(target=self.begin, daemon=True).start()
+        else:
+            self.begin()
+
+    def begin(self) -> None:
+        """Its process, if somebody still wants it, and all that it has to be told."""
+        path, env = program(), surroundings()
+        with self.lock:
+            if path and not self.over.is_set():
+                self.start(path, env)
+            pending, self.pending = self.pending, None
+            if not self.proc:
+                self.fail("failed")            # an order that was waiting
+                self.over.set()
+                return
+            self.heard = time.monotonic()
+            for message in pending:
+                self.tell(message)
         for work in (self.read, self.watch):
             threading.Thread(target=work, daemon=True).start()
 
+    def start(self, path: str, env: dict[str, str]) -> None:
+        """With the mode of now. `proc` stays as it was if it cannot be."""
+        model, effort = settings.model(self.config)
+        args = [path, "-p", "--model", model, "--effort", effort, "--input-format", "stream-json",
+                "--output-format", "stream-json", "--include-partial-messages", "--verbose",
+                "--tools", "", "--mcp-config", str(self.servers),
+                "--strict-mcp-config", "--allowedTools", "mcp__willow", "--disable-slash-commands",
+                "--setting-sources", "", "--no-session-persistence"]
+        with contextlib.suppress(OSError):
+            self.prompt = prompt_file(prompt.talk(self.config, memory.lines()))
+            self.proc = process.start([*args, "--system-prompt-file", self.prompt.name], stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=folder(), env=env)
+
     def ready(self) -> bool:
-        """True while the process is there."""
-        return self.proc is not None and not self.over.is_set() and self.proc.poll() is None
+        """True while the process is there, or on its way."""
+        return not self.over.is_set() and (self.pending is not None or self.proc is not None and self.proc.poll() is None)
 
     def send(self, text: str) -> bool:
         """What the person said. False when nobody takes it."""
@@ -356,12 +418,10 @@ class Talk:
     def think(self, deep: bool = False) -> str:
         """A stronger model takes this turn, and what to tell the one that asks for it. `deep`: the person asked for
         it. It waits until the change is made, so it is not for the thread that reads."""
-        if paid_by(self.account) == "plan":    # in a first order, the two come at the same time
-            self.counted.wait(COUNT)
+        gone = self.account.gone()             # apart from the lock: it may wait for the thread that reads
         with self.lock:
             if self.config["mode"] != "automatic":
                 return CHOSEN
-            gone = self.gone()
             if gone >= LITTLE and not deep:
                 return NOT_NOW
             model = DEEPEST if deep else STRONGER
@@ -380,15 +440,6 @@ class Talk:
         except queue.Empty:
             return NOT_UP
         return UP + (f" Say too that {max(0, round(100 - gone * 100))} % of the plan is left." if gone >= LITTLE else "")
-
-    def payer(self) -> str:
-        """"plan" or "key"; "" while it has not said who it is, or with nobody signed in."""
-        somebody = self.account.get("apiKeySource") or self.account.get("tokenSource") != "none"
-        return paid_by(self.account) if self.account and somebody else ""
-
-    def gone(self) -> float:
-        """How much of the plan is spent, 0 to 1: the fuller of the 5 hours and the week. With a key, nothing."""
-        return max((part for part, until in self.limits.values() if until > time.time()), default=0.0)
 
     def back(self) -> None:
         """The turn ended: the quick one again."""
@@ -416,11 +467,14 @@ class Talk:
             self.open = False
             self.over.set()
             if self.proc and self.proc.poll() is None:
-                self.proc.terminate()
+                process.end(self.proc)
                 self.prompt.close()
 
     def tell(self, message: dict) -> bool:
-        """A line for it; False if it is gone."""
+        """A line for it, at once or as soon as it is there; False if it is gone."""
+        if self.pending is not None:
+            self.pending.append(message)
+            return True
         try:
             self.proc.stdin.write(packed(message))
             self.proc.stdin.flush()
@@ -430,6 +484,9 @@ class Talk:
 
     def drop(self) -> None:
         """Asks it to end the turn. Until it says that it has, what comes is of that turn."""
+        if self.pending is not None:           # it has not even been told
+            self.pending = [one for one in self.pending if one["type"] != "user"]
+            return
         self.cut = time.monotonic()
         self.working.clear()
         self.tell({"type": "control_request", "request_id": f"cut-{self.cut}", "request": {"subtype": "interrupt"}})
@@ -439,7 +496,7 @@ class Talk:
         """The order ends without its answer, and it is said why."""
         if self.open:
             self.open = False
-            self.on_event(Event("failed", reason, self.until if reason == "spent" else 0))
+            self.on_event(Event("failed", reason, self.account.until if reason == "spent" else 0))
         if reason in LOST:
             self.stop()
 
@@ -447,11 +504,12 @@ class Talk:
         """Its messages, one per line, until it ends."""
         with self.proc.stdout as coming:
             for line in coming:
-                self.prompt.close()            # it has read its instructions, and they go: Willow may end at any moment
                 with self.lock:
+                    self.prompt.close()        # it has read its instructions, and they go: Willow may end at any moment
                     self.take(unpacked(line))
-        self.prompt.close()
-        self.proc.wait()
+        with self.lock:
+            self.prompt.close()
+        process.bury(self.proc)
         with self.lock:
             self.fail(self.why or "failed")
             self.over.set()
@@ -483,7 +541,7 @@ class Talk:
             self.answered(message.get("response") or {})
             return
         if kind == "result":                   # of a turn that was cut too
-            self.charge(message.get("total_cost_usd") or 0)
+            self.account.charge(message.get("total_cost_usd") or 0)
         if self.cut:
             if kind == "result":               # a new order may already be waiting behind it
                 self.cut, self.heard = 0.0, time.monotonic()
@@ -499,11 +557,7 @@ class Talk:
                 if servers.get("willow") != "connected":
                     self.fail("tools")         # it would go on without them, as if nothing
             elif kind == "rate_limit_event":
-                limit = message.get("rate_limit_info") or {}
-                self.until = int(limit.get("resetsAt") or 0) if limit.get("status") == "rejected" else 0
-                for name, window in (limit.get("unifiedWindows") or {}).items():
-                    self.limits[name] = (window.get("utilization") or 0.0, int(window.get("resetsAt") or 0))
-                self.counted.set()
+                self.account.limit(message.get("rate_limit_info") or {})
             elif kind == "stream_event":
                 self.why = ""
                 self.piece(message.get("event") or {})
@@ -516,15 +570,9 @@ class Talk:
         """What it says to something that was asked of it."""
         number = response.get("request_id")
         if number == HELLO["request_id"]:
-            self.account, self.models = account_of(response), models_of(response)
+            self.account.met(response)
         elif waiting := self.asked.pop(number, None):
             waiting.put(response.get("subtype") == "success")
-
-    def charge(self, total: float) -> None:
-        """The money, if it is paid so. It says what the whole process cost, not the turn."""
-        if self.account and paid_by(self.account) == "key":
-            spent.add(total - self.cost)
-        self.cost = total
 
     def piece(self, event: dict) -> None:
         """The answer, as it is written."""
@@ -552,7 +600,7 @@ class Talk:
     def end(self, message: dict) -> None:
         """The turn is over."""
         self.working.clear()
-        self.counted.set()
+        self.account.counted.set()
         self.back()
         if message.get("is_error"):
             self.fail(self.why or "failed")

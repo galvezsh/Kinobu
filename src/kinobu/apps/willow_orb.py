@@ -69,6 +69,10 @@ STYLE = {
 }
 
 
+CALM = 0.03                                    # seconds between two frames of the orb at rest: 30 in a second
+QUIET = 0.06                                   # a level that the wave does not show either
+
+
 class Sphere(Gtk.Widget):
     """A soft, living orb: three translucent layers in the accent colour and its neighbours
     that wobble and swirl with the assistant's state and with the voice (yours or hers)."""
@@ -78,7 +82,18 @@ class Sphere(Gtk.Widget):
         self.state, self.level, self.shown, self.phase = "listening", 0.0, 0.0, 0.0
         self.last = time.monotonic()
         self.style = list(STYLE["listening"])
-        self.add_tick_callback(lambda *_: self.queue_draw() or True)
+
+    def follow(self, level):
+        """One more frame, with the voice as loud as this. Each one that is drawn costs the same, however little moves in it, and
+        with nobody speaking the outline goes 1 px in a second: half of them are enough."""
+        self.level = level
+        if not self.calm() or time.monotonic() - self.last > CALM:
+            self.queue_draw()
+
+    def calm(self):
+        """Nothing under way, nobody heard, and it has come to rest."""
+        return (self.state in ("listening", "paused", "muted") and max(self.level, self.shown) < QUIET
+                and all(abs(cur - goal) < 0.002 for cur, goal in zip(self.style, STYLE[self.state], strict=True)))
 
     def accent(self):
         """The accent of the theme, which its CSS gives to the orb as the colour of its text."""

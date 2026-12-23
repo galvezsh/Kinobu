@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -144,11 +145,13 @@ def forget(place: Path) -> None:
 
 def renamed(desk: "Desk", old: Path, new: Path) -> None:
     """The short names that the model has go on being of the same files."""
-    with desk.naming:
-        for name, (_key, thing) in list(desk.names.items()):
-            if isinstance(thing, Path) and thing.is_relative_to(old):
-                now = new / thing.relative_to(old)
-                desk.names[name] = str(now), now
+    def moved(thing: object) -> tuple[str, Path] | None:
+        """Where it is now."""
+        if not isinstance(thing, Path) or not thing.is_relative_to(old):
+            return None
+        now = new / thing.relative_to(old)
+        return str(now), now
+    desk.names.move(moved)
 
 
 # --- Doing and undoing ----------------------------------------------------------------------------------
@@ -156,6 +159,13 @@ def failures(failed: list[tuple[str, str]]) -> str:
     """What was not done, for the model."""
     return from_outside("files", "\n".join(f"{clean(name)}: {cause}" for name, cause in failed[:20])
                         + (f"\nand {len(failed) - 20} more" if len(failed) > 20 else ""))
+
+
+def unmake(folders: list[Path]) -> None:
+    """The folders that were made go, the last one first, while nothing is in them."""
+    with suppress(OSError):
+        for folder in reversed(folders):
+            folder.rmdir()
 
 
 def back(desk: "Desk", done: list[tuple[Path, Path | None, tuple]], made: list[Path]) -> Callable[[], str]:
@@ -183,11 +193,7 @@ def back(desk: "Desk", done: list[tuple[Path, Path | None, tuple]], made: list[P
             if now.parent.name == "files" and now.parent.parent in trashes(path.parent):
                 forget(now)
             renamed(desk, now, path)
-        for folder in reversed(made):
-            try:
-                folder.rmdir()                 # only if nothing is in it
-            except OSError:
-                break
+        unmake(made)
         if len(failed) == len(done):
             raise Refused(f"Nothing was touched:\n{failures(failed)}", outside=True)
         return f"{len(done) - len(failed)} of {len(done)} are back in their place." + (f" Not these:\n{failures(failed)}" if failed else "") \
@@ -208,8 +214,7 @@ def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
                 folder.mkdir()
                 made.append(folder)
     except OSError as error:
-        for folder in reversed(made):
-            folder.rmdir()
+        unmake(made)
         raise Refused(f"That folder could not be made: {why(error)}. Nothing was moved.") from error
     for step in steps:
         try:
@@ -232,8 +237,7 @@ def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
         if place:
             renamed(desk, step.path, place)
     if not done:
-        for folder in reversed(made):
-            folder.rmdir()
+        unmake(made)
         raise Refused(f"Nothing was done:\n{failures(failed)}", outside=True)
     where = "in the trash" if steps[0].to is None else "done"
     text = f"{len(done)} of {len(steps)} {where}." + (f" Not these, which are where they were; tell the person:\n{failures(failed)}" if failed else "")
@@ -360,7 +364,13 @@ def note_new(desk: "Desk", title: str, text: str) -> Plan:
             folder.mkdir(exist_ok=True)
             place = free(folder / f"{name}.txt", False)
             with place.open("x", encoding="utf-8") as file:
-                file.write(text.rstrip() + "\n")
+                try:
+                    file.write(text.rstrip() + "\n")
+                    file.flush()
+                    os.fsync(file.fileno())
+                except OSError:                # the disk is full: half a note is none
+                    place.unlink()
+                    raise
         except OSError as error:
             raise Refused(f"The note could not be written: {why(error)}.") from error
         was = identity(place)
@@ -374,7 +384,7 @@ def note_new(desk: "Desk", title: str, text: str) -> Plan:
             except (OSError, Not) as error:
                 raise Refused(f"The note was not thrown away: {why(error)}.") from error
             return "The note is in the trash."
-        return Done(f"It is written: {desk.named('f', str(place), place)} · {place}", undo)
+        return Done(f"It is written: {desk.names.of('f', str(place), place)} · {place}", undo)
     return Plan(run, t("what_note").format(title=name), (text,))
 
 

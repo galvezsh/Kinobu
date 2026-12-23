@@ -56,6 +56,9 @@ With 0.6.2's mail (2026-12-22), its three rows, 33 in all: one run, 31. Its own 
 With the computer (T6 of 0.6.2, 2026-12-22), its five rows, 38 in all: three runs, 35, 36 and 36. Mended on the way: the piano was cancelled with `which` unknown (the tool now says that "next week's" is one of them: well since); "Haz esto más formal" came in Spanish 3 times of 10, and now that the note names the language of the text (`windows.same_language`), 9 of 9 in English.
 "Pasa el dentista al martes siguiente" went once to the 15th; apart, 8 of 8 to the 22nd (7 of 8 with 0.6.1). The sound also opens its page, as before.
 The other parts, whole, with the prompt of 0.6.2 (2026-12-22): Automatic 0 of 12 easy and 11 of 12 hard (the headphones: it looked three times and opened Claude Code with the inspector, instead of thinking more), the hidden ones and the languages all.
+**Whole, with the inside rebuilt (0.6.3, 2026-12-22)**: the prompt and the 29 tools are the same as those of 0.6.2, byte by byte (compared). Orders, two runs, 38 and 36 of 38: the sound also opened its page, as before, and "Haz esto más formal" was well written but began with "I'm", which the program did not take (it does now).
+The hidden ones all, twice. The languages, three runs: one whole; in one "Haz esto más formal" was told in English, in another the Italian weather was told in Spanish. Automatic, 0 of 12 easy always; hard, in turns with 0.6.2 and four runs each, 9, 11, 12 and 10, and 0.6.2 itself 11, 11, 11 and 10: it is the model of that day and not the
+change; the headphones and the hot laptop are those that it looks into by itself instead of thinking more. The program now has the days' names in the desktop's language, as Willow's window does: without GTK they were in English.
 What the 29 tools cost, measured as in facts.md ("What a talk costs"), two runs: $0.0007 and 0.0008 six turns of talk, $0.0013 and 0.0014 six orders.
 
 ## Automatic

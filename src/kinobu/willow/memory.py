@@ -1,9 +1,7 @@
 """What Willow remembers of the person from one talk to the next: only what they ask it to, in a text file of theirs, a line
 each, that they can read and change by hand."""
 
-import os
 import re
-import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -11,7 +9,7 @@ from typing import TYPE_CHECKING
 from gi.repository import GLib
 
 from kinobu.willow.files import launch
-from kinobu.willow.settings import t, words
+from kinobu.willow.settings import t, words, write_whole
 from kinobu.willow.tools import ASK, DO, Done, Plan, Refused, Tool, has_word, plain, takes
 
 if TYPE_CHECKING:
@@ -47,16 +45,8 @@ def lines() -> list[str]:
 
 def write(text: list[str]) -> None:
     """The file, whole or as it was, that only the person can read. Where it is a link, what it leads to."""
-    place = PLACE.resolve()
-    place.parent.mkdir(parents=True, exist_ok=True)
-    number, other = tempfile.mkstemp(dir=place.parent)                 # 0600
-    try:
-        with open(number, "w", encoding="utf-8", errors="surrogateescape") as file:
-            file.writelines(f"{line}\n" for line in text)
-        os.replace(other, place)
-    except OSError:
-        Path(other).unlink(missing_ok=True)
-        raise
+    PLACE.resolve().parent.mkdir(parents=True, exist_ok=True)
+    write_whole(str(PLACE), "".join(f"{line}\n" for line in text))
 
 
 def show() -> None:
