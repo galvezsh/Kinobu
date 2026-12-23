@@ -283,7 +283,11 @@ class TestFiles(unittest.TestCase):
         with mock.patch("kinobu.system.files.os.access", return_value=False), \
                 mock.patch.object(self.f, "_sys", lambda _path, argv: steps.append(argv[0])):
             self.f.install_tree(src, "/usr/local/share/kinobu/versions/1")
-        self.assertEqual(steps[-4:], ["chmod", "sync", "rm", "mv"])
+            self.assertEqual(steps[-4:], ["chmod", "sync", "mv", "rm"])
+            self.m.write("/usr/local/share/kinobu/versions/1/x", "the one of before")
+            self.f.install_tree(src, "/usr/local/share/kinobu/versions/1")
+        # The one of before is moved, a moment, and deleted when the new one is in its place
+        self.assertEqual(steps[-5:], ["chmod", "sync", "mv", "mv", "rm"])
         with mock.patch("kinobu.system.files.os.replace", lambda *_args: steps.append("replace")):
             self.f.install_tree(src, "/usr/local/share/kinobu/versions/2")
         self.assertEqual(steps[-2:], ["sync", "replace"])

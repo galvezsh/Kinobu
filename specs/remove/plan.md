@@ -78,8 +78,8 @@ Question: `Press Enter to take it out, or Q to leave everything as it is.`
 | `file` | `there` → `it was there before Kinobu`; in the home with another SHA-256 → `you changed it` | `remove`/`remove_user`, then `prune_made` |
 | `tree` | `there` | The same |
 | `link` | Not a link to `target` → `you changed it` | `remove`/`remove_user`, then `prune_made` |
-| `block` | Its marks are gone → nothing to say, dropped | `put_user(path, without_block(…))`; only blank text left and `created` → the file goes. For `~/.bashrc` with a `tree` under `/opt/java` that stays, or in `REMOVE_USER`, the block's place takes three lines: `# Java (GraalVM)`, `export JAVA_HOME=<tree>`, `export PATH="$JAVA_HOME/bin:$PATH"` |
-| `json` | Not plain JSON → `it has comments: take out <keys> by hand` | Each key as a setting (below); `null` → the key goes, and the objects left empty by it; `{}` left and `created` → the file goes |
+| `block` | Its marks are gone → nothing to say, dropped; only the end one is → `the end of Kinobu's part is not marked in it: take it out by hand`; it cannot be read → `it cannot be read` | `change_theirs(path, without_block(…))`; only blank text left and `created` → the file goes. For `~/.bashrc` with a `tree` under `/opt/java` that stays, or in `REMOVE_USER`, the block's place takes three lines: `# Java (GraalVM)`, `export JAVA_HOME=<tree>`, `export PATH="$JAVA_HOME/bin:$PATH"` |
+| `json` | Not plain JSON → `it has comments: take out <keys> by hand`; it cannot be read → `it cannot be read` | Each key as a setting (below); `null` → the key goes, and the objects left empty by it; `{}` left and `created` → the file goes |
 | `setting` | See below | `write` or `reset` |
 | `extension` | | Its folder under `~/.local/share/gnome-shell/extensions/` |
 | `unit` | The state is not `now` → `you changed it` | `enabled` → `disable` (`user:` with `--now`); `masked` → `unmask`, then `start` if it was `enabled`; `disabled` → `enable` |

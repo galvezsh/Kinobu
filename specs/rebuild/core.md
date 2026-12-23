@@ -153,7 +153,10 @@ calls, keeps files in a temp root, answers from fixtures). Rules:
   each step compares what there is, so an empty file is written again by the next run.
 - `files.block(path, begin, end, content) -> bool` — managed block, `.kinobu.bak` on change.
 - `files.edit_json(path, fn) -> bool` — parses (a file with comments is left alone with a
-  warning), applies `fn(dict) -> dict`, writes sorted-compare on change, `.kinobu.bak`.
+  warning), applies `fn(dict) -> dict`, compares sorted, writes on change in the order and with the indentation it had, `.kinobu.bak`.
+- **A file of the person's changed in place** (these two and what `kinobu remove` takes out of them; `change_theirs`): every byte that is not ours stays, also what is not UTF-8
+  (`as_text`, `as_bytes`) and the ends of the lines; one that is there and cannot be read is `E-FILE`, never an empty one; a link of theirs stays a link and its file changes; the
+  copy is as private as the file; a block whose end mark is missing takes nothing with it.
 - `net.download(url, dest, sha256=None, resume=False, live=True)` — curl with `-fsSL
   --connect-timeout 20 --speed-limit 10240 --speed-time 60 --retry 3 --retry-delay 5
   --retry-connrefused` (proven in 0.3.3); `.part` + rename; resume `-C -`, error 33 → restart;

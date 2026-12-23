@@ -3,12 +3,14 @@
 Every path given here is the real absolute path; `root` maps it (tests use a temporary root).
 """
 
+import copy
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
@@ -16,6 +18,48 @@ from kinobu import APP_ID
 from kinobu.errors import E_FILE, KinobuError
 from kinobu.system.ledger import Ledger, merge
 from kinobu.system.proc import Proc
+
+
+def as_text(raw: bytes) -> str:
+    """Bytes as text that goes back the same (as_bytes): what is not UTF-8 in a file of the person's is kept, not lost."""
+    return raw.decode("utf-8", "surrogateescape")
+
+
+def as_bytes(data: str | bytes) -> bytes:
+    """What is written."""
+    return data.encode("utf-8", "surrogateescape") if isinstance(data, str) else data
+
+
+# --- Kinobu's block in a file of the person's ---
+def lines_of(text: str) -> list[str]:
+    """The lines with their ends. Only a line feed ends one: a page break or a carriage return is part of the person's."""
+    return re.findall(r"[^\n]*\n|[^\n]+", text)
+
+
+def marked(lines: list[str], begin: str, end: str, content: Iterable[str] = ()) -> list[tuple[int, int]]:
+    """Where the marked blocks are: (its first line, the line after its last one). A begin whose end somebody took out is not
+    a block, because what comes after it may be the person's: with `content`, only its line and the ones that are still ours."""
+    plain = [line.rstrip("\r\n") for line in lines]
+    spans, ours = [], list(content)
+    for at in (i for i, line in enumerate(plain) if line == begin):
+        close = next((i for i in range(at + 1, len(plain)) if plain[i] in (begin, end)), len(plain))
+        if close < len(plain) and plain[close] == end:
+            spans.append((at, close + 1))
+        elif ours:
+            same = 0
+            while same < len(ours) and plain[at + 1 + same:at + 2 + same] == [ours[same]]:
+                same += 1
+            spans.append((at, at + 1 + same))
+    return spans
+
+
+def cut(lines: list[str], spans: list[tuple[int, int]], instead: str) -> str:
+    """The text without those lines, with `instead` where the first ones were."""
+    out, at = [], 0
+    for first, after in spans:
+        out += [*lines[at:first], instead]
+        at, instead = after, ""
+    return "".join([*out, *lines[at:]])
 
 
 def json_changes(old: dict, new: dict, prefix: str = "") -> Iterator[tuple[str, object, object]]:
@@ -28,6 +72,12 @@ def json_changes(old: dict, new: dict, prefix: str = "") -> Iterator[tuple[str, 
             yield from json_changes(before or {}, after or {}, name + ".")
         elif before != after:
             yield name, before, after
+
+
+def json_text(data: dict, old: str) -> str:
+    """A JSON object as it is written, with the indentation the file had."""
+    found = re.search(r'^([ \t]+)"', old, re.M)
+    return json.dumps(data, indent=found[1] if found else 2, ensure_ascii=False) + "\n"
 
 
 class Files:
@@ -91,11 +141,17 @@ class Files:
             return ""
 
     def read_text(self, path: str | Path, default: str = "") -> str:
-        """A text file's content, `default` when it cannot be read."""
-        try:
-            return self.p(path).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            return default
+        """A text file's content, `default` when it cannot be read (see as_text)."""
+        raw = self.read_bytes(path)
+        return default if raw is None else as_text(raw)
+
+    def theirs(self, path: str | Path) -> str:
+        """The text of a file of the person's that is about to be changed in place, "" without one. One that is there and
+        cannot be read stops here: it would be written over as if it were empty."""
+        if self.p(path).exists() and self.read_bytes(path) is None:
+            raise KinobuError(E_FILE, f"{path} is there but it cannot be read, so it was left as it is",
+                              f"look at whose it is: ls -ld {path}")
+        return self.read_text(path)
 
     def read_bytes(self, path: str | Path) -> bytes | None:
         """A file's bytes, None when it cannot be read."""
@@ -164,8 +220,7 @@ class Files:
         """Write a system file when its content differs; True when it changed."""
         if not self.system_writes:
             return False
-        raw = data.encode() if isinstance(data, str) else data
-        real = self.p(path)
+        raw, real = as_bytes(data), self.p(path)
         if self.read_bytes(path) == raw and self._mode(real) == mode:
             return False
         before = self._before(path)
@@ -237,13 +292,14 @@ class Files:
 
     def install_tree(self, source: Path, path: str | Path) -> None:
         """Copy a folder into place whole: next to it first, then swapped in (readable by everyone) once the disk has
-        it, or a power cut would leave its files empty. In a system folder the copy is root's: the source is often the
-        user's own, and root runs some of it."""
+        it, or a power cut would leave its files empty. The old one is only moved until then: deleting it takes longer than a
+        name, and a cut there would leave none. In a system folder the copy is root's: the source is often the user's own, and
+        root runs some of it."""
         if not self.system_writes:
             return
         before = self._before(path)
         real = self.p(path)
-        new = real.with_name(real.name + ".new")
+        new, old = real.with_name(real.name + ".new"), real.with_name(real.name + ".old")
         if self.writable(Path(path).parent):
             shutil.rmtree(new, ignore_errors=True)
             shutil.copytree(source, new, symlinks=True)
@@ -257,19 +313,20 @@ class Files:
             if real.is_symlink() or real.is_file():
                 real.unlink()
             elif real.exists():
-                old = real.with_name(real.name + ".old")
                 shutil.rmtree(old, ignore_errors=True)
                 os.replace(real, old)
                 shutil.rmtree(old, ignore_errors=True)
             os.replace(new, real)
         else:
-            self._sys(path, ["rm", "-rf", str(new)])
+            self._sys(path, ["rm", "-rf", str(new), str(old)])
             self._sys(path, ["mkdir", "-p", str(real.parent)])
             self._sys(path, ["cp", "-dR", "--preserve=mode,timestamps", str(source), str(new)])
             self._sys(path, ["chmod", "-R", "u=rwX,go=rX", str(new)])
             self.proc.run(["sync"], check=False, live=False)
-            self._sys(path, ["rm", "-rf", str(real)])
-            self._sys(path, ["mv", str(new), str(real)])
+            if self.exists(path):
+                self._sys(path, ["mv", "-T", str(real), str(old)])
+            self._sys(path, ["mv", "-T", str(new), str(real)])
+            self._sys(path, ["rm", "-rf", str(old)])
         self._note("tree", path, before, user=False)
 
     def link(self, target: str, path: str | Path) -> bool:
@@ -297,43 +354,60 @@ class Files:
         before = self._before(path)
         if not self._write_user(path, data, mode):
             return False
-        raw = data.encode() if isinstance(data, str) else data
-        self._note("file", path, before, user=True, sha256=hashlib.sha256(raw).hexdigest())
+        self._note("file", path, before, user=True, sha256=hashlib.sha256(as_bytes(data)).hexdigest())
         return True
 
-    def _write_user(self, path: str | Path, data: str | bytes, mode: int | None = None) -> bool:
-        """put_user without writing it down (a file that is the user's, only changed)."""
-        raw = data.encode() if isinstance(data, str) else data
-        real = self.p(path)
+    def change_theirs(self, path: str | Path, data: str | bytes) -> bool:
+        """Write a file that is the person's with a part of it changed; True when it did. A link of theirs (who keeps their
+        settings in a folder of their own) stays a link, and a power cut leaves the old one or the new one. Nothing is
+        written down here."""
+        return self._write_user(path, data, whole=False)
+
+    def _write_user(self, path: str | Path, data: str | bytes, mode: int | None = None, whole: bool = True) -> bool:
+        """put_user without writing it down. Its permissions are the ones it had, also while it is written."""
+        raw, real = as_bytes(data), self.p(path)
         if self.read_bytes(path) == raw and (mode is None or self._mode(real) == mode):
             return False
+        if not whole:
+            real = self._followed(real)
         real.parent.mkdir(parents=True, exist_ok=True)
-        tmp = real.with_name(f".{real.name}.{APP_ID}-new")
+        tmp, mode = real.with_name(f".{real.name}.{APP_ID}-new"), self._mode(real) if mode is None else mode
+        if mode is not None:
+            tmp.unlink(missing_ok=True)
+            tmp.touch(0o600)
         tmp.write_bytes(raw)
         if mode is not None:
             os.chmod(tmp, mode)
-        elif real.exists():
-            os.chmod(tmp, self._mode(real) or 0o644)
+        if not whole:
+            self._flush(tmp)
         os.replace(tmp, real)
         return True
 
+    def _followed(self, real: Path) -> Path:
+        """Where a link of the person's leads, when it is a file that they can write; else the path as it is."""
+        target = real.resolve()
+        good = real.is_symlink() and target.is_file() and target.is_relative_to(self.root.resolve()) \
+            and os.access(target, os.W_OK) and os.access(target.parent, os.W_OK)
+        return target if good else real
+
     def remove_user(self, path: str | Path) -> bool:
         """Remove a user file, link or folder; True when something was there."""
-        real = self.p(path)
-        self._forget(path)
+        real, there = self.p(path), self.exists(path)
         if real.is_dir() and not real.is_symlink():
             shutil.rmtree(real)
-            return True
-        if real.exists() or real.is_symlink():
+        elif there:
             real.unlink()
-            return True
-        return False
+        self._forget(path)
+        return there
 
     def link_user(self, target: str, path: str | Path) -> bool:
         """Point a user link at target; True when it changed."""
         real = self.p(path)
         if self.read_link(path) == target:
             return False
+        if real.is_dir() and not real.is_symlink():
+            raise KinobuError(E_FILE, f"There is a folder of yours in {path}, where a link of Kinobu's goes",
+                              "give it another name and run it again")
         before = self._before(path)
         real.parent.mkdir(parents=True, exist_ok=True)
         if real.is_symlink() or real.is_file():
@@ -343,54 +417,44 @@ class Files:
         return True
 
     def block(self, path: str | Path, begin: str, end: str, content: str) -> bool:
-        """Add or replace a marked block at the end of a user file; a backup is kept on change."""
-        old = self.read_text(path)
-        text = self.with_block(path, begin, end, content)
+        """Add or replace a marked block in a file of the person's; a backup is kept on change."""
+        old, text = self.theirs(path), self.with_block(path, begin, end, content)
         if text == old:
             return False
         before = self._before(path)
-        if old:
-            self._write_user(f"{path}.{APP_ID}.bak", old)
-        self._write_user(path, text)
+        self._keep_copy(path, old)
+        self.change_theirs(path, text)
         if before is not None:
             self.ledger.record("block", str(path), user=True, begin=begin, end=end, created=not before["there"],
                                made=before["made"])
         return True
 
+    def _keep_copy(self, path: str | Path, old: str) -> None:
+        """A copy of a file of the person's before it is changed, for whoever could read it and nobody else."""
+        if old:
+            self._write_user(f"{path}.{APP_ID}.bak", old, self._mode(self.p(path)))
+
     def with_block(self, path: str | Path, begin: str, end: str, content: str) -> str:
         """The text a user file would have with the marked block (nothing is written): replaced where it
         is, so lines the user added after it stay after it; added at the end when it is not there."""
-        old = self.read_text(path)
-        block = [begin, *content.split("\n"), end]
-        kept, skip, placed = [], False, False
-        for line in old.splitlines():
-            if line == begin:
-                skip = True
-                if not placed:
-                    kept += block
-                    placed = True
-            if not skip:
-                kept.append(line)
-            if line == end:
-                skip = False
-        if not placed:
-            kept += block
-        return "\n".join(kept) + "\n"
+        lines, ours = lines_of(self.theirs(path)), content.split("\n")
+        spans = marked(lines, begin, end, ours)
+        if not spans:
+            if lines and not lines[-1].endswith("\n"):
+                lines[-1] += "\n"
+            spans = [(len(lines), len(lines))]
+        return cut(lines, spans, "".join(f"{line}\n" for line in (begin, *ours, end)))
 
     def without_block(self, path: str | Path, begin: str, end: str, instead: str = "") -> str:
         """The text a user file would have without the marked block (nothing is written), or with these lines
         in its place; everything else as it is."""
-        out, skip = [], False
-        for line in self.read_text(path).splitlines(keepends=True):
-            if line.rstrip("\n") == begin:
-                skip = True
-                out += [instead + "\n"] if instead else []
-                instead = ""
-            if not skip:
-                out.append(line)
-            if line.rstrip("\n") == end:
-                skip = False
-        return "".join(out)
+        lines = lines_of(self.theirs(path))
+        return cut(lines, marked(lines, begin, end), f"{instead}\n" if instead else "")
+
+    def open_block(self, path: str | Path, begin: str, end: str) -> bool:
+        """True when a block has lost the mark of its end: nobody knows any more what is Kinobu's."""
+        lines = lines_of(self.theirs(path))
+        return sum(line.rstrip("\r\n") == begin for line in lines) > len(marked(lines, begin, end))
 
     def prune_made(self, path: str | Path, made: str) -> None:
         """Remove the folders above a path that were made for it, up to `made`, while they are empty."""
@@ -409,7 +473,7 @@ class Files:
         Returns True when it changed, False when it was already so, None when the file is not plain
         JSON (comments) and was left alone.
         """
-        old_text = self.read_text(path)
+        old_text = self.theirs(path)
         if old_text.strip():
             try:
                 data = json.loads(old_text)
@@ -419,14 +483,12 @@ class Files:
                 return None
         else:
             data = {}
-        old = json.dumps(data, sort_keys=True)
-        new = change(json.loads(old))
-        if json.dumps(new, sort_keys=True) == old and old_text.strip():
+        new = change(copy.deepcopy(data))
+        if json.dumps(new, sort_keys=True) == json.dumps(data, sort_keys=True) and old_text.strip():
             return False
         before = self._before(path) if record else None
-        if old_text.strip():
-            self._write_user(f"{path}.{APP_ID}.bak", old_text)
-        self._write_user(path, json.dumps(new, indent=2, ensure_ascii=False) + "\n")
+        self._keep_copy(path, old_text.strip() and old_text)
+        self.change_theirs(path, json_text(new, old_text))
         if before is not None:
             self._note_json(path, before, data, new)
         return True

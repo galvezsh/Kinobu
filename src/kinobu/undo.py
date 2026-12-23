@@ -8,11 +8,12 @@ from collections.abc import Iterable
 from pathlib import Path
 from urllib.parse import unquote
 
-from kinobu import APP_ID
+from kinobu import APP_ID, NAME
 from kinobu.blocks import desktop, own
 from kinobu.engine.step import REMOVE_USER, Ctx
 from kinobu.errors import E_FILE, KinobuError
 from kinobu.system.dconf import SHARED, from_gvariant, to_gvariant
+from kinobu.system.files import json_text
 from kinobu.system.ledger import USER, Item
 
 CHANGED, OLDER = "you changed it", "it was there before Kinobu"
@@ -49,6 +50,11 @@ def stays(ctx: Ctx, item: Item) -> str:
             return OLDER if data.get("there") and files.exists(name) else ""
         case "link":
             return CHANGED if files.exists(name) and files.read_link(name) != data.get("target") else ""
+        case "block" | "json" if files.exists(name) and files.read_bytes(name) is None:
+            return "it cannot be read"
+        case "block":
+            return f"the end of {NAME}'s part is not marked in it: take it out by hand" \
+                if files.open_block(name, data["begin"], data["end"]) else ""
         case "json":
             by_hand = ", ".join(data.get("keys", {}))
             return f"it has comments: take out {by_hand} by hand" if read_object(ctx, name) is None else ""
@@ -144,7 +150,7 @@ def finish_file(ctx: Ctx, item: Item, text: str, gone: bool) -> None:
     if gone and item.data.get("created"):
         remove_path(ctx, item)
     elif files.exists(item.name):
-        files.put_user(item.name, text)
+        files.change_theirs(item.name, text)
     files.remove_user(f"{item.name}.{APP_ID}.bak")
 
 
@@ -155,7 +161,7 @@ def undo_json(ctx: Ctx, item: Item) -> None:
         return
     for name, entry in item.data.get("keys", {}).items():
         restore_key(data, name, entry)
-    finish_file(ctx, item, json.dumps(data, indent=2, ensure_ascii=False) + "\n", gone=not data)
+    finish_file(ctx, item, json_text(data, ctx.sys.files.read_text(item.name)), gone=not data)
 
 
 def locate(data: dict, name: str) -> list[tuple[dict, str]]:
