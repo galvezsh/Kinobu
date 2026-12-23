@@ -5,6 +5,8 @@
 Description=Kinobu's sound when the session ends
 PartOf=graphical-session.target
 After=graphical-session.target pipewire.service pipewire-pulse.service wireplumber.service
+# The login screen has a session too, that ends when somebody comes in
+ConditionGroup=!gdm
 
 [Service]
 Type=oneshot

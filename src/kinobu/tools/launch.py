@@ -1,5 +1,5 @@
 """kinobu-launch: what Kinobu's keyboard shortcuts and launchers open. Apps are found when they are opened,
-so changing the default browser or terminal needs no new setup.
+so changing the default browser needs no new setup. The terminal is Ptyxis, Ubuntu's, while it is there.
 
 Usage: kinobu-launch terminal|files|browser|mail|calendar|music|editor|monitor|agent|dictation|emoji|keys|welcome
                      |voice|gestures|notices|themes [page]|text [read]|settings PAGE|repair DEVICE|sound login|logout|user-setup
@@ -69,6 +69,8 @@ def terminal(*command: str) -> int:
         argv = ["gnome-terminal", "--window", "--maximize"] + (["--", *command] if command else [])
     else:
         argv = ["x-terminal-emulator"] + (["-e", *command] if command else [])
+    if not shutil.which(argv[0]):
+        return notice("no_terminal")
     try:
         failed = subprocess.Popen(argv).wait(AT_ONCE) != 0
     except subprocess.TimeoutExpired:              # it goes on: this one is the terminal itself

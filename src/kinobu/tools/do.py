@@ -1,6 +1,5 @@
-"""kinobu-do: the safe actions Willow (and anyone) may take on this computer. Each action is small and
-reversible and needs no password; the voice assistant is allowed this command and nothing else that
-changes things. Usage: kinobu-do <action> [arguments]   (kinobu-do help lists them)
+"""kinobu-do: the safe actions that anyone, an agent too, may take on this computer. Each action is small and
+reversible and needs no password. Willow's own tools (willow/) use what is here. Usage: kinobu-do <action> [arguments]   (kinobu-do help lists them)
 """
 
 import os
@@ -107,8 +106,11 @@ def background(*argv: str, again: bool = False) -> None:
     asked for a window while its last one closes (only for who lives on to see it, as Willow does)."""
     def start() -> subprocess.Popen:
         """Apart from this command."""
-        return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                start_new_session=True)
+        try:
+            return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                    start_new_session=True)
+        except OSError as error:
+            raise Fail(f"{os.path.basename(argv[0])} is not on this computer") from error
 
     def watch() -> None:
         """Its first seconds: one that goes on, or that ends well, has opened it."""

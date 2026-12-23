@@ -62,8 +62,8 @@ own output take the theme's accent from `~/.local/state/kinobu/terminal-dark` or
   Ubuntu's logo and in GNOME's green accent (`/usr/share/gdm/dconf/95-kinobu-login`). Checked at
   every start and after Ubuntu updates its theme (`kinobu-login-screen.service` and `.path`): if
   it cannot be built, Ubuntu's comes back by itself. `sudo kinobu-login-screen --remove` brings
-  Ubuntu's back (until the next `kinobu update`).
+  Ubuntu's back; an update leaves it so, and `kinobu install` puts @APP_NAME@'s again.
 - Boot screen (Plymouth): the maker's logo with @APP_NAME@'s rings turning under it, installed by
   `@BIN_DIR@/kinobu-boot-splash` in `/usr/share/plymouth/themes/kinobu`.
-  `sudo kinobu-boot-splash --remove` brings Ubuntu's back.
+  `sudo kinobu-boot-splash --remove` brings Ubuntu's back, in the same way.
 - The boot menu (GRUB) is left as Ubuntu has it.

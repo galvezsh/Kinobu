@@ -24,7 +24,7 @@ The author's rule: useful and stable, nothing odd that an update breaks.
 ### Part 1: a better terminal
 - AC6: **Ctrl+R** searches what was typed before, as it is written; **Ctrl+T** puts a file's path in the line; `z some` goes to the folder visited whose name has "some".
 - AC7: `bat FILE` shows a file with its colours, `lt` a folder as a tree, `btop` what the computer is doing, `tldr COMMAND` some examples of a command. Their colours are the terminal's, so they follow the theme.
-- AC8: `cd`, `ls`, `cat` and the rest of what already existed do what they did. The terminal is still bash.
+- AC8: `cd`, `ls`, `cat` and the rest of what already existed do what they did. The terminal is still bash. (Since 2026-12-24 it is so of what Oh My Bash changes too, `>` and `CDPATH` among it; only its `cp` and `mv`, that ask before writing over a file, and what makes `less`, `nano` and `mkdir` say more, stay.)
 - AC9: The prompt of a new terminal comes at most 50 ms later than before.
 - AC10: `kinobu update` brings them to a computer that already had Kinobu. If one is missing, the terminal opens the same and without an error. `kinobu remove` leaves the computer as it was.
 - AC11: Trail shows Ctrl+R and Ctrl+T among the terminal's.

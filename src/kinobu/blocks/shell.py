@@ -19,6 +19,7 @@ OMB_URL = "https://github.com/ohmybash/oh-my-bash.git"
 # Without the person's settings of git (another address, no certificates) nor questions: git asks on the terminal by itself, and
 # nobody would see it
 GIT_ALONE = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
+OMB_LIMIT = 120                         # seconds
 OMB_THEME = "powerbash10k"
 OMB_PLUGINS = ["git"]
 OMB_COMPLETIONS = ["git", "ssh"]
@@ -70,10 +71,26 @@ def theirs_in(c: Ctx, folder: str) -> bool:
 
 def omb_step() -> Step:
     """Oh My Bash, cloned (its installer would replace ~/.bashrc)."""
-    return Step("shell.omb", "Oh My Bash already installed (updates itself)",
+    return Step("shell.omb", "Oh My Bash already installed",
                 lambda c: None if c.sys.files.is_file(c.paths.home / ".oh-my-bash/oh-my-bash.sh")
                 else Change("Oh My Bash installed in ~/.oh-my-bash"),
                 clone_omb, optional=True, failed="Oh My Bash could not be installed", hint=LATER)
+
+
+def renew_omb(c: Ctx) -> None:
+    """Its newest version, without its own question at a terminal; and the lock that one closed there left, which stopped every other one."""
+    folder = c.paths.home / ".oh-my-bash"
+    c.sys.files.remove_user(folder / "log/update.lock")
+    c.sys.proc.run(["git", "-C", str(folder), "pull", "--ff-only", "--quiet", OMB_URL, "master"], env=GIT_ALONE, timeout=OMB_LIMIT)
+
+
+def omb_renewed(ctx: Ctx) -> Step | None:
+    """Oh My Bash brought up to date; nothing for one that the person put in another way, or has in another branch."""
+    head = ctx.sys.files.read_text(ctx.paths.home / ".oh-my-bash/.git/HEAD").strip()
+    if head != "ref: refs/heads/master":
+        return None
+    return Step("shell.omb.update", "Oh My Bash is up to date", lambda c: Change("Oh My Bash is up to date"), renew_omb, always=True, optional=True,
+                failed="Oh My Bash could not be brought up to date", hint=LATER)
 
 
 def font_installed(c: Ctx) -> bool:
@@ -303,6 +320,9 @@ def steps(ctx: Ctx):
     if ctx.updating:
         yield Heading("Shell profile (.bashrc)")
         yield unless_out(ctx, "block", ctx.paths.home / ".bashrc", f"{NAME}'s part of ~/.bashrc", bashrc_step())
+        if renewed := omb_renewed(ctx):
+            yield Heading("Oh My Bash")
+            yield renewed
         yield from fastfetch_steps(ctx)
         if NERD_FONT_FAMILY in ctx.sys.dconf.read(f"{PTYXIS}/font-name") and not font_installed(ctx):
             yield Heading(f"Nerd Font ({NERD_FONT_FAMILY})")

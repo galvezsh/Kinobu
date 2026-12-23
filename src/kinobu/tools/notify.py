@@ -71,11 +71,27 @@ def t(key: str) -> str:
 
 
 def short(text: str, limit: int = 180) -> str:
-    """Plain, short text for a notification body (no Markdown)."""
-    text = re.sub(r"\[([^]]*)\]\([^)]*\)", r"\1", text.replace("\n", " "))
-    text = re.sub(r"[`*_#>]+", "", text)
-    text = re.sub(r" +", " ", text).strip()
+    """Short text for a notification, in one line."""
+    text = " ".join(text.split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def plain(text: str) -> str:
+    """What an agent says, without Markdown's signs: only those that are a pair around some words or begin a line, for in a name
+    (`snake_case.py`, `*.py`, C#) or in an order they are what it says."""
+    codes: list[str] = []
+
+    def kept(code: re.Match) -> str:
+        """What is between ` and ` stays as it is."""
+        codes.append(code[1])
+        return f"\0{len(codes) - 1}\0"
+    text = re.sub(r"^[ \t]*```.*$", "", text.replace("\0", ""), flags=re.M)
+    text = re.sub(r"`+([^`\n]+)`+", kept, text)
+    text = re.sub(r"^[ \t]*(?:#{1,6}|>+|\*)[ \t]+", "", text, flags=re.M)
+    text = re.sub(r"\[([^]\n]*)\]\([^)\n]*\)", r"\1", text)
+    text = re.sub(r"\*\*(?=\S)([^\n]+?)(?<=\S)\*\*", r"\1", text)
+    text = re.sub(r"(?<![\w*/.])\*(?=[^\s*])([^*\n]+?)(?<=[^\s*])\*(?![\w*/.])", r"\1", text)
+    return re.sub(r"\0(\d+)\0", lambda code: codes[int(code[1])], text)
 
 
 def asked(tool: str, given: object) -> str:
@@ -115,10 +131,12 @@ def field(data: dict, *paths: str) -> str:
 
 def terminal_app() -> str:
     """The app the agent runs in, from the environment it passes to its hooks ("" when unknown)."""
-    if os.environ.get("PTYXIS_VERSION"):
-        app = "org.gnome.Ptyxis"
-    elif os.environ.get("TERM_PROGRAM") == "vscode":
+    if os.environ.get("TERM_PROGRAM") == "vscode":     # an editor opened from a terminal has the terminal's mark too
         app = "cursor" if "cursor" in os.environ.get("VSCODE_GIT_ASKPASS_NODE", "") else "com.microsoft.VSCode"
+    elif os.environ.get("TERMINAL_EMULATOR") == "JetBrains-JediTerm":      # which of them, it does not say
+        return ""
+    elif os.environ.get("PTYXIS_VERSION"):
+        app = "org.gnome.Ptyxis"
     elif os.environ.get("GNOME_TERMINAL_SCREEN"):
         app = "org.gnome.Terminal"
     else:
@@ -302,7 +320,7 @@ class Notifier:
         if running:
             message = f"{t('still_running').replace('%s', str(running))}. {message or t('finished')}"
         chime("finished")
-        self.notify("normal", f"✅ {self.title}", short(message or t("finished")))
+        self.notify("normal", f"✅ {self.title}", short(plain(message) or t("finished")))
 
     def failed(self) -> None:
         """The turn ended on an API error or a usage limit, said plainly."""
@@ -315,7 +333,7 @@ class Notifier:
             text = t(ERRORS[kind])
         else:
             reason = field(self.data, "last_assistant_message", "error_details", "error.message", "message", "reason")
-            text = t("failed") + (f": {short(reason, 160)}" if reason else "")
+            text = t("failed") + (f": {short(plain(reason), 160)}" if reason else "")
         chime("failed")
         self.notify("normal", f"❌ {self.title}", text)
 
@@ -333,7 +351,7 @@ class Notifier:
                             "command")
         self.done_mark.touch()
         chime("answer")
-        self.notify("normal", f"💬 {self.title}", short(message or t("waiting")))
+        self.notify("normal", f"💬 {self.title}", short(plain(message) or t("waiting")))
 
     def asks(self, tool: str) -> None:
         """A question or a plan of the agent's: what it says, and a click brings the terminal, where it is answered."""
@@ -344,7 +362,7 @@ class Notifier:
             question = field(first, "question") if isinstance(first, dict) else ""
         self.done_mark.touch()
         chime("answer")
-        self.notify("normal", f"💬 {self.title}", short(question or t("plan" if tool == "ExitPlanMode" else "idle")))
+        self.notify("normal", f"💬 {self.title}", short(plain(question) or t("plan" if tool == "ExitPlanMode" else "idle")))
 
     def ask(self, tool: str, what: str) -> str:
         """Gate with the whole of it, in a file that only the person can read: a variable of the environment has a limit."""
@@ -377,8 +395,7 @@ class Notifier:
             return ALLOW if answer == "allow" else DENY if answer == "deny" else None
         detail = field(self.data, "tool_input.command", "tool_input.file_path", "tool_input.url",
                        "tool_input.description")
-        what = short(f"{tool}: {detail}" if detail else tool, 400)
-        self.notify("critical", f"🔐 {self.project + ' · ' if self.project else ''}{t('needs')}", short(what))
+        self.notify("critical", f"🔐 {self.project + ' · ' if self.project else ''}{t('needs')}", short(f"{tool}: {detail}" if detail else tool, 400))
         return None
 
 
@@ -391,7 +408,7 @@ def main(argv: list[str]) -> int:
         return 0
     try:
         data = json.loads(sys.stdin.read() or "{}")
-    except ValueError:
+    except (ValueError, RecursionError):
         data = {}
     if not isinstance(data, dict):
         data = {}

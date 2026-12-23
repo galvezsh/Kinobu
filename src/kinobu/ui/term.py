@@ -3,6 +3,7 @@
 import itertools
 import os
 import random
+import re
 import shutil
 import sys
 import threading
@@ -61,7 +62,7 @@ def pick_colours(enabled: bool, terminal_file: Path | None, gnome_accent: str) -
     if terminal_file is not None:
         try:
             parts = terminal_file.read_text().split()
-        except OSError:
+        except (OSError, ValueError):
             parts = []
         if len(parts) >= 3:
             return Colours.make(parts[0], parts[1], parts[2])
@@ -341,7 +342,8 @@ class Ui:
 
 
 def strip_ansi(text: str) -> str:
-    """Text without terminal escape sequences."""
+    """Text without terminal escape sequences: neither those of colours and moves, nor a window's title, nor a choice of letters."""
+    text = re.sub(r"\033(?:\][^\a\033]*(?:\a|\033\\)|[()*+][0-~])", "", text)
     out, i = [], 0
     while i < len(text):
         if text[i] == "\033":

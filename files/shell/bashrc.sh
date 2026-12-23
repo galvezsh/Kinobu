@@ -20,8 +20,13 @@ OSH_THEME="@OMB_THEME@"
 plugins=(@OMB_PLUGINS@)
 completions=(@OMB_COMPLETIONS@)
 aliases=(@OMB_ALIASES@)
+DISABLE_AUTO_UPDATE=true    # it would ask when a terminal opens, and closed there it never opens well again: `kinobu update` renews it
 if [[ $- == *i* && -f $OSH/oh-my-bash.sh ]]; then
     source "$OSH/oh-my-bash.sh"
+    # What it changes of the usual, back: `>` writes over a file, cd says nothing, wget begins again. cp and mv do ask before writing over one
+    set +o noclobber
+    unset CDPATH
+    unalias cd wget 2>/dev/null
 fi
 
 # Aliases

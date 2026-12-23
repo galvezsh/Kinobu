@@ -360,6 +360,8 @@ All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubun
 - `notify_keyval` presses nothing, and does not say it, when the keyboard in use has not that letter (Russian, Greek): `No keycode found for keyval` in the log. Shift+Insert goes in all of them, and GTK 4, Qt and the browsers paste with it (seen in GTK 4). By the number of the key
   instead of its letter, another layout of the same person decides which it is: with French, the Z's is Ctrl+W.
 - `Main.getStyleVariant()` says the mode of GNOME's own panels, which Ubuntu lets be another than the apps' (`org.gnome.shell.ubuntu color-scheme`).
+- What a user unit enabled for everybody does in the login screen's session too is kept out with `ConditionGroup=!gdm`, as Ubuntu does with its own (`/usr/lib/systemd/user/snapd.session-agent.socket.d/70-gdm-skip.conf`).
+- Oh My Bash (its master of 2026-12-24) sets `noclobber`, `CDPATH="."` and aliases of `cd`, `cp -iv`, `mv -iv`, `wget -c`…; its question about updates, every 13 days, leaves `log/update.lock` when the window is closed there. `DISABLE_AUTO_UPDATE=true` stops it.
 - LibreOffice Calc offers a picture with each copy of cells (`sc/source/ui/app/transobj.cxx`); a browser's picture comes with `text/html`. KeePassXC and others mark what they copy with `x-kde-passwordManagerHint`.
 - A `GtkTextView` undoes together what was pasted and what had been typed just before it, if no space or new line begins it.
 - Only one started with `SUPPORTS_STARTUP_NOTIFICATION` and the display's launch context gets GNOME's leave to come to the front (`XDG_ACTIVATION_TOKEN`).

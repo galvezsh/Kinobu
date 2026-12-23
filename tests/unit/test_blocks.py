@@ -519,6 +519,21 @@ class TestCutHalfway(unittest.TestCase):
         self.assertEqual((self.omb / "mine").read_text(), "x")
         self.assertIn("Oh My Bash could not be installed", self.w.ctx.ui.report.warnings[-1])
 
+    def test_renewed(self):
+        """By an update, without its own question, and with the lock that one closed there left; not one of the person's, in another branch."""
+        run(self.w)
+        lock, head = self.omb / "log/update.lock", self.omb / ".git/HEAD"
+        pulls = lambda: [argv for argv in self.w.proc.ran("git", "-C") if "pull" in argv]  # noqa: E731
+        head.parent.mkdir()
+        for branch, times in (("mine", 0), ("master", 1)):
+            head.write_text(f"ref: refs/heads/{branch}\n")
+            lock.mkdir(parents=True)
+            run(self.w, UPDATE)
+            self.assertEqual((len(pulls()), lock.exists()), (times, not times))
+            shutil.rmtree(lock, ignore_errors=True)
+        self.assertEqual(pulls()[0][-4:], ["--ff-only", "--quiet", shell.OMB_URL, "master"])
+        self.assertIn("DISABLE_AUTO_UPDATE=true", self.w.home(".bashrc").read_text())
+
     def test_a_clone_that_fails(self):
         """Nothing takes its place, and what it left goes the next time."""
         answer = self.w.proc.handler

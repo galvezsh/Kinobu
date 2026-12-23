@@ -199,7 +199,17 @@ class TestBootSplash(unittest.TestCase):
         folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
         target, ran, code = folder / "kinobu", [], [0]
-        shown = {"--query": lambda: f"Alternative: {target / 'kinobu.plymouth'}\nValue: {target / 'kinobu.plymouth'}\n"}
+        stuck, asked = [], []
+
+        def listed() -> str:
+            """Ubuntu's list, by the last that was asked of it."""
+            gone = "--remove" in asked[-2:-1] and not stuck
+            return "" if gone else f"Alternative: {target / 'kinobu.plymouth'}\nValue: {target / 'kinobu.plymouth'}\n"
+
+        def alternatives(*argv: str) -> mock.Mock:
+            """update-alternatives."""
+            asked.append(argv[0])
+            return mock.Mock(stdout=listed() if argv[0] == "--query" else "")
 
         def initramfs(argv, **_how):
             """The minute that it takes: what there is on the disk then."""
@@ -211,7 +221,7 @@ class TestBootSplash(unittest.TestCase):
             with mock.patch.object(boot_splash.os, "geteuid", return_value=0), mock.patch.object(boot_splash, "TARGET", target), \
                     mock.patch.object(boot_splash, "THEMES", folder), mock.patch.object(boot_splash, "FILE", target / "kinobu.plymouth"), \
                     mock.patch.object(boot_splash.shutil, "which", return_value="/usr/sbin/x"), \
-                    mock.patch.object(boot_splash, "alternatives", lambda *a: mock.Mock(stdout=shown.get(a[0], str)())), \
+                    mock.patch.object(boot_splash, "alternatives", alternatives), \
                     mock.patch.object(boot_splash.subprocess, "run", initramfs), mock.patch("sys.stdout", io.StringIO()):
                 return boot_splash.main(list(argv))
 
@@ -223,6 +233,11 @@ class TestBootSplash(unittest.TestCase):
         code[0] = 1
         self.assertEqual((tool(), ran.pop(), (target / "built-from").exists()), (1, ("update-initramfs", True, False), False))
         self.assertEqual((tool("--remove"), target.exists()), (1, False))
+        code[0] = 0
+        tool()
+        ran.clear()
+        stuck.append(True)                     # the disk is full: Ubuntu's list still names it, and it is not taken from under it
+        self.assertEqual((tool("--remove"), ran, target.is_dir()), (1, [], True))
 
 
 class TestDoBefore(unittest.TestCase):
@@ -258,6 +273,12 @@ class TestDoBefore(unittest.TestCase):
                              (("style", "light"), theme), (("theme", "nord"), theme)):
             self.assertEqual(self.did(*argv).before, before, argv)
             self.assertTrue(self.did(*before).text, before)        # and it is an action that is taken
+
+    def test_a_program_that_is_not_there(self):
+        """It is said, and not that it is open."""
+        with mock.patch.object(do.subprocess, "Popen", side_effect=FileNotFoundError), self.assertRaises(do.Fail) as told:
+            do.settings("sound")
+        self.assertIn("gnome-control-center is not on this computer", str(told.exception))
 
     def test_without_a_theme(self):
         """Dark or light is GNOME's own then."""
@@ -552,11 +573,36 @@ class TestNotify(unittest.TestCase):
         out = io.StringIO()
         with mock.patch("sys.stdin", io.StringIO("not json")), mock.patch("sys.stdout", out):
             self.assertEqual(notify.main(["claude", "nonsense"]), 0)
+        with mock.patch("sys.stdin", io.StringIO("[" * 200_000)), mock.patch("sys.stdout", out):
+            self.assertEqual(notify.main(["claude", "nonsense"]), 0)
 
     def test_short(self):
-        """Markdown is dropped and long texts cut."""
-        self.assertEqual(notify.short("[link](http://x) `code`"), "link code")
+        """In one line, and long texts cut."""
+        self.assertEqual(notify.short(" a > b\n c"), "a > b c")
         self.assertEqual(len(notify.short("a" * 500)), 180)
+
+    def test_plain(self):
+        """Markdown's signs go, and those of a name or of an order stay."""
+        for said, read in (("[link](http://x) `code`", "link code"), ("**Done**: *all* of it.", "Done: all of it."), ("# Title\n> said\n* one\n- two", "Title\nsaid\none\n- two"),
+                           ("```py\nx = 1\n```", "\nx = 1\n"), ("Updated snake_case.py and __init__.py", "Updated snake_case.py and __init__.py"),
+                           ("C# and F# are ready", "C# and F# are ready"), ("src/*.py and tests/*.py", "src/*.py and tests/*.py"), ("a > b, 2 * 3 * 4", "a > b, 2 * 3 * 4"),
+                           ("`**kwargs` and `*args*`", "**kwargs and *args*"), ("odd \0 7 \0 one", "odd  7  one"), ("**Updated `x_y`** now", "Updated x_y now")):
+            self.assertEqual(notify.plain(said), read)
+
+    def test_the_order_in_a_notice(self):
+        """Approvals that are only notices show it as it is."""
+        with mock.patch.dict(os.environ, {"KINOBU_NOTIFY_APPROVALS": "notify"}), mock.patch.object(notify, "chime"), \
+                mock.patch.object(notify.Notifier, "notify") as told:
+            notify.Notifier("claude", {"tool_name": "Bash", "tool_input": {"command": "cat *_a* > `b`"}}).permission()
+        self.assertEqual(told.call_args.args[2], "Bash: cat *_a* > `b`")
+
+    def test_where_it_runs(self):
+        """An editor that was opened from a terminal is the editor; JetBrains' does not say which one it is."""
+        for has, app in (({"PTYXIS_VERSION": "50"}, "org.gnome.Ptyxis"), ({"PTYXIS_VERSION": "50", "TERM_PROGRAM": "vscode"}, "com.microsoft.VSCode"),
+                         ({"TERM_PROGRAM": "vscode", "VSCODE_GIT_ASKPASS_NODE": "/x/cursor/node"}, "cursor"), ({"GNOME_TERMINAL_SCREEN": "1"}, "org.gnome.Terminal"),
+                         ({"PTYXIS_VERSION": "50", "TERMINAL_EMULATOR": "JetBrains-JediTerm"}, ""), ({}, "")):
+            with mock.patch.dict(os.environ, has, clear=True), mock.patch.object(notify.Path, "is_file", return_value=True):
+                self.assertEqual(notify.terminal_app(), app, has)
 
 
 if __name__ == "__main__":

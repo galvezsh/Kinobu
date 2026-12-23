@@ -141,7 +141,7 @@ the price of dictating in any app, and why Gate is a fence and not a wall: it st
 
 ## shell (was "user") — `configure_user`, `update_user_files` (user.sh)
 The terminal's tools (`shell.tools`, an update brings them too), Oh My Bash cloned (never its installer; without the person's settings of git, which could send it to another address, and with no question that nobody
-would see; a clone that was cut goes and comes again), the Nerd Font (pinned SHA-256; unpacked beside its folder, and there only with its four styles), the `~/.bashrc`
+would see; a clone that was cut goes and comes again; `kinobu update` renews it, and its own question at a terminal is off: closed there, it left a lock that stopped every terminal after it), the Nerd Font (pinned SHA-256; unpacked beside its folder, and there only with its four styles), the `~/.bashrc`
 managed block (`files/shell/bashrc.sh`; Java's only when the person has not named another one), fastfetch (a config without the "Managed by" line is
 the user's), Ptyxis font + palette profile + `restore-session false`, VS Code terminal font
 (only when unset), JetBrains terminal font (product-info.json rules), the account picture
@@ -197,7 +197,7 @@ templates and the translations are no longer copied: the engine reads them from
 - Boot splash: `kinobu-boot-splash` (tools/boot_splash.py) as 0.3.3 (`files/apps/kinobu-boot-
   splash`): own two-step theme with the maker's logo, frames of `files/branding/plymouth`,
   chosen by hand with `update-alternatives --set`, initramfs rebuilt only when frames change.
-- Session sounds: unchanged (autostart entry for login, `kinobu-logout-sound.service` user unit
+- Session sounds: unchanged (autostart entry for login, `kinobu-logout-sound.service` user unit, not in the login screen's own session
   enabled `--global`).
 
 ## shortcuts — `configure_shortcuts` (shortcuts.sh)
@@ -227,7 +227,7 @@ App grid (install only, when desktop ran), welcome tour once after the first ins
 Two layers (system + each user, no `/etc/skel`, no dconf system defaults); `kinobu user` for
 other users; quiet screen with the log; a failing agent installer warns; weather city from the
 time zone; the app grid's three folders; Gate's focus rule (no initial focus, 0.8 s; the first Tab goes to what allows nothing, and a letter typed takes the keyboard off the buttons and begins the 0.8 s again); Willow's
-powers, `kinobu-do` as its only action command, no memory of the user; the agents' note short
+powers (its own tools now, specs/willow/), no memory of the user; the agents' note short
 and the skills read on demand; the boot splash under the maker's logo, chosen by hand; session
 sounds drawn by code; themes as data (specs/themes.md); always installed: Python, Node.js,
 GraalVM, the GNOME apps, Handy; app names never translated, technical IDs `os.kinobu.*`.

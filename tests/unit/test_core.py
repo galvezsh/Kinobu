@@ -37,7 +37,7 @@ from kinobu.system.dconf import Dconf, from_gvariant, gv_string, gv_text, to_gva
 from kinobu.system.files import as_bytes, sha256_of
 from kinobu.system.proc import Result
 from kinobu.ui import checklist as cl
-from kinobu.ui.term import Ui
+from kinobu.ui.term import Ui, strip_ansi
 from tests.unit.fake import ROOT, Machine
 
 
@@ -763,6 +763,12 @@ class TestMenus(unittest.TestCase):
         self.assertIn("face", menus.choose_software(self.m.sys.ui, self.m.ctx, has_tty=lambda: False))
         self.m.sys.apt.pkgs["howdy"] = "3.0.2"
         self.assertIsNone(line())
+
+    def test_without_its_colours(self):
+        """Of a line of a command only what is read stays: no colours, no title of a window, no choice of letters."""
+        for said, read in (("\033[1;32mok\033[0m", "ok"), ("\033]0;building\aone", "one"), ("\033]8;;http://x\033\\two\033]8;;\033\\", "two"),
+                           ("\033(Bdone\033[K", "done"), ("three\033[", "three"), ("\033cfour", "four")):
+            self.assertEqual(strip_ansi(said), read)
 
     def test_a_terminal_that_is_not_there_any_more(self):
         """Its window was closed while a question waited: the same as Q, never a question asked for ever."""

@@ -798,9 +798,10 @@
     "no_monitor": "There is no app that shows what the computer is doing: install System Monitor",
     "no_emoji": "GNOME's Characters app is not installed",
     "no_settings": "GNOME's Settings are not installed",
+    "no_terminal": "There is no app for the terminal: install Ptyxis, Ubuntu's own",
     "no_dictation": "Handy is not installed: run kinobu install in a terminal to add it",
     "no_agent": "No agent has been chosen: run kinobu install in a terminal and choose one",
-    "no_marking": "The text of the screen cannot be copied now: Kinobu's part in GNOME is not running. Open Echo, that says why",
+    "no_marking": "The text of the screen cannot be copied now: Kinobu's part in GNOME is not running. Open Echo, which says why",
     "reminder": "Reminder"
   }
 }

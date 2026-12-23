@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from kinobu.ui.term import Ui
 
 CONFIRMED, QUIT, BACK = 0, 1, 2
+ARROW = 0.2                     # seconds that the rest of an arrow may take, over a slow line; alone, it is Esc
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,7 @@ def read_key() -> str:
             tty.setraw(fd)
             key = os.read(fd, 1).decode(errors="replace")
             if key == "\x1b":
-                ready, _, _ = select.select([fd], [], [], 0.05)
+                ready, _, _ = select.select([fd], [], [], ARROW)
                 if ready:
                     key += os.read(fd, 2).decode(errors="replace")
             return key or "q"

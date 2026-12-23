@@ -118,6 +118,9 @@ def remove() -> int:
         return 1
     if f"Alternative: {FILE}" in alternatives("--query", NAME).stdout.splitlines():
         alternatives("--remove", NAME, str(FILE))
+        if f"Alternative: {FILE}" in alternatives("--query", NAME).stdout.splitlines():
+            say("Ubuntu's boot splash could not be put back (is the disk full?), so Kinobu's stays: make some room and run it again.")
+            return 1
     say("Rebuilding the start-up image (about a minute)…")
     failed = subprocess.run(["update-initramfs", "-u"], check=False).returncode
     shutil.rmtree(TARGET, ignore_errors=True)          # the last thing: a run that is cut finds it and does it all again

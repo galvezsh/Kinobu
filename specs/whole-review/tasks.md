@@ -25,7 +25,7 @@ who waits, and until when? who else can call this, and with what? what is done t
 - [x] F3. Seasons and the theme engine (`apps/theme.py`, `apps/seasons.py`: 3,250 lines, the least tested) — 45 faults, corrected
 - [x] F4. The other apps: Ripple, Trail, Sprout, Echo, Iris, the notices, the text of the screen; each with no network, no hardware, another language, a font twice as large, the keyboard alone — 34 faults
 - [x] F5. The extension, file by file: what it leaves behind when it goes off, what it does with GNOME's own parts that may not be there — 15 faults (and "Dark Style", of F3)
-- [ ] F6. The tools and the terminal: `launch.py`, `do.py`, `boot_splash.py`, `files/shell/`, the texts in the six languages (a key that is missing, a mark that is not filled)
+- [x] F6. The tools and the terminal: `launch.py`, `do.py`, `boot_splash.py`, `files/shell/`, the texts in the six languages (a key that is missing, a mark that is not filled) — 17 faults
 - [ ] F7. The tests themselves: AC7 and AC8 (three of Willow's fail in an English computer), and those that pass without looking at anything
 
 ## What is slow or heavy

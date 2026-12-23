@@ -1217,6 +1217,17 @@ class TestRepair(unittest.TestCase):
             self.assertEqual((launch.main(["settings", "--x y"]), launch.main(["settings"])), (1, 1))
             went.assert_called_once()
 
+    def test_launch_without_a_terminal(self):
+        """Super+Enter does say it, and so does the agent's key."""
+        with tempfile.TemporaryDirectory() as home, mock.patch.object(launch.shutil, "which", return_value=None), \
+                mock.patch.object(launch, "notice", return_value=1) as notice, mock.patch.object(launch.subprocess, "Popen") as opened, \
+                mock.patch.object(launch.Path, "home", return_value=Path(home)), mock.patch.object(launch.os, "chdir"):
+            (Path(home) / ".config/kinobu").mkdir(parents=True)
+            (Path(home) / ".config/kinobu/agent").write_text(sys.executable)
+            self.assertEqual((launch.main(["terminal"]), launch.main(["agent"])), (1, 1))
+        self.assertEqual([call.args for call in notice.call_args_list], [("no_terminal",)] * 2)
+        opened.assert_not_called()
+
     def test_launch_says(self):
         """Why it does not open, in the person's language; each reason has its text."""
         with mock.patch.dict(launch.os.environ, {"LANGUAGE": "es_ES"}), mock.patch.object(launch.subprocess, "run") as run, \
