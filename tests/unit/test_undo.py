@@ -325,16 +325,18 @@ class TestTheRest(UndoTest):
         self.assertEqual(self.m.sys.proc.ran("userdel"), [["userdel", "ollama"]])
 
     def test_extension(self):
-        """Its folder goes, and an update of it that waits for the next login; a name with a path in it does nothing."""
+        """Its folder goes, what it kept and an update of it that waits for the next login; a name with a path in it does nothing."""
         self.m.write(f"{HOME}/.local/share/gnome-shell/extensions/a@b/x", "")
         for name in ("a@b", "theirs@c"):
             self.m.write(f"{HOME}/.local/share/gnome-shell/extension-updates/{name}/x", "")
+            self.m.write(f"{HOME}/.cache/{name}/registry.txt", "")
         self.ledger.record("extension", "a@b", user=True)
         self.ledger.record("extension", "../../../.config", user=True)
         self.ledger.record("extension", "..", user=True)
         self.back()
         self.assertEqual(self.files.listdir(f"{HOME}/.local/share/gnome-shell/extensions"), [])
-        self.assertEqual(self.files.listdir(f"{HOME}/.local/share/gnome-shell/extension-updates"), ["theirs@c"])
+        for folder in (".local/share/gnome-shell/extension-updates", ".cache"):
+            self.assertEqual(self.files.listdir(f"{HOME}/{folder}"), ["theirs@c"])
 
     def test_only_dropped(self):
         """What Ubuntu lost and the drivers leave the list, and nothing is done."""

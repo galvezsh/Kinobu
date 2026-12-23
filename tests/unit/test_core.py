@@ -377,6 +377,14 @@ class TestEngine(unittest.TestCase):
         self.assertIn("ValueError: odd", e.exception.message)
         self.assertIn("Traceback", self.m.sys.ui.log_path.read_text())
 
+    def test_the_log_is_the_persons(self):
+        """It has their name, their programs and their settings: nobody else enters its folder, not even in one from before."""
+        folder = self.m.ctx.sys.files.p(self.m.ctx.paths.state)
+        folder.mkdir(parents=True)
+        folder.chmod(0o775)
+        log = Runner(self.m.ctx, []).start_log()
+        self.assertEqual((log.parent, folder.stat().st_mode & 0o777, "mode:" in log.read_text()), (folder, 0o700, True))
+
     def test_every_failure_of_a_step(self):
         """An error that nobody thought of, in a step: a warning in an optional one, one of Kinobu's in the rest."""
         def odd(_ctx):

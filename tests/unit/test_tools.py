@@ -245,7 +245,7 @@ class TestDoBefore(unittest.TestCase):
                 mock.patch.object(do.subprocess, "run") as self.run_:
             self.run_.return_value = mock.Mock(stdout="done", stderr="", returncode=0 if works else 1)
             did = do.ACTIONS[argv[0]](list(argv[1:]))
-        self.ran = [call.args for call in ok.call_args_list]
+        self.ran, self.given = [call.args for call in ok.call_args_list], [call.kwargs for call in ok.call_args_list]
         return did
 
     def test_before(self):
@@ -304,11 +304,19 @@ class TestDoBefore(unittest.TestCase):
         """Undoing a reminder takes that one, and nothing but a reminder's name is taken."""
         before = self.did("remind", "5", "-20%", "in", "${SHOP}").before
         argv = self.ran[0]                     # as it was said, though it begins with a dash or has a sign of systemd's
-        self.assertEqual((argv[-1], "--expand-environment=no" in argv, '-- "$1" "$2"' in argv[-4]), ("-20% in ${SHOP}", True, True))
+        self.assertEqual((self.given[0]["env"][do.REMINDED], "--expand-environment=no" in argv, f'-- "$1" "${do.REMINDED}"' in argv[-3]),
+                         ("-20% in ${SHOP}", True, True))
+        self.assertFalse([word for word in argv if "SHOP" in word])        # every user of the computer can read it
         self.did(*before)
         self.assertEqual(self.ran, [("systemctl", "--user", "stop", f"{before[2]}.timer")])
         self.did("remind", "cancel", "pipewire")
         self.assertEqual(self.ran, [("systemctl", "--user", "stop", "kinobu-remind-*.timer")])
+
+    def test_the_reminders(self):
+        """Their texts, from how systemd writes them (its own output, 2026-12-23)."""
+        says = {"list-timers": "Wed 2026-12-23 13:48:33 CET 2s - - kinobu-remind-111.timer kinobu-remind-111.service",
+                "Environment": '"KINOBU_REMINDED=-20% in \\${SHOP} of \\"Ana\'s\\" café · ñ"', "NextElapse": "Wed 13:48"}
+        self.assertEqual(self.did("remind", "list", says=says).text, "-20% in ${SHOP} of \"Ana's\" café · ñ — Wed 13:48")
 
 
 class TestNotify(unittest.TestCase):

@@ -41,7 +41,7 @@ SCENES = {
              lambda: willow_cards.Question("Tirar 14 fotos a la papelera", tuple(f"IMG_{n}.jpg" for n in range(14)), "Sí", print)),
     "page": ("asking", "Busca esa empresa de la factura", "¿Busco esto en internet?",
              lambda: willow_cards.Question("Buscar en internet", ("qué opinan los clientes de Suministros Eléctricos del Sur de la subida de la "
-                                           "tarifa nocturna de octubre", "https://ejemplo.com/" + "0123456789abcdef" * 8), "Sí", print, False, False)),
+                                           "tarifa nocturna de octubre", "https://example.org/" + "0123456789abcdef" * 8), "Sí", print, False, False)),
     "text": ("asking", "Escríbelo aquí", "¿Lo escribo en Editor de texto?",
              lambda: willow_cards.Question("Escribir en Editor de texto", (TEXT,), "Sí", print)),
     "undone": ("listening", "Baja el brillo a la mitad", "Hecho, al cincuenta por ciento.",
@@ -78,7 +78,7 @@ SCENES = {
 
 MODELS = [Model("opus", "Opus 5.5", EFFORTS), Model("sonnet", "Sonnet 5.5", EFFORTS), Model("haiku", "Haiku 5.5", EFFORTS),
           Model("claude-opus-5", "Opus 5", EFFORTS, True)]
-CALENDARS = [Calendar("a", "ana@ejemplo.com", "ana@ejemplo.com", False), Calendar("b", "Familia", "ana@ejemplo.com", False),
+CALENDARS = [Calendar("a", "ana@example.org", "ana@example.org", False), Calendar("b", "Familia", "ana@example.org", False),
              Calendar("system-calendar", "Personal", "", True)]
 
 

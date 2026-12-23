@@ -170,13 +170,14 @@ class TestByDefault(RemoveTest):
     def test_a_full_disk(self):
         """What weighs goes before anything is written; it does not touch what is not Kinobu's."""
         voice, cache, real = f"{HOME}/.local/share/kinobu/voice/piper", f"{HOME}/.cache/kinobu/java.part", self.files.put_lasting
-        for path in (voice, cache, f"{HOME}/.cache/theirs/x"):
+        for path in (voice, cache, f"{HOME}/.cache/theirs/x", f"{HOME}/.cache/kinobu-notify/x", f"{HOME}/.cache/kinobu-willow/x"):
             self.w.m.write(path, "x")
         there = []
         with mock.patch.object(self.files, "put_lasting", lambda path, *args, **kw: there.append(self.files.exists(voice) or self.files.exists(cache))
                                or real(path, *args, **kw)):
             run(self.w, REMOVE, BY_DEFAULT)
-        self.assertEqual((set(there), self.files.exists(f"{HOME}/.cache/theirs/x")), ({False}, True))
+        self.assertEqual((set(there), [name for name in self.files.listdir(f"{HOME}/.cache") if name.startswith(("kinobu", "theirs"))]),
+                         ({False}, ["theirs"]))
 
     def test_a_command_with_its_name(self):
         """Only Kinobu's own commands go, and the ones of an older version, which are in the list."""
@@ -344,6 +345,15 @@ class TestTheCommand(RemoveTest):
         self.enter = [True, False]
         self.assertEqual(self.command("remove"), cli.EXIT_CANCELLED)
         self.assertIn("What you asked Willow to remember", self.sys.output())
+
+    def test_the_face_is_named(self):
+        """It needs root to go, and this command has none: it stays, and goes on opening their screen."""
+        version, self.enter = self.sys.apt.pkgs.pop("kinobu-face"), [True, False]
+        self.assertEqual(self.command("remove", "user"), cli.EXIT_CANCELLED)
+        self.assertNotIn("Your face", self.sys.output())
+        self.sys.apt.pkgs["kinobu-face"], self.enter = version, [True, False]
+        self.assertEqual(self.command("remove", "user"), cli.EXIT_CANCELLED)
+        self.assertIn("Your face", self.sys.output())
 
     def test_their_own_themes_cannot_be_asked(self):
         """They would go without a word: all that there are stay, as when they are theirs. A name with an odd character is one name."""

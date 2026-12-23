@@ -100,6 +100,7 @@
     "v_nicola": "Nicola · male",
     "settings_title": "Willow's settings",
     "think_group": "How it thinks",
+    "think_note": "What you say and what it reads to answer you go to Claude, with your account. Your voice stays on this computer.",
     "intelligence": "Intelligence",
     "mode_automatic": "Automatic",
     "mode_automatic_note": "Starts quick and goes up by itself when needed",

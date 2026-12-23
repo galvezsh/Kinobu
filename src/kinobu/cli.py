@@ -215,8 +215,7 @@ def surprised(ui: Ui, paths: Paths, error: Exception) -> int:
     details = traceback.format_exc()
     if ui.log_path is None:
         with contextlib.suppress(OSError):
-            paths.state.mkdir(parents=True, exist_ok=True)
-            ui.log_path = paths.state / f"{datetime.now():%Y%m%d-%H%M%S}.log"
+            ui.start_log(paths.state)
     with contextlib.suppress(OSError):                  # a full disk must not hide what happened
         ui.log(details)
     return stopped(ui, KinobuError(E_FILE, f"Something happened that {NAME} did not expect: {type(error).__name__}: {error}",

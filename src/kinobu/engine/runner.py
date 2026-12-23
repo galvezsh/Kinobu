@@ -94,10 +94,7 @@ class Runner:
 
     def start_log(self) -> Path:
         """Create the run's log in the user's state folder and point the ui at it."""
-        state = self.ctx.sys.files.p(self.ctx.paths.state)
-        state.mkdir(parents=True, exist_ok=True)
-        log = state / f"{datetime.now():%Y%m%d-%H%M%S}.log"
-        self.ctx.ui.log_path = log
+        log = self.ctx.ui.start_log(self.ctx.sys.files.p(self.ctx.paths.state))
         self.ctx.ui.log(f"{NAME} {VERSION} · {datetime.now():%c} · mode: {self.ctx.mode}"
                         f"{' (plan)' if self.ctx.plan else ''} · blocks: {' '.join(b.name for b in self.blocks)}"
                         f" · software: {' '.join(sorted(self.ctx.chosen)) or 'none'}")

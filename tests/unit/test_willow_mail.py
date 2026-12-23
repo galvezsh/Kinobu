@@ -119,9 +119,9 @@ class TestMail(unittest.TestCase):
         for sentence, to, kept in (("Escribe a ana@example.org", "ana@example.org", True),
                                    ("Escribe a ana punto vega arroba example punto org", "ana.vega@example.org", True),
                                    ("Escríbele a Marta", "marta.ruiz@example.net", True),
-                                   ("Escribe a Ana", "ana@gmail.com", False), ("Escribe a Ana", "", False),
+                                   ("Escribe a Ana", "ana@example.com", False), ("Escribe a Ana", "", False),
                                    # however Handy joins or parts them; but not made of letters that are here and there
-                                   ("A ana vega 88 arroba g mail punto com", "anavega88@gmail.com", True),
+                                   ("A ana vega 88 arroba ex ample punto com", "anavega88@example.com", True),
                                    ("A anavega arroba example punto org", "ana.vega@example.org", True),
                                    ("Escribe a Tomás que llego tarde", "as@to.ma", False),
                                    ("Escribe a Tomás de la comisión", "t.co@mi.si", False),

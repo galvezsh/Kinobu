@@ -39,7 +39,7 @@ Without a terminal: `plan` takes what is ticked by default; `remove` stops with 
 
 ## The screen (`removal.show(ui, ctx, others)`), then `wait_enter`
 `This goes` — `Kinobu and its apps` · `Its look, shortcuts and settings: GNOME goes back to how it was before Kinobu` · `Its login screen, start-up screen and sounds` (REMOVE) · `Its part in Claude Code and in the terminal` · `Programs: <names>`
-`This stays` — `Your documents and projects: none of them is touched` · `Programs: <names>, with their updates` · `What you changed yourself in Settings after Kinobu` · `The drivers: <names>` (REMOVE, when there are) · `Each program's own data` ·
+`This stays` — `Your documents and projects: none of them is touched` · `Programs: <names>, with their updates` · `What you changed yourself in Settings after Kinobu` · `The drivers: <names>` (REMOVE, when there are) · `Each program's own data` · `Your face, if you added it: …` (REMOVE_USER, with `kinobu-face`: taking it out needs root) ·
 `Your own themes, wallpapers and sounds, in ~/.config/kinobu and ~/.local/share/kinobu` (when they stay) · `The logs and a copy of your settings as they are now, in ~/.local/state/kinobu`
 With other users: `! <names> also use Kinobu here. Their desktop keeps the settings but loses what they point to. Better: each of them runs "kinobu remove user" first.`
 (`Afterwards they can still do it, with ./kinobu remove user in the downloaded folder.`)
@@ -64,7 +64,7 @@ Question: `Press Enter to take it out, or Q to leave everything as it is.`
 - `theme`, `login-screen` and `boot-splash` are run from the copy that is running (`python3 -I -X utf8 <ROOT>/src/kinobu/run.py <tool> …`), not through the commands in `paths.bin`, which may be gone already.
 - `remove.packages`, when `handy` goes: first `pkill -x handy`, and `~/.config/autostart/Handy.desktop`, which Handy writes, goes with it.
 - Both `remove.own-*` start with `ledger.forget(part)`: the runner saves the list after each step, and it must not come back.
-- `remove.own-user`: `~/.cache/kinobu`, and `config` and `user_data` without the paths of `kinobu-theme own` when `own` is not ticked (asked **before** block 2, and kept in the run); in `state`, everything but `*.log` and `removed-*.ini`, and `dconf-*.ini` become
+- `remove.own-user`: `~/.cache/kinobu` (and `kinobu-notify` and `kinobu-willow` beside it, made where there was no folder of the session), and `config` and `user_data` without the paths of `kinobu-theme own` when `own` is not ticked (asked **before** block 2, and kept in the run); in `state`, everything but `*.log` and `removed-*.ini`, and `dconf-*.ini` become
   `old-dconf-*.ini` (AC17: the next install starts its own "first copy"). `REMOVE_USER` then writes `config/removed` with the version.
 - `blocks/finish.py`, in `versions`: a step `finish.back` deletes `config/removed` when it is there (`install`, `update` and `user` are asked for by the person; the screen before `update` says `You took Kinobu off your user: this brings it back`).
 - Nothing is imported after `system_dir` is gone: `removal.py`, `undo.py`, `ui/*` and `traceback` are imported at the start of the command.

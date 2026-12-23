@@ -108,7 +108,7 @@ class Thinking:
         """Its rows."""
         self.talk, self.models = talk, []
         config = talk.config
-        self.group = Adw.PreferencesGroup(title=t("think_group"))
+        self.group = Adw.PreferencesGroup(title=t("think_group"), description=t("think_note"))
         self.way = combo(t("intelligence"), [t(f"mode_{way}") for way in WAYS], WAYS.index(config["mode"]), self.way_chosen)
         self.way.set_factory(factory(shut_way))
         self.way.set_list_factory(factory(lambda item: open_way(self.way, item)))

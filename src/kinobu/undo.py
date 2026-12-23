@@ -272,7 +272,8 @@ def own_picture(ctx: Ctx, key: str) -> bool:
 
 def undo_extension(ctx: Ctx, item: Item) -> None:
     """An extension's folder (a name that is not one, in a damaged list, is left alone), and GNOME does
-    not look for it any more. An update of it that GNOME has waiting goes too: the next login would bring it back."""
+    not look for it any more. An update of it that GNOME has waiting goes too: the next login would bring it back; and what
+    it kept: the clipboard's writes down all that is copied, passwords too."""
     if "/" not in item.name and item.name not in ("", ".", ".."):
         enabled = from_gvariant(ctx.sys.dconf.read(desktop.EXTENSION_KEYS[0]))
         if item.name in enabled:
@@ -280,6 +281,7 @@ def undo_extension(ctx: Ctx, item: Item) -> None:
         folder = desktop.extension_folder(ctx, item.name)
         ctx.sys.files.remove_user(folder)
         ctx.sys.files.remove_user(folder.parent.with_name("extension-updates") / item.name)
+        ctx.sys.files.remove_user(ctx.paths.home / ".cache" / item.name)
 
 
 def undo_unit(ctx: Ctx, item: Item) -> None:

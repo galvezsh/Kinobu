@@ -163,6 +163,7 @@ class Spent:
             path = self.path()
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
+                path.parent.chmod(0o700)       # the logs of Kinobu are there too
                 new = path.with_suffix(".new")
                 new.write_text(json.dumps(months))
                 new.replace(path)

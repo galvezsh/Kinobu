@@ -1,8 +1,11 @@
 """What agents and people read: the skills, the note, the subagent and the translations."""
 
+import contextlib
 import json
 import re
+import subprocess
 import unittest
+from pathlib import Path
 
 from kinobu.apps.keys import REMEMBER, RULES
 from kinobu.blocks.shortcuts import cheat_sheet
@@ -41,6 +44,35 @@ class TestSkills(unittest.TestCase):
         found = [str(p) for p in [*FILES.rglob("*"), *(ROOT / "src").rglob("*.py")]
                  if p.is_file() and p.suffix in (".md", ".py", ".json", ".txt", ".desktop") and old.search(p.read_text())]
         self.assertEqual(found, [])
+
+
+class TestNobodys(unittest.TestCase):
+    """What goes to GitHub has nothing of a real person's, nor of the computer where it is written."""
+
+    # Names of ours and of the extensions, which look like an address
+    NAMES = ("kinobu.os", "kinobu.test", "ubuntu.com", "canonical.com", "gnome-shell-extensions.gcampax.github.com", "rastersoft.com",
+             "schneegans.github.com", "jonathan.aljl.eu", "tudmotu.com", "patapon.info", "palatis.blogspot.com", "cleomenezesjr.github.io",
+             "kuha.fi.intel.com", "archlinux.org", "to.ma", "mi.si", "a.org", "org.example")     # the last four, of the tests
+
+    def test_made_up(self):
+        """Its homes, its addresses and its people are made up."""
+        listed = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True, text=True, check=False)
+        if listed.returncode or not listed.stdout:
+            self.skipTest("not a folder of git")
+        texts = {}
+        for name in filter(None, listed.stdout.split("\0")):
+            with contextlib.suppress(UnicodeDecodeError, OSError):          # a picture, a sound, a file just taken out
+                texts[name] = (ROOT / name).read_text(encoding="utf-8")
+        address = re.compile(r"[\w.%+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)", re.I)
+        made_up = re.compile(r"(.*\.)?(example(\.(com|org|net))?|test|invalid)|.*example\.(com|org|net)", re.I)
+        hers = [f"{name}: {found.group()}" for name, text in texts.items() for found in address.finditer(text)
+                if not made_up.fullmatch(found[1]) and found[1].lower() not in self.NAMES]
+        homes = [f"{name}: {found.group()}" for name, text in texts.items() for found in re.finditer(r"/home/(\w+)", text)
+                 if found[1] not in ("tester", "ana", "luis", "x", "a", "other")]
+        self.assertEqual((hers, homes), ([], []))
+        ours = [Path("/etc/machine-id"), *Path("/sys/class/net").glob("*/address")]
+        numbers = {number for path in ours if path.is_file() and (number := path.read_text().strip()) and set(number) - set("0:")}
+        self.assertEqual([name for name, text in texts.items() if any(number in text.lower() for number in numbers)], [])
 
 
 class TestTranslations(unittest.TestCase):

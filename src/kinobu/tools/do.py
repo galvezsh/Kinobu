@@ -5,6 +5,7 @@ changes things. Usage: kinobu-do <action> [arguments]   (kinobu-do help lists th
 
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,7 @@ LET_GO = 0.2                                   # seconds before asking it again:
 SINK, SOURCE = "@DEFAULT_AUDIO_SINK@", "@DEFAULT_AUDIO_SOURCE@"
 A_MICROPHONE = r'media\.class = "Audio/(Source|Duplex)'     # in what `wpctl inspect` says of one
 LONGEST = 10                                   # seconds for a command: some wait for ever for what is not there
+REMINDED = "KINOBU_REMINDED"                   # the text of a reminder, in the environment of its unit
 USAGE = """kinobu-do volume up|down|mute|unmute|0-150    the speakers
 kinobu-do mic mute|unmute                     the microphone
 kinobu-do brightness up|down|1-100            the screen (laptops)
@@ -71,10 +73,10 @@ def out(*argv: str) -> str:
         return ""
 
 
-def ok(*argv: str, longest: int | None = LONGEST) -> bool:
+def ok(*argv: str, longest: int | None = LONGEST, env: dict[str, str] | None = None) -> bool:
     """True when a command succeeds (its output dropped), and in time."""
     try:
-        return subprocess.run(argv, capture_output=True, check=False, timeout=longest).returncode == 0
+        return subprocess.run(argv, capture_output=True, check=False, timeout=longest, env=env).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
 
@@ -314,8 +316,8 @@ def reminders() -> Did:
     lines = []
     for unit in re.findall(r"kinobu-remind-\S+\.timer", out("systemctl", "--user", "list-timers", "kinobu-remind-*",
                                                            "--no-legend")):
-        text = out("systemctl", "--user", "show", "-p", "Description", "--value",
-                   unit.removesuffix(".timer") + ".service").removeprefix("Reminder: ")
+        given = out("systemctl", "--user", "show", "-p", "Environment", "--value", unit.removesuffix(".timer") + ".service")
+        text = re.sub(r"\\([$`])", r"\1", " ".join(shlex.split(given))).removeprefix(f"{REMINDED}=")     # as systemd writes it, for a shell
         lines.append(f"{text} — {out('systemctl', '--user', 'show', '-p', 'NextElapseUSecRealtime', '--value', unit)}")
     return Did("\n".join(lines) or "No reminders.")
 
@@ -333,12 +335,13 @@ def remind(args: list[str]) -> Did:
     if not text:
         raise Fail("what should I remind you of?")
     title = "Recordatorio" if os.environ.get("LANG", "").startswith("es") else "Reminder"
-    script = ('notify-send -a Willow -i os.kinobu.Voice -u critical -- "$1" "$2"; '
+    script = (f'notify-send -a Willow -i os.kinobu.Voice -u critical -- "$1" "${REMINDED}"; '
               "canberra-gtk-play --id=alarm-clock-elapsed >/dev/null 2>&1")
     unit = f"kinobu-remind-{time.time_ns()}"
+    # The text by the environment: every user can read a command line, and the journal keeps the description
     if not ok("systemd-run", "--user", "--quiet", "--collect", "--expand-environment=no", f"--on-active={minutes}m",
-              f"--unit={unit}", f"--description=Reminder: {text}",
-              "/bin/sh", "-c", script, "_", title, text):
+              f"--unit={unit}", "--description=A reminder", f"--setenv={REMINDED}",
+              "/bin/sh", "-c", script, "_", title, env={**os.environ, REMINDED: text}):
         raise Fail("the reminder could not be set")
     return Did(f"Reminder in {minutes} minutes: {text}", ("remind", "cancel", unit))
 

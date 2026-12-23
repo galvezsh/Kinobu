@@ -132,7 +132,7 @@ Quality
 ## Decisions (owner, 2026-12-11)
 - D1: Python 3 (Ubuntu's own; 3.14 on 26.04), standard library only for the installer; the apps
   keep python3-gi (GTK 4, libadwaita), which the installer installs. No pip, no venv for Kinobu.
-- D2: Desired-state engine as in OMVE: block → steps; check never changes anything; apply is
+- D2: Desired-state engine: block → steps; check never changes anything; apply is
   followed by check again. Blocks never run commands themselves: only `kinobu.system` does.
 - D3: Updates through GitHub releases: archive + SHA-256 (+ signature once the owner adds the
   release key). Installed versions side by side under `$PREFIX/share/kinobu/versions/`, the active

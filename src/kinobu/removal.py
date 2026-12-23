@@ -7,6 +7,7 @@ from kinobu import APP_ID, NAME, catalogue
 from kinobu.blocks.remove import ASKED, leftovers
 from kinobu.engine.step import REMOVE, Ctx
 from kinobu.errors import E_NOT_INSTALLED, KinobuError
+from kinobu.face import PACKAGE as FACE
 from kinobu.paths import PYTHON, ROOT
 from kinobu.system.ledger import Item as Thing
 from kinobu.ui import checklist as cl
@@ -116,6 +117,8 @@ def show(ui: Ui, ctx: Ctx, other_users: list[str]) -> None:
              f"What you changed yourself in Settings after {NAME}",
              f"The drivers: {', '.join(drivers)}" if whole and drivers else "",
              "Each program's own data",
+             "Your face, if you added it: delete it in Iris before, or it goes on unlocking your screen"
+             if not whole and ctx.sys.apt.installed(FACE) else "",
              "Your own themes, wallpapers and sounds, in ~/.config/kinobu and ~/.local/share/kinobu"
              if ctx.kept and OWN not in ctx.chosen else "",
              "The logs and a copy of your settings as they are now, in ~/.local/state/kinobu"]

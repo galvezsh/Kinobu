@@ -272,7 +272,8 @@ def leftovers(ctx: Ctx) -> list[Path]:
     """What goes of the user's Kinobu folders: all but what they made and keep, the logs, the copies of the
     settings and the mark."""
     files, paths = ctx.sys.files, ctx.paths
-    out = [paths.home / ".cache" / APP_ID] if files.exists(paths.home / ".cache" / APP_ID) else []
+    # The last two are what `paths.runtime` makes where there is no folder of the session
+    out = [folder for name in (APP_ID, f"{APP_ID}-notify", f"{APP_ID}-willow") if files.exists(folder := paths.home / ".cache" / name)]
     kept = [Path(k) for k in ctx.kept] + ([paths.removed] if ctx.mode != REMOVE else [])
 
     def clear(folder: Path) -> None:

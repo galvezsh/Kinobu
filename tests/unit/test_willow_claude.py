@@ -335,7 +335,7 @@ class TestWhoPays(Base):
         self.order(talk)
         self.assertAlmostEqual(self.spent.talk, 0.03)
         self.assertAlmostEqual(self.spent.month(), 1.03)
-        self.assertEqual(json.loads(self.file.read_text())["2026-01"], 2)
+        self.assertEqual((json.loads(self.file.read_text())["2026-01"], self.file.parent.stat().st_mode & 0o777), (2, 0o700))
         self.spent.begin()
         self.assertEqual(self.spent.talk, 0)
 

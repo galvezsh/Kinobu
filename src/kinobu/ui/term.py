@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 GOLD = "201;165;74"
@@ -118,6 +119,14 @@ class Ui:
                 nowhere = os.open(os.devnull, os.O_WRONLY)
                 os.dup2(nowhere, self.out.fileno())
                 os.close(nowhere)
+
+    def start_log(self, folder: Path) -> Path:
+        """The run's log, begun, in a folder that is the person's alone: it has their programs, their settings and their name."""
+        folder.mkdir(parents=True, exist_ok=True)
+        with suppress(OSError):                # somebody else's: what is wrong is told when something is written there
+            folder.chmod(0o700)
+        self.log_path = folder / f"{datetime.now():%Y%m%d-%H%M%S}.log"
+        return self.log_path
 
     def log(self, text: str) -> None:
         """Add a line to the run's log (nothing before the log exists, nor when the disk is full: that is the error to be

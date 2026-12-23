@@ -57,7 +57,9 @@ with `udisksctl info -d DRIVE`). `windows` is an NTFS drive unplugged without ej
 
 User extensions live in `~/.local/share/gnome-shell/extensions/`; new ones load after logging out
 and in. The dock is Ubuntu Dock (`dash-to-dock` settings), with @APP_NAME@'s logo on its Show Apps
-button. Clipboard history: the clipboard-indicator extension (Super+V).
+button. Clipboard history: the clipboard-indicator extension (Super+V). It keeps the last 15 things copied, passwords and
+dictated words too, in clear in `~/.cache/clipboard-indicator@tudmotu.com/`: Ctrl+F8 is its private mode, and `excluded-apps`
+of its settings (`/org/gnome/shell/extensions/clipboard-indicator/`) leaves out what is copied in the windows of those classes.
 
 ## Accounts, mail and calendar
 
