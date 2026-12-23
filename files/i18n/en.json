@@ -532,7 +532,12 @@
     "panels": "The theme in GNOME's panels too",
     "panels_desc": "The top bar, the calendar with the notifications and the quick settings take the theme's colours. Off, they keep GNOME's grey.",
     "panels_on": "GNOME's panels now follow the theme",
-    "panels_off": "GNOME's panels are grey again"
+    "panels_off": "GNOME's panels are grey again",
+    "unsaved_title": "Save the changes?",
+    "unsaved_body": "The colours that you changed in {name} are not saved.",
+    "discard": "Discard them",
+    "keep_editing": "Keep editing",
+    "try_again": "Try again"
   },
   "ripple": {
     "subtitle": "Touchpad gestures",
@@ -752,5 +757,33 @@
     "Ctrl": "Ctrl",
     "PgUp": "PgUp",
     "PgDn": "PgDn"
+  },
+  "look": {
+    "no_pictures": "{n} of the theme's wallpapers could not be downloaded (no connection?): kept the current ones there",
+    "kept_apart": "your look could not be read: it is kept in {file}",
+    "pictures_gone": "{n} of your wallpapers are not there any more: the theme's go in their place",
+    "no_wallpapers": "this theme has no wallpapers yet: kept the current ones",
+    "extension_off": "the per-workspace wallpapers extension did not start again: sign out and in",
+    "css_kept": "the windows of GTK {version} keep the colours that they had: {file} cannot be changed ({why})",
+    "icons_yaru": "icons {name} are not installed: Yaru is used instead",
+    "cursor_yaru": "cursor {name} is not installed: Yaru is used instead",
+    "font_size_kept": "font {name}: its size goes from {least} to {most}: kept Ubuntu's",
+    "font_kept": "font {name} is not installed: kept Ubuntu's",
+    "no_icons": "there are no icons called {name}: {there}",
+    "no_cursor": "there is no cursor called {name}: {there}",
+    "no_font": "the font {name} is not installed",
+    "font_sizes": "the size of a font goes from {least} to {most}",
+    "look_unread": "{file} cannot be read: put it right, or choose a theme again",
+    "too_big": "{name} is too big (more than {n} MB)",
+    "unread": "{name} cannot be read ({why})",
+    "not_copied": "{name} could not be copied ({why})",
+    "not_a_picture": "{name} is not a picture that GNOME can show, or it is broken",
+    "gone": "{name} does not exist",
+    "no_own_sound": "there is no sound of your own yet: choose an audio file",
+    "not_a_sound": "that is not a sound Kinobu can play: {kinds}",
+    "in_use": "it is the theme in use: apply another one first",
+    "no_trash": "it could not go to the Trash ({why}): {name}",
+    "by_hand": "{file} is written in a way that cannot be changed from here: change it by hand",
+    "no_copy": "the copy could not be made ({why})"
   }
 }

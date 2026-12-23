@@ -194,7 +194,12 @@
     "panels": "Il tema anche nei pannelli di GNOME",
     "panels_desc": "La barra superiore, il calendario con le notifiche e le impostazioni rapide prendono i colori del tema. Se disattivato, mantengono il grigio di GNOME.",
     "panels_on": "I pannelli di GNOME ora seguono il tema",
-    "panels_off": "I pannelli di GNOME sono di nuovo grigi"
+    "panels_off": "I pannelli di GNOME sono di nuovo grigi",
+    "unsaved_title": "Salvi le modifiche?",
+    "unsaved_body": "I colori che hai cambiato in {name} non sono salvati.",
+    "discard": "Scartale",
+    "keep_editing": "Continua a modificare",
+    "try_again": "Riprova"
   },
   "welcome": {
     "welcome": "Benvenuto",
@@ -752,5 +757,33 @@
     "Ctrl": "Ctrl",
     "PgUp": "Pag su",
     "PgDn": "Pag giù"
+  },
+  "look": {
+    "no_pictures": "{n} degli sfondi del tema non sono stati scaricati (nessuna connessione?): lì restano quelli di prima",
+    "kept_apart": "Il tuo aspetto non si è potuto leggere: resta conservato in {file}",
+    "pictures_gone": "{n} dei tuoi sfondi non ci sono più: al loro posto vanno quelli del tema",
+    "no_wallpapers": "Questo tema non ha ancora sfondi: restano quelli di prima",
+    "extension_off": "L'estensione degli sfondi di ogni spazio di lavoro non è ripartita: esci dalla sessione e rientra",
+    "css_kept": "Le finestre di GTK {version} tengono i colori che avevano: {file} non si può cambiare ({why})",
+    "icons_yaru": "Le icone {name} non sono installate: si usano quelle di Yaru",
+    "cursor_yaru": "Il puntatore {name} non è installato: si usa quello di Yaru",
+    "font_size_kept": "Carattere {name}: la dimensione va da {least} a {most}, quindi resta quello di Ubuntu",
+    "font_kept": "Il carattere {name} non è installato: resta quello di Ubuntu",
+    "no_icons": "Non ci sono icone chiamate {name}. Ci sono: {there}",
+    "no_cursor": "Non c'è un puntatore chiamato {name}. Ci sono: {there}",
+    "no_font": "Il carattere {name} non è installato",
+    "font_sizes": "La dimensione di un carattere va da {least} a {most}",
+    "look_unread": "{file} non si può leggere: correggilo, o scegli di nuovo un tema",
+    "too_big": "{name} è troppo grande (più di {n} MB)",
+    "unread": "{name} non si può leggere ({why})",
+    "not_copied": "{name} non è stato copiato ({why})",
+    "not_a_picture": "{name} non è un'immagine che GNOME può mostrare, o è danneggiata",
+    "gone": "{name} non esiste",
+    "no_own_sound": "Non c'è ancora un suono tuo: scegli un file audio",
+    "not_a_sound": "Quello non è un suono che Kinobu può riprodurre: {kinds}",
+    "in_use": "È il tema in uso: prima applicane un altro",
+    "no_trash": "Non è andato nel Cestino ({why}): {name}",
+    "by_hand": "{file} è scritto in un modo che da qui non si può cambiare: cambialo a mano",
+    "no_copy": "Non si è potuta fare la copia ({why})"
   }
 }

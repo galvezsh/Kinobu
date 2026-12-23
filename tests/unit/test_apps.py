@@ -201,6 +201,13 @@ class TestWallhaven(unittest.TestCase):
             Wall.gives["/full"] = (200, b"PNG" * 1000)
             self.assertEqual((theme.fetch_wallpapers(["aaa111"]), theme.wallhaven_file("aaa111")), ([], str(self.folder / "wallhaven-aaa111.png")))
 
+    def test_through_a_proxy(self):
+        """The one that GNOME's Settings say, as in a school; without one, or with one that is not understood, as it is."""
+        from gi.repository import Gio
+        for said, wanted in ((["http://proxy.example:3128", "direct://"], [{"https": "http://proxy.example:3128"}]), (["direct://"], []), (["socks5://x:1"], [])):
+            with mock.patch.object(Gio.ProxyResolver, "get_default", lambda said=said: mock.Mock(lookup=lambda _url, _stop: said)):
+                self.assertEqual([one.proxies for one in wallhaven.through("https://wallhaven.cc/x")], wanted)
+
     def test_the_pictures(self):
         """What was looked at is not asked for again; what is no picture is not kept; a disk that is full is told."""
         found = wallhaven.picture("aaa111")
@@ -410,6 +417,50 @@ class TestTheirThemes(InAnotherHome):
         Path(self.engine.USER_THEMES, "mine/backgrounds").mkdir(parents=True)
         made = self.engine.new_theme("nord", "Mine")
         self.assertEqual((self.engine.load(made)["name"], made), ("Mine", "mine-2"))
+
+    def test_a_copy_of_any(self):
+        """With its comments, also when nothing is over its first table; and of its folder of pictures, only the pictures."""
+        letter, photo = self.home / "letter.txt", self.home / "photo.png"
+        letter.write_text("private")
+        photo.write_bytes(png())
+        source = self.own(self.GOOD.replace('button_layout = "appmenu:minimize,maximize,close"', "button_layout = 'close:'   # mine")
+                          .replace('description = "', 'description = """\nOne\nand "two"."""   # of two lines\n# "'), "from")
+        for name, to in (("a.png", photo), ("b.png", letter), ("more", self.home), ("c.txt", letter)):
+            (source.parent / "backgrounds").mkdir(exist_ok=True)
+            (source.parent / "backgrounds" / name).symlink_to(to)
+        copy = Path(self.engine.USER_THEMES, self.engine.new_theme("from", "Copy", "Mine"))
+        self.assertEqual([(one.name, one.is_symlink()) for one in (copy / "backgrounds").iterdir()], [("a.png", False)])
+        text = (copy / "theme.toml").read_text()
+        self.assertIn('description = "Mine"   # of two lines\n', text)
+        self.engine.set_buttons("copy", "left")
+        self.assertIn('button_layout = "close,minimize,maximize:appmenu"   # mine\n', (copy / "theme.toml").read_text())
+        palettes = self.GOOD[self.GOOD.index("[palettes.polar-night]"):]
+        for bare in (palettes, f"# a comment\n\n{palettes}"):
+            self.own(bare, "bare")
+            made = self.engine.load(self.engine.new_theme("bare", "One more"))
+            self.assertEqual((made["name"], len(made["palettes"])), ("One more", 4))
+            shutil.rmtree(made["path"])
+
+    def test_all_or_nothing(self):
+        """Several palettes and the side of the buttons, saved at once; when one cannot be, none is. What is deleted leaves the terminal's list."""
+        file = self.own(self.GOOD)
+        before = file.read_text()
+        with self.assertRaisesRegex(self.engine.ThemeError, "hard to read"):
+            self.engine.change_theme("mine", {"polar-night": {"accent": "#88AAFF"}, "snow-storm": {"foreground": "#FFFFFF"}}, "left")
+        self.assertEqual(file.read_text(), before)
+        self.engine.change_theme("mine", {"polar-night": {"accent": "#88AAFF"}, "snow-storm": {"accent": "#3B5B8A"}}, "left")
+        made = self.engine.load("mine")
+        self.assertEqual((made["palettes"]["polar-night"]["accent"], made["palettes"]["snow-storm"]["accent"], self.engine.button_side(made)),
+                         ("#88AAFF", "#3B5B8A", "left"))
+
+    def test_said_in_their_language(self):
+        """Each sentence of the engine is in every language, with the same holes; and the engine has each one that it says."""
+        source = Path(theme.__file__).read_text()
+        self.assertEqual(set(re.findall(r'say\("(\w+)"', source)), set(self.engine.SENTENCES))
+        for file in I18N.glob("*.json"):
+            said = json.loads(file.read_text())["look"]
+            self.assertEqual({key: set(re.findall(r"{(\w+)}", text)) for key, text in said.items()},
+                             {key: set(re.findall(r"{(\w+)}", text)) for key, text in self.engine.SENTENCES.items()}, file.name)
 
     def test_written_by_hand(self):
         """A palette is found whatever way it is written; what cannot be changed is said, and the file is as it was."""
@@ -623,7 +674,8 @@ class TestLeft(InAnotherHome):
         pictures = [str(self.home / f"Pictures/{one}.png") for one in "abcd"]
         for one in pictures:
             Path(one).touch()
-        back, lock = (Place(f"/{one}/", dict.fromkeys(("picture-uri", "picture-uri-dark"), "ubuntu")) for one in ("back", "lock"))
+        back, lock = (Place(f"/{one}/", {**dict.fromkeys(("picture-uri", "picture-uri-dark"), "ubuntu"), "picture-options": way})
+                      for one, way in (("back", "none"), ("lock", "scaled")))
         each, stopped = Place("/each/", {"workspace-wallpapers": []}), []
         self.engine.settings = lambda schema: back if schema.endswith("background") else lock
         self.engine.extension_settings = lambda *_place: each
@@ -642,6 +694,10 @@ class TestLeft(InAnotherHome):
             left.save()
             return len(stopped)
         self.assertEqual((hang(again=False), hang()), (1, 1))
+        self.assertEqual([one.get_string("picture-options") for one in (back, lock)], ["zoom", "scaled"])       # it was a plain colour
+        back.set_string("picture-options", "none")
+        hang()
+        self.assertEqual(back.get_string("picture-options"), "none")                                            # they want it so
         there = each.get_strv("workspace-wallpapers")
         self.assertEqual((len(there), there[0], there[4], back.get_string("picture-uri-dark"), lock.get_string("picture-uri")), (12, *[f"file://{pictures[0]}"] * 4))
         back.set_string("picture-uri", there[2])                         # the extension's, on the third one
@@ -802,13 +858,16 @@ class TestPicked(InAnotherHome):
 
     def test_a_look_that_cannot_be_read(self):
         """Written by hand and not right: it is kept apart, and said."""
-        for wrong in (b'theme = "nord\nicons = "Papirus"\n', b'icons = "ni\xf1o"\n'):
+        for wrong, name in ((b'theme = "nord\nicons = "Papirus"\n', "look.toml.broken"), (b'icons = "ni\xf1o"\n', "look.toml-2.broken")):
             self.look.write_bytes(wrong)
+            with self.assertRaisesRegex(self.engine.ThemeError, "look.toml"):
+                self.engine.pick_sound("login", self.picture("bell.ogg"))
             with self.assertRaisesRegex(self.engine.ThemeError, "look.toml"):
                 self.engine.apply()
             notes = self.engine.apply("kinobu")
-            self.assertIn("look.toml.broken", " ".join(notes))
-            self.assertEqual((Path(f"{self.look}.broken").read_bytes(), self.engine.current()[0]), (wrong, "kinobu"))
+            self.assertIn(name, " ".join(notes))
+            self.assertEqual((self.look.with_name(name).read_bytes(), self.engine.current()[0]), (wrong, "kinobu"))
+        self.assertFalse(Path(self.engine.OWN_SOUNDS).exists())         # what could not be chosen left nothing
 
     def test_their_own_style_sheet(self):
         """A gtk.css that is a link, or not in UTF-8, is still what it was with Kinobu's block in it, and without it."""
@@ -866,6 +925,24 @@ class TestPackLinks(unittest.TestCase):
                 theme.link_packs(["Yaru", "kora"], str(folder), str(record), ("Yaru",))
             self.assertEqual([p.name for p in folder.iterdir()], ["kora"])
             self.assertEqual(record.read_text(), "kora\n")
+
+    def test_a_link_is_never_nobodys(self):
+        """Cut just after it was made, it is in the record: it goes when it is not needed."""
+        with tempfile.TemporaryDirectory() as root:
+            folder, record, local = Path(root) / "icons", Path(root) / "icon-links", Path(root) / "local/kora"
+            local.mkdir(parents=True)
+            real = os.symlink
+
+            def made(target, link):
+                """The link, and the power goes."""
+                real(target, link)
+                raise KeyboardInterrupt
+            with mock.patch.object(theme, "find_dir", lambda *_place: str(local)):
+                with mock.patch.object(theme.os, "symlink", made), self.assertRaises(KeyboardInterrupt):
+                    theme.link_packs(["kora"], str(folder), str(record), ())
+                self.assertEqual((os.path.lexists(folder / "kora"), record.read_text()), (True, "kora\n"))
+                theme.link_packs([], str(folder), str(record), ())
+            self.assertEqual((list(folder.iterdir()), record.read_text()), ([], ""))
 
 
 class TestRipple(unittest.TestCase):

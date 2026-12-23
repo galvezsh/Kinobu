@@ -55,6 +55,17 @@ class OnlySafe(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def through(url: str) -> list[urllib.request.ProxyHandler]:
+    """The proxy that GNOME's Settings say for an address, as in a school: an app has none in its environment. One of SOCKS is not
+    understood here, and then it is asked for without it."""
+    from gi.repository import Gio, GLib
+    try:
+        proxies = Gio.ProxyResolver.get_default().lookup(url, None)
+    except GLib.Error:
+        proxies = []
+    return [urllib.request.ProxyHandler({"https": one}) for one in proxies if one.startswith("http://")][:1]
+
+
 def _get(url: str) -> tuple[bytes, str]:
     """What an address gives, whole, and what kind of thing it is."""
     if not url.startswith(SAFE):
@@ -62,7 +73,7 @@ def _get(url: str) -> tuple[bytes, str]:
     request = urllib.request.Request(url, headers={"User-Agent": AGENT})
     data, end = bytearray(), time.monotonic() + LONGEST
     try:
-        with urllib.request.build_opener(OnlySafe).open(request, timeout=TIMEOUT) as response:
+        with urllib.request.build_opener(OnlySafe, *through(url)).open(request, timeout=TIMEOUT) as response:
             while piece := response.read1(1 << 16):
                 data += piece
                 if len(data) > MOST or time.monotonic() > end:

@@ -17,7 +17,7 @@ import gi  # noqa: E402
 
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, GdkPixbuf, GLib, Gsk, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gsk, Gtk  # noqa: E402
 
 HOME = Path(os.environ["KINOBU_TEST_HOME"])
 
@@ -474,8 +474,103 @@ def pressed():
             slow.set()
             until(lambda: not app.get_windows(), "the end of it")
             print("and what was asked for is done:", {Path(one).name for one in engine.read_look()["wallpapers"]})
-    with noted("pick"), noted("pick_sound"), noted("set_colours"):
+    with noted("pick"), noted("pick_sound"), noted("change_theme"):
         opened(app_module.main, [], use)
+
+
+def kept():
+    """Seasons: what was edited is not lost, a cut in the connection has a way on, and it can be used with the keyboard, with a screen
+    reader and in a small screen."""
+    from kinobu.apps import seasons as app_module
+    from kinobu.apps import theme as engine
+    from kinobu.apps import wallhaven
+    engine.apply("nord")
+    mine = Path(engine.USER_THEMES, engine.new_theme("nord", "Mine " + "of a very long name " * 4))
+    engine.settings("org.gnome.desktop.interface").set_double("text-scaling-factor", 1.5)
+
+    def use(app, argv):
+        """What somebody does with it."""
+        ask(argv)
+        win = app.get_active_window()
+        until(lambda: win.get_width() > 0, "the window")
+        print("its least width, with a long name and large letters:", win.measure(Gtk.Orientation.HORIZONTAL, -1)[0] < 700)
+        named = [one for one in inside(win, Gtk.Button) if one.get_mapped() and one.get_label() == "Apply" or "palette-chip" in one.get_css_classes()]
+        print("named for who does not see:", len(named) > 20, all(Gtk.test_accessible_has_property(one, Gtk.AccessibleProperty.LABEL) for one in named))
+
+        win.stack.set_visible_child_name("icons")
+        rest()
+        card = next(one for one in win.pages[0].cards if not one.button.get_sensitive() or one.button.get_visible())
+        win.pages[0].follow.row.set_active(False)
+        until(lambda: not win.working, "icons of their own")
+        rest()
+        card.button.grab_focus()
+        card.button.emit("clicked")
+        until(lambda: not win.working, "the icons")
+        rest()
+        near = win.get_focus()
+        print("used with the keyboard, it goes on beside it:", card.button.get_visible(), near is not None and near.get_ancestor(Gtk.FlowBox) is not None)
+
+        theme = engine.load(mine.name)
+        editor = app_module.ColourEditor(win, theme, "polar-night")
+        editor.present(win)
+        rest()
+        print("the editor's least height:", editor.get_child().measure(Gtk.Orientation.VERTICAL, -1)[0] < 420, "to be closed:", editor.get_can_close())
+        blue = Gdk.RGBA()
+        blue.parse("#88AAFF")
+        editor.buttons["accent"].set_rgba(blue)
+        editor.close()
+        rest()
+        asks = inside(win, Adw.AlertDialog)[0]
+        print("closed with changes, it asks:", asks.get_heading())
+        asks.emit("response", "keep")
+        asks.force_close()
+        rest()
+        mine.chmod(0o500)
+        editor.save.emit("clicked")
+        until(lambda: not win.working, "what cannot be saved")
+        rest()
+        print("not saved:", editor.status.get_label().split(":")[:2], editor.edits["polar-night"], editor.save.get_sensitive(), editor.get_can_close())
+        mine.chmod(0o700)
+        editor.side_buttons["left"].set_active(True)
+        editor.save.emit("clicked")
+        until(lambda: not win.working, "the colours")
+        rest(0.4)
+        made = engine.load(mine.name)
+        print("saved:", made["palettes"]["polar-night"]["accent"], engine.button_side(made), len(inside(win, app_module.ColourEditor)))
+
+        cut, one = wallhaven.WallhavenError("wh_offline", "no connection"), {"id": "one", "resolution": "3840x2160", "url": "", "thumb": "", "size": 1}
+        answers = [cut, ([one], (2, "")), cut, ([one], None)]
+
+        def search(*_args):
+            """Now it is there, now it is not."""
+            said = answers.pop(0)
+            if isinstance(said, Exception):
+                raise said
+            return said
+        with mock.patch.object(wallhaven, "search", search), mock.patch.object(wallhaven, "thumbnail", mock.Mock(side_effect=cut)), \
+                mock.patch.object(wallhaven, "full", mock.Mock(side_effect=cut)):
+            finder = app_module.WallhavenWindow(win)
+            finder.present()
+            until(lambda: not finder.busy and len(answers) == 3, "the first answer")
+            print("cut:", finder.stack.get_visible_child_name(), finder.again.get_visible(), end=" ")
+            finder.again.emit("clicked")
+            until(lambda: not finder.busy and len(answers) == 2, "the second")
+            print("again:", finder.stack.get_visible_child_name(), len(inside(finder.grid, app_module.WallhavenCard)), end=" ")
+            finder.more.emit("clicked")
+            until(lambda: not finder.busy and len(answers) == 1, "the third")
+            print("more, cut:", finder.more.get_visible(), end=" ")
+            finder.more.emit("clicked")
+            until(lambda: not finder.busy and not answers, "the last")
+            print("again:", len(inside(finder.grid, app_module.WallhavenCard)), finder.more.get_visible())
+            picture = inside(finder.grid, app_module.WallhavenCard)[0].get_first_child()
+            print("a picture, by the keyboard:", picture.get_focusable(), end=" ")
+            picture.emit("clicked")
+            large = finder.get_visible_dialog()
+            until(large.failed.get_revealed, "why it does not come")
+            print("large:", large.failed.get_title(), large.failed.get_button_label())
+        finder.destroy()
+        win.destroy()
+    opened(app_module.main, [], use)
 
 
 def willow():

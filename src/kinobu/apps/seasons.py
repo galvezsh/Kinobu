@@ -15,7 +15,7 @@ gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("Gsk", "4.0")
 gi.require_version("Graphene", "1.0")
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Graphene, Gsk, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Graphene, Gsk, Gtk, Pango  # noqa: E402
 
 from kinobu.apps import theme as engine  # noqa: E402
 from kinobu.apps import wallhaven  # noqa: E402
@@ -23,12 +23,41 @@ from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.apps.player import Player  # noqa: E402
 
 APP_ID = "os.kinobu.Themes"
-T = texts("seasons")
+T, SENTENCES = texts("seasons"), texts("look")
 
 
 def t(key, **values):
     text = T.get(key, key)
     return text.format(**values) if values else text   # some texts hold braces (code)
+
+
+def told(what):
+    """What the engine says, a note or an error, in the person's language when it is one of its sentences."""
+    said = what.args[0] if isinstance(what, Exception) and what.args else what
+    if isinstance(what, wallhaven.WallhavenError):
+        return t(what.key)
+    if isinstance(what, OSError) and what.strerror:
+        return f"{what.strerror}: {what.filename}" if what.filename else what.strerror
+    return SENTENCES[said.key].format(**said.values) if isinstance(said, engine.Said) else str(what)
+
+
+def named(widget, text):
+    """What a screen reader says of a control that has no text, or one that many others have too ("Use")."""
+    target = widget.get_first_child() if isinstance(widget, Gtk.MenuButton) else widget
+    target.update_property([Gtk.AccessibleProperty.LABEL], [text])
+    return widget
+
+
+def next_to(widget):
+    """The keyboard goes to the control that is nearest to one that cannot have it any more."""
+    while widget and not isinstance(widget, Gtk.Window):
+        for step in (Gtk.Widget.get_next_sibling, Gtk.Widget.get_prev_sibling):
+            other = step(widget)
+            while other:
+                if other.child_focus(Gtk.DirectionType.TAB_FORWARD):
+                    return
+                other = step(other)
+        widget = widget.get_parent()
 
 
 def rgba(colour, alpha=1.0):
@@ -360,8 +389,9 @@ class ThemeCard(Gtk.Box):
                        margin_bottom=14, margin_start=14, margin_end=14)
         self.append(body)
         title_row = Gtk.Box(spacing=8)
-        title_row.append(Gtk.Label(label=theme.get("name", theme["id"]), xalign=0,
-                                   css_classes=["title-4"], hexpand=True))
+        self.name = theme.get("name", theme["id"])
+        title_row.append(Gtk.Label(label=self.name, xalign=0, css_classes=["title-4"], hexpand=True, ellipsize=Pango.EllipsizeMode.END,
+                                   tooltip_text=self.name))
         if theme.get("own"):
             title_row.append(Gtk.Label(label=t("yours"), css_classes=["dim-label", "caption"]))
         self.badge = badge(t("in_use"))
@@ -383,6 +413,7 @@ class ThemeCard(Gtk.Box):
                                     tooltip_text=self.palette_label(pid), valign=Gtk.Align.CENTER,
                                     child=Canvas(lambda p, w, h, lk=look: draw_chip(lk, p, w, h), 22, 22,
                                                  can_target=False))
+            named(chip, f"{self.name}: {self.palette_label(pid)}")
             chip.connect("toggled", self.on_palette, pid)
             chips.append(chip)
             self.chips[pid] = chip
@@ -416,8 +447,8 @@ class ThemeCard(Gtk.Box):
             button = Gtk.Button(child=Gtk.Label(label=t(key), xalign=0), css_classes=["flat"])
             button.connect("clicked", lambda _b, a=action: (popover.popdown(), a()))
             items.append(button)
-        return Gtk.MenuButton(icon_name="view-more-symbolic", popover=popover, tooltip_text=t("more"),
-                              css_classes=["flat", "circular"], valign=Gtk.Align.CENTER)
+        return named(Gtk.MenuButton(icon_name="view-more-symbolic", popover=popover, tooltip_text=t("more"),
+                                    css_classes=["flat", "circular"], valign=Gtk.Align.CENTER), f"{t('more')}: {self.name}")
 
     def waiting(self):
         """What to say while it is applied: the first time, its wallpapers are downloaded."""
@@ -453,6 +484,7 @@ class ThemeCard(Gtk.Box):
         self.more.set_sensitive(not busy)
         self.button.set_sensitive(not in_use and not busy)
         self.button.set_label(t("in_use") if in_use else t("apply"))
+        named(self.button, f"{t('in_use') if in_use else t('apply')}: {self.name}")
         (self.button.remove_css_class if in_use else self.button.add_css_class)("suggested-action")
 
 
@@ -464,7 +496,7 @@ class DuplicateDialog(Adw.AlertDialog):
         name = theme.get("name", theme["id"])
         super().__init__(heading=t("duplicate_title", name=name), body=t("duplicate_body", name=name))
         self.win, self.theme = win, theme
-        self.entry = Gtk.Entry(text=t("copy_name", name=name), activates_default=True)
+        self.entry = Gtk.Entry(text=t("copy_name", name=name), activates_default=True, max_length=60)
         self.set_extra_child(self.entry)
         self.add_response("cancel", t("cancel"))
         self.add_response("create", t("create"))
@@ -480,7 +512,7 @@ class DuplicateDialog(Adw.AlertDialog):
             new_id = engine.new_theme(self.theme["id"], self.entry.get_text(),
                                       description=t("own_description", name=name))
         except (engine.ThemeError, OSError) as e:
-            notice(self.win.toasts, t("failed", error=e), 8)
+            notice(self.win.toasts, t("failed", error=told(e)), 8)
             return
         self.win.reload_themes()
         theme = engine.load(new_id)
@@ -540,7 +572,7 @@ class ColourEditor(Adw.Dialog):
         left.append(buttons_row)
         left.append(Gtk.Label(label=t("edit_more_hint"), xalign=0, wrap=True, max_width_chars=36,
                               css_classes=["dim-label", "caption"], margin_top=6))
-        content.append(left)
+        content.append(Gtk.ScrolledWindow(child=left, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=True))
 
         group = Adw.PreferencesGroup()
         self.buttons = {}
@@ -563,7 +595,20 @@ class ColourEditor(Adw.Dialog):
         bar.append(self.save)
         view.add_bottom_bar(bar)
         self.set_child(view)
+        self.connect("close-attempt", self.on_leave)
         self.show_palette()
+
+    def on_leave(self, _dialog):
+        """Closed with changes that are not saved: it asks. While they are being saved, it waits."""
+        if not self.get_child().get_sensitive():
+            return
+        ask = Adw.AlertDialog(heading=t("unsaved_title"), body=t("unsaved_body", name=self.theme.get("name", self.theme["id"])))
+        ask.add_response("keep", t("keep_editing"))
+        ask.add_response("discard", t("discard"))
+        ask.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE)
+        ask.set_default_response("keep")
+        ask.connect("response", lambda _ask, response: self.force_close() if response == "discard" else None)
+        ask.present(self)
 
     def look(self):
         return Look(self.edited(), self.palette)
@@ -627,6 +672,7 @@ class ColourEditor(Adw.Dialog):
         blocked = [pid for pid in self.ids if engine.validate(dict(theme, palettes={pid: theme["palettes"][pid]}))]
         changed = any(self.edits.values()) or self.side != engine.button_side(self.theme)
         self.save.set_sensitive(changed and not blocked)
+        self.set_can_close(not changed)
         if blocked:
             self.status.set_label(t("hard_to_read", palettes=", ".join(engine.palette_name(theme, p) for p in blocked)))
         elif changed:
@@ -635,24 +681,29 @@ class ColourEditor(Adw.Dialog):
             self.status.set_label("")
 
     def on_save(self, _button):
+        """It closes when they are saved: what cannot be stays here, with the reason."""
         theme_id, name = self.theme["id"], self.theme.get("name", self.theme["id"])
         edits = {pid: dict(e) for pid, e in self.edits.items() if e}
-        side = self.side if self.side != engine.button_side(self.theme) else None
+        side = self.side if self.side != engine.button_side(self.theme) else ""
         in_use = self.win.state["theme"] == theme_id
 
         def work():
-            notes = []
-            for pid, colours in edits.items():
-                engine.set_colours(theme_id, pid, colours)
-            if side:
-                engine.set_buttons(theme_id, side)
+            engine.change_theme(theme_id, edits, side)
+            saved.append(True)
             Look._terminals.clear()
-            if in_use:
-                notes += engine.apply()            # as it is: GNOME's mode is not the colours'
-            return notes
-        self.win.run(work, t("saved_applied" if in_use else "saved", name=name),
-                     done=self.win.reload_themes)
-        self.close()
+            return engine.apply() if in_use else []            # as it is: GNOME's mode is not the colours'
+
+        def done(error):
+            self.win.reload_themes(refresh=False)
+            self.get_child().set_sensitive(True)
+            if saved:
+                self.force_close()
+            else:
+                self.status.set_label(t("failed", error=error))
+        saved = []
+        self.get_child().set_sensitive(False)
+        self.set_can_close(False)
+        self.win.run(work, t("saved_applied" if in_use else "saved", name=name), done=done)
 
 
 # --- Icons and cursors: a card per pack, with a sample of its own pictures ----------------------
@@ -722,6 +773,7 @@ class PackCard(Gtk.Box):
         self.append(self.sample)
         self.button = Gtk.Button(label=t("use"), css_classes=["pill"], halign=Gtk.Align.END,
                                  margin_end=14, margin_bottom=14)
+        named(self.button, f"{t('use')}: {name}")
         self.button.connect("clicked", lambda b: self.win.run(
             lambda: engine.pick(**{self.kind: self.pack_id}), t("now_using", name=name)))
         self.append(self.button)
@@ -837,7 +889,7 @@ class FontGroup:
         self.chooser.connect("notify::font-desc", self.on_other)
         self.other.add_suffix(self.chooser)
         self.group.add(self.other)
-        self.size = Adw.SpinRow.new_with_range(8, 20, 1)
+        self.size = Adw.SpinRow.new_with_range(*engine.FONT_SIZES, 1)
         self.size.set_title(t("size"))
         self.size.connect("notify::value", self.on_size)
         self.group.add(self.size)
@@ -1045,15 +1097,20 @@ def use_button(window, picture, css):
     item(t("wh_everywhere"), lambda: window.use(picture, None))
     menu.append(Gtk.Separator(margin_top=2, margin_bottom=2))
     item(t("wh_open"), lambda: Gtk.UriLauncher(uri=picture["url"]).launch(window, None, None, None))
-    return Gtk.MenuButton(label=t("use"), popover=popover, css_classes=css, valign=Gtk.Align.CENTER)
+    return named(Gtk.MenuButton(label=t("use"), popover=popover, css_classes=css, valign=Gtk.Align.CENTER), f"{t('use')}: {size_of(picture)}")
+
+
+def size_of(picture):
+    """How large it is, as it is written: 3840 × 2160."""
+    return picture["resolution"].replace("x", " × ")
 
 
 class WallhavenDetail(Adw.Dialog):
     """One picture, large: the thumbnail at once, the full picture when it has arrived."""
 
     def __init__(self, window, picture, texture):
-        super().__init__(title=picture["resolution"].replace("x", " × "), content_width=1000,
-                         content_height=680)
+        super().__init__(title=size_of(picture), content_width=1000, content_height=680)
+        self.wanted = picture
         self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, can_shrink=True, vexpand=True,
                                    paintable=texture)
         self.spinner = Adw.Spinner(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER,
@@ -1062,28 +1119,38 @@ class WallhavenDetail(Adw.Dialog):
         overlay.add_overlay(self.spinner)
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
+        self.failed = Adw.Banner(button_label=t("try_again"))
+        self.failed.connect("button-clicked", lambda _b: self.load())
+        view.add_top_bar(self.failed)
         view.set_content(overlay)
         bar = Gtk.Box(spacing=12, margin_start=18, margin_end=18, margin_top=10, margin_bottom=14)
         size = picture.get("size") or 0
-        bar.append(Gtk.Label(label=t("wh_info", resolution=picture["resolution"].replace("x", " × "),
-                                     mb=f"{size / 1048576:.1f}"),
+        bar.append(Gtk.Label(label=t("wh_info", resolution=size_of(picture), mb=f"{size / 1048576:.1f}"),
                              xalign=0, hexpand=True, css_classes=["dim-label"]))
         bar.append(use_button(window, picture, ["pill", "suggested-action"]))
         view.add_bottom_bar(bar)
         self.set_child(view)
+        self.load()
+
+    def load(self):
+        """The full picture; when it does not come, why, and another try."""
+        self.failed.set_revealed(False)
+        self.spinner.set_visible(True)
 
         def work():
+            texture = error = None
             try:
-                path = wallhaven.full(picture)
-                texture = Gdk.Texture.new_from_filename(path)
-            except (wallhaven.WallhavenError, GLib.Error):
-                texture = None
-            GLib.idle_add(done, texture)
+                texture = Gdk.Texture.new_from_filename(wallhaven.full(self.wanted))
+            except (wallhaven.WallhavenError, GLib.Error) as e:
+                error = told(e)
+            GLib.idle_add(done, texture, error)
 
-        def done(texture):
+        def done(texture, error):
             self.spinner.set_visible(False)
             if texture:
                 self.picture.set_paintable(texture)
+            self.failed.set_title(error or "")
+            self.failed.set_revealed(bool(error))
             return False
         threading.Thread(target=work, daemon=True).start()
 
@@ -1095,14 +1162,13 @@ class WallhavenCard(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, css_classes=["card", "season"])
         self.window, self.picture, self.texture = window, picture, None
         self.set_overflow(Gtk.Overflow.HIDDEN)
-        self.canvas = Canvas(self.draw, 280, 158, cursor=Gdk.Cursor.new_from_name("pointer"),
-                             tooltip_text=t("wh_look"))
-        click = Gtk.GestureClick()
-        click.connect("released", lambda *a: WallhavenDetail(window, picture, self.texture).present(window))
-        self.canvas.add_controller(click)
-        self.append(self.canvas)
+        self.canvas = Canvas(self.draw, 280, 158)
+        look = named(Gtk.Button(child=self.canvas, css_classes=["flat", "season-picture"], tooltip_text=t("wh_look"),
+                                cursor=Gdk.Cursor.new_from_name("pointer")), f"{t('wh_look')}: {size_of(picture)}")
+        look.connect("clicked", lambda _b: WallhavenDetail(window, picture, self.texture).present(window))
+        self.append(look)
         row = Gtk.Box(spacing=6, margin_top=8, margin_bottom=8, margin_start=12, margin_end=8)
-        row.append(Gtk.Label(label=picture["resolution"].replace("x", " × "), xalign=0, hexpand=True,
+        row.append(Gtk.Label(label=size_of(picture), xalign=0, hexpand=True,
                              css_classes=["dim-label", "caption"]))
         row.append(use_button(window, picture, ["pill", "flat"]))
         self.append(row)
@@ -1176,7 +1242,9 @@ class WallhavenWindow(Adw.Window):
         self.stack.add_named(scroll, "grid")
         self.stack.add_named(Adw.Spinner(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER,
                                          width_request=48, height_request=48), "loading")
-        self.status = Adw.StatusPage(icon_name="image-x-generic-symbolic")
+        self.again = Gtk.Button(label=t("try_again"), css_classes=["pill"], halign=Gtk.Align.CENTER)
+        self.again.connect("clicked", lambda _b: self.start(self.mode, from_toggle=True))
+        self.status = Adw.StatusPage(icon_name="image-x-generic-symbolic", child=self.again)
         self.stack.add_named(self.status, "status")
         self.toasts = Adw.ToastOverlay(child=self.stack)
         view.set_content(self.toasts)
@@ -1230,11 +1298,13 @@ class WallhavenWindow(Adw.Window):
         if generation != self.generation:   # a newer search started meanwhile and waited for this one
             self.load()
             return False
-        self.next = nxt
+        if not error:                          # after a cut, the same page is asked for again
+            self.next = nxt
         cards = [WallhavenCard(self, picture) for picture in found]
         for card in cards:
             self.grid.append(card)
             card.get_parent().set_focusable(False)
+        self.again.set_visible(bool(error))
         if error and not self.grid.get_first_child():
             self.status.set_title(t("wh_error"))
             self.status.set_description(error)
@@ -1245,7 +1315,7 @@ class WallhavenWindow(Adw.Window):
             self.stack.set_visible_child_name("status")
         else:
             self.stack.set_visible_child_name("grid")
-        self.more.set_visible(bool(nxt))
+        self.more.set_visible(bool(self.next))
         self.more.set_sensitive(True)
         if error and self.grid.get_first_child():
             notice(self.toasts, error, 6)
@@ -1506,8 +1576,8 @@ class Window(Adw.ApplicationWindow):
                 return
             try:
                 engine.delete_theme(theme["id"])
-            except (engine.ThemeError, GLib.Error) as e:
-                notice(self.toasts, t("failed", error=e), 8)
+            except engine.ThemeError as e:
+                notice(self.toasts, t("failed", error=told(e)), 8)
                 return
             self.reload_themes()
             notice(self.toasts, t("deleted", name=name))
@@ -1534,9 +1604,10 @@ class Window(Adw.ApplicationWindow):
 
     def run(self, work, message, waiting=None, done=None, toasts=None):
         """Runs an engine call away from the window, then shows the result: the message and the notes that it gives, or nothing when it
-        gives False. While it works the pointer says so, and waiting (a text) stays on screen until it ends. `toasts` says where to
-        tell it, when it is not here."""
+        gives False. While it works the pointer says so, and waiting (a text) stays on screen until it ends; the keyboard comes back to
+        what was pressed. `done` is given the error, or None. `toasts` says where to tell it, when it is not here."""
         self.working += 1
+        pressed = self.get_focus()
         self.refresh()
         self.set_cursor(Gdk.Cursor.new_from_name("progress"))
         said = notice(self.toasts, waiting, 0) if waiting else None
@@ -1545,7 +1616,7 @@ class Window(Adw.ApplicationWindow):
             try:
                 notes, error = work(), None
             except Exception as e:   # shown to the user, never a crash
-                notes, error = [], t(e.key) if isinstance(e, wallhaven.WallhavenError) else str(e)
+                notes, error = [], told(e)
             GLib.idle_add(done, notes, error)
 
         after = done
@@ -1560,13 +1631,15 @@ class Window(Adw.ApplicationWindow):
             if said:
                 said.dismiss()
             if after:
-                after(refresh=False)
+                after(error)
             self.refresh()
+            if pressed and not self.get_focus() and pressed.get_root() is self and not pressed.grab_focus():
+                next_to(pressed)
             here = toasts() if toasts else self.toasts
             if error:
                 notice(here, t("failed", error=error), 8)
             elif notes is not False:
-                for note in [message, *(notes or [])]:
+                for note in [message, *map(told, notes or [])]:
                     notice(here, note)
             return False
 
@@ -1584,6 +1657,7 @@ class Window(Adw.ApplicationWindow):
 CSS = """
 .season { border-radius: 14px; }
 .season-section { color: var(--window-fg-color); }
+.season-picture { padding: 0; border-radius: 0; }
 .palette-chip { min-width: 30px; min-height: 30px; padding: 2px; }
 .palette-chip:checked { box-shadow: inset 0 0 0 2px var(--accent-bg-color); }
 .season-badge {

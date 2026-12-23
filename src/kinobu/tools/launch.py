@@ -5,6 +5,7 @@ Usage: kinobu-launch terminal|files|browser|mail|calendar|music|editor|monitor|a
                      |voice|gestures|notices|themes [page]|text [read]|settings PAGE|repair DEVICE|sound login|logout|user-setup
 """
 
+import contextlib
 import os
 import re
 import shlex
@@ -165,7 +166,9 @@ def user_setup() -> int:
     if paths.removed.is_file():
         return 0
     if (paths.state / "look.applying").exists():
-        subprocess.run([str(paths.command("kinobu-theme")), "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        with contextlib.suppress(OSError, subprocess.TimeoutExpired):       # the colours are the first thing; its pictures may take long
+            subprocess.run([str(paths.command("kinobu-theme")), "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+                           timeout=30)
 
     def read(path: Path) -> str:
         """A version file, "" when missing."""

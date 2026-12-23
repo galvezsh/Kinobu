@@ -25,6 +25,7 @@ import threading
 import tomllib
 
 from kinobu import unseen, whole
+from kinobu.apps.i18n import texts
 from kinobu.apps.left import Left
 from kinobu.paths import files_dir
 
@@ -66,7 +67,8 @@ SETTINGS_KEYS = (
         "monospace-font-name")),
     "/org/gnome/desktop/wm/preferences/button-layout",
     "/org/gnome/desktop/background/picture-uri", "/org/gnome/desktop/background/picture-uri-dark",
-    "/org/gnome/desktop/screensaver/picture-uri", "/org/gnome/Ptyxis/interface-style",
+    "/org/gnome/desktop/screensaver/picture-uri",
+    "/org/gnome/desktop/background/picture-options", "/org/gnome/desktop/screensaver/picture-options", "/org/gnome/Ptyxis/interface-style",
     "/org/gnome/shell/extensions/workspace-wallpapers/workspace-wallpapers",
     "/org/gnome/shell/extensions/blur-my-shell/popup/preserve-shell-theme",
 )
@@ -82,7 +84,24 @@ BEGIN, END = f"/* >>> {APP_ID} >>> */", f"/* <<< {APP_ID} <<< */"
 
 
 class ThemeError(Exception):
-    pass
+    """What cannot be done, said in a sentence for the person."""
+
+
+class Said(str):
+    """A sentence of the engine: in English, for the terminal and the log, with what an app needs to say it in the person's language (its
+    `key` in the "look" of files/i18n, and its `values`)."""
+    key: str
+    values: dict
+
+
+SENTENCES = texts("look", "en")
+
+
+def say(key, **values):
+    """One of them."""
+    said = Said(SENTENCES[key].format(**values))
+    said.key, said.values = key, values
+    return said
 
 
 # --- Colours ----------------------------------------------------------------------------------
@@ -385,7 +404,8 @@ def gtk4_css(theme, pid):
         out.append(f":root {{\n{fill(template, colours_for(theme, pid))}}}\n")
     details = read(DETAILS[4])
     details = re.sub(r"^\s*--kinobu-intensity:.*$\n?", "", details, flags=re.M)   # the theme's
-    out.append(details)
+    # Who asks for "High contrast" wants GNOME's lines, thick and dark, and no tints: only the palette is the theme's then
+    out.append(f"@media not (prefers-contrast: more) {{\n{details}\n}}\n")
     return "\n".join(out)
 
 
@@ -457,13 +477,17 @@ def toml_string(value):
     return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")
 
 
+# A text as TOML has them (of several lines too), and what may be after it in its line
+TOML_TEXT = r'''(?:"""[\s\S]*?"""|\'{3}[\s\S]*?\'{3}|"(?:\\.|[^"\\\n])*"|'[^'\n]*')([ \t]*(?:#.*)?)$'''
+
+
 def set_top_key(text, key, value):
-    """theme.toml with a top-level key (before the first table) set to a string."""
-    head, sep, tables = text.partition("\n[")
+    """theme.toml with a top-level key (before the first table) set to a string; its comment stays."""
+    table = re.search(r"^[ \t]*\[", text, re.M)
+    head, tables = (text[:table.start()], text[table.start():]) if table else (text, "")
     line = f"{key} = {toml_string(value)}"
-    pattern = re.compile(rf"^{key}\s*=.*$", re.M)
-    head = pattern.sub(lambda m: line, head, count=1) if pattern.search(head) else head.rstrip("\n") + "\n" + line + "\n"
-    return head + sep + tables
+    head, there = re.subn(rf"^[ \t]*{key}[ \t]*=[ \t]*{TOML_TEXT}", lambda found: line + found[1], head, count=1, flags=re.M)
+    return (head if there else f"{head.rstrip()}\n{line}\n\n".lstrip()) + tables
 
 
 def new_theme(from_id, name, description=None):
@@ -481,27 +505,30 @@ def new_theme(from_id, name, description=None):
         text = set_top_key(text, "description", description)
     shutil.rmtree(new, ignore_errors=True)               # another one that was cut
     try:
-        if os.path.isdir(os.path.join(source["path"], "backgrounds")):
-            shutil.copytree(os.path.join(source["path"], "backgrounds"), os.path.join(new, "backgrounds"))
-        rewrite(new, f"# Made in Seasons from {' '.join(source.get('name', from_id).split())}\n" + text, lambda made: made["name"] == name)
+        for sub in ("", *MODES):                         # its pictures and no more: a link in there may go to anything of the person's
+            for one in pictures_in(os.path.join(source["path"], "backgrounds", sub)):
+                os.makedirs(os.path.join(new, "backgrounds", sub), exist_ok=True)
+                shutil.copyfile(one, os.path.join(new, "backgrounds", sub, os.path.basename(one)))
+        rewrite(new, f"# Made in Seasons from {' '.join(source.get('name', from_id).split())}\n" + text, lambda made: made["name"] == name,
+                source["path"])
         os.rename(new, folder)                           # a theme from now on, and whole
     except OSError as e:
-        raise ThemeError(f"the copy could not be made ({e})") from e
+        raise ThemeError(say("no_copy", why=e.strerror or e)) from e
     finally:
         shutil.rmtree(new, ignore_errors=True)
     return theme_id
 
 
-def rewrite(folder, text, right):
+def rewrite(folder, text, right, source=""):
     """The theme.toml of a theme with another text, when it says what was meant (`right`, over what is read in it): the user may have
-    written theirs in a way that is not understood here, and then it stays as it is."""
+    written theirs in a way that is not understood here, and then it stays as it is. `source`: the folder of the one that it is copied from."""
     path = os.path.join(folder, "theme.toml")
     try:
         meant = right(tomllib.loads(text))
     except (ValueError, KeyError, TypeError):
         meant = False
     if not meant:
-        raise ThemeError(f"{path} is written in a way that cannot be changed from here: change it by hand")
+        raise ThemeError(say("by_hand", file=os.path.join(source or folder, "theme.toml")))
     write_if_changed(path, text)
 
 
@@ -513,11 +540,29 @@ def own_theme(theme_id):
 
 
 def set_colours(theme_id, pid, colours):
-    """Changes colours of one palette of the user's own theme (COLOURS keys, "#RRGGBB"). Refused
+    """Changes colours of one palette of the user's own theme (COLOURS keys, "#RRGGBB")."""
+    return change_theme(theme_id, {pid: colours})
+
+
+def change_theme(theme_id, edits, side=""):
+    """Changes colours of the user's own theme ({palette: colours}) and the side of its window buttons, all of it or nothing. Refused
     when the text would be hard to read, as validate does; the file keeps its comments."""
     theme = own_theme(theme_id)
+    text = read(os.path.join(theme["path"], "theme.toml"))
+    meant = {pid: palette_change(theme, pid, colours) for pid, colours in edits.items()}
+    for pid, colours in meant.items():
+        text = set_palette_keys(text, pid, colours)
+    if side:
+        text = set_top_key(text, "button_layout", BUTTON_LAYOUTS[side])
+    rewrite(theme["path"], text, lambda made: all(colours.items() <= made["palettes"][pid].items() for pid, colours in meant.items())
+            and (not side or made["button_layout"] == BUTTON_LAYOUTS[side]))
+    return quality(load(theme_id))
+
+
+def palette_change(theme, pid, colours):
+    """What has to be written in a palette for these colours: they, and what follows them."""
     if pid not in theme["palettes"]:
-        raise ThemeError(f"'{theme_id}' has no palette '{pid}'")
+        raise ThemeError(f"'{theme['id']}' has no palette '{pid}'")
     for key, value in colours.items():
         if key not in COLOURS or not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
             raise ThemeError(f"{key} = {value}: a colour key ({', '.join(COLOURS)}) and #RRGGBB")
@@ -529,10 +574,7 @@ def set_colours(theme_id, pid, colours):
         colours = dict(colours, gnome_accent=nearest_accent(colours["accent"]))
         if theme_value(theme, "folders", pid):   # and Papirus' folders, when the theme names a colour
             colours["folders"] = accent_folders(colours["accent"])
-    colours = {key: value.upper() if value.startswith("#") else value for key, value in colours.items()}
-    text = set_palette_keys(read(os.path.join(theme["path"], "theme.toml")), pid, colours)
-    rewrite(theme["path"], text, lambda made: colours.items() <= made["palettes"][pid].items())
-    return quality(load(theme_id))
+    return {key: value.upper() if value.startswith("#") else value for key, value in colours.items()}
 
 
 def set_palette_keys(text, pid, values):
@@ -564,23 +606,22 @@ def button_side(theme):
 
 def set_buttons(theme_id, side):
     """Puts the window buttons of the user's own theme on the left or the right."""
-    theme = own_theme(theme_id)
     if side not in BUTTON_LAYOUTS:
         raise ThemeError("the window buttons go on the left or the right")
-    text = set_top_key(read(os.path.join(theme["path"], "theme.toml")), "button_layout", BUTTON_LAYOUTS[side])
-    rewrite(theme["path"], text, lambda made: made["button_layout"] == BUTTON_LAYOUTS[side])
+    change_theme(theme_id, {}, side)
 
 
 def delete_theme(theme_id):
     """Sends the user's own theme to the Trash (not the one in use)."""
     theme = own_theme(theme_id)
     if current()[0] == theme_id:
-        raise ThemeError("it is the theme in use: apply another one first")
+        raise ThemeError(say("in_use"))
     from gi.repository import Gio, GLib
     try:
         Gio.File.new_for_path(theme["path"]).trash(None)
     except GLib.Error as e:
-        raise ThemeError(f"it could not go to the Trash ({e.message}): {theme['path']}") from e
+        raise ThemeError(say("no_trash", why=e.message, name=theme["path"])) from e
+    unlink(os.path.join(PTYXIS_PALETTES, f"{APP_ID}-{theme_id}.palette"))      # it would stay in the terminal's list
 
 
 def write_if_changed(path, text):
@@ -773,7 +814,7 @@ def link_packs(names, folder, record, before):
             old = [line.strip() for line in f if line.strip()]
     except OSError:
         old = []
-    made = []
+    made, ours = [], {}
     for name in dict.fromkeys(n for n in names if n):
         found, link = find_dir(name, "icons"), os.path.join(folder, name)
         target = os.path.realpath(found) if found else ""
@@ -781,6 +822,10 @@ def link_packs(names, folder, record, before):
             continue   # not installed, a real folder in this one, or seen by every app already
         if os.path.lexists(link) and name not in old:
             continue   # the user's own folder or link: never touched
+        ours[name] = target
+    write_if_changed(record, "".join(f"{n}\n" for n in dict.fromkeys((*old, *ours))))       # first: a link that is not in it is nobody's
+    for name, target in ours.items():
+        link = os.path.join(folder, name)
         if os.path.islink(link) and os.readlink(link) != target:
             os.unlink(link)
         if not os.path.lexists(link):
@@ -879,9 +924,7 @@ def icon_families():
     """Installed icon packs, one entry per family (Papirus covers Papirus-Dark and -Light)."""
     families = {}
     for base in ICON_BASES():
-        if not os.path.isdir(base):
-            continue
-        for name in sorted(os.listdir(base)):
+        for name in files_in(base):
             path = os.path.join(base, name)
             if name in NOT_ICON_THEMES or not os.path.isdir(path) or not can_be_written(name):
                 continue
@@ -901,9 +944,7 @@ def cursor_themes():
     """Installed cursor themes: (id, name)."""
     found = {}
     for base in ICON_BASES():
-        if not os.path.isdir(base):
-            continue
-        for name in sorted(os.listdir(base)):
+        for name in files_in(base):
             path = os.path.join(base, name)
             if name not in OLD_CURSORS and os.path.isdir(os.path.join(path, "cursors")) and can_be_written(name):
                 found.setdefault(name, index_theme(path).get("Name", name))
@@ -950,13 +991,13 @@ def font_can_be_read(font):
 def not_there(what, value):
     """Why a pick cannot be put on, or "": a pack or a font that is not installed, with those that are."""
     if what == "icons" and not any(icon_theme(value, mode, "") for mode in MODES):
-        return f"there are no icons called {value}: " + ", ".join(pack for pack, _name in icon_families())
+        return say("no_icons", name=value, there=", ".join(pack for pack, _name in icon_families()))
     if what == "cursor" and not find_dir(value, "icons"):
-        return f"there is no cursor called {value}: " + ", ".join(pack for pack, _name in cursor_themes())
+        return say("no_cursor", name=value, there=", ".join(pack for pack, _name in cursor_themes()))
     if what in FONTS and not font_can_be_read(value):
-        return "the size of a font goes from {} to {}".format(*FONT_SIZES)
+        return say("font_sizes", least=FONT_SIZES[0], most=FONT_SIZES[1])
     if what in FONTS and font_family(value).casefold() not in map(str.casefold, font_families()):
-        return f"the font {font_family(value)} is not installed"
+        return say("no_font", name=font_family(value))
     return ""
 
 
@@ -1095,8 +1136,7 @@ def fetch_wallpapers(missing):
             return False
     with ThreadPoolExecutor(max_workers=4) as pool:
         failed = list(pool.map(one, missing)).count(False)
-    return [f"{failed} of the theme's wallpapers could not be downloaded (no connection?): "
-            "kept the current ones there"] if failed else []
+    return [say("no_pictures", n=failed)] if failed else []
 
 
 def bring_wallpapers():
@@ -1135,12 +1175,14 @@ def backgrounds(theme, mode):
 def in_its_folder(theme, mode):
     """The pictures that a theme brings with it."""
     folder = os.path.join(theme["path"], "backgrounds")
-    for sub in (os.path.join(folder, mode), folder):
-        if os.path.isdir(sub):
-            files = sorted(f for f in os.listdir(sub) if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")))
-            if files:
-                return [os.path.join(sub, f) for f in files]
-    return []
+    return pictures_in(os.path.join(folder, mode)) or pictures_in(folder)
+
+
+def pictures_in(folder):
+    """The pictures that a folder has, also as links to pictures."""
+    paths = [os.path.join(folder, name) for name in files_in(folder)]
+    return [one for one in paths if os.path.isfile(one) and all(name.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+                                                               for name in (one, os.path.realpath(one)))]
 
 
 # --- Folders in the theme's colour (Papirus) -------------------------------------------------
@@ -1321,7 +1363,7 @@ def read_look():
 def look_to_change():
     """The same, to change something in it: what was chosen is not written over because its file cannot be read."""
     if look_on_disk() is None:
-        raise ThemeError(f"{LOOK_FILE} cannot be read: put it right, or choose a theme again")
+        raise ThemeError(say("look_unread", file=LOOK_FILE))
     return read_look()
 
 
@@ -1334,11 +1376,17 @@ def newer_keys():
             and (isinstance(value, (str, bool, int)) or (isinstance(value, list) and all(isinstance(v, str) for v in value)))]
 
 
+def kept_apart():
+    """The look, when it cannot be read, in a file beside it: which one, or "". The one of another time stays too."""
+    if look_on_disk() is None:
+        with contextlib.suppress(OSError, ThemeError), open(LOOK_FILE, "rb") as f:
+            return copy_in(os.path.dirname(LOOK_FILE), f"{os.path.basename(LOOK_FILE)}.broken", f.read())
+    return ""
+
+
 def write_look(look):
     """The look in its file. One that cannot be read is kept apart before."""
-    if look_on_disk() is None:
-        with contextlib.suppress(OSError):
-            shutil.copyfile(LOOK_FILE, f"{LOOK_FILE}.broken")
+    kept_apart()
 
     def q(value):
         """What could not be read back is left out."""
@@ -1427,10 +1475,10 @@ def taken(source, most):
     try:
         info = file.query_info("standard::size,standard::display-name", Gio.FileQueryInfoFlags.NONE, None)
         if info.get_size() > most << 20:
-            raise ThemeError(f"{source} is too big (more than {most} MB)")
+            raise ThemeError(say("too_big", name=source, n=most))
         raw = file.load_contents(None)[1]
     except GLib.Error as e:
-        raise ThemeError(f"{source} cannot be read ({e.message})") from e
+        raise ThemeError(say("unread", name=source, why=e.message)) from e
     name = os.fsencode(file.get_basename() if file.get_path() else info.get_display_name())
     return name.decode(errors="replace").replace("\ufffd", "_").replace("/", "_"), raw
 
@@ -1448,7 +1496,7 @@ def copy_in(folder, name, raw):
     try:
         whole.write(path, raw)
     except OSError as e:
-        raise ThemeError(f"{name} could not be copied ({e.strerror})") from e
+        raise ThemeError(say("not_copied", name=name, why=e.strerror)) from e
     return path
 
 
@@ -1460,7 +1508,7 @@ def drawn(name, stream):
     try:
         GdkPixbuf.Pixbuf.new_from_stream_at_scale(stream, 64, 64, True, None)
     except GLib.Error as e:
-        raise ThemeError(f"{name} is not a picture that GNOME can show, or it is broken") from e
+        raise ThemeError(say("not_a_picture", name=name)) from e
 
 
 def lasting(picture, chosen=True):
@@ -1472,14 +1520,14 @@ def lasting(picture, chosen=True):
     file = Gio.File.new_for_commandline_arg(picture)
     path = file.get_path() or ""
     if path and not os.path.isfile(path):
-        raise ThemeError(f"{path} does not exist")
+        raise ThemeError(say("gone", name=path))
     real = os.path.realpath(path)
     if path and can_be_written(path) and (real.startswith(os.path.realpath(HOME) + os.sep) or not real.startswith(PASSING)):
         if chosen:
             try:
                 drawn(path, file.read(None))
             except GLib.Error as e:
-                raise ThemeError(f"{path} cannot be read ({e.message})") from e
+                raise ThemeError(say("unread", name=path, why=e.message)) from e
         return path
     name, raw = taken(picture, PICTURE_MAX_MB)
     if chosen:
@@ -1589,18 +1637,20 @@ def pick_sound(which, value):
     elif value == "own":
         chosen = own_sound(which)
         if not chosen:
-            raise ThemeError("there is no sound of your own yet: choose an audio file")
+            raise ThemeError(say("no_own_sound"))
     else:
         name, raw = taken(os.path.expanduser(value), SOUND_MAX_MB)
         if not name.lower().endswith(SOUND_TYPES):
-            raise ThemeError("that is not a sound Kinobu can play: " + ", ".join(SOUND_TYPES))
-        folder = os.path.join(OWN_SOUNDS, which)
-        chosen = copy_in(folder, name, raw)
-        for one in files_in(folder):          # the new one is whole and in its place: the others go
-            if os.path.join(folder, one) != chosen:
-                unlink(os.path.join(folder, one))
+            raise ThemeError(say("not_a_sound", kinds=", ".join(SOUND_TYPES)))
+        look_to_change()                       # before anything is written: it may not be possible
+        chosen = copy_in(os.path.join(OWN_SOUNDS, which), name, raw)
     with alone():
         write_look({**look_to_change(), SOUND_KEYS[which]: chosen})
+    if chosen not in ("", "off"):              # the new one is in its place, and in the look: the others go
+        folder = os.path.dirname(chosen)
+        for one in files_in(folder):
+            if os.path.join(folder, one) != chosen:
+                unlink(os.path.join(folder, one))
     return []
 
 
@@ -1638,14 +1688,14 @@ def apply(theme_id=None, palette=None, mode=None, quiet=False, picked=None):
     wallpapers)."""
     notes = []
     with alone():
-        if look_on_disk() is None:
-            notes.append(f"your look could not be read: it is kept in {LOOK_FILE}.broken")
+        if broken := kept_apart():
+            notes.append(say("kept_apart", file=broken))
         look, theme, chosen, seen = wanted(theme_id, palette, mode)
         left = Left(LEFT, not theme_id or (look["theme"] == theme["id"] and (bool(mode) or look["palette"] != chosen)), picked or ())
         look["theme"], look["palette"] = theme["id"], chosen
         use = effective(look, theme, seen)
         if gone := sum(1 for one in look["wallpapers"] if one and not os.path.isfile(one)):
-            notes.append(f"{gone} of your wallpapers are not there any more: the theme's go in their place")
+            notes.append(say("pictures_gone", n=gone))
         # Everything is generated first, so a failing template changes nothing
         sheets = {"4.0": gtk4_css(theme, chosen), "3.0": gtk3_css(theme, seen)}
         terminal = terminal_palette(theme, chosen)
@@ -1677,7 +1727,7 @@ def dress_apps(sheets, asked):
                 import_block(theirs)
             write_if_changed(sheet, css)                       # the last one: a cut between them does not pass for that
         except OSError as e:
-            notes.append(f"the windows of GTK {version[0]} keep the colours that they had: {theirs} cannot be changed ({e.strerror})")
+            notes.append(say("css_kept", version=version[0], file=theirs, why=e.strerror))
     return notes
 
 
@@ -1704,13 +1754,13 @@ def dress_gnome(theme, pid, use, mode, left):
         # icons of the theme before
         icons = icon_theme(use["icons"], scheme, yaru)
         if not icons:
-            notes.append(f"icons {use['icons']} are not installed: Yaru is used instead")
+            notes.append(say("icons_yaru", name=use["icons"]))
             icons = icon_theme("Yaru", scheme, yaru)
         if icons:
             icons = left.put(interface, "icon-theme", coloured_folders(icons, folder_colour(theme, pid), before[0]), (yarus,)).split("-kinobu-")[0]
         cursor = use["cursor"]
         if not find_dir(cursor, "icons"):
-            notes.append(f"cursor {cursor} is not installed: Yaru is used instead")
+            notes.append(say("cursor_yaru", name=cursor))
             cursor = "Yaru"
         if find_dir(cursor, "icons"):
             cursor = left.put(interface, "cursor-theme", cursor)
@@ -1732,10 +1782,10 @@ def set_fonts(interface, use, left):
     for value, keys in ((use["interface_font"], ("font-name", "document-font-name")),
                         (use["monospace_font"], ("monospace-font-name",))):
         if value and not font_can_be_read(value):              # written by hand in look.toml
-            notes.append(f"font {value}: its size goes from {FONT_SIZES[0]} to {FONT_SIZES[1]}: kept Ubuntu's")
+            notes.append(say("font_size_kept", name=value, least=FONT_SIZES[0], most=FONT_SIZES[1]))
             value = ""
         elif value and font_family(value).casefold() not in families:
-            notes.append(f"font {font_family(value)} is not installed: kept Ubuntu's")
+            notes.append(say("font_kept", name=font_family(value)))
             value = ""
         for key in keys:
             left.put(interface, key, value or None)
@@ -1751,7 +1801,7 @@ def hang_wallpapers(pictures, left, quiet, cut=False):
     four = [GLib.filename_to_uri(one, None) if one else "" for one in pictures]
     if not background:
         return []
-    notes = [] if quiet or any(four) else ["this theme has no wallpapers yet: kept the current ones"]
+    notes = [] if quiet or any(four) else [say("no_wallpapers")]
     uris = [four[i % WALL_SLOTS] for i in range(EXTENSION_SLOTS)]
     per_workspace = wallpapers_of_each()
     if not per_workspace:
@@ -1766,7 +1816,7 @@ def hang_wallpapers(pictures, left, quiet, cut=False):
         per_workspace.set_strv(EACH_WALLPAPER, uris)
         first_wallpaper(background, uris[0], left, old)
     if paused.paused:
-        notes.append("the per-workspace wallpapers extension did not start again: sign out and in")
+        notes.append(say("extension_off"))
     return notes
 
 
@@ -1777,7 +1827,15 @@ def first_wallpaper(background, uri, left, each=()):
             left.put(background, key, uri, each)
         else:
             left.leave(background, key)
+    if uri:
+        seen_at_all(background, left)
     lock_screen(uri, left)
+
+
+def seen_at_all(place, left):
+    """Who had a plain colour behind (GNOME Tweaks) would not see the theme's picture; how it fills the screen is theirs."""
+    way = place.get_string("picture-options")
+    left.put(place, "picture-options", "zoom" if way == "none" else way)
 
 
 def lock_screen(uri, left):
@@ -1785,6 +1843,7 @@ def lock_screen(uri, left):
     screensaver = settings("org.gnome.desktop.screensaver")
     if screensaver and uri:
         left.put(screensaver, "picture-uri", uri)
+        seen_at_all(screensaver, left)
     elif screensaver:
         left.leave(screensaver, "picture-uri")
 

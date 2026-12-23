@@ -194,7 +194,12 @@
     "panels": "Le thème aussi dans les panneaux de GNOME",
     "panels_desc": "La barre supérieure, le calendrier avec les notifications et les réglages rapides prennent les couleurs du thème. Désactivé, ils gardent le gris de GNOME.",
     "panels_on": "Les panneaux de GNOME suivent maintenant le thème",
-    "panels_off": "Les panneaux de GNOME sont de nouveau gris"
+    "panels_off": "Les panneaux de GNOME sont de nouveau gris",
+    "unsaved_title": "Enregistrer les changements ?",
+    "unsaved_body": "Les couleurs que tu as changées dans {name} ne sont pas enregistrées.",
+    "discard": "Les abandonner",
+    "keep_editing": "Continuer",
+    "try_again": "Réessayer"
   },
   "welcome": {
     "welcome": "Bienvenue",
@@ -752,5 +757,33 @@
     "Ctrl": "Ctrl",
     "PgUp": "Pg préc",
     "PgDn": "Pg suiv"
+  },
+  "look": {
+    "no_pictures": "{n} des fonds du thème n'ont pas pu être téléchargés (pas de connexion ?) : ceux d'avant y restent",
+    "kept_apart": "Ton apparence n'a pas pu être lue : elle est conservée dans {file}",
+    "pictures_gone": "{n} de tes fonds ne sont plus là : ceux du thème prennent leur place",
+    "no_wallpapers": "Ce thème n'a pas encore de fonds : ceux d'avant restent",
+    "extension_off": "L'extension des fonds de chaque bureau n'a pas redémarré : ferme la session et reviens",
+    "css_kept": "Les fenêtres de GTK {version} gardent leurs couleurs : {file} ne peut pas être modifié ({why})",
+    "icons_yaru": "Les icônes {name} ne sont pas installées : celles de Yaru les remplacent",
+    "cursor_yaru": "Le pointeur {name} n'est pas installé : celui de Yaru le remplace",
+    "font_size_kept": "Police {name} : sa taille va de {least} à {most}, celle d'Ubuntu reste donc",
+    "font_kept": "La police {name} n'est pas installée : celle d'Ubuntu reste",
+    "no_icons": "Il n'y a pas d'icônes appelées {name}. Il y a : {there}",
+    "no_cursor": "Il n'y a pas de pointeur appelé {name}. Il y a : {there}",
+    "no_font": "La police {name} n'est pas installée",
+    "font_sizes": "La taille d'une police va de {least} à {most}",
+    "look_unread": "{file} ne peut pas être lu : corrige-le, ou choisis de nouveau un thème",
+    "too_big": "{name} est trop gros (plus de {n} Mo)",
+    "unread": "{name} ne peut pas être lu ({why})",
+    "not_copied": "{name} n'a pas pu être copié ({why})",
+    "not_a_picture": "{name} n'est pas une image que GNOME peut afficher, ou elle est abîmée",
+    "gone": "{name} n'existe pas",
+    "no_own_sound": "Il n'y a pas encore de son à toi : choisis un fichier audio",
+    "not_a_sound": "Ce n'est pas un son que Kinobu peut jouer : {kinds}",
+    "in_use": "C'est le thème utilisé : applique d'abord un autre",
+    "no_trash": "Il n'a pas pu aller à la Corbeille ({why}) : {name}",
+    "by_hand": "{file} est écrit d'une façon qui ne peut pas être modifiée d'ici : modifie-le à la main",
+    "no_copy": "La copie n'a pas pu être faite ({why})"
   }
 }

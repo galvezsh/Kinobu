@@ -58,6 +58,18 @@ class TestWindows(unittest.TestCase):
             self.assertIn(f"{line}\n", out)
         self.assertNotRegex(out, "markup|Traceback|CRITICAL")
 
+    def test_seasons_kept(self):
+        """What was edited is not lost, a cut in the connection has a way on; with the keyboard, a screen reader and a small screen."""
+        out = windows("kept")
+        for line in ("its least width, with a long name and large letters: True", "named for who does not see: True True",
+                     "used with the keyboard, it goes on beside it: False True", "the editor's least height: True to be closed: True",
+                     "closed with changes, it asks: Save the changes?",
+                     "not saved: ['It could not be applied', ' Permission denied'] {'accent': '#88AAFF'} True False", "saved: #88AAFF left 0",
+                     "cut: status True again: grid 1 more, cut: True again: 2 False",
+                     "a picture, by the keyboard: True large: Look at the internet connection Try again"):
+            self.assertIn(f"{line}\n", out)
+        self.assertNotRegex(out, "markup|Traceback|CRITICAL")
+
     def test_the_small_ones(self):
         """Ripple, Echo and the window of its drives, Iris, Trail and Sprout: with the keyboard alone, with letters of twice their size, and
         with what goes wrong in each one."""

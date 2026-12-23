@@ -18,6 +18,7 @@ from kinobu.blocks import (
     context,
     desktop,
     drivers,
+    look,
     own,
     services,
     shell,
@@ -1072,7 +1073,12 @@ class TestTakenOut(unittest.TestCase):
                 "login": w.units.get("kinobu-login-screen.service") == "enabled",
                 "bashrc": shell.BEGIN in w.home(".bashrc").read_text(), "note": context.BEGIN in w.home(".claude/CLAUDE.md").read_text(),
                 "hook": "Stop" in claude.get("hooks", {}), "style": "outputStyle" in claude, "adm": "tester:adm" in w.m.sys.members(),
-                **{name: name in w.m.sys.apt.pkgs for name in ("fzf", "handy", "tesseract-ocr")}, "uv": w.home(".local/bin/uv").exists()}
+                **{name: name in w.m.sys.apt.pkgs for name in ("fzf", "handy", "tesseract-ocr")}, "uv": w.home(".local/bin/uv").exists(),
+                "pack": self.pack().is_dir()}
+
+    def pack(self) -> Path:
+        """The folder of an icon pack."""
+        return self.w.m.real(look.pack_folders(self.w.ctx, look.PACKS[0][3])[0])
 
     def test_what_they_take_out(self):
         """No update brings it back, one after another; the rest is there. An install does: it is the way to have all of it again."""
@@ -1089,6 +1095,7 @@ class TestTakenOut(unittest.TestCase):
             del w.m.sys.apt.pkgs[name]
         w.edit_group("adm", "tester", add=False)
         shutil.rmtree(w.m.real(SPLASH))
+        shutil.rmtree(self.pack())
         for unit in branding.UNITS:
             w.units[unit] = "disabled"
         for _again in range(3):

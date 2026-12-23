@@ -52,17 +52,15 @@ Every palette has a **pair**: the palette of the other mode it goes with (Storm 
 ## 3. Layout
 
 ```
-files/themes/<id>/                     in the repository, installed to:
-/usr/local/share/kinobu/themes/<id>/   factory themes ($SYSTEM_DIR/themes)
+files/themes/<id>/                     factory themes, read in place from the version that is installed ($SYSTEM_DIR/current/files/themes)
 ~/.config/kinobu/themes/<id>/          the user's own; the same id overrides a factory theme
 ├── theme.toml
-├── backgrounds/        1.jpg, 2.jpg … one per workspace; light/1.jpg … optional for light mode
-├── preview.png         optional; the app draws one from the wallpaper and the palette
-└── overrides/          optional: a file here replaces what a template would generate
+└── backgrounds/        1.jpg, 2.jpg … one per workspace; light/1.jpg … optional for light mode
 
-/usr/local/share/kinobu/data/theme-templates/   gtk4.css, gtk3.css, ptyxis.palette …
+files/themes/templates/                          the CSS of layer 1, and of GNOME's panels
 /usr/local/bin/kinobu-theme                      the engine
-~/.local/state/kinobu/theme/                     active theme id and the generated files
+~/.config/kinobu/look.toml                       the theme in use and what the person picked
+~/.local/state/kinobu/look.*                     the lock, what was left in GNOME's settings, the mark of a theme that is being put on
 ```
 
 ## 4. `theme.toml`
@@ -126,6 +124,8 @@ Today `files/desktop/gtk4.css` only **tints Yaru with the accent**: the backgrou
 
 The variables of layer 1 (all present in Ubuntu's libadwaita 1.9): `--window-bg/fg-color`, `--view-bg/fg-color`, `--headerbar-bg/fg/border/backdrop/shade-color`, `--sidebar-bg/fg/backdrop/border/shade-color` and the `--secondary-sidebar-*` ones, `--card-bg/fg/shade-color`, `--dialog-bg/fg-color`, `--popover-bg/fg/shade-color`, `--thumbnail-bg/fg-color`, `--overview-bg/fg-color`, `--accent-bg/fg-color`, `--accent-color`, `--destructive-*`, `--success-*`, `--warning-*`, `--error-*`, `--border-color`, `--shade-color`, `--scrollbar-outline-color`, plus Ubuntu's `--yaru-accent-*` and `--yaru-link-*`.
 
+**With GNOME's "High contrast" only layer 1 is there** (2026-12-24): layer 2 goes inside `@media not (prefers-contrast: more)`. Its faint edges and tints went over the dark lines that libadwaita draws for who asks for them.
+
 Done well, not only nice:
 
 - `kinobu-theme validate` refuses a palette whose text reads below 4.5 on any surface. `--strict` also holds it to **Kinobu's bar** (WCAG ratios): text 7 on every surface, secondary text 4.5, the accent 3 against the window. The tests run it on every factory theme: no palette ships foggy. Some palettes are a touch stronger than the originals for this (Kinobu, Tokyo Night Day, Catppuccin Frappé and Latte, Rosé Pine Moon and Dawn, macOS Light); each theme says so in its first lines.
@@ -174,7 +174,7 @@ The most used themes in the world, on Ptyxis's own palettes (checked in Ptyxis 5
 | Windows | Light, Light Soft; Dark, Dark Deep | campbell (both; Windows Terminal's) | Papirus (Fluent once in kinobu-assets) | Bibata Modern Ice | right |
 | macOS | Light, Light Soft; Dark, Dark Deep | Terminal Basic / Pro | Kora (WhiteSur once in kinobu-assets) | macOS (black / white) | left |
 
-**At least two dark and two light palettes per theme** (2026-11-18): the official ones where they exist (Tokyo Night Light, Gruvbox's hard ones); otherwise worked out by Kinobu from the theme's own, with more contrast ("Deep" in dark, "Bright" in light) or less glare ("Soft" in light), and written into `theme.toml`. **Dracula joined Catppuccin**: Dracula and Alucard are Catppuccin palettes, Dracula's purple and text on Catppuccin's greys and status colours, blended. A look on the old Dracula theme moves there on its own (`MOVED` in the engine).
+**At least two dark and two light palettes per theme** (2026-11-18): the official ones where they exist (Tokyo Night Light, Gruvbox's hard ones); otherwise worked out by Kinobu from the theme's own, with more contrast ("Deep" in dark, "Bright" in light) or less glare ("Soft" in light), and written into `theme.toml`. **Dracula joined Catppuccin**: Dracula and Alucard are Catppuccin palettes, Dracula's purple and text on Catppuccin's greys and status colours, blended.
 
 The icons and cursors of each theme are a first choice; anyone can change them in Seasons. elementary is offered but no theme uses it: some of its symbolic icons are drawn blank in GNOME. Possible later: Solarized, One, Kanagawa, GitHub (all in Ptyxis).
 
@@ -214,10 +214,12 @@ reads the look again when `look.toml` changes and when the window comes back to 
 
 **It opens at once** (2026-12-24): a wallpaper is read apart from the window, once, no larger than a card needs (`Pictures`: a photo of 4K is 33 MB and 35 ms), and the way up that its camera says; the samples of icons and cursors are drawn when their page is first seen, a card at a time; each of Ptyxis' palettes, which is a process, is asked for once. From 0.67 s to its first frame and 378 MB with eight wallpapers of 4K, to 0.31 s and 180 MB.
 
+**For everybody** (2026-12-24). After something is pressed with the keyboard, the keyboard goes on there, or in what is nearest (`next_to`); a button that says only "Use" or "Apply" has the name of its card for a screen reader (`named`); a long name does not make the window wider, and the editor fits in 420 px of height. What the engine says (`say`, the "look" of `files/i18n`) is in English in the terminal and in the person's language in Seasons (`told`). After a cut, Wallhaven's window has "Try again"; it goes through the proxy of GNOME's Settings.
+
 **Your own themes** (built in 0.3, kept simple on purpose):
 
-1. **Duplicate**: the menu of any theme card (⋮) makes the user's copy under a name they give: the whole `theme.toml` (palettes, terminal, icons, cursor, wallpapers) in `~/.config/kinobu/themes/<id>/`, its id from the name (`theme_slug`), its opening comments replaced by `# Made in Seasons from …`, a description in the user's language. Then the colour editor opens.
-2. **Customise**: one palette at a time (a drop-down), a colour button per colour (`COLOURS`), the theme's own preview drawn live, and the three contrasts against Kinobu's bar (text 7, secondary text 4.5, accent 3). Text below 4.5 cannot be saved (the same rule as `validate`). Saving rewrites only those lines of the palette's table, so the file keeps its comments; a changed accent also sets the palette's `gnome_accent` to the nearest GNOME accent; a theme in use is applied again. The terminal keeps the palette's Ptyxis palette. The editor also sets the theme's window buttons, left or right (`button_layout`). Icons, cursor, fonts and wallpapers are not in the editor on purpose: Seasons' tabs make them the user's over any theme, which is what most people want, and `theme.toml` takes them by hand.
+1. **Duplicate**: the menu of any theme card (⋮) makes the user's copy under a name they give: the whole `theme.toml` (palettes, terminal, icons, cursor, wallpapers) in `~/.config/kinobu/themes/<id>/`, its id from the name (`theme_slug`), its opening comments replaced by `# Made in Seasons from …`, a description in the user's language. Then the colour editor opens. Of the theme's `backgrounds/` only its pictures are copied, as files: a theme is made to be given, and a link in there could go to anything of the person's.
+2. **Customise**: one palette at a time (a drop-down), a colour button per colour (`COLOURS`), the theme's own preview drawn live, and the three contrasts against Kinobu's bar (text 7, secondary text 4.5, accent 3). Text below 4.5 cannot be saved (the same rule as `validate`). Saving rewrites only those lines of the palette's table, so the file keeps its comments; a changed accent also sets the palette's `gnome_accent` to the nearest GNOME accent; a theme in use is applied again. All that was changed is saved at once or not at all; the editor closes when it is saved, says why when it is not, and asks before it loses anything. The terminal keeps the palette's Ptyxis palette. The editor also sets the theme's window buttons, left or right (`button_layout`). Icons, cursor, fonts and wallpapers are not in the editor on purpose: Seasons' tabs make them the user's over any theme, which is what most people want, and `theme.toml` takes them by hand.
 3. **Open the file** and **Delete** (to the Trash; not the theme in use) for the user's themes. Factory themes are never changed in place.
 4. The command line does the same: `kinobu-theme new NAME --from ID`, `colour ID PALETTE KEY=#RRGGBB…`, `buttons ID left|right`, `delete ID`; `seasons.py --edit ID` opens the editor (Duplicate for a factory theme).
 5. **Later, if missed**: the terminal's own colours, adding a palette, wallpapers by drag and drop, a palette from a wallpaper, importing Omarchy themes (`colors.toml`). Icons and cursors stay packs the user installs.

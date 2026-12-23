@@ -82,8 +82,12 @@ def pack_step(name: str, url: str, sha256: str, folders: str) -> Step:
             c.sys.files.install_tree(folder, c.paths.icons / (installed or path.rsplit("/", 1)[-1]))
         c.sys.files.put(pack_mark(c, name), sha256 + "\n")
 
-    return Step(f"look.pack.{name}", name, lambda c: None if c.sys.files.read_text(pack_mark(c, name)).strip() == sha256
-                else Change(f"{name} installed"), apply, optional=True, root=True,
+    def check(c: Ctx) -> Change | None:
+        """Its mark and its folders. One that somebody took out comes back only with an install."""
+        put, there = c.sys.files.read_text(pack_mark(c, name)).strip(), all(map(c.sys.files.is_dir, pack_folders(c, folders)))
+        return None if (there and put == sha256) or (put and not there and c.updating) else Change(f"{name} installed")
+
+    return Step(f"look.pack.{name}", name, check, apply, optional=True, root=True,
                 failed=f"{name} could not be installed", hint=f"themes that use it show Yaru's until then; {AGAIN}")
 
 

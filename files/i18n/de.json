@@ -194,7 +194,12 @@
     "panels": "Das Thema auch in GNOMEs Leisten",
     "panels_desc": "Die obere Leiste, der Kalender mit den Benachrichtigungen und die Schnelleinstellungen übernehmen die Farben des Themas. Ausgeschaltet behalten sie GNOMEs Grau.",
     "panels_on": "GNOMEs Leisten folgen jetzt dem Thema",
-    "panels_off": "GNOMEs Leisten sind wieder grau"
+    "panels_off": "GNOMEs Leisten sind wieder grau",
+    "unsaved_title": "Änderungen speichern?",
+    "unsaved_body": "Die Farben, die du in {name} geändert hast, sind nicht gespeichert.",
+    "discard": "Verwerfen",
+    "keep_editing": "Weiter bearbeiten",
+    "try_again": "Noch einmal versuchen"
   },
   "welcome": {
     "welcome": "Willkommen",
@@ -752,5 +757,33 @@
     "Ctrl": "Strg",
     "PgUp": "Bild auf",
     "PgDn": "Bild ab"
+  },
+  "look": {
+    "no_pictures": "{n} der Hintergründe des Themas konnten nicht geladen werden (keine Verbindung?): dort bleiben die bisherigen",
+    "kept_apart": "Dein Aussehen konnte nicht gelesen werden: Es bleibt in {file} erhalten",
+    "pictures_gone": "{n} deiner Hintergründe sind nicht mehr da: An ihre Stelle kommen die des Themas",
+    "no_wallpapers": "Dieses Thema hat noch keine Hintergründe: Die bisherigen bleiben",
+    "extension_off": "Die Erweiterung für die Hintergründe der Arbeitsflächen ist nicht wieder gestartet: Melde dich ab und wieder an",
+    "css_kept": "Die Fenster von GTK {version} behalten ihre Farben: {file} lässt sich nicht ändern ({why})",
+    "icons_yaru": "Die Symbole {name} sind nicht installiert: Stattdessen werden die von Yaru verwendet",
+    "cursor_yaru": "Der Mauszeiger {name} ist nicht installiert: Stattdessen wird der von Yaru verwendet",
+    "font_size_kept": "Schrift {name}: Ihre Größe geht von {least} bis {most}, deshalb bleibt die von Ubuntu",
+    "font_kept": "Die Schrift {name} ist nicht installiert: Es bleibt die von Ubuntu",
+    "no_icons": "Es gibt keine Symbole namens {name}. Es gibt: {there}",
+    "no_cursor": "Es gibt keinen Mauszeiger namens {name}. Es gibt: {there}",
+    "no_font": "Die Schrift {name} ist nicht installiert",
+    "font_sizes": "Die Größe einer Schrift geht von {least} bis {most}",
+    "look_unread": "{file} kann nicht gelesen werden: Berichtige die Datei oder wähle wieder ein Thema",
+    "too_big": "{name} ist zu groß (mehr als {n} MB)",
+    "unread": "{name} kann nicht gelesen werden ({why})",
+    "not_copied": "{name} konnte nicht kopiert werden ({why})",
+    "not_a_picture": "{name} ist kein Bild, das GNOME anzeigen kann, oder es ist beschädigt",
+    "gone": "{name} gibt es nicht",
+    "no_own_sound": "Es gibt noch keinen eigenen Klang: Wähle eine Audiodatei",
+    "not_a_sound": "Das ist kein Klang, den Kinobu abspielen kann: {kinds}",
+    "in_use": "Es ist das verwendete Thema: Wende zuerst ein anderes an",
+    "no_trash": "Es konnte nicht in den Papierkorb ({why}): {name}",
+    "by_hand": "{file} ist so geschrieben, dass es von hier aus nicht geändert werden kann: Ändere die Datei von Hand",
+    "no_copy": "Die Kopie konnte nicht erstellt werden ({why})"
   }
 }

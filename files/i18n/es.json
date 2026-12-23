@@ -532,7 +532,12 @@
     "panels": "El tema también en los paneles de GNOME",
     "panels_desc": "La barra superior, el calendario con las notificaciones y los ajustes rápidos toman los colores del tema. Desactivado, conservan el gris de GNOME.",
     "panels_on": "Los paneles de GNOME ya siguen el tema",
-    "panels_off": "Los paneles de GNOME vuelven a ser grises"
+    "panels_off": "Los paneles de GNOME vuelven a ser grises",
+    "unsaved_title": "¿Guardas los cambios?",
+    "unsaved_body": "Los colores que has cambiado en {name} no están guardados.",
+    "discard": "Descartarlos",
+    "keep_editing": "Seguir editando",
+    "try_again": "Probar otra vez"
   },
   "ripple": {
     "subtitle": "Gestos del panel táctil",
@@ -752,5 +757,33 @@
     "Ctrl": "Ctrl",
     "PgUp": "RePág",
     "PgDn": "AvPág"
+  },
+  "look": {
+    "no_pictures": "{n} de los fondos del tema no se han podido descargar (¿sin conexión?): ahí siguen los que había",
+    "kept_apart": "Tu aspecto no se ha podido leer: queda guardado en {file}",
+    "pictures_gone": "{n} de tus fondos ya no están: en su lugar van los del tema",
+    "no_wallpapers": "Este tema aún no tiene fondos: siguen los que había",
+    "extension_off": "La extensión de los fondos de cada escritorio no ha vuelto a arrancar: cierra la sesión y vuelve a entrar",
+    "css_kept": "Las ventanas de GTK {version} siguen con los colores que tenían: {file} no se puede cambiar ({why})",
+    "icons_yaru": "Los iconos {name} no están instalados: se usan los de Yaru",
+    "cursor_yaru": "El cursor {name} no está instalado: se usa el de Yaru",
+    "font_size_kept": "Fuente {name}: su tamaño va de {least} a {most}, así que sigue la de Ubuntu",
+    "font_kept": "La fuente {name} no está instalada: sigue la de Ubuntu",
+    "no_icons": "No hay iconos que se llamen {name}. Hay estos: {there}",
+    "no_cursor": "No hay ningún cursor que se llame {name}. Hay estos: {there}",
+    "no_font": "La fuente {name} no está instalada",
+    "font_sizes": "El tamaño de una fuente va de {least} a {most}",
+    "look_unread": "{file} no se puede leer: corrígelo, o elige otra vez un tema",
+    "too_big": "{name} es demasiado grande (más de {n} MB)",
+    "unread": "{name} no se puede leer ({why})",
+    "not_copied": "{name} no se ha podido copiar ({why})",
+    "not_a_picture": "{name} no es una imagen que GNOME pueda mostrar, o está dañada",
+    "gone": "{name} no existe",
+    "no_own_sound": "Aún no hay un sonido tuyo: elige un archivo de audio",
+    "not_a_sound": "Ese no es un sonido que Kinobu pueda reproducir: {kinds}",
+    "in_use": "Es el tema en uso: aplica antes otro",
+    "no_trash": "No ha podido ir a la Papelera ({why}): {name}",
+    "by_hand": "{file} está escrito de una forma que no se puede cambiar desde aquí: cámbialo a mano",
+    "no_copy": "No se ha podido hacer la copia ({why})"
   }
 }
