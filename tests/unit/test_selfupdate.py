@@ -79,6 +79,25 @@ class TestSelfUpdate(unittest.TestCase):
         self.assertTrue((self.installed() / "kinobu").is_file())
         self.assertEqual(len(self.execs), 3)
 
+    def test_what_changes_on_the_way(self):
+        """Between the check and root's copy the person types their password, and any program of theirs can write in the folder it
+        comes from: a file that is other, one more (Python takes a compiled one without a look at its source) or one less stops it,
+        and what was copied goes. The archive is read once: changed after the check, it is not unpacked."""
+        def write(name: str, text: bytes = b"other") -> None:
+            """Something of theirs, in the unpacked release."""
+            path = next(self.m.sys.files.temp_dir().glob("release/*")) / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.unlink(missing_ok=True) if text is None else path.write_bytes(text)
+
+        for name, text in (("src/kinobu/__init__.py", b"other"), ("src/kinobu/__pycache__/cli.cpython-314.pyc", b"x"), ("files/x.txt", None)):
+            with mock.patch.object(self.m.sys.proc, "sudo_start", lambda name=name, text=text: write(name, text)):
+                self.assert_stopped(E_CHECKSUM)
+        real = self.m.sys.net.download
+        with mock.patch.object(self.m.sys.net, "download", lambda url, dest, **kw: [real(url, dest, **kw), dest.write_bytes(release_tar("9.9.8"))]):
+            self.assert_stopped(E_CHECKSUM)
+        self.switch()
+        self.assertEqual(len(self.execs), 1)
+
     def test_two_at_once(self):
         """While another run has the computer, nothing of it changes."""
         self.lock.acquire()

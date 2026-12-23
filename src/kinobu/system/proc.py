@@ -46,7 +46,7 @@ class Proc:
         out = subprocess.PIPE if capture else log if log is not None else subprocess.DEVNULL
         try:
             with subprocess.Popen(args, stdin=stdin, stdout=out, stderr=subprocess.PIPE if capture else subprocess.STDOUT,
-                                  env=full_env, cwd=cwd, text=True, errors="surrogateescape") as p:
+                                  env=full_env, cwd=cwd, encoding="utf-8", errors="surrogateescape") as p:
                 try:
                     with self.ui.live(self.ui.last_log_line) if live and not capture else nullcontext():
                         said, wrong = p.communicate(input=input, timeout=timeout)

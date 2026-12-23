@@ -1,12 +1,11 @@
 """Downloads: curl with timeouts that give up on a dead connection, resume, SHA-256 checks."""
 
-import hashlib
 import json
 import os
 from pathlib import Path
 
 from kinobu.errors import E_CHECKSUM, E_DOWNLOAD, KinobuError
-from kinobu.system.files import Files
+from kinobu.system.files import Files, sha256_of
 from kinobu.system.proc import Proc
 
 # Without the person's ~/.curlrc (an "insecure" of years ago would count for what root installs), and never without HTTPS,
@@ -17,15 +16,6 @@ CURL = ["curl", "-q", "--proto", "=https", "-fsSL", "--connect-timeout", "20", "
 HTTP_ERROR, CANNOT_RESUME = 22, 33
 
 
-def sha256_of(path: Path) -> str:
-    """The SHA-256 of a file, in hex."""
-    digest = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 class Net:
     """Gets files and small JSON answers from the internet."""
 
@@ -34,10 +24,10 @@ class Net:
         self.proc = proc
         self.files = files
 
-    def download(self, url: str, dest: str | Path, sha256: str | None = None, resume: bool = False) -> None:
-        """Download to dest through dest.part; with resume a cut download goes on from where it stopped.
+    def download(self, url: str, dest: str | Path, sha256: str | None = None, resume: bool = False) -> str:
+        """Download to dest through dest.part; with resume a cut download goes on from where it stopped. Its SHA-256.
 
-        A SHA-256, when given, is checked before the file takes its name, and the disk has it by then: after a power cut
+        One that is given is checked before the file takes its name, and the disk has it by then: after a power cut
         one that is there is whole.
         """
         real = self.files.p(dest)
@@ -53,12 +43,14 @@ class Net:
         if code != 0:
             raise KinobuError(E_DOWNLOAD, f"{url} could not be downloaded (curl {code})",
                               "check the internet connection and run it again")
-        if sha256 and sha256_of(part) != sha256.lower():
+        found = sha256_of(part)
+        if sha256 and found != sha256.lower():
             part.unlink(missing_ok=True)
             raise KinobuError(E_CHECKSUM, f"{url} did not match its checksum: it was not used")
         with open(part, "rb") as f:
             os.fsync(f.fileno())
         part.replace(real)
+        return found
 
     def _curl(self, url: str, part: Path, resume: bool) -> int:
         """Run curl into part, showing the megabytes that arrived; its exit code."""

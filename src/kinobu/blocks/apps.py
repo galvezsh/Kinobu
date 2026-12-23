@@ -153,12 +153,11 @@ def deb_step(software_id: str, spec: str) -> Step:
     def apply(c: Ctx) -> None:
         """Download, check it is the package it should be, install with apt (dependencies)."""
         deb = c.sys.files.temp_file(f"{software_id}.deb")
-        c.sys.net.download(url, deb)
-        real = c.sys.files.p(deb)
+        sha, real = c.sys.net.download(url, deb), c.sys.files.p(deb)
         found = c.sys.proc.out(["dpkg-deb", "-f", str(real), "Package"]).strip()
         if found != package:
             raise KinobuError(E_CHECKSUM, f"the download is {found or 'something else'}, not {package}")
-        c.sys.apt.install([package], deb=real)
+        c.sys.apt.install_file(package, real, sha)
 
     return Step(f"apps.deb.{software_id}", f"{name} already installed",
                 lambda c: None if c.sys.apt.installed(package) else Change(f"{name} installed (it keeps itself "
@@ -207,7 +206,7 @@ def handy_steps(ctx: Ctx, configure: bool):
                               "get it from https://github.com/cjpais/Handy/releases")
         deb = c.sys.files.temp_file("handy.deb")
         c.sys.net.download(url, deb, sha256=sha)
-        c.sys.apt.install(["handy"], deb=c.sys.files.p(deb))
+        c.sys.apt.install_file("handy", c.sys.files.p(deb), sha)
 
     yield Heading("Handy (dictation that stays on this computer)")
     verb = "updated" if ctx.sys.apt.installed("handy") else "installed"

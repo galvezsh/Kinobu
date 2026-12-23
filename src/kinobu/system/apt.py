@@ -10,8 +10,8 @@ from kinobu.system.files import Files
 from kinobu.system.net import Net
 from kinobu.system.proc import Proc
 
-LOCKS = ("/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock", "/var/lib/apt/lists/lock",
-         "/var/cache/apt/archives/lock")
+ARCHIVES = "/var/cache/apt/archives"
+LOCKS = ("/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock", "/var/lib/apt/lists/lock", f"{ARCHIVES}/lock")
 WAIT_LIMIT = 3600
 # What a desktop cannot lose: no removal of Kinobu's may take one of these
 PROTECTED = ("ubuntu-desktop-minimal", "ubuntu-desktop", "ubuntu-minimal", "ubuntu-standard", "ubuntu-session", "gdm3",
@@ -121,11 +121,24 @@ class Apt:
             self.update()
             self.get("install", *args)
 
-    def install(self, names: list[str], deb: Path | None = None, lean: bool = False) -> None:
-        """Install packages, or the one of a .deb file (lean: without what they recommend)."""
+    def install(self, names: list[str], lean: bool = False) -> None:
+        """Install packages (lean: without what they recommend)."""
+        self._put(names, *(["--no-install-recommends"] if lean else []), *names)
+
+    def install_file(self, name: str, deb: Path, sha256: str) -> None:
+        """Install the package of a .deb file, the one that has this checksum, from a copy of root's."""
+        copy = f"{ARCHIVES}/{deb.name}"
+        try:
+            self.files.hand_over(deb, copy, sha256)
+            self._put([name], str(self.files.p(copy)))
+        finally:
+            self.files.remove(copy)
+
+    def _put(self, names: list[str], *args: str) -> None:
+        """Install, with what arrives written down."""
         new = [name for name in names if not self.installed(name)]
         with self.ledger.announced("apt", new, user=False, arrived=self.there, program=catalogue.program_of):
-            self.get_packages(*(["--no-install-recommends"] if lean else []), *([str(deb)] if deb else names))
+            self.get_packages(*args)
 
     def simulate(self, *args: str) -> set[str]:
         """The packages an apt-get action would take out (nothing is done, no password)."""

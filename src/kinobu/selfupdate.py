@@ -3,6 +3,8 @@ it (SHA256SUMS, GitHub's digest, the release signature when the running version 
 unpacks it into versions/X.Y.Z and hands the run over to it. The new version's own `kinobu` block then
 makes it the active one, so a cancelled update leaves the computer on the version it had."""
 
+import hashlib
+import io
 import os
 import re
 import shutil
@@ -14,6 +16,7 @@ from kinobu import NAME, REPOSITORY, VERSION
 from kinobu.errors import E_CHECKSUM, E_SIGNATURE, E_UPDATE, KinobuError
 from kinobu.paths import Paths, files_dir, installed_prefix, is_checkout
 from kinobu.system import System
+from kinobu.system.files import sha256_of
 from kinobu.ui.term import Ui
 
 API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
@@ -88,8 +91,31 @@ def check_signature(system: System, release: Release, sums: str) -> None:
                           "the update was stopped; nothing was changed")
 
 
-def fetch(ui: Ui, system: System, release: Release) -> Path:
-    """Download and check the release archive; its unpacked folder."""
+def contents(top: Path) -> dict[str, str]:
+    """Every file under a folder with its checksum, and every link with where it goes."""
+    found = {}
+    for path in top.rglob("*"):
+        if path.is_symlink():
+            found[str(path.relative_to(top))] = f"-> {path.readlink()}"
+        elif path.is_file():
+            found[str(path.relative_to(top))] = sha256_of(path)
+    return found
+
+
+def packed(tar: tarfile.TarFile) -> dict[str, str]:
+    """The same for what is inside an archive, without its first folder."""
+    found = {}
+    for member in tar.getmembers():
+        name = member.name.partition("/")[2]
+        if member.issym():
+            found[name] = f"-> {member.linkname}"
+        elif (file := tar.extractfile(member)) is not None:
+            found[name] = hashlib.sha256(file.read()).hexdigest()
+    return found
+
+
+def fetch(ui: Ui, system: System, release: Release) -> tuple[Path, dict[str, str]]:
+    """Download and check the release archive; its unpacked folder, and what there must be in it (`packed`)."""
     sums = system.net.get_text(release.url("SHA256SUMS")) if release.url("SHA256SUMS") else None
     if not sums or not release.url(release.archive):
         raise KinobuError(E_UPDATE, f"{NAME} {release.version}'s release is incomplete", "try again later")
@@ -102,17 +128,21 @@ def fetch(ui: Ui, system: System, release: Release) -> Path:
     archive = system.files.temp_file(release.archive)
     ui.info(f"Downloading {NAME} {release.version}")
     system.net.download(release.url(release.archive), archive, sha256=sha)
+    raw = system.files.p(archive).read_bytes()             # once: what is checked is what is unpacked
+    if hashlib.sha256(raw).hexdigest() != sha:
+        raise KinobuError(E_CHECKSUM, f"{release.archive} did not match its checksum: it was not used")
     out = system.files.temp_dir() / "release"
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir()
-    with tarfile.open(system.files.p(archive)) as tar:
+    with tarfile.open(fileobj=io.BytesIO(raw)) as tar:
+        inside = packed(tar)
         tar.extractall(out, filter="data")
     tops = [p for p in out.iterdir() if p.is_dir()]
     init = tops[0] / "src" / "kinobu" / "__init__.py" if len(tops) == 1 else None
     found = VERSION_LINE.search(init.read_text()) if init and init.is_file() else None
     if not found or found.group(1) != release.version:
         raise KinobuError(E_UPDATE, f"The archive of {NAME} {release.version} does not hold that version")
-    return tops[0]
+    return tops[0], inside
 
 
 def maybe_switch(ui: Ui, system: System, paths: Paths, execv=os.execv, ask: Callable[[str], bool] | None = None) -> None:
@@ -134,14 +164,17 @@ def maybe_switch(ui: Ui, system: System, paths: Paths, execv=os.execv, ask: Call
         ui.ok(f"Staying with {NAME} {VERSION}")
         return
     ui.ok(f"{NAME} {release.version} is out (this computer has {VERSION})")
-    top = fetch(ui, system, release)
+    top, inside = fetch(ui, system, release)
     target = paths.versions / release.version
     system.proc.sudo_start()
-    from kinobu.blocks.kinobu import tree_hash
     from kinobu.engine.runner import Lock
     with Lock(paths.lock):                           # one that is there already may be running in another window
-        if tree_hash(system.files.p(target)) != tree_hash(top):
+        if contents(system.files.p(target)) != inside:
             system.files.install_tree(top, target)
+        if contents(system.files.p(target)) != inside:           # the folder it is copied from is the person's
+            system.files.remove(target)
+            raise KinobuError(E_CHECKSUM, f"The files of {NAME} {release.version} changed while they were being copied",
+                              "the update was stopped; run it again")
     ui.ok(f"{NAME} {release.version} checked and unpacked; it carries on with the update")
     launcher = str(target / "kinobu")
     system.files.cleanup()

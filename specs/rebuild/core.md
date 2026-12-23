@@ -149,9 +149,9 @@ calls, keeps files in a temp root, answers from fixtures). Rules:
   what it says that is not UTF-8 comes back as it is; one that cannot be started ends with 127 or 126, one that takes too long with 124.
 - `proc.sudo_start()` — `sudo -v` with the terminal as stdin, then a daemon thread `sudo -n -v`
   every 50 s; `sudo_stop()` at exit.
-- `files.put(path, data: bytes|str, mode=0o644) -> bool` — system file: compares, writes through
-  a temp file + `sudo -n install -D -m` when the target is not writable (0.3.3's `sys`), no-op
-  when `system_writes` is False. `files.put_user(path, data) -> bool` — user file. Both return
+- `files.put(path, data: bytes|str, mode=0o644) -> bool` — system file: compares, writes with
+  `sudo -n install -D -m MODE /dev/stdin PATH` when the target is not writable (the content goes by the input, never
+  through a file of the person's that something else could change), no-op when `system_writes` is False. `files.put_user(path, data) -> bool` — user file. Both return
   whether they changed something (no global CHANGED).
 - `files.put_lasting(path, data, mode, user=…)` — for what a power cut must not leave empty (the list): on the disk
   before it takes its name. `files.install_tree` does the same with a `sync -f` (only the disk where it is) before the swap. The rest does not need it:
@@ -201,7 +201,8 @@ B/← back, Q/Esc quit), alternate screen, restored on any exit. Without a termi
   owner's key UID; never added by an agent).
 - Install (built): download to the run's temp folder with the SHA-256, unpack with tarfile's
   `data` filter, check the single top folder holds `src/kinobu/__init__.py` with that version,
-  ask sudo, `install_tree` it into `versions/X.Y.Z`, then `os.execv` `sh versions/X.Y.Z/kinobu
+  ask sudo, `install_tree` it into `versions/X.Y.Z`, **compare root's copy, file by file, with what the checked archive has
+  inside** (its bytes are read once; the folder it is copied from is the person's), then `os.execv` `sh versions/X.Y.Z/kinobu
   update --continued`. The new version's own `kinobu` block switches `current`, rewrites the
   wrappers and prunes old versions, so a run cancelled before that leaves the old one active.
 - Only an installed copy updates itself (`installed_prefix() == paths.prefix`): a git checkout

@@ -7,6 +7,7 @@ from kinobu import catalogue
 from kinobu.blocks.common import packages_step, render, system_file
 from kinobu.engine.step import INSTALL, RESTORE, Block, Change, Ctx, Heading, Note, Step
 from kinobu.face import DARKNESS, PACKAGE, build, python_series, version
+from kinobu.system.files import sha256_of
 
 CONFIG = "/etc/howdy/config.ini"
 AGAIN = "the password works as always; kinobu update tries again"
@@ -27,7 +28,7 @@ def wanted(ctx: Ctx) -> bool:
 def install(ctx: Ctx) -> None:
     """Build it and install it; the faces and the settings of an older one stay."""
     deb = build(ctx, ctx.sys.files.temp_dir() / "face")
-    ctx.sys.apt.install([PACKAGE], deb=deb)
+    ctx.sys.apt.install_file(PACKAGE, deb, sha256_of(deb))
 
 
 def setting(ctx: Ctx, name: str) -> str:

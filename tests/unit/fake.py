@@ -16,7 +16,7 @@ from kinobu.paths import Paths  # noqa: E402
 from kinobu.system import System  # noqa: E402
 from kinobu.system.apt import Apt  # noqa: E402
 from kinobu.system.dconf import Dconf  # noqa: E402
-from kinobu.system.files import Files  # noqa: E402
+from kinobu.system.files import Files, sha256_of  # noqa: E402
 from kinobu.system.proc import Proc, Result  # noqa: E402
 from kinobu.ui.term import Ui  # noqa: E402
 
@@ -30,6 +30,7 @@ class FakeProc(Proc):
         """No rules, no calls yet."""
         super().__init__(ui)
         self.calls: list[tuple[list[str], bool]] = []
+        self.inputs: list[str] = []
         self.rules: list[tuple[tuple[str, ...], int, str, object]] = []
         self.commands: set[str] = set()
         self.spawned: list[list[str]] = []
@@ -45,6 +46,7 @@ class FakeProc(Proc):
         """Record argv and answer it; unknown commands succeed silently."""
         argv = list(argv)
         self.calls.append((argv, root))
+        self.inputs += [] if input is None else [input]
         best = None
         for rule in self.rules:
             prefix = rule[0]
@@ -92,7 +94,7 @@ class FakeNet:
         self.bad: set[str] = set()
         self.got: list[str] = []
 
-    def download(self, url, dest, sha256=None, resume=False) -> None:
+    def download(self, url, dest, sha256=None, resume=False) -> str:
         """Write the fixture to dest (or fail as the test asked)."""
         self.got.append(url)
         if url in self.fail:
@@ -102,6 +104,7 @@ class FakeNet:
         real = self.files.p(dest)
         real.parent.mkdir(parents=True, exist_ok=True)
         real.write_bytes(self.data.get(url, b"fixture"))
+        return sha256_of(real)
 
     def get_json(self, url):
         """The JSON fixture of url, None when there is none."""

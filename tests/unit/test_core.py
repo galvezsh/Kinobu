@@ -19,6 +19,7 @@ from kinobu import catalogue, cli, menus
 from kinobu.engine.runner import Lock, Runner, only_one
 from kinobu.engine.step import INSTALL, REMOVE, UPDATE, USER, Block, Change, Heading, Note, Step
 from kinobu.errors import (
+    E_CHECKSUM,
     E_COMMAND,
     E_DOWNGRADE,
     E_LOCK,
@@ -32,6 +33,7 @@ from kinobu.paths import PYTHON
 from kinobu.system import camera
 from kinobu.system.apt import Apt
 from kinobu.system.dconf import Dconf, from_gvariant, gv_string, gv_text, to_gvariant
+from kinobu.system.files import as_bytes, sha256_of
 from kinobu.system.proc import Result
 from kinobu.ui import checklist as cl
 from kinobu.ui.term import Ui
@@ -451,6 +453,25 @@ class TestFiles(unittest.TestCase):
         self.assertFalse(self.f.put("/etc/x.conf", "a"))
         self.assertFalse(self.m.real("/etc/x.conf").exists())
 
+    def test_what_root_gets_is_what_was_checked(self):
+        """A system file goes by the input, never through a file that others could change, whatever bytes it has; a downloaded
+        package is compared once it is root's."""
+        for data in ("text ñ\n", b"\x00\xff\r\n\x80key"):
+            with mock.patch.object(self.f, "writable", return_value=False), mock.patch.object(self.f, "temp_file") as temp:
+                self.f.put("/etc/thing", data, mode=0o600)
+            temp.assert_not_called()
+            self.assertEqual(self.m.sys.proc.calls[-1], (["install", "-D", "-m", "600", "/dev/stdin", str(self.m.real("/etc/thing"))], True))
+            self.assertEqual(as_bytes(self.m.sys.proc.inputs[-1]), as_bytes(data))
+        deb, copy = self.f.temp_file("x.deb"), "/var/cache/apt/archives/x.deb"
+        deb.write_bytes(b"checked")
+        self.f.hand_over(deb, copy, sha256_of(deb))
+        self.assertEqual(self.f.read_bytes(copy), b"checked")
+        was = sha256_of(deb)
+        deb.write_bytes(b"other")
+        with self.assertRaises(KinobuError) as e:
+            self.f.hand_over(deb, copy, was)
+        self.assertEqual((e.exception.code, self.f.exists(copy)), (E_CHECKSUM, False))
+
     def test_block(self):
         """A managed block is added once, replaced in place, the rest kept, a backup made."""
         path = "/home/tester/.bashrc"
@@ -864,6 +885,24 @@ class TestAptRepair(unittest.TestCase):
         with states_of, mock.patch.object(self.apt, "get_packages", get), self.assertRaises(KinobuError):
             self.apt.install(["whole", "half", "none"])
         self.assertEqual([i.name for i in self.m.sys.ledger.items("apt")], ["whole", "half"])
+
+
+class TestAptFile(unittest.TestCase):
+    """A package that came as a file."""
+
+    def test_from_roots_copy(self):
+        """APT gets the copy, which goes afterwards, also when it fails."""
+        m = Machine()
+        self.addCleanup(m.close)
+        deb, copy = m.sys.files.temp_file("handy.deb"), "/var/cache/apt/archives/handy.deb"
+        deb.write_bytes(b"x")
+        m.sys.apt.install_file("handy", deb, sha256_of(deb))
+        self.assertEqual(m.sys.proc.ran("apt-get"), [["apt-get", "install", str(m.real(copy))]])
+        self.assertEqual((m.sys.apt.pkgs, m.real(copy).exists()), ({"handy": "1.0"}, False))
+        m.sys.proc.on("apt-get", code=100)
+        with mock.patch.object(m.sys.apt, "get", side_effect=KinobuError(E_COMMAND, "no")), self.assertRaises(KinobuError):
+            m.sys.apt.install_file("other", deb, sha256_of(deb))
+        self.assertFalse(m.real(copy).exists())
 
 
 class TestUpgrade(unittest.TestCase):

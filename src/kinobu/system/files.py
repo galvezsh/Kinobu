@@ -16,7 +16,7 @@ from contextlib import contextmanager, nullcontext, suppress
 from pathlib import Path
 
 from kinobu import APP_ID
-from kinobu.errors import E_FILE, KinobuError
+from kinobu.errors import E_CHECKSUM, E_FILE, KinobuError
 from kinobu.system.ledger import Ledger, merge
 from kinobu.system.proc import Proc
 
@@ -31,6 +31,15 @@ def as_text(raw: bytes) -> str:
 def as_bytes(data: str | bytes) -> bytes:
     """What is written."""
     return data.encode("utf-8", "surrogateescape") if isinstance(data, str) else data
+
+
+def sha256_of(path: Path) -> str:
+    """The SHA-256 of a file, in hex."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 # --- Kinobu's block in a file of the person's ---
@@ -237,9 +246,9 @@ class Files:
             real = real.parent
         return os.access(real, os.W_OK)
 
-    def _sys(self, target: str | Path, argv: list[str]) -> None:
+    def _sys(self, target: str | Path, argv: list[str], **kwargs) -> None:
         """Run a command on system files with sudo (only used when the target is not writable)."""
-        self.proc.run(argv, root=True, live=False)
+        self.proc.run(argv, root=True, live=False, **kwargs)
 
     def put(self, path: str | Path, data: str | bytes, mode: int = 0o644) -> bool:
         """Write a system file when its content differs; True when it changed."""
@@ -255,13 +264,23 @@ class Files:
             tmp.write_bytes(raw)
             os.chmod(tmp, mode)
             os.replace(tmp, real)
-        else:
-            tmp = self.temp_file(f"put-{os.getpid()}-{real.name}")
-            tmp.write_bytes(raw)
-            self._sys(path, ["install", "-D", "-m", f"{mode:o}", str(tmp), str(real)])
-            tmp.unlink(missing_ok=True)
+        else:                               # by the input: a file of the person's could be changed before root reads it
+            self._sys(path, ["install", "-D", "-m", f"{mode:o}", "/dev/stdin", str(real)], input=as_text(raw))
         self._note("file", path, before, user=False, sha256=hashlib.sha256(raw).hexdigest())
         return True
+
+    def hand_over(self, source: Path, path: str | Path, sha256: str) -> None:
+        """A copy of a file of the run's temporary folder as root's, and only if it is still the one that was checked: anything of
+        the person's could change it there, and APT may wait an hour for another program before it reads it."""
+        real = self.p(path)
+        if self.writable(path):
+            real.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, real)
+        else:
+            self._sys(path, ["install", "-D", "-m", "644", str(source), str(real)])
+        if sha256_of(real) != sha256.lower():
+            self.remove(path)
+            raise KinobuError(E_CHECKSUM, f"{source.name} is not the one that was checked any more: it was not used")
 
     def put_lasting(self, path: str | Path, data: str | bytes, mode: int, *, user: bool) -> None:
         """Write a file that a power cut cannot leave empty: it is on the disk before it takes its name, so there is

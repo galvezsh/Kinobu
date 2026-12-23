@@ -2,6 +2,7 @@
 real ones do, so whole runs (install, update, user) can be checked end to end, twice."""
 
 import bz2
+import hashlib
 import io
 import json
 import shutil
@@ -108,7 +109,8 @@ class World:
         for repo in catalogue.REPOS:
             net.data[repo.key_url] = repo.fingerprints[0].encode()
         net.json[apps.HANDY_API] = {"tag_name": "v0.10.3", "assets": [
-            {"name": "Handy_0.10.3_amd64.deb", "browser_download_url": HANDY_DEB, "digest": "sha256:" + "a" * 64}]}
+            {"name": "Handy_0.10.3_amd64.deb", "browser_download_url": HANDY_DEB,
+             "digest": "sha256:" + hashlib.sha256(b"fixture").hexdigest()}]}
         net.data[apps.GRAAL_URL] = tar_bytes({"graalvm-jdk-25.0.5+9.1/bin/java": b"#!/bin/sh\n"})
         net.data[f"https://github.com/ryanoasis/nerd-fonts/releases/download/{shell.NERD_FONT_VERSION}/"
                  f"{shell.NERD_FONT_ARCHIVE}.tar.xz"] = tar_bytes(
