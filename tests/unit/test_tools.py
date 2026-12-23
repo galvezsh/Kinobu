@@ -13,7 +13,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from kinobu.paths import files_dir
 from kinobu.tools import boot_splash, do, login_screen, notify
+
+REAL_RUN = subprocess.run
 
 
 class TestLoginScreen(unittest.TestCase):
@@ -37,19 +40,6 @@ class TestLoginScreen(unittest.TestCase):
         with mock.patch.object(login_screen, "shell_version", return_value="GNOME Shell 50.2"):
             self.assertNotEqual(first, login_screen.stamp())
 
-    def test_failed_build_falls_back(self):
-        """A build that fails removes Kinobu's theme: Ubuntu's comes back."""
-        folder = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, folder, True)
-        calls = []
-        with mock.patch.object(login_screen, "target", return_value=folder / "gdm-theme.gresource"), \
-                mock.patch.object(login_screen, "registered", return_value=True), \
-                mock.patch.object(login_screen, "alternatives", side_effect=lambda *a: calls.append(a)), \
-                mock.patch("sys.stdout", io.StringIO()):
-            self.assertEqual(login_screen.fall_back("test"), 1)
-        self.assertEqual(calls[0][0], "--remove")
-        self.assertFalse(folder.exists())
-
     def test_needs_root(self):
         """Changing the system without sudo is refused."""
         if os.geteuid() == 0:
@@ -57,6 +47,135 @@ class TestLoginScreen(unittest.TestCase):
         with mock.patch("sys.stdout", io.StringIO()):
             self.assertEqual(login_screen.main([]), 1)
             self.assertEqual(boot_splash.main(["--remove"]), 1)
+
+
+class TestThereIsALoginScreen(unittest.TestCase):
+    """Whatever breaks, the link that GNOME reads leads to a theme that can be read: Kinobu's or Ubuntu's. With the real
+    update-alternatives, on a list of its own."""
+
+    def setUp(self):
+        """A computer with both, Kinobu's in use."""
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.folder.chmod(0o755)
+        for name in ("alt", "admin", "bin", "usr", "gdm/dconf"):
+            (self.folder / name).mkdir(parents=True)
+        self.link, self.theme, self.ubuntu = (self.folder / p for p in ("usr/link", "share/kinobu/login/gdm-theme.gresource", "yaru"))
+        self.settings = self.folder / "gdm/dconf/95-kinobu-login"
+        self.ubuntu.write_text("whole")
+        self.ran, self.broken, self.said = [], "", io.StringIO()
+        self.alternatives("--install", str(self.link), login_screen.NAME, str(self.ubuntu), "15")
+        for name, what in (("SOURCE", self.ubuntu), ("LINK", self.link), ("GDM_SETTINGS", self.settings), ("alternatives", self.alternatives),
+                           ("target", lambda: self.theme), ("GDM_GENERATE", self.folder / "none"), ("build", lambda out: out.write_text("whole")),
+                           ("seen", self.seen), ("stamp", lambda: "now")):
+            self.enterContext(mock.patch.object(login_screen, name, what))
+        self.enterContext(mock.patch.object(login_screen.os, "geteuid", return_value=0))
+        self.enterContext(mock.patch.object(login_screen.subprocess, "run", self.run_nothing))
+        self.enterContext(mock.patch("sys.stdout", self.said))
+        self.assertEqual((login_screen.main([]), self.shown()), (0, self.theme))
+
+    def alternatives(self, *args):
+        """The real one, with its lists in the folder; `broken` is what it cannot do (a full disk)."""
+        if args[0] == self.broken:
+            return subprocess.CompletedProcess(args, 2, "", "cannot write: No space left on device")
+        return REAL_RUN(["update-alternatives", "--altdir", self.folder / "alt", "--admindir", self.folder / "admin", "--log", "/dev/null", *args],
+                        capture_output=True, text=True, check=False)
+
+    def run_nothing(self, argv, **_how):
+        """What it runs, written down."""
+        self.ran.append(argv[0])
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    def seen(self, theme):
+        """The whole theme, in a folder and with a mode for everybody."""
+        return theme.is_file() and theme.read_text() == "whole" and bool(theme.stat().st_mode & 4 and theme.parent.stat().st_mode & 1)
+
+    def shown(self):
+        """The theme that the login screen gets; it must be able to read it."""
+        theme = Path(os.path.realpath(self.link))
+        self.assertTrue(self.seen(theme), theme)
+        return theme
+
+    def test_at_each_start(self):
+        """One left empty by a power cut, closed to others or gone is made again, though what is written says that it is done."""
+        built = mock.Mock(side_effect=lambda out: out.write_text("whole"))
+        with mock.patch.object(login_screen, "build", built):
+            self.assertEqual((login_screen.main(["--if-needed"]), built.called), (0, False))
+            for spoil in (lambda: self.theme.write_text(""), lambda: self.theme.parent.chmod(0o700), lambda: self.theme.chmod(0o600),
+                          lambda: shutil.rmtree(self.theme.parent)):
+                built.reset_mock()
+                spoil()
+                self.assertEqual((login_screen.main(["--if-needed"]), built.called, self.shown()), (0, True, self.theme))
+
+    def test_a_strict_umask(self):
+        """The person's reaches root through sudo."""
+        before = os.umask(0o077)
+        self.addCleanup(os.umask, before)
+        self.assertEqual((login_screen.main(["--remove"]), self.shown()), (0, self.ubuntu))
+        os.umask(0o077)
+        self.assertEqual((login_screen.main([]), self.shown()), (0, self.theme))
+        self.assertEqual(self.settings.stat().st_mode & 0o777, 0o644)
+
+    def test_a_build_that_fails(self):
+        """Ubuntu's comes back; it is on the disk before it takes its place."""
+        for name in ("build", "lasting"):
+            with mock.patch.object(login_screen, name, side_effect=OSError("No space left on device")):
+                self.settings.write_text(login_screen.GDM_TEXT)
+                self.assertEqual((login_screen.main([]), self.shown(), self.theme.parent.exists()), (1, self.ubuntu, False))
+            self.assertEqual((login_screen.main([]), self.shown()), (0, self.theme))
+        with mock.patch.object(login_screen, "seen", return_value=False):
+            self.assertEqual(login_screen.main([]), 1)
+        self.assertEqual(self.shown(), self.ubuntu)
+
+    def test_a_full_disk(self):
+        """Ubuntu's cannot be put back: Kinobu's stays, with its check at each start, and it is said; when there is room, it goes."""
+        self.broken = "--remove"
+        self.assertEqual((login_screen.main(["--remove"]), self.shown(), self.ran), (1, self.theme, []))
+        self.assertIn("make some room", self.said.getvalue())
+        with mock.patch.object(login_screen, "build", side_effect=OSError("No space left on device")):
+            self.assertEqual((login_screen.main([]), self.shown()), (1, self.theme))
+        self.broken = ""
+        self.assertEqual((login_screen.main(["--remove"]), self.shown(), self.ran), (0, self.ubuntu, ["systemctl"]))
+        self.assertFalse(self.settings.exists() or self.theme.parent.exists())
+        self.broken = "--install"
+        self.assertEqual((login_screen.main([]), self.shown(), self.theme.parent.exists()), (1, self.ubuntu, False))
+
+    def test_the_settings_of_the_login_screen(self):
+        """GDM reads that folder before it starts, and does not start with a file that is cut halfway: never written in its place."""
+        self.settings.write_text("of before")
+        with mock.patch.object(login_screen, "lasting", side_effect=OSError("No space left on device")):
+            login_screen.main(["--if-needed"])
+        self.assertEqual((self.settings.read_text(), os.listdir(self.settings.parent)), ("of before", [self.settings.name]))
+        self.assertIn("settings could not be written", self.said.getvalue())
+
+    @unittest.skipUnless(shutil.which("glib-compile-resources") and shutil.which("gresource"), "GNOME's tools for themes are missing")
+    def test_the_line_of_the_service(self):
+        """What the service runs, as it is, at the end of all: also with Kinobu's folder deleted by hand."""
+        unit = (files_dir() / "services/kinobu-login-screen.service").read_text()
+        line = next(line for line in unit.splitlines() if line.startswith("ExecStart="))
+        self.assertTrue(line.startswith("ExecStart=/bin/sh -c '") and line.endswith("'") and line.count("'") == 2)
+        whole, other = self.folder / "gdm.css.gresource", self.folder / "x.css.gresource"           # one without the style of the login screen
+        for out in (whole, other):
+            (self.folder / out.stem).write_text("x")
+            (self.folder / "x.xml").write_text(f"<gresources><gresource prefix='/org/gnome/shell/theme'><file>{out.stem}</file></gresource></gresources>")
+            REAL_RUN(["glib-compile-resources", "--sourcedir", self.folder, "--target", out, self.folder / "x.xml"], check=True)
+        programs, wrapper = self.folder / "bin", self.folder / "bin/wrapper"
+        for name, text in (("update-alternatives", f'exec /usr/bin/update-alternatives --altdir {self.folder}/alt --admindir {self.folder}/admin '
+                                                   '--log /dev/null "$@"'),
+                           ("setpriv", '[ "$*" != "${*#--reuid nobody --regid nogroup --clear-groups -- }" ] || exit 1\nshift 6; exec "$@"'),
+                           ("wrapper", 'exit "$CODE"')):
+            (programs / name).write_text(f"#!/bin/sh\n{text}\n")
+            (programs / name).chmod(0o755)
+        text = line.partition("'")[2][:-1].replace("$$", "$").replace("@WRAPPER@", str(wrapper)).replace("@TARGET@", str(self.theme))
+        for spoil, code, ends, ours in ((lambda: None, 0, 0, True), (lambda: None, 1, 1, True), (lambda: self.theme.write_bytes(b""), 0, 0, False),
+                                        (lambda: shutil.copyfile(other, self.theme), 0, 0, False), (lambda: self.theme.chmod(0), 0, 0, False),
+                                        (lambda: shutil.rmtree(self.theme.parent), 2, 2, False),
+                                        (lambda: (shutil.rmtree(self.theme.parent), wrapper.unlink()), 0, 0, False)):
+            self.assertEqual(login_screen.main([]), 0)
+            shutil.copyfile(whole, self.theme)
+            spoil()
+            done = REAL_RUN(["sh", "-c", text], env={"PATH": f"{programs}:/usr/bin:/bin", "CODE": str(code)}, capture_output=True, check=False)
+            self.assertEqual((done.returncode, os.path.realpath(self.link)), (ends, str(self.theme if ours else self.ubuntu)))
 
 
 class TestBootSplash(unittest.TestCase):

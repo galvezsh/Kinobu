@@ -158,9 +158,13 @@ templates and the translations are no longer copied: the engine reads them from
     and `gnome-shell --version`. `--if-needed` with a stale stamp rebuilds; if the build fails or
     its result lacks a resource of the source (`gresource list` compared), the alternative is
     **removed** (Ubuntu's screen comes back) and the reason goes to the journal.
-  - The service runs `/bin/sh -c 'if [ -x WRAPPER ]; then exec WRAPPER --if-needed; fi;
-    update-alternatives --remove gdm-theme.gresource SYSTEM_DIR/login/gdm-theme.gresource ||
-    true'`, so a removed Kinobu never leaves a stale theme behind.
+  - **There is always a login screen**: GNOME Shell does not start on one whose theme is missing, empty, without its style or closed to its user, so
+    each thing that touches it ends by asking the only question that matters, whoever broke it: *can somebody who is not root read `gdm.css` in it?*
+    The service runs the wrapper with `--if-needed`, then `setpriv --reuid nobody … gresource list THEME | grep gdm.css`, and without it takes the
+    alternative out: also with Kinobu's folder deleted by hand. The tool asks the same (`seen`) before it trusts the stamp and before a new theme
+    takes its place, on the disk and `0644` by then, in a folder `0755` whatever the person's umask.
+  - The theme is deleted only when the link does not lead to it any more (`release`): with a full disk `update-alternatives` fails, and Kinobu's stays;
+    `--remove` says so and ends with 1. GDM's settings are written apart and renamed: with a file cut halfway in that folder GDM does not start.
 - Boot splash: `kinobu-boot-splash` (tools/boot_splash.py) as 0.3.3 (`files/apps/kinobu-boot-
   splash`): own two-step theme with the maker's logo, frames in `SYSTEM_DIR/data/plymouth`,
   chosen by hand with `update-alternatives --set`, initramfs rebuilt only when frames change.

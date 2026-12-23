@@ -6,8 +6,9 @@ a higher priority: Ubuntu's files are never changed. A file in GDM's settings fo
 off that screen and gives its buttons Kinobu's green. The lock screen (Super+L) is not affected.
 
 A system service checks it at every start, before the login screen appears, and a path unit after
-Ubuntu updates its theme: when Ubuntu's theme, the picture or GNOME Shell changed it is rebuilt, and
-when the rebuild fails Ubuntu's own login screen comes back (never a broken one).
+Ubuntu updates its theme: when Ubuntu's theme, the picture or GNOME Shell changed, or somebody who is not
+root cannot read it, it is rebuilt, and when that fails Ubuntu's own login screen comes back (never a broken
+one). The theme is only deleted when Ubuntu's is in its place: without either there is no login screen.
 
   sudo kinobu-login-screen              build it (again) and use it
   sudo kinobu-login-screen --if-needed  only when something it is built from changed
@@ -43,6 +44,9 @@ CSS = f"""
   background-size: cover;
   background-position: center; }}
 """
+
+
+STYLE = "/org/gnome/shell/theme/gdm.css"        # without it GNOME Shell does not start on the login screen
 
 
 class BuildError(Exception):
@@ -112,6 +116,23 @@ def build(out: Path) -> None:
         raise BuildError(f"the built theme lacks {', '.join(sorted(missing)) or PICTURE}")
 
 
+def seen(theme: Path) -> bool:
+    """True when somebody who is not root, as the login screen's own user, reads its style in the theme."""
+    try:
+        said = subprocess.run(["gresource", "list", str(theme)], capture_output=True, text=True, check=False,
+                              user="nobody", group="nogroup", extra_groups=[]).stdout
+    except (OSError, subprocess.SubprocessError, LookupError):
+        return False
+    return STYLE in said.splitlines()
+
+
+def lasting(path: Path) -> None:
+    """A file for everybody to read, on the disk before it takes its place: a power cut would leave it empty."""
+    path.chmod(0o644)
+    with open(path, "rb") as file:
+        os.fsync(file.fileno())
+
+
 def shell_version() -> str:
     """GNOME Shell's version ("" when it cannot be asked)."""
     try:
@@ -139,7 +160,8 @@ def registered() -> bool:
 
 
 def gdm_settings(remove: bool = False) -> None:
-    """GDM's settings file (no Ubuntu logo, a green accent), written or removed; GDM rereads it."""
+    """GDM's settings file (no Ubuntu logo, a green accent), written or removed; GDM rereads it. It is written apart: with one
+    that is cut halfway, or that it cannot read, GDM does not start."""
     if not GDM_SETTINGS.parent.is_dir():
         return
     current = GDM_SETTINGS.read_text() if GDM_SETTINGS.is_file() else None
@@ -148,18 +170,28 @@ def gdm_settings(remove: bool = False) -> None:
     if remove:
         GDM_SETTINGS.unlink()
     else:
-        GDM_SETTINGS.write_text(GDM_TEXT)
-        GDM_SETTINGS.chmod(0o644)
+        new = GDM_SETTINGS.parent.with_name("95-kinobu-login.new")
+        new.write_text(GDM_TEXT)
+        lasting(new)
+        new.replace(GDM_SETTINGS)
     if os.access(GDM_GENERATE, os.X_OK):
         subprocess.run([str(GDM_GENERATE)], capture_output=True, check=False)
 
 
-def fall_back(reason: str) -> int:
-    """Ubuntu's login screen back, and why (to the journal under systemd)."""
+def release() -> bool:
+    """Ubuntu's theme back in its place, and Kinobu's deleted; False, with Kinobu's still there, when it could not be (a full disk)."""
     if registered():
         alternatives("--remove", NAME, str(target()))
+    if Path(os.path.realpath(LINK)).is_relative_to(os.path.realpath(target().parent)):
+        return False
     shutil.rmtree(target().parent, ignore_errors=True)
-    say(f"Kinobu's login screen could not be built ({reason}): Ubuntu's is used instead.")
+    return True
+
+
+def fall_back(reason: str) -> int:
+    """Ubuntu's login screen back, and why (to the journal under systemd)."""
+    used = "Ubuntu's is used instead" if release() else "the one of before stays"
+    say(f"Kinobu's login screen could not be built ({reason}): {used}.")
     return 1
 
 
@@ -168,7 +200,10 @@ def use(if_needed: bool) -> int:
     if os.geteuid():
         say("Run it with sudo")
         return 1
-    gdm_settings()
+    try:
+        gdm_settings()
+    except OSError as error:
+        say(f"The login screen's settings could not be written ({error}).")
     if not SOURCE.is_file():
         if registered():
             return fall_back("Ubuntu's login theme (Yaru) is not installed")
@@ -176,20 +211,23 @@ def use(if_needed: bool) -> int:
         return 0
     folder, wanted = target().parent, stamp()
     stamp_file = folder / "built-from"
-    if if_needed and target().is_file() and registered() and \
-            (stamp_file.read_text() if stamp_file.is_file() else "") == wanted:
+    if if_needed and registered() and seen(target()) and (stamp_file.read_text() if stamp_file.is_file() else "") == wanted:
         return 0
-    folder.mkdir(parents=True, exist_ok=True)
     new = folder / "new.gresource"
     try:
+        folder.mkdir(parents=True, exist_ok=True)
+        folder.chmod(0o755)
         build(new)
+        lasting(new)
+        if not seen(new):
+            raise BuildError("the login screen cannot read it")
+        new.replace(target())
+        stamp_file.write_text(wanted)
     except (BuildError, OSError) as error:
-        new.unlink(missing_ok=True)
         return fall_back(str(error))
-    new.chmod(0o644)
-    new.replace(target())
-    stamp_file.write_text(wanted)
-    alternatives("--install", str(LINK), NAME, str(target()), str(PRIORITY))
+    done = alternatives("--install", str(LINK), NAME, str(target()), str(PRIORITY))
+    if done.returncode:
+        return fall_back(done.stderr.strip() or "Ubuntu's list of themes cannot be written")
     say("Kinobu's login screen is ready: you see it when you sign out.")
     return 0
 
@@ -199,18 +237,19 @@ def remove() -> int:
     if os.geteuid():
         say("Run it with sudo")
         return 1
+    if not release():
+        say("Ubuntu's login screen could not be put back (is the disk full?), so Kinobu's stays: make some room and run it again.")
+        return 1
     subprocess.run(["systemctl", "disable", "--now", "kinobu-login-screen.path", "kinobu-login-screen.service"],
                    capture_output=True, check=False)
-    if registered():
-        alternatives("--remove", NAME, str(target()))
-    shutil.rmtree(target().parent, ignore_errors=True)
     gdm_settings(remove=True)
     say("Back to Ubuntu's login screen.")
     return 0
 
 
 def main(argv: list[str]) -> int:
-    """The command line."""
+    """The command line. What it writes is for everybody to read, whatever the person's umask."""
+    os.umask(0o022)
     option = argv[0] if argv else ""
     if option in ("", "--if-needed"):
         return use(option == "--if-needed")

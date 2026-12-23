@@ -16,7 +16,7 @@ from unittest import mock
 
 from kinobu.errors import E_COMMAND, E_SUDO, KinobuError
 from kinobu.selfupdate import contents
-from kinobu.system.files import Files, sha256_of
+from kinobu.system.files import Files, as_bytes, sha256_of
 from kinobu.system.proc import Proc
 from kinobu.ui.term import Ui
 
@@ -191,6 +191,28 @@ class TestProc(unittest.TestCase):
             self.assertEqual(files.read_text("/var/cache/x.deb"), "x")
         os.mkfifo(same / "sub/pipe")
         self.assertEqual(set(contents(same)) - set(whole), {"sub/pipe"})
+
+    def test_over_what_is_there(self):
+        """Ubuntu's own install, that has its ways with what comes by the input: a new file, another text over it, another mode, a big one."""
+        self.sudo('shift; exec "$@"')
+        files, source = Files(self.proc, root=self.folder / "root"), self.folder / "x.deb"
+        with mock.patch.object(Files, "writable", return_value=False):
+            for data, mode in (("one ñ\n", 0o644), ("two\n", 0o644), ("two\n", 0o755), ("", 0o600), (bytes(range(256)) * 4000, 0o644)):
+                files.put("/usr/local/bin/thing", data, mode=mode)
+                self.assertEqual((files.read_bytes("/usr/local/bin/thing"), files.p("/usr/local/bin/thing").stat().st_mode & 0o777), (as_bytes(data), mode))
+                source.write_bytes(as_bytes(data))
+                files.hand_over(source, "/var/cache/x.deb", sha256_of(source))
+                self.assertEqual(files.read_bytes("/var/cache/x.deb"), as_bytes(data))
+
+    def test_roots_umask(self):
+        """The person's may be a strict one: what root makes for everybody would be closed to them."""
+        self.sudo('shift; exec "$@"')
+        before = os.umask(0o077)
+        self.addCleanup(os.umask, before)
+        for root, mode in ((True, 0o755), (False, 0o700)):
+            made = self.folder / f"made-{root}"
+            self.proc.run(["mkdir", str(made)], root=root)
+            self.assertEqual(made.stat().st_mode & 0o777, mode)
 
     def test_fed_by_another(self):
         """Either of the two that fails is a failure."""

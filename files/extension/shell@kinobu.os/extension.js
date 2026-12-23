@@ -24,8 +24,13 @@ export default class Kinobu extends Extension {
     }
 
     disable() {
-        for (const part of this._parts)
-            part.destroy();
+        for (const part of this._parts) {
+            try {
+                part.destroy();
+            } catch (e) {   // nor leave them on with the screen locked
+                console.error(`Kinobu: ${part.constructor.name}: ${e}`);
+            }
+        }
         this._parts = null;
     }
 

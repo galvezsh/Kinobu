@@ -97,6 +97,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 - **What opens a session or gives root never goes into `common-auth` without a gate of its own** (`files/face/`): Howdy's own profile would
   approve an agent's `sudo` because the person is sitting there. Only `pam-auth-update` writes `common-auth`, never Kinobu.
 - The author's camera is never read in a test: Iris is tried with a pretend one (the test VM's `v4l2loopback`).
+- **There must always be a login screen** (`tools/login_screen.py`, blocks.md): what touches its theme ends by asking whether somebody who is not root can read it.
 - What goes to a system folder is root's, never the user's (`files.put`, `install_tree`): root runs part of it. Root never reads in a folder of the person's: what it
   installs is handed to it by its input (`proc.feed`, `stdin=`), because a link left in its place would take it to what only it can see.
 - Dozens of GNOME settings written one by one just after extensions go off can stop GNOME Shell for ever (facts.md): `with ctx.sys.dconf.together()`.

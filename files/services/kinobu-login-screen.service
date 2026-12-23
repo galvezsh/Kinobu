@@ -1,6 +1,7 @@
 # Kinobu's login screen: checked at every start, before the login screen appears. It is rebuilt when
 # Ubuntu's theme, Kinobu's picture or GNOME Shell changed; if that fails, or Kinobu is gone, Ubuntu's
-# own login screen comes back. Written by Kinobu: rewritten on every run and update.
+# own login screen comes back: at the end, whatever happened, somebody who is not root must be able to read
+# the theme. Written by Kinobu: rewritten on every run and update.
 [Unit]
 Description=Kinobu's login screen (checked before the login screen starts)
 Before=display-manager.service
@@ -8,7 +9,7 @@ After=local-fs.target
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'if [ -x @WRAPPER@ ]; then exec @WRAPPER@ --if-needed; fi; update-alternatives --remove gdm-theme.gresource @TARGET@ || true'
+ExecStart=/bin/sh -c 'if [ -x @WRAPPER@ ]; then @WRAPPER@ --if-needed; code=$$?; fi; setpriv --reuid nobody --regid nogroup --clear-groups -- gresource list @TARGET@ 2>/dev/null | grep -q "/gdm[.]css$$" || update-alternatives --remove gdm-theme.gresource @TARGET@; exit $${code:-0}'
 TimeoutStartSec=90
 
 [Install]

@@ -472,6 +472,19 @@ class TestFiles(unittest.TestCase):
             self.f.hand_over(deb, copy, was)
         self.assertEqual((e.exception.code, self.f.exists(copy)), (E_CHECKSUM, False))
 
+    def test_folders_for_everybody(self):
+        """The ones that root makes are open to read, whatever the umask that it gets; the ones that were there are not touched."""
+        self.m.real("/etc").mkdir(exist_ok=True)
+        made = [str(self.m.real(p)) for p in ("/etc/a/b", "/etc/a")]
+        with mock.patch.object(self.f, "writable", return_value=False):
+            self.f.put("/etc/a/b/thing", "x")
+            self.assertEqual([argv for argv, _root in self.m.sys.proc.calls[:2]], [["mkdir", "-p", made[0]], ["chmod", "755", *made]])
+            self.m.real("/etc/a/b").mkdir(parents=True)
+            self.m.sys.proc.calls.clear()
+            self.f.put("/etc/a/b/thing", "x")
+            self.f.mkdir("/etc/a/b")
+        self.assertEqual([argv[0] for argv, _root in self.m.sys.proc.calls], ["install"])
+
     def test_block(self):
         """A managed block is added once, replaced in place, the rest kept, a backup made."""
         path = "/home/tester/.bashrc"

@@ -20,6 +20,10 @@ from kinobu.errors import E_CHECKSUM, E_FILE, KinobuError
 from kinobu.system.ledger import Ledger, merge
 from kinobu.system.proc import Proc
 
+# How root writes a file that comes by its input. -D also when the folder is there: without it Ubuntu's install (uutils 0.10.0)
+# does not know how to write over a file that is there already
+INSTALL = ("install", "-D", "-m")
+
 BIG_TMP, DAY = "/var/tmp", 86400
 
 
@@ -265,7 +269,8 @@ class Files:
             os.chmod(tmp, mode)
             os.replace(tmp, real)
         else:                               # by the input: a file of the person's could be changed before root reads it
-            self._sys(path, ["install", "-D", "-m", f"{mode:o}", "/dev/stdin", str(real)], input=as_text(raw))
+            self._folders(real.parent)
+            self._sys(path, [*INSTALL, f"{mode:o}", "/dev/stdin", str(real)], input=as_text(raw))
         self._note("file", path, before, user=False, sha256=hashlib.sha256(raw).hexdigest())
         return True
 
@@ -277,8 +282,9 @@ class Files:
             real.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, real)
         else:
+            self._folders(real.parent)
             with open(source, "rb") as file:              # opened by us: root would follow a link to what only it can read
-                self._sys(path, ["install", "-D", "-m", "644", "/dev/stdin", str(real)], stdin=file)
+                self._sys(path, [*INSTALL, "644", "/dev/stdin", str(real)], stdin=file)
         if sha256_of(real) != sha256.lower():
             self.remove(path)
             raise KinobuError(E_CHECKSUM, f"{source.name} is not the one that was checked any more: it was not used")
@@ -322,7 +328,15 @@ class Files:
         if self.writable(path):
             self.p(path).mkdir(parents=True, exist_ok=True)
         else:
-            self._sys(path, ["mkdir", "-p", str(self.p(path))])
+            self._folders(self.p(path))
+
+    def _folders(self, real: Path) -> None:
+        """A system folder made by root, with the ones above that are missing, for everybody to read: a computer with a strict
+        umask of its own would close them, also to the login screen."""
+        missing = [str(folder) for folder in (real, *real.parents) if not os.path.exists(folder)]
+        if missing:
+            self._sys(real, ["mkdir", "-p", str(real)])
+            self._sys(real, ["chmod", "755", *missing])
 
     def remove(self, path: str | Path) -> bool:
         """Remove a system file, link or folder; True when something was there."""
@@ -357,7 +371,7 @@ class Files:
                 self._copy_tree(source, real, new, old)
                 return
             self._sys(path, ["rm", "-rf", str(new), str(old)])
-            self._sys(path, ["mkdir", "-p", str(new)])
+            self._folders(new)
             try:
                 self.proc.feed(["tar", "-C", str(source), "-cf", "-", "."],
                                ["tar", "-C", str(new), "-xf", "-", "--no-same-owner", "--no-same-permissions"], root=True)
