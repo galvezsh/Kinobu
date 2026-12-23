@@ -1,0 +1,169 @@
+"""The commands: what they say, how they end, what they are given. They are real here (sh, cat, a made-up sudo) and harmless."""
+
+import contextlib
+import io
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from kinobu.errors import E_COMMAND, E_SUDO, KinobuError
+from kinobu.system.proc import Proc
+from kinobu.ui.term import Ui
+
+
+class TestProc(unittest.TestCase):
+    """Running a command."""
+
+    def setUp(self):
+        """A log, and a sudo that only says what it was asked."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.ui = Ui(out=io.StringIO(), tty=False)
+        self.ui.log_path = self.folder / "run.log"
+        self.proc = Proc(self.ui)
+        self.sudo('echo "asked: $*"')
+
+    def sudo(self, script: str) -> None:
+        """This is sudo from now on."""
+        sudo = self.folder / "bin" / "sudo"
+        sudo.parent.mkdir(exist_ok=True)
+        sudo.write_text(f"#!/bin/sh\n{script}\n")
+        sudo.chmod(0o755)
+        patch = mock.patch.dict(os.environ, {"PATH": f"{sudo.parent}:/usr/bin:/bin"})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def log(self) -> str:
+        """What the log says."""
+        return self.ui.log_path.read_text()
+
+    def test_what_it_says_and_how_it_ends(self):
+        """Captured, or to the log; a failure stops, but when it is asked not to."""
+        done = self.proc.run(["sh", "-c", "echo out; echo err >&2; exit 3"], capture=True, check=False)
+        self.assertEqual((done.code, done.out, done.ok), (3, "out\n", False))
+        self.assertIn("err", self.log())
+        self.assertNotIn("out\n", self.log().splitlines(keepends=True))
+        self.proc.run(["sh", "-c", "echo to the log; echo this too >&2"])
+        self.assertIn("to the log\nthis too\n", self.log())
+        with self.assertRaises(KinobuError) as e:
+            self.proc.run(["false"])
+        self.assertEqual(e.exception.code, E_COMMAND)
+        self.assertIn("false failed (exit code 1)", e.exception.message)
+        self.assertTrue(self.proc.ok(["true"]))
+        self.assertFalse(self.proc.ok(["false"]))
+
+    def test_nobody_answers_a_question(self):
+        """A program that asks something gets no answer: with the person's keyboard it would wait for ever, unseen, or take
+        what they type for the next question."""
+        read, write = os.pipe()
+        self.addCleanup(os.close, write)
+        keyboard = os.dup(0)
+        os.dup2(read, 0)
+        os.close(read)
+        try:
+            for capture in (True, False):
+                start = time.monotonic()
+                done = self.proc.run(["sh", "-c", "read answer; echo \"got $answer\""], capture=capture, check=False, timeout=5)
+                self.assertLess(time.monotonic() - start, 4)
+                self.assertEqual(done.code, 0)
+        finally:
+            os.dup2(keyboard, 0)
+            os.close(keyboard)
+        self.assertEqual(self.proc.out(["cat"], input="given\n"), "given\n")
+        self.proc.run(["cat"], input="to the log\n")
+        self.assertIn("to the log", self.log())
+
+    def test_what_is_not_text(self):
+        """A name that is not UTF-8 in what a command says comes back as it is, and the log takes it."""
+        name = self.proc.out(["printf", "a\\361o\n"]).strip()
+        self.assertEqual(os.fsencode(name), b"a\xf1o")
+        self.assertEqual(self.proc.out(["printf", "%s", name]), name)
+        self.assertIn("a\\udcf1o", self.log())
+
+    def test_what_cannot_be_started(self):
+        """A command that is not there, or that is not a program, is one that fails."""
+        self.assertEqual(self.proc.run(["kinobu-no-such-thing"], check=False, capture=True).code, 127)
+        self.assertEqual(self.proc.out(["kinobu-no-such-thing"]), "")
+        plain = self.folder / "plain"
+        plain.write_text("no program")
+        self.assertEqual(self.proc.run([str(plain)], check=False).code, 126)
+        plain.chmod(0o755)
+        self.assertEqual(self.proc.run([str(plain)], check=False, capture=True).code, 126)
+        with self.assertRaises(KinobuError):
+            self.proc.run(["kinobu-no-such-thing"])
+
+    def test_too_long(self):
+        """What takes longer than it may is stopped."""
+        for capture in (True, False):
+            start = time.monotonic()
+            self.assertEqual(self.proc.run(["sleep", "30"], timeout=0.2, check=False, capture=capture).code, 124)
+            self.assertLess(time.monotonic() - start, 5)
+        self.assertIn("(timed out)", self.log())
+
+    def test_as_root(self):
+        """Through sudo, that never asks here; the name in the error is the program's."""
+        self.assertEqual(self.proc.out(["id", "-u"], root=True), "asked: -n id -u\n")
+        self.sudo("exit 4")
+        with self.assertRaises(KinobuError) as e:
+            self.proc.run(["/usr/bin/apt-get", "update"], root=True)
+        self.assertIn("apt-get failed (exit code 4)", e.exception.message)
+
+    def test_env_and_folder(self):
+        """More in the environment, not instead of it, and another folder."""
+        said = self.proc.out(["sh", "-c", 'echo "$MORE $HOME $(pwd)"'], env={"MORE": "yes"}, cwd="/usr")
+        self.assertEqual(said, f"yes {os.environ['HOME']} /usr\n")
+
+    def test_without_a_log(self):
+        """Before the log exists nothing is written."""
+        self.ui.log_path = None
+        self.assertEqual(self.proc.out(["echo", "hello"]), "hello\n")
+        self.proc.run(["echo", "nobody hears"])
+        self.assertFalse((self.folder / "run.log").exists())
+
+    def test_in_the_background(self):
+        """A program of its own session, forgotten."""
+        self.proc.spawn(["sh", "-c", f"echo $MORE > {self.folder}/there"], env={"MORE": "yes"})
+        end = time.monotonic() + 5
+        while time.monotonic() < end and not (self.folder / "there").exists():
+            time.sleep(0.02)
+        time.sleep(0.05)
+        self.assertEqual((self.folder / "there").read_text(), "yes\n")
+        self.proc.spawn(["kinobu-no-such-thing"])
+        self.assertIn("could not start", self.log())
+        self.assertEqual(Path(self.proc.which("sudo")).parent, self.folder / "bin")
+
+    def test_the_password(self):
+        """Asked once and kept alive until the end; without it nothing goes on."""
+        asked = self.folder / "asked"
+        self.sudo(f'echo "$*" >> {asked}')
+        real = open
+
+        def no_terminal(path, *args, **kwargs):
+            """Every file but the terminal."""
+            if path == "/dev/tty":
+                raise OSError
+            return real(path, *args, **kwargs)
+
+        for terminal in (mock.patch("builtins.open", no_terminal), contextlib.nullcontext()):
+            with terminal:
+                self.proc.sudo_start()
+            self.proc.sudo_stop()
+            self.proc.sudo_stop()
+        self.assertEqual(asked.read_text().splitlines()[0], "-v")
+        with mock.patch("kinobu.system.proc.threading.Event") as event, mock.patch("kinobu.system.proc.threading.Thread") as thread:
+            event.return_value.wait.side_effect = [False, True]
+            self.proc.sudo_start()
+            thread.call_args.kwargs["target"]()
+        self.assertEqual(asked.read_text().splitlines()[-1], "-n -v")
+        self.sudo("exit 1")
+        with self.assertRaises(KinobuError) as e:
+            self.proc.sudo_start()
+        self.assertEqual(e.exception.code, E_SUDO)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -29,22 +29,26 @@ class Item:
 
 
 def read_key() -> str:
-    """One key from the terminal (arrows as escape sequences); "q" when there is no terminal."""
+    """One key from the terminal (arrows as escape sequences); "q" when there is no terminal, or not any more."""
     try:
         fd = os.open("/dev/tty", os.O_RDONLY)
     except OSError:
         return "q"
-    old = termios.tcgetattr(fd)
     try:
-        tty.setraw(fd)
-        key = os.read(fd, 1).decode(errors="replace")
-        if key == "\x1b":
-            ready, _, _ = select.select([fd], [], [], 0.05)
-            if ready:
-                key += os.read(fd, 2).decode(errors="replace")
-        return key
+        old = termios.tcgetattr(fd)
+        try:
+            tty.setraw(fd)
+            key = os.read(fd, 1).decode(errors="replace")
+            if key == "\x1b":
+                ready, _, _ = select.select([fd], [], [], 0.05)
+                if ready:
+                    key += os.read(fd, 2).decode(errors="replace")
+            return key or "q"
+        finally:
+            termios.tcsetattr(fd, termios.TCSADRAIN, old)
+    except (OSError, termios.error):                    # its window was closed
+        return "q"
     finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, old)
         os.close(fd)
 
 
@@ -69,7 +73,7 @@ def checklist(ui: Ui, title: str, text: str, step: str, items: list[Item], keys=
     hint += " · Q quit"
     c = ui.c
     pos, top, result = 0, 0, CONFIRMED
-    ui.out.write("\033[?1049h\033[?25l")
+    ui.put("\033[?1049h\033[?25l")
     try:
         while True:
             cols, rows = shutil.get_terminal_size((80, 24))
@@ -98,8 +102,7 @@ def checklist(ui: Ui, title: str, text: str, step: str, items: list[Item], keys=
                 desc = item.desc[: max(0, cols - wide - 13)]
                 lines.append(f"  {mark} {box} {item.label:<{wide}}  {c.dim}{desc}{c.reset}")
             lines.append(f"  {c.dim}↓ more{c.reset}" if top + room < len(items) else "")
-            ui.out.write("\n".join(lines) + f"\n  {c.dim}{hint[: cols - 3]}{c.reset}")
-            ui.out.flush()
+            ui.put("\n".join(lines) + f"\n  {c.dim}{hint[: cols - 3]}{c.reset}")
             key = keys()
             if key in ("\x1b[A", "k"):
                 pos = (pos - 1) % len(options)
@@ -119,6 +122,5 @@ def checklist(ui: Ui, title: str, text: str, step: str, items: list[Item], keys=
                 result = QUIT
                 break
     finally:
-        ui.out.write("\033[?25h\033[?1049l")
-        ui.out.flush()
+        ui.put("\033[?25h\033[?1049l")
     return result, [items[i].id for i in options if items[i].id in on]

@@ -1,13 +1,14 @@
 """The terminal: colours, the wordmark, status lines, the live line and the run's report."""
 
 import itertools
+import os
 import random
 import shutil
 import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -104,16 +105,26 @@ class Ui:
     # --- plain output ---
     def write(self, text: str = "") -> None:
         """Print a line."""
+        self.put(text + "\n")
+
+    def put(self, text: str) -> None:
+        """This on the terminal, as it is. When nobody is there any more (its window was closed, `| head`) it goes nowhere:
+        what is being done to the computer still has to end well."""
         with self._lock:
-            self.out.write(text + "\n")
-            self.out.flush()
+            try:
+                self.out.write(text)
+                self.out.flush()
+            except OSError:
+                nowhere = os.open(os.devnull, os.O_WRONLY)
+                os.dup2(nowhere, self.out.fileno())
+                os.close(nowhere)
 
     def log(self, text: str) -> None:
-        """Add a line to the run's log (nothing before the log exists)."""
-        if self.log_path is None:
-            return
-        with open(self.log_path, "a", encoding="utf-8") as f:
-            f.write(text + "\n")
+        """Add a line to the run's log (nothing before the log exists, nor when the disk is full: that is the error to be
+        told, not this)."""
+        if self.log_path is not None:
+            with suppress(OSError), open(self.log_path, "a", encoding="utf-8", errors="backslashreplace") as f:
+                f.write(text + "\n")
 
     def columns(self) -> int:
         """Width of the terminal (80 when unknown)."""
@@ -224,10 +235,7 @@ class Ui:
                 if stop.wait(0.1):
                     break
                 width = self.columns() - 8
-                with self._lock:
-                    self.out.write(f"\r\033[K    {self.c.accent}{frame}{self.c.reset} "
-                                   f"{self.c.dim}{text()[:width]}{self.c.reset}")
-                    self.out.flush()
+                self.put(f"\r\033[K    {self.c.accent}{frame}{self.c.reset} {self.c.dim}{text()[:width]}{self.c.reset}")
 
         thread = threading.Thread(target=spin, daemon=True)
         thread.start()
@@ -236,9 +244,7 @@ class Ui:
         finally:
             stop.set()
             thread.join()
-            with self._lock:
-                self.out.write("\r\033[K")
-                self.out.flush()
+            self.put("\r\033[K")
 
     def last_log_line(self) -> str:
         """The last non-empty line of the log, without escape sequences (for the live line)."""

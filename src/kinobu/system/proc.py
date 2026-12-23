@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import threading
 from collections.abc import Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 from kinobu.errors import E_COMMAND, E_SUDO, KinobuError
@@ -25,7 +26,8 @@ class Result:
 
 
 class Proc:
-    """Runs commands for the blocks (argv lists only, never a shell string)."""
+    """Runs commands for the blocks (argv lists only, never a shell string). Nobody answers them: what they ask has no
+    keyboard behind (sudo's password, once, is another thing)."""
 
     def __init__(self, ui: Ui) -> None:
         """The ui gives the log and the live line."""
@@ -39,33 +41,27 @@ class Proc:
         args = (["sudo", "-n", *argv] if root else list(argv))
         self.ui.log("$ " + " ".join(args))
         full_env = None if env is None else {**os.environ, **env}
-        log = self._log_file()
+        stdin = subprocess.PIPE if input is not None else subprocess.DEVNULL
+        log = None if capture else self._log_file()
+        out = subprocess.PIPE if capture else log if log is not None else subprocess.DEVNULL
         try:
-            if capture:
-                done = subprocess.run(args, input=input, capture_output=True, text=True, env=full_env,
-                                      cwd=cwd, timeout=timeout, check=False)
-                if done.stderr.strip() and log is not None:
-                    log.write(done.stderr)
-                result = Result(done.returncode, done.stdout)
-            else:
-                stdin = subprocess.PIPE if input is not None else subprocess.DEVNULL
-                out = log if log is not None else subprocess.DEVNULL
-                with subprocess.Popen(args, stdin=stdin, stdout=out, stderr=subprocess.STDOUT, env=full_env,
-                                      cwd=cwd, text=True) as p:
-                    try:
-                        if live:
-                            with self.ui.live(self.ui.last_log_line):
-                                p.communicate(input=input, timeout=timeout)
-                        else:
-                            p.communicate(input=input, timeout=timeout)
-                    except subprocess.TimeoutExpired:
-                        p.kill()
-                        p.wait()
-                        raise
-                    result = Result(p.returncode)
+            with subprocess.Popen(args, stdin=stdin, stdout=out, stderr=subprocess.PIPE if capture else subprocess.STDOUT,
+                                  env=full_env, cwd=cwd, text=True, errors="surrogateescape") as p:
+                try:
+                    with self.ui.live(self.ui.last_log_line) if live and not capture else nullcontext():
+                        said, wrong = p.communicate(input=input, timeout=timeout)
+                except subprocess.TimeoutExpired:          # Ctrl+C reaches it by itself: apt ends what it has in hands
+                    p.kill()
+                    raise
+                if wrong and wrong.strip():
+                    self.ui.log(wrong.rstrip("\n"))
+                result = Result(p.returncode, said or "")
         except FileNotFoundError as e:
             result = Result(127, "")
             self.ui.log(f"  (not found: {e.filename})")
+        except OSError as e:
+            result = Result(126, "")
+            self.ui.log(f"  (it cannot be run: {e})")
         except subprocess.TimeoutExpired:
             result = Result(124, "")
             self.ui.log("  (timed out)")
@@ -86,10 +82,11 @@ class Proc:
         return self.run(argv, check=False, live=False, **kwargs).ok
 
     def _log_file(self):
-        """The run's log opened for appending, or None before the log exists."""
-        if self.ui.log_path is None:
+        """The run's log opened for a command to write in it, or None: before the log exists, or when it cannot be."""
+        try:
+            return open(self.ui.log_path, "ab") if self.ui.log_path is not None else None
+        except OSError:
             return None
-        return open(self.ui.log_path, "a", encoding="utf-8")
 
     def which(self, name: str) -> str | None:
         """The full path of a command, None when it is not installed."""

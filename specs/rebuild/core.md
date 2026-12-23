@@ -142,7 +142,8 @@ calls, keeps files in a temp root, answers from fixtures). Rules:
   `unit`…), before a package, snap or tool starts installing and after the rest; the runner saves the list after each step.
 - Commands are argv lists, never `shell=True`; output to the log; `env` passed explicitly.
 - `proc.run(argv, root=False, live=True, check=True, input=None, env=None) -> Result` — `root`
-  prefixes `sudo -n`; `live` shows the spinner with the last log line (when stdout is a tty).
+  prefixes `sudo -n`; `live` shows the spinner with the last log line (when stdout is a tty). Nobody answers a command (its input is `input` or nothing);
+  what it says that is not UTF-8 comes back as it is; one that cannot be started ends with 127 or 126, one that takes too long with 124.
 - `proc.sudo_start()` — `sudo -v` with the terminal as stdin, then a daemon thread `sudo -n -v`
   every 50 s; `sudo_stop()` at exit.
 - `files.put(path, data: bytes|str, mode=0o644) -> bool` — system file: compares, writes through
