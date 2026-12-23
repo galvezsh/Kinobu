@@ -13,6 +13,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
+from kinobu.apps.bring import bring
 from kinobu.apps.scrolled import scrolled
 from kinobu.tools.notify import given
 from kinobu.unseen import written
@@ -70,35 +71,14 @@ def whole(text, more):
     return scrolled(view, HEIGHT, more, full=len(text) > SHORT)
 
 
-# Terminals that are GApplications: activated over D-Bus (as Echo's notices do)
-GAPPS = {"org.gnome.Ptyxis": "/org/gnome/Ptyxis", "org.gnome.Terminal": "/org/gnome/Terminal"}
-
-
-def go_to_terminal(app_id):
-    """Brings the agent's terminal to the front, on whatever workspace it is. The activation
-    token comes from this click, so GNOME lets the terminal take the focus."""
-    if not app_id:
-        return
-    try:
-        token = Gdk.Display.get_default().get_app_launch_context().get_startup_notify_id(None, []) or ""
-    except (GLib.Error, TypeError):
-        token = ""
-    data = {"activation-token": GLib.Variant("s", token), "desktop-startup-id": GLib.Variant("s", token)}
-    try:
-        if app_id in GAPPS:
-            Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
-                app_id, GAPPS[app_id], "org.freedesktop.Application", "Activate",
-                GLib.Variant("(a{sv})", (data,)), None, Gio.DBusCallFlags.NONE, 5000, None)
-        else:
-            info = Gio.DesktopAppInfo.new(f"{app_id}.desktop")
-            if info:
-                ctx = Gio.AppLaunchContext()
-                ctx.setenv("XDG_ACTIVATION_TOKEN", token)
-                ctx.setenv("DESKTOP_STARTUP_ID", token)
-                info.launch([], ctx)
-    except GLib.Error:
-        pass
-
+def go_to_terminal(app):
+    """Brings the agent's terminal to the front, with the leave of this click."""
+    if app:
+        try:
+            token = Gdk.Display.get_default().get_app_launch_context().get_startup_notify_id(None, []) or ""
+        except (GLib.Error, TypeError):
+            token = ""
+        bring(app, token)
 
 
 def build(app, args):

@@ -288,6 +288,136 @@ def iris():
         opened(app_module.main, [], use)
 
 
+def settings():
+    """Willow's Settings: each choice once, with what it changes in what is kept; who pays, by what Claude Code says; and what was half written."""
+    from kinobu.apps import willow_settings as app_module
+    from tests.desktop import willow_scene as scene
+    app = Adw.Application(application_id="os.kinobu.Trial")
+    app.register(None)
+    app.saying, app.scene = False, "settings"
+    talk = scene.Pretend(app, "paused", True)
+    talk.voice, talk.try_voice = mock.Mock(), lambda: "it is heard"
+    account = scene.Account("plan")
+    account.models = []                        # Claude Code has not said them yet
+    talk.mind.agent = mock.Mock(account=account)
+
+    def row(text):
+        """The one with that title."""
+        return next(one for one in inside(dialog, Adw.PreferencesRow) if one.get_title() == app_module.t(text))
+
+    def chosen(text, at):
+        """That one of its list; and what is kept that was not."""
+        before = dict(talk.config)
+        row(text).set_selected(at)
+        rest(0.1)
+        return {key: value for key, value in talk.config.items() if before.get(key) != value}
+    with mock.patch.object(app_module.claude, "has_both", return_value=True), mock.patch.object(app_module.claude.spent, "month", return_value=3.2), \
+            mock.patch.object(app_module.agenda, "places", return_value=scene.CALENDARS):
+        dialog = app_module.show(talk)
+        until(lambda: row("calendar").get_visible() and row("pays").get_visible(), "the calendars and who pays")
+        print("settings, no models yet:", row("model").get_visible(), row("effort").get_visible())
+        ways = list(app_module.WAYS)
+        print("settings, the way:", chosen("intelligence", ways.index("custom")), row("model").get_visible(), row("effort").get_visible())
+        account.models = scene.MODELS
+        until(lambda: row("model").get_model().get_n_items() == len(scene.MODELS), "the models")
+        print("settings, a model:", chosen("model", 0), "an effort:", chosen("effort", 0))
+        rows = inside(dialog, Adw.ComboRow)
+        for one in rows[:2]:
+            one.activate()                     # its list is drawn: the stars, the dots, "Older"
+            rest(0.1)
+        draw(dialog.get_root(), "settings")
+        voice = chosen("engine", 0)
+        print("settings, the engine:", sorted(voice), talk.voice.warm.called, "| a voice:", list(chosen("voice", 1)))
+        listen = next(one for one in inside(row("voice"), Gtk.Button) if one.get_icon_name() == "media-playback-start-symbolic")
+        listen.emit("clicked")
+        print("settings, listen:", row("voice").get_subtitle())
+        row("continuous").set_active(not row("continuous").get_active())
+        print("settings, the calendar:", chosen("calendar", 2), "| it goes on:", talk.config["continuous"])
+        print("settings, the plan:", row("month").get_visible(), row("pays").get_subtitle() == app_module.t("pays_note"))
+        account.who = "key"
+        print("settings, a key:", chosen("pays", 1), row("month").get_visible(), row("pays").get_subtitle() == app_module.t("pays_note"))
+        row("manner_example").set_text("  like a pirate ")
+        print("settings, by keyboard:", by_keyboard(dialog.get_root()) != 0, end=" ")
+        dialog.force_close()                   # nobody looks at Broadway: the end of its movement does not come
+        dialog.emit("closed")
+        print("half written, and closed:", repr(talk.config["persona"]))
+
+
+def desk():
+    """A pretend GNOME for `asked`: it takes screenshots (or does not), and has notices that are clicked or closed by what they say."""
+    bus, answer = Gio.bus_get_sync(Gio.BusType.SESSION), sys.argv[2]
+    loop, notes = GLib.MainLoop(), HOME / "desk.txt"
+
+    def given(name, path, interface, method, takes, gives, called):
+        """One thing that it does."""
+        arguments = "".join(f'<arg type="{kind}" direction="{way}"/>' for kinds, way in ((takes, "in"), (gives, "out")) for kind in kinds)
+        node = Gio.DBusNodeInfo.new_for_xml(f'<node><interface name="{interface}"><method name="{method}">{arguments}</method></interface></node>')
+        bus.register_object_with_closures2(path, node.interfaces[0], lambda _bus, sender, _p, _i, _m, args, reply: called(sender, args.unpack(), reply), None, None)
+        Gio.bus_own_name_on_connection(bus, name, 0, None, None)
+
+    def picture(sender, args, reply):
+        """GNOME's answer comes later, by a signal."""
+        handle = f"/org/freedesktop/portal/desktop/request/{sender[1:].replace('.', '_')}/{args[1]['handle_token']}"
+        reply.return_value(GLib.Variant("(o)", (handle,)))
+        shot = HOME / "shot #1 ñ.png"
+        shot.write_text("a picture")
+        result = (0, {"uri": GLib.Variant("s", shot.as_uri())}) if answer == "yes" else (1, {})
+        GLib.timeout_add(20, lambda: bus.emit_signal(sender, handle, "org.freedesktop.portal.Request", "Response", GLib.Variant("(ua{sv})", result)) and False)
+
+    def note(sender, args, reply):
+        """Clicked or closed, after one that is of somebody else."""
+        reply.return_value(GLib.Variant("(u)", (7,)))
+        with notes.open("a") as file:
+            print("notice:", *args[:5], file=file)
+
+        def told(signal, kinds, *what):
+            """To who gave it."""
+            bus.emit_signal(None, "/org/freedesktop/Notifications", "org.freedesktop.Notifications", signal, GLib.Variant(kinds, what))
+
+        def answered():
+            """What the person does."""
+            told("ActionInvoked", "(us)", 3, "default")
+            if "click" in args[3]:
+                told("ActivationToken", "(us)", 7, "a-token")
+                told("ActionInvoked", "(us)", 7, "default")
+            else:
+                told("NotificationClosed", "(uu)", 7, 2)
+        GLib.timeout_add(20, lambda: answered() or False)
+
+    def activated(_sender, args, reply):
+        """The terminal comes, with leave to take the keyboard."""
+        with notes.open("a") as file:
+            print("terminal:", args[0], file=file)
+        reply.return_value(None)
+    given("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Screenshot", "Screenshot", ("s", "a{sv}"), ("o",), picture)
+    given("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
+          ("s", "u", "s", "s", "s", "as", "a{sv}", "i"), ("u",), note)
+    given("org.gnome.Ptyxis", "/org/gnome/Ptyxis", "org.freedesktop.Application", "Activate", ("a{sv}",), (), activated)
+    print("ready", flush=True)
+    loop.run()
+
+
+def asked():
+    """What is asked of GNOME: a screenshot, with its yes and its no; and a notice, clicked and closed."""
+    def run(*argv):
+        """One of Kinobu's programs: how it ended, and what it said."""
+        done = subprocess.run(["python3", "-X", "utf8", str(ROOT / "src/kinobu/run.py"), *argv], capture_output=True, text=True, check=False, timeout=15)
+        return done.returncode, (done.stdout + done.stderr).strip().replace(str(HOME), "~")
+    for answer in ("yes", "no"):
+        gnome = subprocess.Popen([sys.executable, __file__, "desk", answer], stdout=subprocess.PIPE, text=True)
+        gnome.stdout.readline()
+        there = HOME / answer / "x.png"
+        print(f"asked, {answer}:", run("screenshot", str(there)), there.is_file(), "left in its place:", (HOME / "shot #1 ñ.png").exists() and answer == "yes")
+        if answer == "no":
+            for summary, terminal in (("a click", "org.gnome.Ptyxis"), ("a click", "nothing.like.this"), ("closed", "org.gnome.Ptyxis"), ("nobody", "")):
+                print("asked, a notice:", summary, run("notice", f"--summary={summary}", "--body=<b>a</b> & b", f"--terminal={terminal}", f"--id-file={HOME}/id"),
+                      (HOME / "id").read_text().split()[0], end=" ")
+            print("|", (HOME / "desk.txt").read_text().replace("\n", " | "))
+        gnome.terminate()
+        gnome.wait()
+        gnome.stdout.close()
+
+
 def half():
     """A window that fails while it is made: its app ends and it is told, for a key that does nothing explains nothing."""
     from kinobu import run as launcher

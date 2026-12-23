@@ -1,6 +1,5 @@
 """The commands: what they say, how they end, what they are given. They are real here (sh, cat, a made-up sudo) and harmless."""
 
-import contextlib
 import gc
 import io
 import os
@@ -258,7 +257,11 @@ class TestProc(unittest.TestCase):
                 raise OSError
             return real(path, *args, **kwargs)
 
-        for terminal in (mock.patch("builtins.open", no_terminal), contextlib.nullcontext()):
+        def terminal_there(path, *args, **kwargs):
+            """One that nobody types in."""
+            return real(os.devnull if path == "/dev/tty" else path, *args, **kwargs)
+
+        for terminal in (mock.patch("builtins.open", no_terminal), mock.patch("builtins.open", terminal_there)):
             with terminal:
                 self.proc.sudo_start()
             self.proc.sudo_stop()

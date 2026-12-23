@@ -65,6 +65,13 @@ class TestOllama(unittest.TestCase):
         self.assertEqual(bool(self.run_ai(UPDATE)), warned)
         return [url for url in self.net.got if "ollama" in url and url != OLLAMA_API]
 
+    def test_with_nothing_in_it(self):
+        """What was unpacked is not what was expected: it does not take the place of the one that works."""
+        self.installed("0.30.0")
+        with mock.patch.object(self.files, "unpack"):
+            self.assertEqual(self.update(warned=True)[:1], [url for url in self.net.got if "ollama" in url and url != OLLAMA_API][:1])
+        self.assertEqual(self.there(), ("0.30.0", "0.30.0"))
+
     def test_new(self):
         """Its program, its user in the groups of the card, its service on, and the person reads its models."""
         self.assertEqual(self.run_ai(), [])

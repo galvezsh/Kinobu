@@ -11,11 +11,10 @@ import signal
 
 from gi.repository import Gio, GLib
 
+from kinobu.apps.bring import bring
 from kinobu.tools.notify import given
 
 ICON = "utilities-terminal"
-# Terminals that are GApplications: activated over D-Bus with the click's activation token
-GAPPS = {"org.gnome.Ptyxis": "/org/gnome/Ptyxis", "org.gnome.Terminal": "/org/gnome/Terminal"}
 
 def main(argv=None):
     """Send the notice; wait for a click that brings the terminal back."""
@@ -59,27 +58,6 @@ def main(argv=None):
 
     token = {"value": ""}
 
-
-    def activate():
-        """Bring the terminal back, passing GNOME's activation token so it may take the focus"""
-        data = {"activation-token": GLib.Variant("s", token["value"]),
-                "desktop-startup-id": GLib.Variant("s", token["value"])}
-        path = GAPPS.get(args.terminal)
-        try:
-            if path:
-                bus.call_sync(args.terminal, path, "org.freedesktop.Application", "Activate",
-                              GLib.Variant("(a{sv})", (data,)), None, Gio.DBusCallFlags.NONE, 5000, None)
-            else:
-                info = Gio.DesktopAppInfo.new(f"{args.terminal}.desktop")
-                ctx = Gio.AppLaunchContext()
-                ctx.setenv("XDG_ACTIVATION_TOKEN", token["value"])
-                ctx.setenv("DESKTOP_STARTUP_ID", token["value"])
-                if info:
-                    info.launch([], ctx)
-        except GLib.Error:
-            pass
-
-
     def on_signal(_conn, _sender, _path, _iface, signal, params):
         values = params.unpack()
         if values[0] != nid:
@@ -87,7 +65,7 @@ def main(argv=None):
         if signal == "ActivationToken":
             token["value"] = values[1]
         elif signal == "ActionInvoked" and values[1] == "default":
-            activate()
+            bring(args.terminal, token["value"])
             loop.quit()
         elif signal == "NotificationClosed":
             loop.quit()

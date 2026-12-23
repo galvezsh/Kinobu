@@ -1,7 +1,9 @@
 """Kinobu's windows opened for real, with no screen, in a session and a home of nobody's (tests/desktop/windows.sh and windows.py)."""
 
+import contextlib
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -20,9 +22,13 @@ def windows(case: str, *args: str) -> str:
                "XDG_CACHE_HOME": f"{home}/.cache", "XDG_STATE_HOME": f"{home}/.local/state", "XDG_RUNTIME_DIR": f"{home}/run",
                PRIVATE: "1", "GDK_DEBUG": "no-portals", "ADW_DISABLE_PORTAL": "1"}         # nobody's session has no portals to start
         Path(home, "run").mkdir(mode=0o700)
-        done = subprocess.run(["dbus-run-session", "--", "bash", str(ROOT / "tests/desktop/windows.sh"), "tests/desktop/windows.py", case, *args],
-                              env=env, capture_output=True, text=True, check=False, timeout=120, cwd=ROOT)
-    return done.stdout + done.stderr
+        with subprocess.Popen(["dbus-run-session", "--", "bash", str(ROOT / "tests/desktop/windows.sh"), "tests/desktop/windows.py", case, *args],
+                              env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=ROOT, start_new_session=True) as trial:
+            try:
+                return trial.communicate(timeout=60)[0]
+            finally:
+                with contextlib.suppress(ProcessLookupError):       # one that waits for ever is not left behind
+                    os.killpg(trial.pid, signal.SIGKILL)
 
 
 @unittest.skipUnless(shutil.which("dbus-run-session") and shutil.which("gtk4-broadwayd"), "needs a GNOME desktop's dbus-run-session and GTK's Broadway")
@@ -114,6 +120,27 @@ class TestWindows(unittest.TestCase):
     def test_half(self):
         """Apart, for they have the names of the others: a window that fails while it is made is told, and its program ends."""
         self.assertIn("half, repair: ['Ripple', 'Echo', 'Iris', 'Echo']\n", windows("half"))
+
+    def test_willows_settings(self):
+        """Each choice changes what is kept and nothing else, once; what is not known has no row; what was half written is kept when it closes."""
+        out = windows("settings")
+        for line in ("no models yet: False False", "the way: {'mode': 'custom'} True True",
+                     "a model: {'custom': {'model': 'opus', 'effort': 'high'}} an effort: {'custom': {'model': 'opus', 'effort': 'low'}}",
+                     "the engine: ['engine', 'voice'] True | a voice: ['voice']", "listen: it is heard", "the calendar: {'calendar': 'b'} | it goes on: False",
+                     "the plan: False True", "a key: {'pay': 'key'} True True", "by keyboard: True half written, and closed: 'like a pirate'"):
+            self.assertIn(f"settings, {line}\n", out)
+        self.assertNotRegex(out, "markup|Traceback|CRITICAL")
+
+    def test_asked_of_gnome(self):
+        """A screenshot with its yes and its no; a notice whose click brings the terminal with leave to take the keyboard, or an app that
+        is gone; one that is closed; and one that brings nothing, which waits for nobody."""
+        out = windows("asked")
+        self.assertIn("asked, yes: (0, '~/yes/x.png') True left in its place: False\n", out)
+        self.assertIn("asked, no: (1, 'Error: no screenshot (the permission was refused, or nobody answered)') False", out)
+        self.assertEqual(out.count("(0, '') 7"), 4)
+        self.assertEqual(out.count("terminal: {'activation-token': 'a-token', 'desktop-startup-id': 'a-token'}"), 1)
+        self.assertIn("a click &lt;b&gt;a&lt;/b&gt; &amp; b", out)
+        self.assertNotIn("Traceback", out)
 
     def test_willow(self):
         """The keyboard stays where it is, what is typed waits for whoever types it, and a question that is up is not another one."""
