@@ -12,9 +12,10 @@ class Ears:
     """One sentence at a time. All of it in the window's thread. When they are open is not known here: `hears` says it."""
 
     def __init__(self, folder: str, hears: Callable[[], bool], touched: Callable[[], object], words: Callable[[str], object],
-                 ended: Callable[[], object], whole: Callable[[str | None], object]):
+                 ended: Callable[[], object], whole: Callable[..., object]):
         """`touched`: somebody is speaking. `words`: what they have said so far. `ended`: they have stopped, or there is nothing in what the
-        microphone was told to send; then it has to be told to `write`. `whole`: the text; "" without words, None if Handy could not."""
+        microphone was told to send; then it has to be told to `write`. `whole`: the text; "" without words, None if it could not be written
+        down, by Handy or for what goes after it: "no_room"."""
         self.folder, self.hears, self.touched, self.said, self.ended, self.whole = folder, hears, touched, words, ended, whole
         self.listener: Listener | None = None
         self.sentence: Sentence | None = None  # what is being said, or written down
@@ -67,12 +68,14 @@ class Ears:
     def look(self, muted: bool | None, here: bool) -> bool:
         """What the system says of the microphone, from time to time (None: there is none), and why it cannot hear, if it cannot. True if
         it went away by itself, unplugged or with PipeWire started again: there is another one, and what was being said is not sent in part."""
-        lost = self.listener.lost
-        self.misses = self.misses + 1 if lost or muted is None else 0
+        lost, unwritten = self.listener.lost, self.listener.unwritten
+        self.misses = self.misses + 1 if lost and not unwritten or muted is None else 0
         if lost:
             self.shut()
             self.open(here)
         self.deaf = "no_handy" if not installed() else "no_microphone" if self.misses > MISSES else ""
+        if unwritten:
+            self.whole(None, "no_room")
         return lost
 
     # ---- the sentence ------------------------------------------------------------------------

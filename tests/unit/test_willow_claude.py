@@ -520,7 +520,7 @@ class TestSilence(Base):
     def test_sentences(self):
         """Each reason has its own in every language, and the hour goes in it."""
         reasons = {*claude.REASONS.values(), *claude.LOST, "network", "silent", "failed", "no_agent", "spent_today", "spent_day",
-                   "no_microphone", "no_handy", "handy", "memory"}
+                   "no_microphone", "no_handy", "handy", "no_room", "memory"}
         for file in (files_dir() / "i18n").glob("*.json"):
             texts = json.loads(file.read_text())["voice"]
             self.assertEqual({key.removeprefix("fail_") for key in texts if key.startswith("fail_")}, reasons, file.name)

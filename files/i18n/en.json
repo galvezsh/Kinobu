@@ -290,6 +290,7 @@
     "fail_no_microphone": "I can't find a microphone. Connect one and press Super Shift Space again. Meanwhile, you can type to me.",
     "fail_no_handy": "I'm missing Handy, which writes down what you say. Install it with kinobu install. Meanwhile, you can type to me.",
     "fail_handy": "Handy could not write down what you said. Open it and check that a model is chosen. Meanwhile, you can type to me.",
+    "fail_no_room": "I have run out of room to keep what you say while it is written down. Close some program or restart the computer. Meanwhile, you can type to me.",
     "fail_memory": "I could not open what I remember. Check that there is an app for text files, and that the disk is not full.",
     "not_kept": "I could not keep this setting: the disk may be full. It counts until I close.",
     "not_heard": "I didn't hear you. Can you say it again?",

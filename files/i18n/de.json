@@ -486,6 +486,7 @@
     "fail_no_microphone": "Ich finde kein Mikrofon. Schließ eines an und drück noch einmal Super Umschalt Leertaste. Bis dahin kannst du mir schreiben.",
     "fail_no_handy": "Mir fehlt Handy, das aufschreibt, was du sagst. Installiere es mit kinobu install. Bis dahin kannst du mir schreiben.",
     "fail_handy": "Handy konnte nicht aufschreiben, was du gesagt hast. Öffne es und schau, ob ein Modell ausgewählt ist. Bis dahin kannst du mir schreiben.",
+    "fail_no_room": "Mir fehlt der Platz, um zu behalten, was du sagst, bis es aufgeschrieben ist. Schließe ein Programm oder starte den Computer neu. Bis dahin kannst du mir schreiben.",
     "fail_memory": "Ich konnte nicht öffnen, was ich mir gemerkt habe. Schau, ob es eine App für Textdateien gibt und ob die Festplatte nicht voll ist.",
     "not_kept": "Ich konnte diese Einstellung nicht speichern: Vielleicht ist die Festplatte voll. Sie gilt, bis ich mich schließe.",
     "not_heard": "Ich habe dich nicht verstanden. Sagst du es noch einmal?",

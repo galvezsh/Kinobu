@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import wave
 from pathlib import Path
@@ -35,7 +36,7 @@ class TestListener(unittest.TestCase):
         came = []
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(hear.subprocess, "Popen") as popen, \
                 mock.patch.object(hear.GLib, "idle_add", lambda func, *args: late.append((func, args))), \
-                mock.patch.object(hear, "Ahead", lambda path: self.ahead.append(frames(path))):
+                mock.patch.object(hear, "Writing", lambda path: self.ahead.append(frames(path))):
             self.ahead = []
             late, sound, at = [], io.BytesIO(b"".join(sounds)), at or {}
             ear = hear.Listener(lambda path: came.append(frames(path)), came.append, folder)
@@ -74,11 +75,14 @@ class TestListener(unittest.TestCase):
         self.assertEqual((came, self.ahead), ([7 + 20 + 17, True], [7 + 20 + 17]))
 
     def test_nowhere_to_write(self):
-        """Its folder has gone with Willow, or the disk is full: it ends as if the microphone had gone, and lets it go."""
+        """Its folder has gone with Willow, or there is no room: it ends, lets the microphone go and says why. Nothing is left half written."""
         with mock.patch.object(hear, "record", side_effect=FileNotFoundError), mock.patch.object(hear.process, "bury") as bury:
             came, _talking, ear, left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 40)
-        self.assertEqual((came, left), ([], 0))
+        self.assertEqual((came, left, ear.unwritten), ([], 0, True))
         bury.assert_called_once_with(ear.proc)
+        with mock.patch.object(hear.wave.Wave_write, "writeframes", side_effect=OSError(28, "No space left on device")):
+            came, _talking, ear, left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 40)
+        self.assertEqual((came, left, ear.unwritten), ([], 0, True))
 
     def test_pieces(self):
         """One at each pause of 0.5 s, with 0.2 s before its voice, as the first; a shorter one cuts nothing, and a noise after the last
@@ -112,8 +116,27 @@ class TestListener(unittest.TestCase):
 
     def test_two_minutes(self):
         """Who never stops is answered at 2 minutes."""
-        came, *_ = self.hear([SILENCE] * 10 + [VOICE] * 4100)
+        came, *_ = self.hear([SILENCE] * 10 + ([VOICE] * 8 + [SILENCE] * 4) * 342)
         self.assertEqual(came, [4000, True])
+
+    def test_a_fan(self):
+        """A noise that does not end, begun in a quiet room or there before Willow, is somebody speaking for some seconds and not for ever; what is
+        said over it has its beginning and its end. A voice, with its stops, is never taken for the room."""
+        voice = ([3000.0] * 12 + [500.0] * 5) * 12
+        for before, fan in ((60, 400), (60, 2000), (700, 700)):
+            hum = [fan * (0.95 + 0.02 * (at * 7 % 6)) for at in range(1200)]
+            cutter, came = hear.Cutter(), []
+            said = [max(one, two * fan / 400) for one, two in zip(hum, voice, strict=False)]
+            for at, rms in enumerate([before] * 100 + hum + said + hum):
+                came += [(what, at) for what, _pcm in cutter.hear(b"", rms) if what in ("begins", "ends")]
+            (one, begun), (two, over), (three, again), (four, end) = came
+            self.assertEqual((one, two, three, four), ("begins", "ends") * 2, (before, fan))
+            self.assertLess(over - begun, 200, (before, fan))                  # 6 s
+            self.assertTrue(1300 <= again < 1306 and 0 <= end - (1300 + len(said) - 6) - cutter.OVER < 6, (came, before, fan))
+        cutter = hear.Cutter()
+        for rms in [60.0] * 100 + voice * 5:
+            list(cutter.hear(b"", rms))
+        self.assertLess(cutter.floor, 100)
 
     def test_sent(self):
         """With the key it goes at once, with what is left of it; with nothing said, that is told."""
@@ -146,6 +169,13 @@ class TestListener(unittest.TestCase):
         self.assertEqual((came, talking), ([], False))
         came, *_ = self.hear(sounds, {25: lambda ear: (ear.send(), ear.listen(False))})
         self.assertEqual(came, [23, True])
+
+    def test_regretted(self):
+        """Its silence had come, or it was sent, and it is let go before the window sees it: nothing of it comes, now or in the talk of after."""
+        sounds = [SILENCE] * 10 + [VOICE] * 20 + END
+        for at in ({130: lambda ear: ear.listen(False)}, {130: hear.Listener.stop}, {25: lambda ear: (ear.send(), ear.stop())}):
+            came, talking, _ear, left = self.hear(sounds, at)
+            self.assertEqual((came, talking, left), ([], False, 0))
 
     def test_no_microphone(self):
         """What is sent is answered, even so; and it is known that it went away by itself, not if it was let go."""
@@ -184,6 +214,16 @@ class TestListener(unittest.TestCase):
             with mock.patch.object(sound, "wpctl", lambda what, _of, about=about, volume=volume: about if what == "inspect" else volume):
                 self.assertIs(sound.microphone(), is_muted)
 
+    def test_the_sound_does_not_answer(self):
+        """It is asked once, and not once for each thing: the window waits for it."""
+        looked = mock.Mock()
+        with mock.patch.object(sound.subprocess, "run", side_effect=subprocess.TimeoutExpired("wpctl", 2)) as run:
+            ears = sound.Sound(looked)
+            ears.look()
+            self.assertEqual((run.call_count, looked.call_args.args), (1, (False, False)))
+            ears.mute(True)
+        self.assertEqual((run.call_count, looked.call_count), (2, 1))
+
 
 class TestSentence(unittest.TestCase):
     """The pieces of a sentence, with a Handy that writes what the test says, when it says."""
@@ -208,7 +248,7 @@ class TestSentence(unittest.TestCase):
         self.threads.append(lambda: target(*args))
         return mock.Mock()
 
-    def transcribe(self, path):
+    def transcribe(self, path, _begun):
         """Its text by its name."""
         self.written.append((Path(path).name, frames(path)))
         return self.texts.get(Path(path).name.split(".")[0] if "whole" not in path else "whole", "")
@@ -266,6 +306,16 @@ class TestSentence(unittest.TestCase):
                     self.write()
                 self.assertEqual(self.done, [whole])
 
+    def test_a_handy_that_does_not_answer(self):
+        """The whole is not asked of it after that: nobody waits for it twice."""
+        self.texts = {"a": "Tira las fotos", "b": None, "whole": "Tira las fotos, pero no las de mamá"}
+        self.say("a", "b")
+        self.sentence.end()
+        with mock.patch.object(hear.time, "monotonic", return_value=self.sentence.since + hear.AGAIN):
+            self.write()
+            self.write()
+        self.assertEqual((self.done, self.threads), ([None], []))
+
     def test_left(self):
         """Nothing more is written nor told, and its recordings go."""
         self.say("a", "b")
@@ -280,18 +330,25 @@ class TestSentence(unittest.TestCase):
         path = str(self.folder / "a.wav")
         with mock.patch.object(hear, "transcribe", lambda _path, begun: begun(proc) or "Hola"):
             proc = mock.Mock()
-            hear.Ahead(path)
+            hear.Writing(path)
             self.write()
             self.say("a")
-            self.write()
-            self.assertEqual((self.seen, self.written), (["Hola"], []))
+            self.assertEqual((self.seen, self.written, self.threads), (["Hola"], [], []))
             self.sentence.leave()
-            self.assertEqual((hear.AHEAD, proc.kill.call_count), ({}, 1))
-            ahead = hear.Ahead(path)
+            self.assertEqual((hear.WRITING, proc.kill.call_count), ({}, 1))
+            ahead = hear.Writing(path)
             ahead.leave()
             self.write()
-            self.assertEqual((ahead.wait(), proc.kill.call_count), (None, 1))
+            self.assertEqual((ahead.text, proc.kill.call_count), (None, 1))
             hear.remove(path)
+
+    def test_nobody_wants_it(self):
+        """Who writes it stops then, begun ahead or not."""
+        proc = mock.Mock()
+        with mock.patch.object(hear, "transcribe", lambda _path, begun: begun(proc) or self.sentence.leave()):
+            self.say("a")
+            self.write()
+        self.assertEqual((proc.kill.call_count, self.done, hear.WRITING), (1, [], {}))
 
     def test_handy(self):
         """What it writes, what it cannot, and one that is stopped."""
@@ -301,23 +358,22 @@ class TestSentence(unittest.TestCase):
             with mock.patch.object(hear.subprocess, "Popen", lambda _argv, code=code, **more: run([sys.executable, "-c", code], **more)):
                 self.assertEqual(REAL(path, (lambda proc: proc.kill()) if "sleep" in code else lambda _proc: None), text)
         with mock.patch.object(hear.subprocess, "Popen", side_effect=FileNotFoundError):
-            self.assertIsNone(REAL(path))
+            self.assertIsNone(REAL(path, mock.Mock()))
 
     def test_a_fault_while_ahead(self):
         """Whatever goes wrong there, who waits for it does not wait for ever."""
         with mock.patch.object(hear, "transcribe", side_effect=RuntimeError):
-            ahead = hear.Ahead(str(self.folder / "a.wav"))
+            ahead = hear.Writing(str(self.folder / "a.wav"))
             with self.assertRaises(RuntimeError):
                 self.write()
-        self.assertTrue(ahead.ready.is_set())
-        self.assertIsNone(ahead.wait())
+        self.assertEqual((ahead.over, ahead.text), (True, None))
         hear.remove(ahead.path)
 
     def test_two_at_once(self):
         """Never three."""
         going, most, gate = [], [], threading.Event()
 
-        def slow(path):
+        def slow(path, _begun):
             """Until the gate opens."""
             going.append(path)
             most.append(len(going))
@@ -329,8 +385,9 @@ class TestSentence(unittest.TestCase):
             running = [Thread(target=work, daemon=True) for work in self.threads]
             for thread in running:
                 thread.start()
-            while len(most) < 2:
-                pass
+            until = time.monotonic() + 5
+            while len(most) < 2 and time.monotonic() < until:
+                time.sleep(0.001)
             gate.set()
             for thread in running:
                 thread.join(5)
@@ -442,6 +499,15 @@ class TestCannotHear(Base):
         talk.sound.look()
         self.assertEqual(talk.state, "paused")
         talk.happens("key")
+        self.assertEqual((talk.state, talk.ears.listener.on), ("listening", True))
+
+    def test_no_room(self):
+        """What is said cannot be kept while it is written down: it says so, and goes on."""
+        talk = self.be("listening")
+        talk.ears.listener.lost = talk.ears.listener.unwritten = True
+        talk.sound.look()
+        self.assertEqual((talk.voice.speaker.said, talk.ears.misses, talk.ears.listener.unwritten), (["No: no_room.", "0."], 0, False))
+        self.quiet()
         self.assertEqual((talk.state, talk.ears.listener.on), ("listening", True))
 
     def test_its_button(self):

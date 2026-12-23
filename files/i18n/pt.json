@@ -486,6 +486,7 @@
     "fail_no_microphone": "Não encontro nenhum microfone. Liga um e carrega outra vez em Super Shift Espaço. Entretanto, podes escrever-me.",
     "fail_no_handy": "Falta-me o Handy, que escreve o que dizes. Instala-o com kinobu install. Entretanto, podes escrever-me.",
     "fail_handy": "O Handy não conseguiu escrever o que disseste. Abre-o e vê se tem um modelo escolhido. Entretanto, podes escrever-me.",
+    "fail_no_room": "Fiquei sem espaço para guardar o que dizes enquanto o escrevo. Fecha algum programa ou reinicia o computador. Entretanto, podes escrever-me.",
     "fail_memory": "Não consegui abrir aquilo de que me lembro. Vê se há uma aplicação para ficheiros de texto e se o disco não está cheio.",
     "not_kept": "Não consegui guardar esta definição: talvez o disco esteja cheio. Vale até eu me fechar.",
     "not_heard": "Não te ouvi. Podes repetir?",

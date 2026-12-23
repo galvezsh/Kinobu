@@ -198,7 +198,7 @@ class Ear:
     def __init__(self, *_):
         """Deaf."""
         self.on, self.talking, self.level, self.did = False, False, 0.5, []
-        self.after = self.lost = False
+        self.after = self.lost = self.unwritten = False
 
     def start(self):
         """It begins."""
@@ -275,7 +275,7 @@ class Base(unittest.TestCase):
                 (mind, "Calls", mock.Mock()), (mind, "Talk", self.agent),
                 (sound, "threading", threads), (asking, "threading", threads), (done, "threading", threads), (hear, "threading", threads)):
             self.patch(where, name, value)
-        self.patch(hear, "transcribe", lambda _path: self.heard_as)
+        self.patch(hear, "transcribe", lambda _path, _begun: self.heard_as)
         self.patch(talks.settings, "load", lambda: self.config)
         self.patch(talks.settings, "LANG", "es")
         self.patch(loop.GLib, "idle_add", lambda func, *args: func(*args))

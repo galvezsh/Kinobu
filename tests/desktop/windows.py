@@ -4,12 +4,13 @@ and tests/unit/test_windows.py says what it has to be. Usage: windows.py CASE [F
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
 
 import gi  # noqa: E402
 
@@ -120,6 +121,83 @@ def seasons():
             rest()
             print("applied:", [one for one in said if "Rock" in one[0]], engine.current(), "in use:", rock.badge.get_visible())
         opened(app_module.main, ["--page", "cursors"], use)
+
+
+def willow():
+    """Willow's capsule over the talk of the unit tests, that has no microphone, no voice, no Claude Code and a clock of its own."""
+    from kinobu.apps.willow_capsule import Capsule
+    from kinobu.willow import desk
+    from kinobu.willow.tools import Plan
+    from tests.unit.test_willow_talk import Base
+    test = Base()
+    test.setUp()
+    app, talk = Adw.Application(application_id="os.kinobu.Voice"), test.talk
+    app.register(None)
+    capsule = Capsule(app, talk, print)
+    talk.connect("state", lambda _talk, state: capsule.set_visible(False) if state == "closed" else capsule.get_visible() or capsule.come())
+    bar, entry, orb = capsule.bar, capsule.bar.typing.entry, capsule.bar.get_first_child()
+
+    def named(widget):
+        """What it is for whoever cannot see it."""
+        return Gtk.test_accessible_has_property(widget, Gtk.AccessibleProperty.LABEL)
+
+    def keyboard():
+        """What has it."""
+        rest()
+        has = capsule.get_focus()
+        return "nothing" if has is None else "orb" if has is orb else "entry" if has is entry.get_delegate() else has.get_tooltip_text() or type(has).__name__
+
+    test.be("listening")
+    until(lambda: capsule.get_width() > 0, "the capsule")
+    draw(capsule, "willow-listening")
+    print("buttons with neither a text nor a name:", [one.get_icon_name() for one in inside(capsule, Gtk.Button) if not (named(one) or inside(one, Gtk.Label))])
+    bar.mic.grab_focus()
+    talk.note = "a word"
+    talk.refresh()
+    print("a word under its line leaves the keyboard on:", keyboard())
+    capsule.set_focus(None)
+
+    capsule.on_letter(None, "D")
+    entry.set_text("Dentista el lunes con la doctora Ruiz, calle")
+    print("typing:", talk.state, keyboard())
+    draw(capsule, "willow-typing")
+    for muted in (True, False):                # the button of a headset
+        test.muted["SOURCE"] = muted
+        talk.sound.look()
+        print("  the microphone is", "muted:" if muted else "heard again:", talk.state, repr(entry.get_text()), keyboard())
+    test.clock += 600
+    talk.sound.look()
+    print("ten minutes looking for the address:", talk.state, repr(entry.get_text()))
+    talk.happens("key")
+    print("the key:", talk.state, repr(entry.get_text()), keyboard())
+    capsule.on_letter(None, "D")
+    entry.set_text("")
+    test.clock += 61
+    talk.sound.look()
+    print("a minute with nothing in the entry:", talk.state)
+
+    talk.happens("key")
+    talk.order("Baja el sonido y borra las fotos")
+    talk.comes(desk.Card(Plan(None, "¿Borro 40 fotos?", tuple(f"foto {n}.jpg" for n in range(40))), threading.Event()))
+    test.quiet()
+    question = capsule.words.question()
+    capsule.on_touch()
+    yes = capsule.get_focus() is question.first
+    place = inside(question, Gtk.ScrolledWindow)[0].get_vadjustment()
+    until(lambda: place.get_upper() > 300, "its list")
+    place.set_value(200)
+    draw(capsule, "willow-card")
+    talk.asking.note = "a cough"
+    talk.refresh()
+    capsule.words.on_did(talk, desk.Deed("sound", "El sonido, al 30 %", None), "")
+    rest()
+    print("a card, with a cough and another tool that ends:", yes, capsule.words.question() is question, capsule.get_focus() is question.first,
+          place.get_value())
+    talk.choose("yes")
+    print("after its yes:", capsule.words.question(), [one.get_label() for one in inside(capsule.words.card, Gtk.Label)][:1])
+    talk.happens("close")
+    capsule.destroy()
+    test.doCleanups()
 
 
 def ask(argv):

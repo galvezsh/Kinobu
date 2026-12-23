@@ -1,6 +1,7 @@
 """Hearing: the microphone cut into sentences and these into pieces, and Handy that writes them down."""
 
 import contextlib
+import functools
 import json
 import math
 import os
@@ -10,6 +11,7 @@ import threading
 import time
 import wave
 from array import array
+from collections import deque
 from collections.abc import Callable, Iterator
 
 from gi.repository import GLib
@@ -17,12 +19,13 @@ from gi.repository import GLib
 from kinobu.willow import process
 
 SLOTS = threading.Semaphore(2)                 # how many recordings are written down at once
+AGAIN = 10.0                                   # seconds after the end of a sentence: a piece that failed later than that is not tried again
 
 
 def remove(path: str) -> None:
-    """A recording is never kept; nor is it written down any more, if that had begun ahead."""
-    if ahead := AHEAD.pop(path, None):
-        ahead.leave()
+    """A recording is never kept; nor is it written down any more."""
+    if writing := WRITING.pop(path, None):
+        writing.leave()
     try:
         os.remove(path)
     except OSError:
@@ -34,7 +37,7 @@ def installed() -> bool:
     return shutil.which("handy") is not None
 
 
-def transcribe(path: str, begun: Callable[[subprocess.Popen], object] = lambda _proc: None) -> str | None:
+def transcribe(path: str, begun: Callable[[subprocess.Popen], object]) -> str | None:
     """Handy turns the recording into text with the model and device chosen in Handy. "": no words; None: it failed, or
     took 20 s more than what it lasts. `begun` gets who writes it, to stop it."""
     try:
@@ -56,25 +59,27 @@ def transcribe(path: str, begun: Callable[[subprocess.Popen], object] = lambda _
     return None
 
 
-class Ahead:
-    """A piece that is being written down before it is sure that it has ended. If they go on speaking, it is left."""
+class Writing:
+    """A recording that Handy writes down. That of a piece begins before it is sure that it has ended: if they go on speaking, or nobody
+    wants it any more, it is left, and Handy with it."""
 
     def __init__(self, path: str):
         """It begins at once, if there is room."""
-        self.path, self.text, self.left = path, None, False
+        self.path, self.text, self.left, self.over = path, None, False, False
         self.proc: subprocess.Popen | None = None
-        self.ready = threading.Event()
-        AHEAD[path] = self
+        self.told: Callable[[str | None], object] | None = None
+        WRITING[path] = self
         threading.Thread(target=self.run, daemon=True).start()
 
     def run(self) -> None:
         """On a thread of its own."""
+        text = None
         try:
             with SLOTS:
                 if not self.left:
-                    self.text = transcribe(self.path, self.begun)
+                    text = transcribe(self.path, self.begun)
         finally:                               # somebody waits for it
-            self.ready.set()
+            GLib.idle_add(self.wrote, text)
 
     def begun(self, proc: subprocess.Popen) -> None:
         """Who writes it."""
@@ -88,17 +93,24 @@ class Ahead:
         if self.proc:
             self.proc.kill()
 
-    def wait(self) -> str | None:
-        """Its text, as `transcribe` gives it."""
-        self.ready.wait()
-        return self.text
+    def wrote(self, text: str | None) -> None:
+        """In the window's thread: its text, as `transcribe` gives it."""
+        self.text, self.over = text, True
+        if self.told:
+            self.told(text)
+
+    def then(self, told: Callable[[str | None], object]) -> None:
+        """Who waits for its text, which may be there already."""
+        self.told = told
+        if self.over:
+            GLib.idle_add(told, self.text)
 
 
-AHEAD: dict[str, Ahead] = {}                   # by the recording that each one writes
+WRITING: dict[str, Writing] = {}               # by the recording that each one writes
 
 
 class Sentence:
-    """What is being said, written down by pieces while it goes on. All of it runs in the window's thread but `write`."""
+    """What is being said, written down by pieces while it goes on. All of it runs in the window's thread."""
 
     def __init__(self, changed: Callable[[str], object], done: Callable[[str | None], object]):
         """`changed`: the text so far, each time that it grows. `done`: the text of the sentence, once, when it has
@@ -107,7 +119,7 @@ class Sentence:
         self.paths: list[str] = []
         self.texts: dict[int, str | None] = {}      # what is written already, by its place
         self.text, self.left = "", False
-        self.over = self.exact = False
+        self.over, self.exact, self.since = False, False, 0.0        # whether it has ended, and when
 
     def add(self, path: str) -> None:
         """One more piece."""
@@ -115,17 +127,8 @@ class Sentence:
         self.start(path, len(self.paths) - 1)
 
     def start(self, path: str, place: int) -> None:
-        """Handy writes it down, apart."""
-        threading.Thread(target=self.write, args=(path, place), daemon=True).start()
-
-    def write(self, path: str, place: int) -> None:
-        """From a thread of its own, when it is its turn."""
-        if ahead := AHEAD.get(path):
-            text = ahead.wait()
-        else:
-            with SLOTS:
-                text = None if self.left else transcribe(path)
-        GLib.idle_add(self.wrote, place, text)
+        """Handy writes it down, if it is not already at it."""
+        (WRITING.get(path) or Writing(path)).then(functools.partial(self.wrote, place))
 
     def wrote(self, place: int, text: str | None) -> None:
         """A piece, in its place; or the whole, which is the one that counts."""
@@ -146,15 +149,16 @@ class Sentence:
 
     def end(self, exact: bool = False) -> None:
         """Nothing more is said. `exact`: made of several pieces, it is written down again whole."""
-        self.over, self.exact = True, exact
+        self.over, self.exact, self.since = True, exact, time.monotonic()
         self.check()
 
     def check(self) -> None:
-        """Whether it is complete. With a piece that could not be written down, the whole is tried: an order that
-        lacks a part may say something else."""
+        """Whether it is complete. With a piece that could not be written down, the whole is tried (an order that lacks a part may say
+        something else); not with a Handy that has been too long to answer: nobody waits for it twice."""
         if not self.over or len(self.texts) < len(self.paths):
             return
-        if len(self.paths) > 1 and (self.exact or None in self.texts.values()):
+        failed = None in self.texts.values()
+        if len(self.paths) > 1 and (time.monotonic() - self.since < AGAIN if failed else self.exact):
             self.over = False                  # only once
             try:
                 path = self.join()
@@ -163,7 +167,7 @@ class Sentence:
                 return
             self.start(path, -1)
         else:
-            self.finish(None if None in self.texts.values() else self.text)
+            self.finish(None if failed else self.text)
 
     def join(self) -> str:
         """One recording with all the pieces, which follow one another without a gap."""
@@ -189,12 +193,17 @@ class Sentence:
 
 
 def record(path: str, pcm: bytes) -> None:
-    """Sound as it comes from the microphone, to a file."""
-    with wave.open(path, "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(16000)
-        w.writeframes(pcm)
+    """Sound as it comes from the microphone, to a file: whole, or nothing of it stays."""
+    try:
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(16000)
+            w.writeframes(pcm)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(path)
+        raise
 
 
 class Cutter:
@@ -209,10 +218,13 @@ class Cutter:
     LEAST, MORE = 5, 3                                        # from its first sound to its last, or it is a noise;
                                                               # after the first piece, where it may be a short word
     TAIL, STILL = 5, 3                                        # the last of Willow's own voice, 0.15 s, is not somebody speaking
+    ROOM, EVEN = 100, 2                                       # 3 s in which the loud frames are not twice as loud as the soft ones: a fan.
+                                                              # In a voice, with its stops, they are more than ten times as loud
 
     def __init__(self):
         """A room that it does not know."""
         self.floor = 200.0                                    # its noise
+        self.recent: deque[float] = deque(maxlen=self.ROOM)   # how loud the last frames were
         self.again()
 
     def again(self) -> None:
@@ -229,6 +241,7 @@ class Cutter:
         there is if this is one; "piece", what was said up to a pause; "ends", nothing more is said; "nothing", it was told to `send` and there
         is nothing; "noise", it was not speech. `after`, for a card: what was already being said when its ears opened is not heard until its
         end, and the answer, which is a word, ends after a short silence."""
+        self.know(rms)
         start = max(self.floor * 3.0, 350)
         if after and not self.opened:
             self.wait(rms > start)
@@ -256,6 +269,14 @@ class Cutter:
         if over:
             yield "ends" if self.pieces else "nothing" if send else "noise", b""
             self.speech, self.before, self.voiced, self.gap = None, [], 0, False
+
+    def know(self, rms: float) -> None:
+        """A noise that begins after a quiet moment, and is even, is the room's too: if not, it would be somebody speaking for ever."""
+        self.recent.append(rms)
+        if len(self.recent) == self.ROOM and rms > self.floor:
+            soft, loud = (sorted(self.recent)[at] for at in (self.ROOM // 10, self.ROOM * 9 // 10))
+            if self.floor < soft and loud < self.EVEN * soft:
+                self.floor = soft
 
     def wait(self, sounds: bool) -> None:
         """Until what was being said when its ears opened has ended."""
@@ -301,15 +322,17 @@ class Listener(threading.Thread):
         self.batch = 0              # another one each time that what was being said is thrown away
         self.talking = False        # somebody is speaking, or what they said is on its way to the window
         self.after = False          # it hears only what begins once it is open
+        self.awaited = False        # it was told to send what there is: that comes, though its ears close
+        self.unwritten = False      # it ended because a recording could not be written
         self.early: str | None = None       # the recording that is being written down ahead
 
     def listen(self, on: bool, after: bool = False) -> None:
-        """Opens or closes its ears. What was half said is thrown away when they close, unless it is being sent.
+        """Opens or closes its ears. What was said, and has not come yet, is thrown away when they close, unless it was told to be sent.
         `after`: what was already being said when they open is not heard until its end (0.9 s of silence)."""
         with self.lock:
             if on:
                 self.mode, self.after = "on", after
-            elif self.mode == "on":                           # if not, it is being sent, or on its way
+            elif not self.awaited:
                 self.forget("off")
 
     def drop(self) -> None:
@@ -320,11 +343,12 @@ class Listener(threading.Thread):
     def forget(self, mode: str) -> None:
         """What was said up to now is of nobody."""
         self.batch += 1
-        self.mode, self.talking = mode, False
+        self.mode, self.talking, self.awaited = mode, False, False
 
     def send(self) -> None:
         """What was said so far goes as it is. `on_end` always comes, even if there was nothing."""
         with self.lock:
+            self.awaited = True
             if self.mode == "on":                             # "off": its silence came first, and it is on its way
                 self.mode = "send"
         if not self.is_alive():                               # no microphone
@@ -336,8 +360,7 @@ class Listener(threading.Thread):
         return self.running and self.ident is not None and not self.is_alive()
 
     def run(self) -> None:
-        """Reads until it is stopped. If a recording cannot be written (a full disk, or its folder went with Willow), it ends as if the
-        microphone had gone."""
+        """Reads until it is stopped. If a recording cannot be written (no room, or its folder went with Willow), it ends, and says so."""
         try:
             self.proc = process.start(["pw-record", "--rate", "16000", "--channels", "1", "--format", "s16", "-"],
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -345,8 +368,10 @@ class Listener(threading.Thread):
             return
         if not self.running:                                  # stopped while it started
             process.end(self.proc)
-        with contextlib.suppress(OSError):
+        try:
             self.read()
+        except OSError:
+            self.unwritten = True
         self.go_on()
         process.bury(self.proc)
 
@@ -374,7 +399,7 @@ class Listener(threading.Thread):
             self.go_on()
         elif what == "early":
             self.early = self.save(pcm)
-            Ahead(self.early)
+            Writing(self.early)
         elif what == "piece":
             self.piece(pcm, batch)
         elif what == "noise":
@@ -416,11 +441,12 @@ class Listener(threading.Thread):
     def ended(self, spoke: bool, batch: int) -> None:
         """In the window's thread."""
         if batch == self.batch:
-            self.talking = False
+            self.talking = self.awaited = False
             self.on_end(spoke)
 
     def stop(self) -> None:
-        """Lets the microphone go, and throws away what was half said."""
+        """Lets the microphone go, and throws away all that was said and has not come yet."""
         self.running = False
-        self.listen(False)
+        with self.lock:
+            self.forget("off")
         process.end(self.proc)

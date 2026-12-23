@@ -486,6 +486,7 @@
     "fail_no_microphone": "Je ne trouve aucun micro. Branche-en un et appuie encore sur Super Maj Espace. En attendant, tu peux m'écrire.",
     "fail_no_handy": "Il me manque Handy, qui écrit ce que tu dis. Installe-le avec kinobu install. En attendant, tu peux m'écrire.",
     "fail_handy": "Handy n'a pas pu écrire ce que tu as dit. Ouvre-le et vérifie qu'un modèle est choisi. En attendant, tu peux m'écrire.",
+    "fail_no_room": "Je n'ai plus de place pour garder ce que tu dis pendant que je l'écris. Ferme un programme ou redémarre l'ordinateur. En attendant, tu peux m'écrire.",
     "fail_memory": "Je n'ai pas pu ouvrir ce dont je me souviens. Vérifie qu'il y a une application pour les fichiers texte et que le disque n'est pas plein.",
     "not_kept": "Je n'ai pas pu enregistrer ce réglage : le disque est peut-être plein. Il vaut jusqu'à ma fermeture.",
     "not_heard": "Je ne t'ai pas entendu. Tu peux répéter ?",

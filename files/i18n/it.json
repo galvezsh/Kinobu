@@ -486,6 +486,7 @@
     "fail_no_microphone": "Non trovo nessun microfono. Collegane uno e premi di nuovo Super Maiusc Spazio. Intanto puoi scrivermi.",
     "fail_no_handy": "Mi manca Handy, che scrive quello che dici. Installalo con kinobu install. Intanto puoi scrivermi.",
     "fail_handy": "Handy non è riuscito a scrivere quello che hai detto. Aprilo e controlla che sia scelto un modello. Intanto puoi scrivermi.",
+    "fail_no_room": "Non ho più spazio per tenere quello che dici mentre lo scrivo. Chiudi qualche programma o riavvia il computer. Intanto puoi scrivermi.",
     "fail_memory": "Non ho potuto aprire quello che ricordo. Controlla che ci sia un'app per i file di testo e che il disco non sia pieno.",
     "not_kept": "Non ho potuto salvare questa impostazione: forse il disco è pieno. Vale finché non mi chiudo.",
     "not_heard": "Non ti ho sentito. Puoi ripetere?",

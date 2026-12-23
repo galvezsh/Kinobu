@@ -24,7 +24,7 @@ Each key, one thing (the author, 2026-12-22): Esc closes, always, and Delete era
 - **The button to stop** (AC42) is the key for who does not know it: it is there in the moments that the key stops (`states.STOPS`), so never while a tool changes something. In its place, while there are words to erase, the one that erases. The cross, the last one, closes.
 - **Opening by itself after each answer** (`continuous`): also for a card, when its question has been spoken.
 - While it listens, speaks or has a card, the screen does not go off by itself (talking moves no mouse).
-- The capsule closes after 60 s with nobody speaking; never with a card up or a tool at work.
+- The capsule closes after 60 s with nobody speaking; never with a card up, a tool at work, or something typed and not sent yet. While there is something typed, the microphone that is heard again does not begin to listen.
 - **Its settings and its examples** come in the capsule's place: opening them is closing it (the column "Closing"), and closing them, or the key, opens it again. The five minutes of the talk begin when they are closed.
 
 - **With a card up** (T5c): the key while the question is being said does not cut it: it listens when it ends. With `continuous` off, the card waits for the key or a click. With the sound off or no voice, the question is only written, and it listens at once.

@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable
+from contextlib import suppress
 
 from gi.repository import GLib
 
@@ -17,11 +18,17 @@ WPCTL = 2                                      # seconds that it has to answer
 AGAIN = 5                                      # seconds until who tells is started again, if it ended
 
 
+class Stuck(Exception):
+    """The system's sound does not answer. It is not asked anything else then: who waits is the window."""
+
+
 def wpctl(*args: str) -> str | None:
-    """What it says of the system's sound, or None if it says nothing in time."""
+    """What it says of the system's sound, or None without it. Stuck if it says nothing in time."""
     try:
         return subprocess.run(["wpctl", *args], capture_output=True, text=True, errors="replace", timeout=WPCTL, check=False).stdout
-    except (OSError, subprocess.TimeoutExpired):
+    except subprocess.TimeoutExpired as late:
+        raise Stuck from late
+    except OSError:
         return None
 
 
@@ -37,6 +44,14 @@ def microphone() -> bool | None:
     if about is not None and not re.search(A_MICROPHONE, about):
         return None
     return muted(MICROPHONE)
+
+
+def now() -> tuple[bool | None, bool]:
+    """What `microphone` says, and whether the speakers are muted. Neither, when nobody answers."""
+    try:
+        return microphone(), muted(SPEAKERS)
+    except Stuck:
+        return False, False
 
 
 class Watch(threading.Thread):
@@ -96,7 +111,7 @@ class Sound:
     def look(self) -> None:
         """Asks now, and waits for it."""
         self.looks += 1
-        self.known = microphone(), muted(SPEAKERS)
+        self.known = now()
         self.looked(*self.known)
 
     def tick(self) -> None:
@@ -111,7 +126,7 @@ class Sound:
 
         def work() -> None:
             """From a thread of its own."""
-            GLib.idle_add(came, microphone(), muted(SPEAKERS))
+            GLib.idle_add(came, *now())
 
         def came(*known: bool | None) -> None:
             """In the window's thread."""
@@ -132,6 +147,7 @@ class Sound:
 
     def mute(self, off: bool) -> None:
         """The system's microphone, so that nothing hears. With none, it would be the speakers."""
-        if microphone() is not None:
-            wpctl("set-mute", MICROPHONE, "1" if off else "0")
-        self.look()
+        with suppress(Stuck):
+            if microphone() is not None:
+                wpctl("set-mute", MICROPHONE, "1" if off else "0")
+            self.look()

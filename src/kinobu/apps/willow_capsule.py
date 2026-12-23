@@ -112,8 +112,8 @@ class Wave(Gtk.Widget):
 
 
 def icon_button(icon: str, name: str, *css: str) -> Gtk.Button:
-    """A button with only a drawing: its name is for the pointer and for who cannot see it."""
-    button = Gtk.Button(icon_name=icon, tooltip_text=name, valign=Gtk.Align.CENTER, css_classes=["flat", *css])
+    """A button with only a drawing: its name is for the pointer and for who cannot see it. A click on it leaves the keyboard where it was."""
+    button = Gtk.Button(icon_name=icon, tooltip_text=name, valign=Gtk.Align.CENTER, css_classes=["flat", *css], focus_on_click=False)
     button.update_property([Gtk.AccessibleProperty.LABEL], [name])
     return button
 
@@ -167,9 +167,10 @@ class Words(Gtk.Box):
         self.draw_card()
 
     def on_did(self, _talk: "Conversation", deed: "Deed | None", came: str) -> None:
-        """The last thing done, with its undo; or what came of it."""
+        """The last thing done, with its undo; or what came of it. A question that is up stays as it is."""
         self.done = deed, came
-        self.draw_card()
+        if not self.plan:
+            self.draw_card()
 
     def draw_card(self) -> None:
         """The question goes before anything that was done."""
@@ -203,7 +204,7 @@ class Typing(Gtk.Box):
         self.talk, self.over = talk, over
         self.entry = Gtk.Entry(hexpand=True, placeholder_text=t("type"))
         self.entry.connect("activate", self.on_typed)
-        self.entry.connect("changed", lambda *_: talk.touched())
+        self.entry.connect("changed", lambda *_: talk.writes(self.entry.get_text()))
         deleted = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         deleted.connect("key-pressed", self.on_delete)
         self.entry.add_controller(deleted)
@@ -238,7 +239,7 @@ class Bar(Gtk.Box):
         """`aside`: opens a window of Willow's in the capsule's place."""
         super().__init__(spacing=12, css_classes=["kinobu-bar", "kinobu-alone"])
         self.sphere, self.wave = Sphere(52), Wave()
-        orb = Gtk.Button(child=self.sphere, valign=Gtk.Align.CENTER, tooltip_text=t("orb"), css_classes=["flat", "kinobu-orb"])
+        orb = Gtk.Button(child=self.sphere, valign=Gtk.Align.CENTER, tooltip_text=t("orb"), css_classes=["flat", "kinobu-orb"], focus_on_click=False)
         orb.update_property([Gtk.AccessibleProperty.LABEL], [t("orb")])
         orb.connect("clicked", lambda *_: talk.happens("key"))
         self.title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, css_classes=["kinobu-title"])
@@ -260,7 +261,8 @@ class Bar(Gtk.Box):
         self.mic.connect("clicked", lambda *_: talk.mute(not talk.mic_muted))
         self.menu = Gtk.MenuButton(icon_name="view-more-symbolic", tooltip_text=t("menu"), valign=Gtk.Align.CENTER, css_classes=["flat"],
                                    direction=Gtk.ArrowType.UP, popover=menu(talk, aside))
-        self.menu.update_property([Gtk.AccessibleProperty.LABEL], [t("menu")])
+        for named in (self.menu, self.menu.get_first_child()):     # the keyboard goes to the button inside it
+            named.update_property([Gtk.AccessibleProperty.LABEL], [t("menu")])
         shut = icon_button("window-close-symbolic", t("close"))
         shut.connect("clicked", lambda *_: talk.happens("close"))
         for part in (orb, self.middle, self.wave, self.halt, self.erase, self.mic, self.menu, shut):
@@ -314,10 +316,12 @@ class Bar(Gtk.Box):
         self.typing.begin(text)
 
     def stop_typing(self) -> None:
-        """The entry goes, with what was in it."""
+        """The entry goes, with what was in it. Nothing else loses the keyboard."""
+        if self.middle.get_visible_child() is not self.typing:
+            return
+        self.get_root().set_focus(None)        # before it goes, or GTK would give it to the orb
         self.typing.entry.set_text("")
         self.middle.set_visible_child_name("lines")
-        self.get_root().set_focus(None)
 
 
 class Capsule(Adw.ApplicationWindow):
