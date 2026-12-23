@@ -6,6 +6,8 @@ import os
 
 from gi.repository import Gio, GLib
 
+from kinobu import whole
+
 UUID = "shell@kinobu.os"
 FOLDER = os.path.join(os.path.expanduser("~"), ".config", "kinobu")
 
@@ -33,9 +35,4 @@ def read(path: str) -> dict:
 
 def write(path: str, **values: object) -> None:
     """Change these values, whole or not at all; the rest of the file stays."""
-    data = {**read(path), **values}
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".new", "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
-        f.write("\n")
-    os.replace(path + ".new", path)
+    whole.write(path, json.dumps({**read(path), **values}, indent=2) + "\n")

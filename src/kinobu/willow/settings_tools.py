@@ -4,7 +4,6 @@ nobody has changed it since."""
 
 import difflib
 import re
-import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -27,7 +26,6 @@ CHANGED = "It has changed since. Nothing was touched."
 PICTURES = (".jpg", ".jpeg", ".png", ".webp", ".avif", ".jxl", ".heic", ".svg")
 BACKGROUNDS = Path("/usr/share/backgrounds")
 POWER_MODES = ("power-saver", "balanced", "performance")
-LOOKING = threading.RLock()                    # one change of the look at a time: each takes seconds
 # What a theme writes in GNOME, and the person may have chosen in GNOME's own Settings instead of in Seasons
 WORN = (("org.gnome.desktop.interface", ("color-scheme", "accent-color", "gtk-theme", "icon-theme", "cursor-theme", "font-name",
                                          "document-font-name", "monospace-font-name")),
@@ -131,7 +129,7 @@ def look() -> tuple[dict, list[str], list[str]]:
 
 def dress(change: Callable[[], list[str]], text: str) -> Done:
     """Changes the look, and can put back the whole of it as it was, with what was chosen in GNOME's own Settings."""
-    with LOOKING:
+    with engine.alone():
         before, wore = engine.read_look(), worn()
         try:
             wallpapers = seen_wallpapers(before) if before["theme"] else None
@@ -146,7 +144,7 @@ def dress(change: Callable[[], list[str]], text: str) -> Done:
 
     def undo() -> str:
         """The look of before, whole."""
-        with LOOKING:
+        with engine.alone():
             same(look, after)
             engine.write_look({**before, "wallpapers": wallpapers} if wallpapers else before)
             try:

@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING
 
 from gi.repository import GLib
 
-from kinobu import unseen
+from kinobu import unseen, whole
 from kinobu.willow.files import launch
-from kinobu.willow.settings import t, words, write_whole
+from kinobu.willow.settings import t, words
 from kinobu.willow.tools import ASK, DO, Done, Plan, Refused, Tool, has_word, plain, takes
 
 if TYPE_CHECKING:
@@ -48,7 +48,7 @@ def lines() -> list[str]:
 def write(text: list[str]) -> None:
     """The file, whole or as it was, that only the person can read. Where it is a link, what it leads to."""
     PLACE.resolve().parent.mkdir(parents=True, exist_ok=True)
-    write_whole(str(PLACE), "".join(f"{line}\n" for line in text))
+    whole.write(str(PLACE), "".join(f"{line}\n" for line in text), private=True)
 
 
 def show() -> None:

@@ -278,6 +278,11 @@ def section(title, hint=None):
     return box
 
 
+def whereabouts(file):
+    """A file that somebody chose, for the engine: its path, or its address when it has none (it is in a phone)."""
+    return file.get_path() or file.get_uri()
+
+
 def flow():
     return Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=1,
                        max_children_per_line=3, column_spacing=18, row_spacing=18)
@@ -889,7 +894,7 @@ class WallpaperCard(Gtk.Box):
 
         def done(d, result):
             try:
-                path = d.open_finish(result).get_path()
+                path = whereabouts(d.open_finish(result))
             except GLib.Error:
                 return
             self.win.run(lambda: engine.pick(wallpaper=(self.index, path)), t("wallpaper_set", n=self.index + 1))
@@ -1286,7 +1291,7 @@ class SoundGroup:
 
         def chosen(dlg, result):
             try:
-                path = dlg.open_finish(result).get_path()
+                path = whereabouts(dlg.open_finish(result))
             except GLib.Error:   # cancelled: the radio goes back to what is in use
                 self.refresh(self.win.state)
                 return

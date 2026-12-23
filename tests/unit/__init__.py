@@ -1,4 +1,5 @@
-"""Unit tests: src/ goes on sys.path before any test imports kinobu, and what Willow keeps of a person, and their Claude Code, are out of their reach."""
+"""Unit tests: src/ goes on sys.path before any test imports kinobu, and what Willow keeps of a person, their look and their Claude Code are out of
+their reach."""
 
 import atexit
 import shutil
@@ -15,8 +16,10 @@ atexit.register(shutil.rmtree, NOBODY, ignore_errors=True)
 server.folder = lambda: NOBODY                 # before the rest take them by their names
 settings.agent_path = lambda: None             # and no real Claude Code, which would spend the person's plan
 
+from kinobu.apps import theme  # noqa: E402
 from kinobu.willow import claude, memory  # noqa: E402
 
 settings.CONFIG = str(NOBODY / "voice.json")
+theme.LOOK_FILE, theme.LOCK = str(NOBODY / "look.toml"), str(NOBODY / "look.lock")
 memory.PLACE = NOBODY / "willow-memory.md"
 claude.Spent.path = staticmethod(lambda: NOBODY / "willow-spent.json")

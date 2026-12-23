@@ -40,6 +40,7 @@ Every palette has a **pair**: the palette of the other mode it goes with (Storm 
 - The palette has a pair: everything moves to it on its own. The apps through the CSS (`@media (prefers-color-scheme)`: one file holds the palette and its pair), the terminal through a Ptyxis palette with a `[Dark]` and a `[Light]` section, the wallpaper through GNOME's own `picture-uri-dark`.
 - The theme has no palette of the other mode: its one palette is used in both.
 - `kinobu-do style dark|light` (Willow) and `kinobu-theme set <id> --mode dark|light` go to the pair too, or to the first palette of that mode.
+- **The switch is the person's** (2026-12-23): what is put on again (`refresh`, a pick) leaves GNOME in the mode where it is, dressed in the pair, and the palette they chose stays in `look.toml`. Only a theme, a palette or a mode that is asked for sets the mode.
 
 ### GNOME's panels
 
@@ -144,6 +145,8 @@ kinobu-theme refresh                   re-generates the active theme (used by ki
 
 `set` does this: validate → generate the CSS and the Ptyxis palette in memory → write `kinobu.css` for GTK 4 and GTK 3 and the import block of each `gtk.css` → apply the gsettings (mode, accent, Yaru, icons, cursor, window buttons, wallpapers) → set the palette of every Ptyxis profile (making the first one if Ptyxis has none) → save the user's look in `~/.config/kinobu/look.toml` → list what was kept and why (a pack that is not installed, no wallpapers).
 
+**The person's look is never lost** (2026-12-23): it is changed by one at a time (`alone`, a lock on `~/.local/state/kinobu/look.lock`: Seasons, the command, Willow and an update may be at it together; the theme's pictures are downloaded before, so that nobody waits for them), each file is on the disk before it takes its place (`whole.write`), a `look.toml` that cannot be read is never written over (a pick says so; a theme chosen again keeps it as `look.toml.broken`), and a `gtk.css` of theirs keeps each of its bytes, its mode, and its link if it is one.
+
 ### In the setup (done)
 
 - The `desktop` block installs the factory themes and the icon packs they use (system layer). It runs `kinobu-theme set kinobu` only when the user has no theme yet: re-running the setup never changes a chosen theme.
@@ -198,7 +201,7 @@ A bar at the bottom with six sections (five decided on 2026-11-17; Sounds added 
 | **Cursors** | A card per cursor theme, with five of its cursors read from their X cursor files; *System* and *User* groups, as for icons |
 | **Fonts** | Interface (menus, windows, documents) and monospace (editors, code), each written in its own font; size; any other font. The terminal keeps the Nerd Font: its prompt needs the symbols |
 | **Sounds** | The login and logout sounds: on or off, Kinobu's or a file of the user's (copied into `~/.local/share/kinobu/sounds/<login\|logout>/`), Listen; a notice when GNOME's alert sounds are off (they silence both). Kept in `look.toml` (`login_sound`, `logout_sound`: empty for Kinobu's, `off`, or the copy's path), not tied to the theme, so no Follow switch |
-| **Wallpapers** | One per workspace, the first also the lock screen; *Change…* opens a picture. **Find wallpapers on Wallhaven…** opens a window: a search box on top, random pictures as it opens, the theme's suggestion (`wallhaven` and `wallhaven_colour` in `theme.toml`), the popular ones; *Use* downloads one to `~/Pictures/Wallhaven` and sets it on a workspace or on all of them |
+| **Wallpapers** | One per workspace, the first also the lock screen; *Change…* opens a picture. **Find wallpapers on Wallhaven…** opens a window: a search box on top, random pictures as it opens, the theme's suggestion (`wallhaven` and `wallhaven_colour` in `theme.toml`), the popular ones; *Use* downloads one to `~/Pictures/Wallhaven` and sets it on a workspace or on all of them. A picture that would go away with its disk (a USB stick, a phone, a network folder: `PASSING`), or whose name is not UTF-8, is copied into `~/.local/share/kinobu/wallpapers`; the rest are used where they are |
 
 **The theme proposes, the user decides.** Icons, Cursors, Fonts and Wallpapers open with a **Follow the theme** switch. On, the theme chooses and the choices below rest. Off, what the theme gives now becomes the user's own pick, to change as they like; it is kept in `~/.config/kinobu/look.toml` (an empty value means "the theme's") and stays when the theme changes. Turning it on again goes back to the theme's. Kinobu's updates never change that file. The **The theme in GNOME's panels too** switch, over the theme cards, turns the panels' colours off (`panels = "off"`). `kinobu-theme pick icons|cursor|interface-font|monospace-font|wallpaper N …` does the same from the command line, and `seasons.py --page NAME` opens a section.
 

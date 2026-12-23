@@ -3,6 +3,7 @@ Nothing here touches the desktop: themes are applied in test_desktop.py, on a pr
 
 import contextlib
 import http.server
+import importlib.util
 import io
 import json
 import os
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import tomllib
 import types
 import unittest
@@ -208,7 +210,7 @@ class TestWallhaven(unittest.TestCase):
         Wall.gives = {"/small": (200, b"PNG")}
         with mock.patch.object(os, "fsync", side_effect=OSError(28, "No space left on device")):
             self.fails("wh_unsaved", wallhaven.thumbnail, found)
-        self.assertEqual(list(self.folder.rglob("*.part")), [])
+        self.assertEqual(list(self.folder.rglob("*.new")), [])
         os.utime(seen, (0, 0))
         wallhaven.thumbnail(found)
         wallhaven.tidy()
@@ -305,6 +307,132 @@ class TestLook(unittest.TestCase):
                 theme.write_look({**theme.read_look(), "theme": "nord", "wallpapers": [path]})
                 self.assertEqual((theme.read_look()["wallpapers"], theme.read_look()["theme"]), ([path], "nord"), ascii(sign))
         self.assertEqual(tomllib.loads(theme.set_top_key('name = "x"\n[palettes.a]\n', "name", 'a\x7f"\\\n'))["name"], 'a\x7f"\\\n')
+
+
+class TestPicked(unittest.TestCase):
+    """What the person picked is never lost. The engine in a home of nobody's, with no GNOME behind it."""
+
+    def setUp(self):
+        """The home, its pictures, and a disk that comes and goes."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home, self.disk = Path(folder.name, "home"), Path(folder.name, "disk")
+        for one in (self.home / "Pictures", self.disk):
+            one.mkdir(parents=True)
+        patch = mock.patch.dict(os.environ, {"HOME": str(self.home), "KINOBU_NO_DOWNLOAD": "1"})
+        patch.start()
+        self.addCleanup(patch.stop)
+        spec = importlib.util.spec_from_file_location("theme_in_another_home", theme.__file__)
+        self.engine = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.engine)
+        self.engine.settings = lambda _schema: None
+        self.engine.extension_settings = lambda *_place: None
+        self.engine.PASSING = (f"{self.disk}/",)
+        self.look, self.copies = Path(self.engine.LOOK_FILE), Path(self.engine.WALLPAPERS_DIR)
+        self.engine.apply("nord")
+
+    def picture(self, name, folder=None, what=b"a picture"):
+        """A picture of theirs."""
+        path = (folder or self.home / "Pictures") / os.fsdecode(name)
+        path.write_bytes(what)
+        return str(path)
+
+    def walls(self):
+        """The four wallpapers of the look, as the file has them."""
+        return tomllib.loads(self.look.read_text())["wallpapers"]
+
+    def test_where_it_is(self):
+        """A picture of the home folder is used where it is, whatever its name."""
+        mine = self.picture("a #1 100%.png")
+        self.engine.pick(wallpaper_everywhere=mine)
+        self.assertEqual((self.walls(), self.copies.exists()), ([mine] * 4, False))
+
+    def test_a_disk_that_goes(self):
+        """One on a USB stick, or whose name cannot be written, is copied: once, and never over another one."""
+        for name, folder in ((b"sea.jpg", self.disk), (b"ni\xf1o.jpg", None)):
+            theirs = self.picture(name, folder)
+            for _ in range(2):
+                self.engine.pick(wallpaper=(1, theirs))
+            copy = Path(self.walls()[1])
+            self.assertEqual((copy.parent, copy.read_bytes(), copy.suffix), (self.copies, b"a picture", ".jpg"), name)
+        self.picture("sea.jpg", self.disk, b"another")
+        self.engine.pick(wallpaper=(2, str(self.disk / "sea.jpg")))
+        self.assertEqual([Path(one).read_bytes() for one in self.walls()[1:3]], [b"a picture", b"another"])
+        self.assertEqual(sorted(one.name for one in self.copies.iterdir()), ["ni_o.jpg", "sea-2.jpg", "sea.jpg"])
+
+    def test_not_to_be_had(self):
+        """A picture that is not there, or in a phone that is gone: it is said, and the look stays as it was."""
+        self.engine.pick(icons="Papirus")
+        before = self.look.read_text()
+        for gone in ("mtp://a_phone/DCIM/1.jpg", str(self.home / "Pictures/no.jpg"), str(self.disk / "no.jpg"), str(self.home)):
+            with self.assertRaises(self.engine.ThemeError, msg=gone):
+                self.engine.pick(wallpaper=(0, gone))
+            with self.assertRaises(self.engine.ThemeError, msg=gone):
+                self.engine.pick_sound("login", gone)
+            self.assertEqual(self.look.read_text(), before)
+
+    def test_two_at_once(self):
+        """Two changes at the same time: both are there at the end."""
+        first, css = threading.Event(), self.engine.gtk4_css
+
+        def slow(*args):
+            """The first one takes longer than the second."""
+            if not first.is_set():
+                first.set()
+                time.sleep(0.3)
+            return css(*args)
+
+        with mock.patch.object(self.engine, "gtk4_css", slow):
+            icons = threading.Thread(target=self.engine.pick, kwargs={"icons": "Papirus"})
+            icons.start()
+            first.wait(5)
+            self.engine.pick(cursor="Bibata-Modern-Ice")
+            icons.join()
+        look = self.engine.read_look()
+        self.assertEqual((look["icons"], look["cursor"], look["theme"]), ("Papirus", "Bibata-Modern-Ice", "nord"))
+
+    def test_a_look_that_cannot_be_read(self):
+        """Written by hand and not right: it is kept apart, and said."""
+        for wrong in (b'theme = "nord\nicons = "Papirus"\n', b'icons = "ni\xf1o"\n'):
+            self.look.write_bytes(wrong)
+            with self.assertRaisesRegex(self.engine.ThemeError, "look.toml"):
+                self.engine.apply()
+            notes = self.engine.apply("kinobu")
+            self.assertIn("look.toml.broken", " ".join(notes))
+            self.assertEqual((Path(f"{self.look}.broken").read_bytes(), self.engine.current()[0]), (wrong, "kinobu"))
+
+    def test_their_own_style_sheet(self):
+        """A gtk.css that is a link, or not in UTF-8, is still what it was with Kinobu's block in it, and without it."""
+        real, css = self.home / "dotfiles.css", self.home / ".config/gtk-4.0/gtk.css"
+        theirs = b"/* a\xf1o */\nwindow { color: red; }\n"
+        for shared in (False, True):
+            css.unlink(missing_ok=True)
+            (real if shared else css).write_bytes(theirs)
+            (real if shared else css).chmod(0o600)
+            if shared:
+                css.symlink_to(real)
+            self.engine.apply("kinobu")
+            self.assertEqual((css.is_symlink(), theirs in css.read_bytes(), b"kinobu.css" in css.read_bytes()), (shared, True, True))
+            self.assertEqual(css.stat().st_mode & 0o777, 0o600)
+            self.engine.remove_files()
+            self.assertEqual((css.is_symlink(), css.read_bytes()), (shared, theirs))
+        real.write_bytes(b"")                      # nothing but the block in it
+        self.engine.apply("kinobu")
+        self.engine.remove_files()
+        self.assertTrue(css.is_symlink() and real.exists())
+
+    def test_own_sound(self):
+        """The one of before stays until the new one is whole."""
+        bell = self.picture("bell.ogg")
+        self.engine.pick_sound("login", bell)
+        locked = self.picture("locked.ogg")
+        os.chmod(locked, 0)
+        with self.assertRaises(self.engine.ThemeError):
+            self.engine.pick_sound("login", locked)
+        self.assertEqual(Path(self.engine.sound_file("login")).name, "bell.ogg")
+        self.engine.pick_sound("login", self.picture(b"ni\xf1o.ogg", what=b"another"))
+        now = Path(self.engine.sound_file("login"))
+        self.assertEqual((now.read_bytes(), [one.name for one in now.parent.iterdir()]), (b"another", [now.name]))
 
 
 class TestPackLinks(unittest.TestCase):

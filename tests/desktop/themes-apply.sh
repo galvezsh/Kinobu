@@ -23,6 +23,18 @@ echo "palette-storm=$(k current) css=$(grep -c 'prefers-color-scheme' "$XDG_CONF
 k set tokyo-night --mode light >/dev/null
 echo "mode-light=$(k current) scheme=$(get org.gnome.desktop.interface color-scheme)"
 k set tokyo-night --palette nothing 2>&1 | head -1
+# GNOME's own dark-style switch: what is put on again (an update, a pick) stays in the mode where the person has it, and the
+# palette they chose is still the one of before
+k set tokyo-night --palette storm >/dev/null
+gsettings set org.gnome.desktop.interface color-scheme default
+k refresh >/dev/null
+echo "switched=$(k current) scheme=$(get org.gnome.desktop.interface color-scheme) gtk3=$(grep -m1 -o 'theme_bg_color #[0-9A-F]*' "$XDG_CONFIG_HOME/gtk-3.0/kinobu.css") gtk-theme=$(get org.gnome.desktop.interface gtk-theme)"
+k pick icons Yaru >/dev/null
+echo "switched-pick scheme=$(get org.gnome.desktop.interface color-scheme) icons=$(get org.gnome.desktop.interface icon-theme)"
+gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+k pick icons theme >/dev/null
+echo "switched-back=$(k current) scheme=$(get org.gnome.desktop.interface color-scheme) gtk3=$(grep -m1 -o 'theme_bg_color #[0-9A-F]*' "$XDG_CONFIG_HOME/gtk-3.0/kinobu.css")"
+k set tokyo-night --mode light >/dev/null
 # kinobu-do style, as Willow uses it (its kinobu-theme found under a prefix of the test's own)
 export KINOBU_PREFIX="$HOME/prefix"
 mkdir -p "$KINOBU_PREFIX/bin" && printf '#!/bin/sh\nexec python3 -I -X utf8 %s/src/kinobu/run.py theme "$@"\n' "$PWD" >"$KINOBU_PREFIX/bin/kinobu-theme"
@@ -99,6 +111,15 @@ k pick wallpaper 2 "$HOME/Pictures/a.png" >/dev/null
 echo "one-wallpaper=$(grep -o '"[^"]*"' <<<"$(grep '^wallpapers' "$XDG_CONFIG_HOME/kinobu/look.toml")" | wc -l)"
 k pick wallpapers "$HOME/Pictures/a.png" >/dev/null
 echo "everywhere=$(grep -o 'a.png' "$XDG_CONFIG_HOME/kinobu/look.toml" | wc -l)"
+cp "$HOME/Pictures/a.png" "$HOME/Pictures/a #1 100%.png"
+k pick wallpapers "$HOME/Pictures/a #1 100%.png" >/dev/null
+for key in background/picture-uri background/picture-uri-dark screensaver/picture-uri; do
+    echo "odd-name=$(python3 -c '
+import sys
+from gi.repository import Gio
+print(Gio.File.new_for_uri(sys.argv[1].strip(chr(39))).query_exists(None))' "$(dconf read "/org/gnome/desktop/$key")")"
+done | sort | uniq -c
+k pick wallpapers "$HOME/Pictures/a.png" >/dev/null
 k pick wallpaper 5 "$HOME/Pictures/a.png" 2>&1 | head -1
 # Papirus' folders in the theme's colour: a hidden theme of the user's over Papirus, one at a time
 if [[ -d /usr/share/icons/Papirus ]]; then

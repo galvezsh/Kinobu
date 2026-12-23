@@ -28,7 +28,10 @@ kinobu-theme delete my-nord                  # to the Trash (not the theme in us
 - GNOME's top bar, calendar, notifications and quick settings take the theme's colours through the
   extension `shell@kinobu.os`; `kinobu-theme pick panels off` (or `theme`) is Seasons' switch.
 - The user's picks live in `~/.config/kinobu/look.toml`: updates never change it, and picks stay
-  when the theme changes (Seasons' "Follow the theme" switches).
+  when the theme changes (Seasons' "Follow the theme" switches). Change it with `kinobu-theme`; when it
+  cannot be read, a pick says so, and choosing a theme again keeps it as `look.toml.broken`.
+- GNOME's dark-style switch (quick settings) moves to the pair of the palette in use, and an update or
+  a pick leaves it there.
 - Factory themes: `@SYSTEM_DIR@/current/files/themes/` (read-only). The user's own: `~/.config/kinobu/themes/<id>/theme.toml`.
 - Icon and cursor packs: the system's in `/usr/share/icons` and `/usr/local/share/icons`; a user
   adds their own by unpacking them into `~/.local/share/icons`.
@@ -43,7 +46,8 @@ kinobu-theme delete my-nord                  # to the Trash (not the theme in us
 Four, one per workspace (repeated in order on more), kept by the workspace-wallpapers extension.
 A theme's come from Wallhaven into `~/.local/share/kinobu/wallpapers`. Change them with
 `kinobu-theme pick wallpaper`: never set `org.gnome.desktop.background picture-uri` while the
-extension runs, it takes that as the pick for the workspace on screen.
+extension runs, it takes that as the pick for the workspace on screen. A picture on a USB stick, in a
+phone or in a network folder is copied there too.
 
 ## Terminal colours
 

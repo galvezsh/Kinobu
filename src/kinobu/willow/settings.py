@@ -3,12 +3,12 @@
 import json
 import os
 import shutil
-import tempfile
 from collections.abc import Callable
 from functools import lru_cache
 
 from gi.repository import GLib
 
+from kinobu import whole
 from kinobu.apps.i18n import language, texts
 
 CONFIG = os.path.join(GLib.get_user_config_dir(), "kinobu", "voice.json")
@@ -136,8 +136,7 @@ def load() -> dict:
 
 def save(config: dict) -> None:
     """Writes voice.json, with the `power` that Kinobu 0.5 reads."""
-    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
-    write_whole(CONFIG, json.dumps({**config, "power": power(config)}, ensure_ascii=False, indent=2))
+    whole.write(CONFIG, json.dumps({**config, "power": power(config)}, ensure_ascii=False, indent=2), private=True)
 
 
 def keep(config: dict, tell: Callable[[str, str], object]) -> None:
@@ -146,22 +145,6 @@ def keep(config: dict, tell: Callable[[str, str], object]) -> None:
         save(config)
     except OSError:
         tell("failed", t("not_kept"))
-
-
-def write_whole(path: str, text: str) -> None:
-    """A file of the person's with another content, that only they can read: all of it is on the disk before it takes the place
-    of the one of before. OSError, and that one is still there."""
-    path = os.path.realpath(path)              # it may be a link to where they keep it
-    number, new = tempfile.mkstemp(dir=os.path.dirname(path), prefix=f".{os.path.basename(path)}.")
-    try:
-        with open(number, "w", encoding="utf-8", errors="surrogateescape") as file:
-            file.write(text)
-            file.flush()
-            os.fsync(file.fileno())
-        os.replace(new, path)
-    except OSError:
-        os.unlink(new)
-        raise
 
 
 def agent_path() -> str | None:

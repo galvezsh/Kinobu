@@ -64,6 +64,12 @@ class TestThemesOnADesktop(unittest.TestCase):
         self.has("has no palette 'nothing' (it has: night, storm, moon, day, light)")
         self.has("now=tokyo-night night dark")                 # kinobu-do style dark, as Willow uses it
 
+    def test_gnomes_own_switch(self):
+        """GNOME's dark-style switch is the person's: an update, or a pick, leaves it, with the pair of the palette they chose."""
+        self.has("switched=tokyo-night storm dark scheme='default' gtk3=theme_bg_color #E1E2E7 gtk-theme='Yaru-blue'")
+        self.has("switched-pick scheme='default' icons='Yaru-blue'")
+        self.has("switched-back=tokyo-night storm dark scheme='prefer-dark' gtk3=theme_bg_color #24283B")
+
     def test_gnome_and_terminal(self):
         """Accent, icons, Ptyxis' palette, window buttons, the terminal's accents."""
         self.has("accent='green' icons='Yaru-olive'")
@@ -89,6 +95,7 @@ class TestThemesOnADesktop(unittest.TestCase):
         self.has("old-link-gone=yes own-link-kept=yes")
         self.has("one-wallpaper=4")
         self.has("everywhere=4")
+        self.has("      3 odd-name=True")          # GNOME finds a picture whose name has a # and a %
         self.has("there are 4 wallpapers")
         self.has("default-cursor=Inherits=Adwaita")
 

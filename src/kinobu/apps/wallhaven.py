@@ -8,13 +8,14 @@ import http.client
 import json
 import os
 import re
-import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from contextlib import suppress
 from pathlib import Path
+
+from kinobu import whole
 
 SAFE = "https://"                              # nothing is asked, nor followed, without it
 API = f"{SAFE}wallhaven.cc/api/v1"
@@ -144,17 +145,9 @@ def there(path: str) -> bool:
 
 def _write(raw: bytes, dest: str) -> str:
     """A picture in its place, whole and on the disk; its path."""
-    new = f"{dest}.{threading.get_ident()}.part"
     try:
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        with open(new, "wb") as f:
-            f.write(raw)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(new, dest)
+        whole.write(dest, raw)
     except OSError as error:
-        with suppress(OSError):
-            os.unlink(new)
         raise WallhavenError("wh_unsaved", f"the picture could not be saved: {error.strerror}") from error
     return dest
 

@@ -12,13 +12,19 @@
 #        | css <id> [--palette P] [--gtk3]
 import argparse
 import configparser
+import contextlib
+import fcntl
+import itertools
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import threading
 import tomllib
 
+from kinobu import whole
 from kinobu.paths import files_dir
 
 FILES = str(files_dir())                      # the running version's files (themes, templates, sounds)
@@ -324,7 +330,8 @@ def fill(template, values):
 
 
 def read(path):
-    with open(path, encoding="utf-8") as f:
+    """A text as it is in its file: `write_if_changed` puts back each byte, also those that are not UTF-8."""
+    with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f:
         return f.read()
 
 
@@ -524,16 +531,11 @@ def delete_theme(theme_id):
 
 
 def write_if_changed(path, text):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    try:
+    """A file with this text, whole, and only when it has another."""
+    with contextlib.suppress(OSError):
         if read(path) == text:
             return
-    except OSError:
-        pass
-    tmp = path + ".kinobu-tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    whole.write(path, text)
 
 
 def import_block(gtk_css):
@@ -1133,42 +1135,77 @@ LOOK_HEADER = """# Your look: written by Seasons and kinobu-theme, read on every
 """
 
 
+LOCK = os.path.join(STATE, "kinobu", "look.lock")
+HOLDS = threading.local()
+
+
+@contextlib.contextmanager
+def alone():
+    """The look is changed by one at a time: Seasons, the command, Willow and an update may be at it together, and each one reads
+    it whole and writes it whole. Whoever holds it may ask for it again."""
+    if getattr(HOLDS, "it", False):
+        yield
+        return
+    os.makedirs(os.path.dirname(LOCK), exist_ok=True)
+    with open(LOCK, "w", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        HOLDS.it = True
+        try:
+            yield
+        finally:
+            HOLDS.it = False
+
+
+def look_on_disk():
+    """What look.toml says ({} when there is none yet), or None when it cannot be read: somebody wrote in it by hand."""
+    try:
+        with open(LOOK_FILE, "rb") as f:
+            return tomllib.load(f)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        return None
+
+
 def read_look():
+    """What the user chose, with every key ("" and [] for what they did not)."""
     look = {key: "" for key in LOOK_KEYS}
     look["wallpapers"], look["panels"] = [], ""
     look.update({key: "" for key in SOUND_KEYS.values()})
-    try:
-        with open(LOOK_FILE, "rb") as f:
-            data = tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError):
-        return look
-    for key in LOOK_KEYS:
+    data = look_on_disk() or {}
+    for key in look:
         if isinstance(data.get(key), str):
             look[key] = data[key]
     if isinstance(data.get("wallpapers"), list):
         look["wallpapers"] = [w if isinstance(w, str) else "" for w in data["wallpapers"]]
-    for key in (*SOUND_KEYS.values(), "panels"):
-        if isinstance(data.get(key), str):
-            look[key] = data[key]
     return look
+
+
+def look_to_change():
+    """The same, to change something in it: what was chosen is not written over because its file cannot be read."""
+    if look_on_disk() is None:
+        raise ThemeError(f"{LOOK_FILE} cannot be read: put it right, or choose a theme again")
+    return read_look()
 
 
 def newer_keys():
     """What a newer Kinobu wrote in the look and this one does not know (`kinobu rollback`): kept as it is. Each
     one is a line of its own, never a table: that is all this can keep."""
-    try:
-        with open(LOOK_FILE, "rb") as f:
-            data = tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError):
-        return []
     known = {*LOOK_KEYS, *SOUND_KEYS.values(), "wallpapers", "panels"}
-    return [f"{key} = {toml_string(value)}" for key, value in data.items()
+    return [f"{key} = {toml_string(value)}" for key, value in (look_on_disk() or {}).items()
             if key not in known and re.fullmatch(r"[A-Za-z0-9_-]+", key)
             and (isinstance(value, (str, bool, int)) or (isinstance(value, list) and all(isinstance(v, str) for v in value)))]
 
 
 def write_look(look):
-    q = toml_string
+    """The look in its file. One that cannot be read is kept apart before."""
+    if look_on_disk() is None:
+        with contextlib.suppress(OSError):
+            shutil.copyfile(LOOK_FILE, f"{LOOK_FILE}.broken")
+
+    def q(value):
+        """What could not be read back is left out."""
+        return toml_string(value if can_be_written(value) else "")
     lines = [LOOK_HEADER]
     notes = {"interface_font": "   # e.g. \"Inter 11\"", "monospace_font": "   # editors and code",
              "palette": "   # one of the theme's palettes (kinobu-theme list)"}
@@ -1222,6 +1259,73 @@ def effective(look, theme, pid):
     }
 
 
+# Where a file does not stay: a USB stick, a phone, a network folder, what is thrown away at the next start
+PASSING = ("/media/", "/run/", "/tmp/", "/var/tmp/")
+PICTURE_MAX_MB, SOUND_MAX_MB = 100, 10
+
+
+def can_be_written(text):
+    """False for the name of a file that is not UTF-8, as an old disk may have."""
+    try:
+        return bool(text.encode()) or not text
+    except UnicodeEncodeError:
+        return False
+
+
+def taken(source, most):
+    """The name that a copy of the user's file can have, and its bytes. `source` is its path, or its address when it has none (a phone)."""
+    from gi.repository import Gio, GLib
+    file = Gio.File.new_for_commandline_arg(source)
+    try:
+        info = file.query_info("standard::size,standard::display-name", Gio.FileQueryInfoFlags.NONE, None)
+        if info.get_size() > most << 20:
+            raise ThemeError(f"{source} is too big (more than {most} MB)")
+        raw = file.load_contents(None)[1]
+    except GLib.Error as e:
+        raise ThemeError(f"{source} cannot be read ({e.message})") from e
+    name = os.fsencode(file.get_basename() if file.get_path() else info.get_display_name())
+    return name.decode(errors="replace").replace("\ufffd", "_").replace("/", "_"), raw
+
+
+def copy_in(folder, name, raw):
+    """The path of a file with these bytes in a folder of Kinobu's: the one that is there, or a new one with a name of its own."""
+    stem, ending = os.path.splitext(name)
+    for n in itertools.count(1):
+        path = os.path.join(folder, f"{stem}-{n}{ending}" if n > 1 else stem + ending)
+        if not os.path.lexists(path):
+            break
+        with contextlib.suppress(OSError), open(path, "rb") as f:
+            if f.read() == raw:
+                return path
+    try:
+        whole.write(path, raw)
+    except OSError as e:
+        raise ThemeError(f"{name} could not be copied ({e.strerror})") from e
+    return path
+
+
+def lasting(picture):
+    """A picture as the look can keep it: itself, or a copy when it would go away with its disk or its name cannot be written."""
+    if not picture:
+        return ""
+    from gi.repository import Gio
+    path = Gio.File.new_for_commandline_arg(picture).get_path() or ""
+    if path and not os.path.isfile(path):
+        raise ThemeError(f"{path} does not exist")
+    real = os.path.realpath(path)
+    if path and can_be_written(path) and (real.startswith(os.path.realpath(HOME) + os.sep) or not real.startswith(PASSING)):
+        return path
+    return copy_in(WALLPAPERS_DIR, *taken(picture, PICTURE_MAX_MB))
+
+
+def lasting_if_any(picture):
+    """The same for one that nobody has just chosen: "" when it is not there."""
+    try:
+        return lasting(picture)
+    except ThemeError:
+        return ""
+
+
 def own_wallpapers(look):
     """The four wallpapers as the user's own: theirs, else the theme's, else the desktop's now."""
     try:
@@ -1231,29 +1335,28 @@ def own_wallpapers(look):
     except (ThemeError, KeyError):
         walls = [""] * WALL_SLOTS
     now = current_wallpapers()
-    return [w or (now[i] if i < len(now) else "") for i, w in enumerate(walls)]
+    return [w or lasting_if_any(now[i] if i < len(now) else "") for i, w in enumerate(walls)]
 
 
 def pick(**changes):
     """Changes the user's picks (icons, cursor, fonts, wallpapers; "" goes back to the theme's)
     and applies the look again. Changing one wallpaper makes all four the user's own."""
-    look = read_look()
-    for key, value in changes.items():
-        if key == "wallpaper":
-            index, path = value
-            walls = own_wallpapers(look)
-            walls[index % WALL_SLOTS] = path
-            look["wallpapers"] = walls
-        elif key == "wallpaper_everywhere":
-            look["wallpapers"] = [value] * WALL_SLOTS if value else []
-        elif key == "wallpapers":
-            look["wallpapers"] = list(value)[:WALL_SLOTS]
-        elif key in LOOK_KEYS or key == "panels":
-            look[key] = value
-    write_look(look)
-    if not look["theme"]:
-        raise ThemeError("No theme applied yet: choose one first")
-    return apply(look["theme"], look["palette"] or None, quiet=True)
+    with alone():
+        look = look_to_change()
+        for key, value in changes.items():
+            if key == "wallpaper":
+                index, path = value
+                chosen, walls = lasting(path), own_wallpapers(look)
+                walls[index % WALL_SLOTS] = chosen
+                look["wallpapers"] = walls
+            elif key == "wallpaper_everywhere":
+                look["wallpapers"] = [lasting(value)] * WALL_SLOTS if value else []
+            elif key == "wallpapers":
+                look["wallpapers"] = [lasting_if_any(one) for one in value[:WALL_SLOTS]]
+            elif key in LOOK_KEYS or key == "panels":
+                look[key] = value
+        write_look(look)
+    return apply(quiet=True)
 
 
 # --- Session sounds ----------------------------------------------------------------------------
@@ -1261,7 +1364,6 @@ def pick(**changes):
 # own, or none: chosen in Seasons and kept in look.toml. A file of the user's is copied into
 # ~/.local/share/kinobu/sounds, so it keeps playing when the original is moved or deleted.
 SOUND_TYPES = (".oga", ".ogg", ".opus", ".wav", ".flac", ".mp3")   # what pw-play reads
-SOUND_MAX_MB = 10
 OWN_SOUNDS = os.path.join(DATA, "kinobu", "sounds")
 
 
@@ -1299,76 +1401,97 @@ def sound_file(which):
 def pick_sound(which, value):
     """Login or logout: "kinobu" (Kinobu's sound), "off", "own" (the copy kept before) or an audio
     file, copied into the user's folder. Nothing else changes, so no theme is applied again."""
-    import shutil
     if which not in SOUND_KEYS:
         raise ThemeError("a session sound is login or logout")
-    look = read_look()
     if value in ("kinobu", "theme", ""):
-        look[SOUND_KEYS[which]] = ""
+        chosen = ""
     elif value == "off":
-        look[SOUND_KEYS[which]] = "off"
+        chosen = "off"
     elif value == "own":
-        if not own_sound(which):
+        chosen = own_sound(which)
+        if not chosen:
             raise ThemeError("there is no sound of your own yet: choose an audio file")
-        look[SOUND_KEYS[which]] = own_sound(which)
     else:
-        path = os.path.abspath(os.path.expanduser(value))
-        if not os.path.isfile(path):
-            raise ThemeError(f"{value} does not exist")
-        if not path.lower().endswith(SOUND_TYPES):
+        name, raw = taken(os.path.expanduser(value), SOUND_MAX_MB)
+        if not name.lower().endswith(SOUND_TYPES):
             raise ThemeError("that is not a sound Kinobu can play: " + ", ".join(SOUND_TYPES))
-        if os.path.getsize(path) > SOUND_MAX_MB * 1024 * 1024:
-            raise ThemeError(f"that file is too big for a short sound (more than {SOUND_MAX_MB} MB)")
         folder = os.path.join(OWN_SOUNDS, which)
-        if os.path.dirname(path) != folder:   # a new file: it replaces the copy kept before
-            shutil.rmtree(folder, ignore_errors=True)
-            os.makedirs(folder, exist_ok=True)
-            path = shutil.copy(path, os.path.join(folder, os.path.basename(path)))
-        look[SOUND_KEYS[which]] = path
-    write_look(look)
+        chosen = copy_in(folder, name, raw)
+        for one in files_in(folder):          # the new one is whole and in its place: the others go
+            if os.path.join(folder, one) != chosen:
+                unlink(os.path.join(folder, one))
+    with alone():
+        write_look({**look_to_change(), SOUND_KEYS[which]: chosen})
     return []
 
 
-def apply(theme_id, palette=None, mode=None, quiet=False):
-    """Applies a theme in one of its palettes (or the one of a mode) with the user's picks on top.
-    Returns notes for the user (what could not be used and why); quiet leaves out what the user
-    already knows (a theme without wallpapers)."""
-    theme = load(theme_id)
+def wanted(theme_id, palette, mode):
+    """What is asked for: the look as it is, the theme, its palette, and the palette that is seen. They are the same, but for the theme
+    in use put on again (no `theme_id`): in the mode where GNOME's own dark-style switch has it, the pair is seen and the choice stays."""
+    again = not theme_id
+    look = look_to_change() if again else read_look()
+    if again and not look["theme"]:
+        raise ThemeError("No theme applied yet: choose one first")
+    theme = load(theme_id or look["theme"])
     problems = validate(theme)
     if problems:
-        raise ThemeError(f"{theme_id}: " + "; ".join(problems))
-    look = read_look()
-    before = look["palette"] if look["theme"] == theme_id else None
-    chosen = resolve(theme, palette, mode, before)
-    look["theme"], look["palette"] = theme_id, chosen
+        raise ThemeError(f"{theme['id']}: " + "; ".join(problems))
+    chosen = resolve(theme, palette, mode, look["palette"] if look["theme"] == theme["id"] else None)
+    pair = pair_of(theme, chosen) if again else None
+    return look, theme, chosen, pair if pair and mode_of(theme, pair) == mode_now() else chosen
+
+
+def mode_now():
+    """The mode GNOME is in, "" when it cannot be known."""
+    interface = settings("org.gnome.desktop.interface")
+    return "" if not interface else "dark" if interface.get_string("color-scheme") == "prefer-dark" else "light"
+
+
+def apply(theme_id=None, palette=None, mode=None, quiet=False):
+    """Applies a theme in one of its palettes (or the one of a mode), or the one in use again, with the user's picks on top.
+    Returns notes for the user (what could not be used and why); quiet leaves out what the user
+    already knows (a theme without wallpapers)."""
+    look, theme, _chosen, seen = wanted(theme_id, palette, mode)
     notes = []
-    if not all(look["wallpapers"][i] if i < len(look["wallpapers"]) else "" for i in range(WALL_SLOTS)):
-        notes += fetch_wallpapers(theme, mode_of(theme, chosen))   # the theme's are used somewhere
-    use = effective(look, theme, chosen)
-    scheme = mode_of(theme, chosen)
-    dark = scheme == "dark"
+    if not all([*look["wallpapers"], *[""] * WALL_SLOTS][:WALL_SLOTS]):     # the theme's are used somewhere
+        notes += fetch_wallpapers(theme, mode_of(theme, seen))              # it may take minutes: nobody has to wait for it
+    with alone():
+        if look_on_disk() is None:
+            notes.append(f"your look could not be read: it is kept in {LOOK_FILE}.broken")
+        look, theme, chosen, seen = wanted(theme_id, palette, mode)
+        look["theme"], look["palette"] = theme["id"], chosen
+        use = effective(look, theme, seen)
+        # Everything is generated first, so a failing template changes nothing
+        sheets = {"4.0": gtk4_css(theme, chosen), "3.0": gtk3_css(theme, seen)}
+        terminal = terminal_palette(theme, chosen)
+        for version, css in sheets.items():
+            write_if_changed(os.path.join(CONFIG, f"gtk-{version}", f"{APP_ID}.css"), css)
+            import_block(os.path.join(CONFIG, f"gtk-{version}", "gtk.css"))
+        write_shell_css(theme, chosen, look["panels"] != "off")
+        notes += dress_gnome(theme, seen, use, "" if theme_id else mode_now())
+        notes += hang_wallpapers(use["wallpapers"], quiet)
+        dress_terminal(theme, chosen, *terminal)
+        from gi.repository import Gio
+        Gio.Settings.sync()
+        write_look(look)
+    return notes
 
-    # Everything is generated first, so a failing template changes nothing
-    css4 = gtk4_css(theme, chosen)
-    css3 = gtk3_css(theme, chosen)
-    pid, palette_file = terminal_palette(theme, chosen)
 
-    write_if_changed(os.path.join(CONFIG, "gtk-4.0", f"{APP_ID}.css"), css4)
-    write_if_changed(os.path.join(CONFIG, "gtk-3.0", f"{APP_ID}.css"), css3)
-    for version in ("4.0", "3.0"):
-        import_block(os.path.join(CONFIG, f"gtk-{version}", "gtk.css"))
-
-    write_shell_css(theme, chosen, look["panels"] != "off")
-
-    accent = gnome_accent(theme, chosen)
+def dress_gnome(theme, pid, use, mode):
+    """GNOME's settings for a palette and what is used with it: the mode (the one it is in, when `mode` says it), the accent, the icons,
+    the cursor, the fonts and the window buttons. Returns what could not be used."""
+    notes = []
+    accent = gnome_accent(theme, pid)
     yaru = GNOME_ACCENTS.get(accent, ("", ""))[1]
+    scheme = mode or mode_of(theme, pid)
     interface = settings("org.gnome.desktop.interface")
     if interface:
         before = [interface.get_string("icon-theme"), interface.get_string("cursor-theme")]
-        interface.set_string("color-scheme", "prefer-dark" if dark else "prefer-light")
+        if not mode:
+            interface.set_string("color-scheme", f"prefer-{scheme}")
         if "accent-color" in interface.props.settings_schema.list_keys():
             interface.set_enum("accent-color", list(GNOME_ACCENTS).index(accent))
-        gtk_theme = "Yaru" + (f"-{yaru}" if yaru else "") + ("-dark" if dark else "")
+        gtk_theme = "Yaru" + (f"-{yaru}" if yaru else "") + ("-dark" if scheme == "dark" else "")
         if find_dir(gtk_theme, "themes"):
             interface.set_string("gtk-theme", gtk_theme)
         # A pack that is not installed falls back to Yaru in the theme's accent, never to the
@@ -1378,7 +1501,7 @@ def apply(theme_id, palette=None, mode=None, quiet=False):
             notes.append(f"icons {use['icons']} are not installed: Yaru is used instead")
             icons = icon_theme("Yaru", scheme, yaru)
         if icons:
-            interface.set_string("icon-theme", coloured_folders(icons, folder_colour(theme, chosen), before[0]))
+            interface.set_string("icon-theme", coloured_folders(icons, folder_colour(theme, pid), before[0]))
         cursor = use["cursor"]
         if not find_dir(cursor, "icons"):
             notes.append(f"cursor {cursor} is not installed: Yaru is used instead")
@@ -1387,78 +1510,85 @@ def apply(theme_id, palette=None, mode=None, quiet=False):
             interface.set_string("cursor-theme", cursor)
         link_into_home(icons, cursor, before)
         default_cursor(cursor)
-        # Fonts: the pick, or the theme's, or GNOME's own (a theme without fonts resets them)
-        families = font_families() if use["interface_font"] or use["monospace_font"] else set()
-        for value, keys in ((use["interface_font"], ("font-name", "document-font-name")),
-                            (use["monospace_font"], ("monospace-font-name",))):
-            if value and font_family(value) not in families:
-                notes.append(f"font {font_family(value)} is not installed: kept Ubuntu's")
-                value = ""
-            for key in keys:
-                if value:
-                    interface.set_string(key, value)
-                else:
-                    interface.reset(key)
+        notes += set_fonts(interface, use)
     wm = settings("org.gnome.desktop.wm.preferences")
     if wm and theme.get("button_layout"):
         wm.set_string("button-layout", theme["button_layout"])
-
-    # Wallpapers: four, one per workspace and repeated in order on more; the first is also the
-    # desktop of both modes and the lock screen
-    walls = [w for w in use["wallpapers"] if w and os.path.isfile(w)]
-    missing = [w for w in use["wallpapers"] if w and not os.path.isfile(w)]
-    if missing:
-        notes.append(f"{len(missing)} wallpaper(s) no longer exist: kept the current ones there")
-    background = settings("org.gnome.desktop.background")
-    if background and walls:
-        from gi.repository import GLib
-        four = [("file://" + w if w and os.path.isfile(w) else "") for w in use["wallpapers"]]
-        uris = [four[i % WALL_SLOTS] for i in range(EXTENSION_SLOTS)]
-        per_workspace = extension_settings(*WALLPAPERS_EXTENSION)
-        paused = None
-        if per_workspace and per_workspace.props.settings_schema.has_key("workspace-wallpapers"):
-            paused = PausedExtension(WALLPAPERS_EXTENSION[0])   # off while the wallpapers change
-            old = per_workspace.get_strv("workspace-wallpapers")
-            uris = [u or (old[i] if i < len(old) else "") for i, u in enumerate(uris)]
-            per_workspace.set_value("workspace-wallpapers", GLib.Variant("as", uris))
-        if uris[0]:   # the first workspace is also the lock screen, and the desktop without the extension
-            background.set_string("picture-uri", uris[0])
-            background.set_string("picture-uri-dark", uris[0])
-            screensaver = settings("org.gnome.desktop.screensaver")
-            if screensaver:
-                screensaver.set_string("picture-uri", uris[0])
-        if paused and not paused.resume() and paused.paused:
-            notes.append("the per-workspace wallpapers extension did not start again: sign out and in")
-    elif background and not quiet:
-        notes.append("this theme has no wallpapers yet: kept the current ones")
-
-    # Terminal: the accent of Kinobu's own output (fastfetch, the setup), then the palette of
-    # every Ptyxis profile
-    for mode, line in terminal_accents(theme, chosen).items():
-        write_if_changed(TERMINAL_ACCENT.format(mode=mode), line + "\n")
-    if pid:
-        if palette_file:
-            write_if_changed(os.path.join(PTYXIS_PALETTES, f"{pid}.palette"), palette_file)
-        ptyxis = settings("org.gnome.Ptyxis")
-        if ptyxis:
-            from gi.repository import Gio
-            # Ptyxis is always dark by default: let it follow the palette's mode (and the
-            # quick settings dark-style switch)
-            ptyxis.set_string("interface-style", "system")
-            uuids = ptyxis.get_strv("profile-uuids")
-            if not uuids:   # Ptyxis makes its default profile on first start: make it now
-                import uuid as uuidlib
-                uuids = [uuidlib.uuid4().hex]
-                ptyxis.set_strv("profile-uuids", uuids)
-                ptyxis.set_string("default-profile-uuid", uuids[0])
-            for uuid in uuids:
-                Gio.Settings.new_with_path("org.gnome.Ptyxis.Profile",
-                                           f"/org/gnome/Ptyxis/Profiles/{uuid}/").set_string("palette", pid)
-
-    from gi.repository import Gio
-    Gio.Settings.sync()
-    write_look(look)
     return notes
+
+
+def set_fonts(interface, use):
+    """The fonts: the pick, or the theme's, or GNOME's own (a theme without fonts resets them). Returns those not installed."""
+    notes = []
+    families = font_families() if use["interface_font"] or use["monospace_font"] else set()
+    for value, keys in ((use["interface_font"], ("font-name", "document-font-name")),
+                        (use["monospace_font"], ("monospace-font-name",))):
+        if value and font_family(value) not in families:
+            notes.append(f"font {font_family(value)} is not installed: kept Ubuntu's")
+            value = ""
+        for key in keys:
+            if value:
+                interface.set_string(key, value)
+            else:
+                interface.reset(key)
+    return notes
+
+
+def hang_wallpapers(pictures, quiet):
+    """The four wallpapers, one per workspace and repeated in order on more; the first is also the desktop of both modes and the
+    lock screen. Returns those that are not there."""
+    from gi.repository import GLib
+    background = settings("org.gnome.desktop.background")
+    # GNOME reads an address, where some signs of a name (#, %, ?) mean something else
+    four = [GLib.filename_to_uri(one, None) if one and os.path.isfile(one) else "" for one in pictures]
+    gone = sum(1 for one, there in zip(pictures, four, strict=True) if one and not there)
+    notes = [f"{gone} wallpaper(s) no longer exist: kept the current ones there"] if gone else []
+    if not background:
+        return notes
+    if not any(four):
+        return notes if quiet else [*notes, "this theme has no wallpapers yet: kept the current ones"]
+    uris = [four[i % WALL_SLOTS] for i in range(EXTENSION_SLOTS)]
+    per_workspace = extension_settings(*WALLPAPERS_EXTENSION)
+    paused = None
+    if per_workspace and per_workspace.props.settings_schema.has_key("workspace-wallpapers"):
+        paused = PausedExtension(WALLPAPERS_EXTENSION[0])   # off while the wallpapers change
+        old = per_workspace.get_strv("workspace-wallpapers")
+        uris = [u or (old[i] if i < len(old) else "") for i, u in enumerate(uris)]
+        per_workspace.set_value("workspace-wallpapers", GLib.Variant("as", uris))
+    if uris[0]:   # the first workspace is also the lock screen, and the desktop without the extension
+        background.set_string("picture-uri", uris[0])
+        background.set_string("picture-uri-dark", uris[0])
+        screensaver = settings("org.gnome.desktop.screensaver")
+        if screensaver:
+            screensaver.set_string("picture-uri", uris[0])
+    if paused and not paused.resume() and paused.paused:
+        notes.append("the per-workspace wallpapers extension did not start again: sign out and in")
+    return notes
+
+
+def dress_terminal(theme, pid, palette, palette_file):
+    """The accent of Kinobu's own output (fastfetch, the installer), then the palette of every Ptyxis profile."""
+    for mode, line in terminal_accents(theme, pid).items():
+        write_if_changed(TERMINAL_ACCENT.format(mode=mode), line + "\n")
+    if not palette:
+        return
+    write_if_changed(os.path.join(PTYXIS_PALETTES, f"{palette}.palette"), palette_file)
+    ptyxis = settings("org.gnome.Ptyxis")
+    if not ptyxis:
+        return
+    from gi.repository import Gio
+    # Ptyxis is always dark by default: let it follow the palette's mode (and the
+    # quick settings dark-style switch)
+    ptyxis.set_string("interface-style", "system")
+    uuids = ptyxis.get_strv("profile-uuids")
+    if not uuids:   # Ptyxis makes its default profile on first start: make it now
+        import uuid
+        uuids = [uuid.uuid4().hex]
+        ptyxis.set_strv("profile-uuids", uuids)
+        ptyxis.set_string("default-profile-uuid", uuids[0])
+    for one in uuids:
+        Gio.Settings.new_with_path("org.gnome.Ptyxis.Profile",
+                                   f"/org/gnome/Ptyxis/Profiles/{one}/").set_string("palette", palette)
 
 
 # --- Command line -----------------------------------------------------------------------------
@@ -1522,14 +1652,19 @@ def unlink(path):
 
 def without_import(gtk_css):
     """Takes Kinobu's block out of gtk.css, with the blank line import_block() put before it; the file goes
-    when nothing else is in it."""
+    when nothing else is in it, unless it is a link to where the person keeps it."""
     if not os.path.isfile(gtk_css) or BEGIN not in (text := read(gtk_css)):
         return
     text = re.sub(r"(\A|\n)\n*" + re.escape(BEGIN) + r".*?" + re.escape(END) + r"\n?", r"\1", text, flags=re.S)
-    if text.strip():
+    if text.strip() or os.path.islink(gtk_css):
         write_if_changed(gtk_css, text)
     else:
         os.unlink(gtk_css)
+
+
+def typed(picture):
+    """A picture as somebody writes it in the terminal: whole, an address as it is, "" for the theme's."""
+    return "" if picture in (None, "", "theme") else picture if "://" in picture else os.path.abspath(os.path.expanduser(picture))
 
 
 def main(argv):
@@ -1596,14 +1731,10 @@ def main(argv):
                     pass
             print(f"{active} {palette or '-'} {mode or '-'}" if active else "none")
         elif args.command in ("set", "refresh"):
-            if args.command == "refresh":
-                (theme_id, palette), mode = current(), None
-                if not theme_id:
-                    print("No theme applied yet")
-                    return 0
-            else:
-                theme_id, palette, mode = args.theme, args.palette, args.mode
-            for note in apply(theme_id, palette, mode):
+            if args.command == "refresh" and not look_to_change()["theme"]:
+                print("No theme applied yet")
+                return 0
+            for note in apply(args.theme, args.palette, args.mode) if args.command == "set" else apply():
                 print(f"· {note}")
             theme_id, palette = current()
             theme = load(theme_id)
@@ -1646,13 +1777,11 @@ def main(argv):
             elif args.what == "wallpaper":
                 if not args.value.isdigit():
                     raise ThemeError("wallpaper needs a workspace number: pick wallpaper 2 ~/picture.jpg")
-                path = "" if args.path in (None, "theme") else os.path.abspath(os.path.expanduser(args.path))
                 if not 1 <= int(args.value) <= WALL_SLOTS:
                     raise ThemeError(f"there are {WALL_SLOTS} wallpapers: 1 to {WALL_SLOTS}")
-                notes = pick(wallpaper=(int(args.value) - 1, path))
+                notes = pick(wallpaper=(int(args.value) - 1, typed(args.path)))
             elif args.what == "wallpapers":
-                path = "" if args.value == "theme" else os.path.abspath(os.path.expanduser(args.value))
-                notes = pick(wallpaper_everywhere=path)
+                notes = pick(wallpaper_everywhere=typed(args.value))
             else:
                 notes = pick(**{args.what.replace("-", "_"): value})
             for note in notes:

@@ -305,6 +305,7 @@ class TestLook(Base):
         self.home = Path(folder.name).resolve()
         self.patch(engine, "LOOK_FILE", str(self.home / ".config/kinobu/look.toml"))
         self.patch(engine, "USER_THEMES", str(self.home / "themes"))
+        self.patch(engine, "HOME", str(self.home))
         self.patch(engine, "apply", self.apply)
         self.patch(engine, "current_wallpapers", lambda: list(self.walls))
         self.patch(engine, "icon_families", lambda: [("Yaru", "Yaru"), ("kora", "Kora icons")])
@@ -320,9 +321,11 @@ class TestLook(Base):
         self.walls = engine.effective(engine.read_look(), engine.load("gruvbox"), "dark")["wallpapers"]
         self.before = engine.read_look()
 
-    def apply(self, theme_id, palette=None, mode=None, quiet=False):
+    def apply(self, theme_id=None, palette=None, mode=None, quiet=False):
         """What the real one leaves in the look."""
-        look, theme = engine.read_look(), engine.load(theme_id)
+        look = engine.read_look()
+        theme_id = theme_id or look["theme"]
+        theme = engine.load(theme_id)
         before = look["palette"] if look["theme"] == theme_id else None
         look["theme"], look["palette"] = theme_id, engine.resolve(theme, palette, mode, before)
         self.gnome["org.gnome.desktop.interface"].update({
