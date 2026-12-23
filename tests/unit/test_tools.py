@@ -72,6 +72,37 @@ class TestBootSplash(unittest.TestCase):
         self.assertEqual(len(boot_splash.stamp()), 65)
 
 
+    def test_the_order(self):
+        """What says that it is done is the last thing, also when it goes: a run that is cut before does it all again."""
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        target, ran, code = folder / "kinobu", [], [0]
+        shown = {"--query": lambda: f"Alternative: {target / 'kinobu.plymouth'}\nValue: {target / 'kinobu.plymouth'}\n"}
+
+        def initramfs(argv, **_how):
+            """The minute that it takes: what there is on the disk then."""
+            ran.append((argv[0], target.is_dir(), (target / "built-from").is_file()))
+            return mock.Mock(returncode=code[0])
+
+        def tool(*argv: str) -> int:
+            """The command as root, on a folder of nobody's."""
+            with mock.patch.object(boot_splash.os, "geteuid", return_value=0), mock.patch.object(boot_splash, "TARGET", target), \
+                    mock.patch.object(boot_splash, "THEMES", folder), mock.patch.object(boot_splash, "FILE", target / "kinobu.plymouth"), \
+                    mock.patch.object(boot_splash.shutil, "which", return_value="/usr/sbin/x"), \
+                    mock.patch.object(boot_splash, "alternatives", lambda *a: mock.Mock(stdout=shown.get(a[0], str)())), \
+                    mock.patch.object(boot_splash.subprocess, "run", initramfs), mock.patch("sys.stdout", io.StringIO()):
+                return boot_splash.main(list(argv))
+
+        self.assertEqual((tool(), ran.pop()), (0, ("update-initramfs", True, False)))
+        self.assertEqual((tool("--if-needed"), ran), (0, []))                                   # nothing to do
+        (target / "built-from").unlink()
+        self.assertEqual((tool("--if-needed"), len(ran), ran.pop()[0]), (0, 1, "update-initramfs"))
+        self.assertEqual((tool("--remove"), ran.pop(), target.exists()), (0, ("update-initramfs", True, True), False))
+        code[0] = 1
+        self.assertEqual((tool(), ran.pop(), (target / "built-from").exists()), (1, ("update-initramfs", True, False), False))
+        self.assertEqual((tool("--remove"), target.exists()), (1, False))
+
+
 class TestDoBefore(unittest.TestCase):
     """What each action of kinobu-do gives back: the action that undoes it."""
 

@@ -257,6 +257,12 @@ For [cleanup/](cleanup/spec.md), [installed/](installed/spec.md), [remove/](remo
 - **Handy** writes `~/.config/autostart/Handy.desktop` by itself when `autostart_enabled` is on.
 - **A fresh GNOME's settings**: `dconf dump /` gives some 70 lines: `color-scheme='default'`, `icon-theme='Yaru'`, `disable-user-extensions=true`, `folder-children=['System', 'Utilities', 'YaST', 'Pardus']`. Most of what Kinobu sets is not set there: putting it back is `dconf reset KEY`.
 
+### Asked and answered by the commands themselves (2026-12-23, on Ubuntu 26.04)
+- **How GLib writes a text** (`GLib.Variant.print_`, and so dconf): between single quotes, or double ones when there is a single one inside (`"Baldur's Gate 3.desktop"`: Steam names its entries so); `\\`, `\n`, `\t` and other alphabets as Python does, so `ast.literal_eval` reads it, but for `@as ` before an empty list. 18 odd names, both ways.
+- **`systemctl is-enabled`** says `not-found` and ends with 4 when there is no such unit, and says nothing when it could not ask (a user without a bus: 1). **`snap list`** ends with 0 without snaps and with an error when snapd does not answer. `dpkg-query -W` never says that there is nothing.
+- **`sudo -n install -D -m MODE /dev/stdin PATH`** works with Ubuntu's sudo-rs 0.2.13 and uutils' `install` 0.10.0, also with bytes that are not text and with nothing (test VM). APT installs a `.deb` from `/var/cache/apt/archives` with its `_apt` user, without the note about an unsandboxed download.
+- **Ctrl+C reaches the command too**: `apt-get` ends the package it has in hands. A program started with `&` or by `nohup` from a script has SIGINT ignored, and so have its children.
+
 ## The lock screen and face unlock (2026-12-12)
 
 For [screen-lock/](screen-lock/spec.md) and [face/](face/spec.md). Tried in the test VM (Ubuntu 26.04.1, GNOME Shell 50.1, Python 3.14.4, Kinobu 0.4.0); the camera was `v4l2loopback` with NASA portraits (public domain).

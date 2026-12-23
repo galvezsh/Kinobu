@@ -54,3 +54,7 @@ def switch(system: System, paths: Paths, active: str, to: str, execv=os.execv) -
 
 ## Versions and docs
 Nothing new: `exec` and sudo's timestamp as `selfupdate.py` uses them today.
+
+## Since 0.6.5 (2026-12-23, the whole review)
+`finish.newer` leaves out what the version that is back wants too (`adopt.found`: a list that the newer one made again, or a thing that it wrote down first, says "newer" of things that are of both), and what belongs to a program, but for its extension: the program stays, and its source of updates with it.
+`data/skipped` is on the disk before it takes its place (`put_lasting`).

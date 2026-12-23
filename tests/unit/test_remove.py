@@ -165,6 +165,27 @@ class TestByDefault(RemoveTest):
         self.assertEqual({key: dconf.read(key) for key in mine}, mine)
         self.assertEqual(dconf.read("/org/gnome/mutter/dynamic-workspaces"), "false")
 
+    def test_a_full_disk(self):
+        """What weighs goes before anything is written; it does not touch what is not Kinobu's."""
+        voice, cache, real = f"{HOME}/.local/share/kinobu/voice/piper", f"{HOME}/.cache/kinobu/java.part", self.files.put_lasting
+        for path in (voice, cache, f"{HOME}/.cache/theirs/x"):
+            self.w.m.write(path, "x")
+        there = []
+        with mock.patch.object(self.files, "put_lasting", lambda path, *args, **kw: there.append(self.files.exists(voice) or self.files.exists(cache))
+                               or real(path, *args, **kw)):
+            run(self.w, REMOVE, BY_DEFAULT)
+        self.assertEqual((set(there), self.files.exists(f"{HOME}/.cache/theirs/x")), ({False}, True))
+
+    def test_a_command_with_its_name(self):
+        """Only Kinobu's own commands go, and the ones of an older version, which are in the list."""
+        for name in ("kinobu-backup", "kinobuki", "kinobu-older"):
+            self.w.m.write(f"/usr/local/bin/{name}", "x")
+        self.sys.ledger.record("file", "/usr/local/bin/kinobu-older", user=False)
+        self.sys.ledger.save()
+        run(self.w, REMOVE, self.menu | EVERYTHING)
+        self.assertEqual(self.files.listdir("/usr/local/bin"), ["kinobu-backup", "kinobuki"])
+        self.assertFalse(self.files.exists("/usr/local/share/kinobu"))
+
     def test_programs_stay(self):
         """The programs stay whole, with their sources, and what makes them work (AC9)."""
         run(self.w, REMOVE, BY_DEFAULT)
@@ -321,6 +342,19 @@ class TestTheCommand(RemoveTest):
         self.enter = [True, False]
         self.assertEqual(self.command("remove"), cli.EXIT_CANCELLED)
         self.assertIn("What you asked Willow to remember", self.sys.output())
+
+    def test_their_own_themes_cannot_be_asked(self):
+        """They would all go without a word: it stops before anything changes. A name with an odd character is one name."""
+        answer, before, odd = self.w.proc.handler, state_of(self.w), f"{HOME}/.local/share/kinobu/wallpapers/a\u2028/b.jpg"
+        self.w.proc.handler = lambda argv: (1, "") if argv[-2:] == ["theme", removal.OWN] else answer(argv)
+        with self.assertRaises(KinobuError):
+            self.command("remove")
+        self.assertEqual((state_of(self.w), self.asked), (before, []))
+        self.w.proc.handler, self.w.own = answer, [odd]
+        self.enter = [True, False]
+        self.command("remove")
+        self.assertEqual(self.w.ctx.sys.ui.report.warnings, [])
+        self.assertEqual(self.asked[-1].desc, "1 picture")
 
     def test_leaving_it(self):
         """Q at any point: nothing has changed; no terminal: it says so."""

@@ -130,3 +130,13 @@ The install's own `remove_unneeded` uses it too, so Kinobu can never take a meta
 
 ## Versions and docs
 facts.md, "Taking Kinobu out" (2026-12-12): each vendor's own instructions, what `purge`, `snap remove` and `unmask` do, and a real removal in the test VM.
+
+## Since 0.6.5 (2026-12-23, the whole review)
+- **What a step puts back leaves the list once GNOME has it**: the settings reach GNOME at the end of the step, so a run that is cut before does them again (`put_back`).
+- **What is the person's inside a folder of Kinobu's keeps it whole** (`shell.theirs_in`): something of theirs in Oh My Bash (`git status` says it), a font that is not Kinobu's next to the terminal's. The end says so.
+- **Kinobu's hooks are known by what they run**, wherever the person has them now and whatever they changed in them; a hook of theirs stays, also in a group of Kinobu's.
+- **A path where Kinobu writes nothing is left alone and said** (`undo.in_place`); it does not stop the run. `undo.checked` is still the last wall.
+- **When their own themes cannot be asked** (`kinobu-theme own` fails), it stops before anything changes: they would go without a word.
+- **With a full disk** (AC12), `~/.cache/kinobu` and Willow's voices go before anything is written (`removal.make_room`).
+- Of `/usr/local/bin` go Kinobu's commands (`TOOLS`) and the ones in the list, not everything with its name. The start-up screen's folder is the last of its step: a run that is cut finds it and does it again.
+- **When systemd does not answer, it stops** and says it: going on would leave a service on with nobody that knows it. Run again, it goes on from there.
