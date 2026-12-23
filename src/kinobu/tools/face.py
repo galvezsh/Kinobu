@@ -15,6 +15,7 @@ import syslog
 import time
 from pathlib import Path
 
+from kinobu.paths import PYTHON
 from kinobu.system.camera import infrared
 
 HOWDY, COMPARE = "/usr/bin/howdy", "/lib/security/howdy/compare.py"
@@ -54,7 +55,7 @@ def set_camera() -> bool:
 
 def check(user: str) -> str:
     """The word for what the camera sees now."""
-    code, said = howdy("/usr/bin/python3", COMPARE, user)
+    code, said = howdy(PYTHON, COMPARE, user)
     if code == 14:                                  # no camera, or one that gives no picture
         return "busy" if camera() else "nocamera"
     return CODES.get(code) or reason(said)

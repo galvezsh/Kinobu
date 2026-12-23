@@ -7,7 +7,7 @@ from kinobu import NAME, catalogue
 from kinobu.blocks.remove import ASKED, leftovers
 from kinobu.engine.step import REMOVE, Ctx
 from kinobu.errors import E_NOT_INSTALLED, KinobuError
-from kinobu.paths import ROOT
+from kinobu.paths import PYTHON, ROOT
 from kinobu.system.ledger import Item as Thing
 from kinobu.ui import checklist as cl
 from kinobu.ui.term import Ui, plural
@@ -21,7 +21,7 @@ OWN_KINDS = (("/themes/", "theme"), ("/wallpapers/", "picture"), ("/sounds/", "s
 
 def own_files(ctx: Ctx) -> tuple[str, ...]:
     """The person's own themes, wallpapers and sounds inside Kinobu's folders."""
-    out = ctx.sys.proc.out(["python3", "-I", "-X", "utf8", str(ROOT / "src/kinobu/run.py"), "theme", OWN])
+    out = ctx.sys.proc.out([PYTHON, "-I", "-X", "utf8", str(ROOT / "src/kinobu/run.py"), "theme", OWN])
     return tuple(line for line in out.splitlines() if line.startswith("/"))
 
 

@@ -154,7 +154,7 @@ class World:
             return (0, "")
         if cmd == "python3" and "theme" in rest:
             return (0, "".join(f"{path}\n" for path in self.own) if rest[-1] == "own" else "")
-        if cmd == "python3" and rest[:1] == ["-"]:
+        if cmd == "python3" and "-" in rest:
             return (0, WEATHER + "\n")
         if cmd == "gnome-extensions":
             uuid = Path(rest[-1]).name.removesuffix(".zip")

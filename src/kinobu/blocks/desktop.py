@@ -3,6 +3,7 @@
 
 from kinobu.blocks.common import render
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
+from kinobu.paths import PYTHON
 from kinobu.system.dconf import from_gvariant, ini_values, to_gvariant
 
 EGO_EXTENSIONS = (                  # downloaded from extensions.gnome.org
@@ -159,7 +160,7 @@ def weather_location(c: Ctx) -> str:
     zone = c.sys.proc.out(["timedatectl", "show", "-p", "Timezone", "--value"]).strip()
     if not zone:
         return ""
-    return c.sys.proc.out(["python3", "-", zone], input=WEATHER).strip()
+    return c.sys.proc.out([PYTHON, "-I", "-", zone], input=WEATHER).strip()
 
 
 def settings_text(c: Ctx) -> str:

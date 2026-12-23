@@ -9,6 +9,8 @@ from kinobu import APP_ID
 # The version folder this code runs from: the repository, or SYSTEM_DIR/versions/<X.Y.Z>
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PREFIX = Path("/usr/local")
+# Ubuntu's own, which has GNOME's parts (gi): the first one of the PATH may be a virtualenv's, conda's or pyenv's
+PYTHON = "/usr/bin/python3"
 
 
 def files_dir() -> Path:

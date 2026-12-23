@@ -13,7 +13,17 @@ from unittest import mock
 from kinobu import catalogue, cli, menus
 from kinobu.engine.runner import Lock, Runner
 from kinobu.engine.step import UPDATE, USER, Block, Change, Heading, Note, Step
-from kinobu.errors import E_LOCK, E_NOT_INSTALLED, E_TOO_OLD, E_USAGE, E_VERIFY, KinobuError
+from kinobu.errors import (
+    E_COMMAND,
+    E_DOWNGRADE,
+    E_LOCK,
+    E_NOT_INSTALLED,
+    E_TOO_OLD,
+    E_USAGE,
+    E_VERIFY,
+    KinobuError,
+)
+from kinobu.paths import PYTHON
 from kinobu.system import camera
 from kinobu.system.apt import Apt
 from kinobu.system.dconf import Dconf
@@ -63,6 +73,97 @@ class TestCli(unittest.TestCase):
         """The error screen names the command of the mode that failed (F8)."""
         self.assertEqual(cli.again_command(UPDATE), "kinobu update")
         self.assertEqual(cli.again_command(USER), "kinobu user")
+    def test_never_a_traceback(self):
+        """What nobody thought of is said plainly and kept in a log, also with the disk full; a pipe that closes is not an error to
+        be told."""
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home}):
+            for full in (False, True):
+                out = io.StringIO()
+                with mock.patch.object(cli, "run_command", side_effect=ValueError("odd")), contextlib.redirect_stdout(out), \
+                        mock.patch.object(Path, "mkdir", side_effect=OSError(28, "No space left on device")) if full else contextlib.nullcontext():
+                    self.assertEqual(cli.main(["plan"]), 1)
+                self.assertIn("did not expect: ValueError: odd", out.getvalue())
+                self.assertNotIn("Traceback", out.getvalue())
+            log, = (Path(home) / ".local/state/kinobu").glob("*.log")
+            self.assertIn("Traceback", log.read_text())
+            self.assertIn("~/.local/state/kinobu/", out.getvalue() if not full else "~/.local/state/kinobu/")
+
+    def test_nobody_reads_any_more(self):
+        """`kinobu list | head`: it ends as if it had been read whole."""
+        code = ("import os, sys; sys.path.insert(0, 'src'); from kinobu import cli; r, w = os.pipe(); os.dup2(w, 1); os.close(r); os.close(w); "
+                "sys.exit(cli.main(['help']))")
+        done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False, cwd=ROOT)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+
+    def test_the_window_is_closed(self):
+        """In the middle of a step, as when the session ends: what was done until then is in the list, as with Ctrl+C."""
+        for one in (signal.SIGHUP, signal.SIGTERM):
+            with self.subTest(one.name):
+                m = Machine()
+                self.addCleanup(m.close)
+                for number in (signal.SIGHUP, signal.SIGTERM):
+                    self.addCleanup(signal.signal, number, signal.getsignal(number))
+                m.sys.ledger.open(m.paths, "1.0", writing=True)
+
+                def apply(ctx, one=one):
+                    """A file, and then nobody is there."""
+                    ctx.sys.files.put_user("/home/tester/ours", "1")
+                    os.kill(os.getpid(), one)
+                    time.sleep(1)
+                    ctx.sys.files.put_user("/home/tester/never", "1")
+
+                cli.end_well()
+                with self.assertRaises(KeyboardInterrupt):
+                    Runner(m.ctx, [block_of(Step("t.x", "x", lambda ctx: Change("x"), apply))]).run()
+                os.kill(os.getpid(), signal.SIGHUP)                 # a second one does not cut what is left to do
+                self.assertIn("/home/tester/ours", m.real(m.paths.user_list).read_text())
+                self.assertFalse(m.real("/home/tester/never").exists())
+
+    def test_the_whole_run(self):
+        """What happens around the blocks: the computer stays awake, a failure says how to go on, with the command that there is."""
+        m = Machine()
+        self.addCleanup(m.close)
+        def fail(_ctx):
+            raise OSError(errno.ENOSPC, "No space left on device")
+            yield
+        with mock.patch.object(cli, "only_one", lambda *_a, **_k: contextlib.nullcontext()):
+            self.assertEqual(cli.apply(m.sys.ui, m.ctx, [block_of(Note("n"))]), cli.EXIT_OK)
+            self.assertEqual(cli.apply(m.sys.ui, m.ctx, [Block("x", "X", "", fail)]), cli.EXIT_ERROR)
+        self.assertIn("The disk is full", m.sys.output())
+        self.assertIn("To try again: ./kinobu install", m.sys.output())
+        self.assertEqual(m.sys.proc.spawned[0][0], "gnome-session-inhibit")
+        self.assertIn(str(os.getpid()), m.sys.proc.spawned[0])
+        m.write(str(m.paths.command("kinobu")), "")
+        with mock.patch.object(cli, "only_one", lambda *_a, **_k: contextlib.nullcontext()):
+            cli.apply(m.sys.ui, m.ctx, [Block("x", "X", "", fail)])
+        self.assertIn("To try again: kinobu install", m.sys.output())
+
+    def test_a_version_that_a_power_cut_left_empty(self):
+        """The computer is what the link says, not one too old for everything."""
+        m = Machine()
+        self.addCleanup(m.close)
+        m.write(str(m.paths.system_version), "")
+        with self.assertRaises(KinobuError) as e:
+            cli.check_not_too_old(m.sys, m.paths)
+        self.assertEqual(e.exception.code, E_TOO_OLD)
+        m.real(m.paths.current).symlink_to("versions/0.6.4")
+        cli.check_not_too_old(m.sys, m.paths)
+        cli.not_older(m.sys, m.paths)
+        m.real(m.paths.current).unlink()
+        m.real(m.paths.current).symlink_to("versions/99.0.0")
+        with self.assertRaises(KinobuError) as e:
+            cli.not_older(m.sys, m.paths)
+        self.assertEqual(e.exception.code, E_DOWNGRADE)
+
+    def test_ubuntus_python(self):
+        """With a virtualenv, conda or pyenv in the PATH, the first python3 of it has no GNOME: nobody asks for it by its bare
+        name, neither the launcher nor the commands nor the code."""
+        self.assertIn(f"exec {PYTHON} -I ", (ROOT / "kinobu").read_text())
+        for path in (ROOT / "src").rglob("*.py"):
+            for number, line in enumerate(path.read_text().splitlines(), 1):
+                self.assertNotRegex(line, r'[\[(]"(python3?|/usr/bin/python3)", "-', f"{path}:{number}")
+                self.assertNotRegex(line, r"exec python", f"{path}:{number}")
+
 
     def test_version_tuple(self):
         """Versions compare as numbers."""
@@ -328,7 +429,7 @@ class TestSettings(unittest.TestCase):
     def ran_one(self, argv, **how):
         """Each command, with what it was given."""
         self.ran.append((argv, how.get("input")))
-        return Result(1 if self.fails and argv[0] == "python3" else 0, "")
+        return Result(1 if self.fails and argv[0] == PYTHON else 0, "")
 
     def many(self):
         """Some changes as one; what is read meanwhile is what will be there."""
@@ -345,7 +446,7 @@ class TestSettings(unittest.TestCase):
     def test_together(self):
         """One command, with every change in GVariant's text; nothing when there is nothing to change."""
         self.many()
-        self.assertEqual([argv[0] for argv, _text in self.ran], ["python3"])
+        self.assertEqual([argv[0] for argv, _text in self.ran], [PYTHON])
         self.assertEqual(self.ran[0][1], "{'/a/one': <2>, '/b/x/': nothing, '/b/x/new': <@as []>, '/a/gone': nothing}")
         with self.dconf.together():
             pass

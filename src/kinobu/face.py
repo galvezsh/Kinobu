@@ -17,7 +17,7 @@ from kinobu import REPOSITORY
 from kinobu.blocks.common import render
 from kinobu.engine.step import Ctx
 from kinobu.errors import E_FILE, KinobuError
-from kinobu.paths import files_dir
+from kinobu.paths import PYTHON, files_dir
 
 PACKAGE = "kinobu-face"
 REVISION = 3                                 # raise it with any change in files/face, in build() or in the pins
@@ -88,7 +88,7 @@ def add_dlib(ctx: Ctx, folder: Path, source: Path, pkg: Path) -> None:
     with tarfile.open(source) as tar:
         tar.extractall(folder, filter="data")
     site = folder / "site"
-    ctx.sys.proc.run(["/usr/bin/python3", "-m", "pip", "install", "--no-deps", "--no-index", "--no-build-isolation",
+    ctx.sys.proc.run([PYTHON, "-I", "-m", "pip", "--isolated", "install", "--no-deps", "--no-index", "--no-build-isolation",
                       "--no-cache-dir", "--break-system-packages", "--target", str(site), str(folder / DLIB)],
                      env={"CMAKE_BUILD_PARALLEL_LEVEL": str(os.cpu_count() or 2)})
     shutil.copytree(site / "dlib", pkg / HOWDY / "dlib", ignore=shutil.ignore_patterns("__pycache__"))

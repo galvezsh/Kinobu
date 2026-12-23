@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+from kinobu.paths import PYTHON
 from kinobu.system.ledger import Ledger, merge
 from kinobu.system.proc import Proc
 
@@ -87,7 +88,7 @@ class Dconf:
     def _change(self, changes: dict[str, str | None]) -> None:
         """All of them as one; one by one where that cannot be."""
         text = ", ".join(f"'{path}': " + ("nothing" if value is None else f"<{value}>") for path, value in changes.items())
-        if not self.proc.run(["python3", "-I", "-c", CHANGE], input="{" + text + "}", live=False, check=False).ok:
+        if not self.proc.run([PYTHON, "-I", "-c", CHANGE], input="{" + text + "}", live=False, check=False).ok:
             for path, value in changes.items():
                 self._unset(path) if value is None else self._set(path, value)
 

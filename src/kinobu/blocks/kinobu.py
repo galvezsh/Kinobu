@@ -7,7 +7,7 @@ import shutil
 from kinobu import NAME, VERSION
 from kinobu.blocks.common import packages_step, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
-from kinobu.paths import ROOT, installed_prefix
+from kinobu.paths import PYTHON, ROOT, installed_prefix
 from kinobu.rollback import skipped
 
 BOOTSTRAP = ["curl", "ca-certificates", "gnupg"]
@@ -110,7 +110,7 @@ def wrapper(ctx: Ctx, command: str) -> str:
     if tool is None:
         body = f'exec "{current}/kinobu" "$@"'
     else:
-        body = f'exec python3 -I -X utf8 "{current}/src/kinobu/run.py" {tool} "$@"'
+        body = f'exec {PYTHON} -I -X utf8 "{current}/src/kinobu/run.py" {tool} "$@"'
     return f"#!/bin/sh\n# {NAME}'s {command}: runs the active version. Rewritten by every {NAME} run.\n{body}\n"
 
 

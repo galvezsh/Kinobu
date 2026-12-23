@@ -10,7 +10,7 @@ from kinobu.blocks import desktop
 from kinobu.blocks.own import SCROLL_UNIT
 from kinobu.blocks.services import UINPUT_RULE
 from kinobu.engine.step import REMOVE, Block, Change, Ctx, Step
-from kinobu.paths import ROOT
+from kinobu.paths import PYTHON, ROOT
 from kinobu.system.dconf import ini_values
 from kinobu.system.ledger import SYSTEM, USER, Item
 from kinobu.ui.term import tilde
@@ -80,7 +80,7 @@ def part_step(id: str, title: str, pick: Callable[[Ctx], list[Item]], *, root: b
 
 def tool(ctx: Ctx, name: str, *args: str, root: bool = False, check: bool = True) -> None:
     """Run one of Kinobu's tools from the copy that is running: the commands may be gone already."""
-    ctx.sys.proc.run(["python3", "-I", "-X", "utf8", str(ROOT / "src/kinobu/run.py"), name, *args], root=root, check=check)
+    ctx.sys.proc.run([PYTHON, "-I", "-X", "utf8", str(ROOT / "src/kinobu/run.py"), name, *args], root=root, check=check)
 
 
 # --- 1: the desktop ---

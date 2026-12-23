@@ -3,7 +3,7 @@ Part of [spec.md](spec.md). Everything here is decided; what is open is marked *
 
 ## 1. Layout of the repository
 ```
-kinobu                      launcher (sh): exec python3 -I -X utf8 <dir>/src/kinobu/__main__.py "$@"
+kinobu                      launcher (sh): exec /usr/bin/python3 -I -X utf8 <dir>/src/kinobu/__main__.py "$@"
 src/kinobu/
   __init__.py               NAME, APP_ID, VERSION, UPDATES_FROM (the oldest it can update), SUPPORTED_UBUNTU
   __main__.py               puts src/ on sys.path (python3 -I drops it), runs cli.main()
@@ -61,7 +61,8 @@ specs/                      designs and decisions; themes.md, facts.md, ideas.md
 - `~/.config/kinobu/removed`: left by `kinobu remove user`; the login then neither sets that user up nor plays sounds.
 - `$PREFIX/bin/`: `kinobu`, `kinobu-launch`, `kinobu-notify`, `kinobu-theme`, `kinobu-do`,
   `kinobu-login-screen`, `kinobu-boot-splash`: each a 2-line sh wrapper
-  `exec python3 -I -X utf8 $SYSTEM_DIR/current/src/kinobu/run.py <tool> "$@"` (run.py puts the
+  `exec /usr/bin/python3 -I -X utf8 $SYSTEM_DIR/current/src/kinobu/run.py <tool> "$@"` (Ubuntu's Python always, `paths.PYTHON`:
+  the first one of the PATH may be a virtualenv's, without `gi`) (run.py puts the
   version's src/ on sys.path and dispatches). The names stay those of 0.3.3, so hooks in the
   users' `~/.claude/settings.json` and their shortcuts keep working across the update.
 - Per user: `~/.config/kinobu/` (version, agent, look.toml, voice.json, themes/),

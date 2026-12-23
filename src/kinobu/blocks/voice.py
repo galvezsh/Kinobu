@@ -6,7 +6,7 @@ import os
 
 from kinobu.blocks.common import packages_step, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
-from kinobu.paths import ROOT
+from kinobu.paths import PYTHON, ROOT
 
 KOKORO_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1"
 PIPER_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
@@ -99,7 +99,7 @@ def steps(ctx: Ctx):
         yield model_step(f"{base}.onnx", f"{PIPER_URL}/{voice}.onnx", sha)
         yield model_step(f"{base}.onnx.json", f"{PIPER_URL}/{voice}.onnx.json", None)
     yield Step("voice.prepare", "Willow's voice engine is ready", lambda c: Change("Willow's voice engine is ready"),
-               lambda c: c.sys.proc.run(["python3", "-I", "-X", "utf8", run_py(c), "willow", "--prepare"],
+               lambda c: c.sys.proc.run([PYTHON, "-I", "-X", "utf8", run_py(c), "willow", "--prepare"],
                                         env={"PATH": f"{c.paths.home}/.local/bin:{os.environ.get('PATH', '')}"}),
                always=True, optional=True, failed="Willow's voice engine could not be prepared",
                hint="kinobu update tries again")
