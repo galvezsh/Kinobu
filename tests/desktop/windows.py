@@ -573,6 +573,29 @@ def kept():
     opened(app_module.main, [], use)
 
 
+def gate():
+    """Gate with a short, a long and an enormous text: its size from the first moment, and what answers and what does not."""
+    from kinobu.apps import gate as m
+    app = Adw.Application(application_id="os.kinobu.Trial")
+    app.register(None)
+    for lines in (1, 8, 30, 3000):
+        text = "\n".join(f"rm -r ~/folder/{n}" for n in range(lines))
+        win = m.build(app, m.parse(["--agent=Claude Code", "--question=needs you", "--allow=Allow", "--deny=Deny", "--terminal=In terminal", "--countdown=%s s",
+                                    "--more=There is more below", "--tool=Bash", f"--detail={text}"]))
+        until(lambda win=win: win.get_height() > 0, "gate")
+        box, below = inside(win, Gtk.ScrolledWindow)[0], [one for one in inside(win, Gtk.Label) if "more below" in one.get_label()][0]
+        first = box.get_height()
+        rest(0.3)
+        words = (inside(box, Gtk.TextView) or inside(box, Gtk.Label))[0]
+        said = words.get_buffer().props.text if isinstance(words, Gtk.TextView) else words.get_label()
+        allow = inside(win, Gtk.Button)[-3]
+        allow.emit("clicked")                  # a click that was on its way
+        print(f"gate, {lines} lines: whole: {said == text} its size at once: {box.get_height() == first} more below: {below.get_visible()}",
+              "with the keyboard:", win.get_focus(), "too soon:", repr(win.answer))
+        draw(win, f"gate-{lines}")
+        win.destroy()
+
+
 def willow():
     """Willow's capsule over the talk of the unit tests, that has no microphone, no voice, no Claude Code and a clock of its own."""
     from kinobu.apps.willow_capsule import Capsule

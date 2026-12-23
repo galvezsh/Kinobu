@@ -16,6 +16,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
+from kinobu.apps.i18n import texts
 from kinobu.paths import ROOT, Paths
 
 PANELS = ("applications background bluetooth color display keyboard mouse multitasking network wifi notifications "
@@ -339,14 +340,14 @@ def remind(args: list[str]) -> Did:
     text = one_line(" ".join(args[1:]))
     if not text:
         raise Fail("what should I remind you of?")
-    title = "Recordatorio" if os.environ.get("LANG", "").startswith("es") else "Reminder"
     script = (f'notify-send -a Willow -i os.kinobu.Voice -u critical -- "$1" "${REMINDED}"; '
               "canberra-gtk-play --id=alarm-clock-elapsed >/dev/null 2>&1")
     unit = f"kinobu-remind-{time.time_ns()}"
-    # The text by the environment: every user can read a command line, and the journal keeps the description
-    if not ok("systemd-run", "--user", "--quiet", "--collect", "--expand-environment=no", f"--on-active={minutes}m",
-              f"--unit={unit}", "--description=A reminder", f"--setenv={REMINDED}",
-              "/bin/sh", "-c", script, "_", title, env={**os.environ, REMINDED: text}):
+    # The text by the environment: every user can read a command line, and the journal keeps the description. By the hour, and not
+    # "in so many minutes": systemd does not count those that the computer sleeps, and by itself it may take one more
+    if not ok("systemd-run", "--user", "--quiet", "--collect", "--expand-environment=no", f"--on-calendar=@{round(time.time()) + 60 * minutes}",
+              "--timer-property=AccuracySec=1s", f"--unit={unit}", "--description=A reminder", f"--setenv={REMINDED}",
+              "/bin/sh", "-c", script, "_", texts("launch")["reminder"], env={**os.environ, REMINDED: text}):
         raise Fail("the reminder could not be set")
     return Did(f"Reminder in {minutes} minutes: {text}", ("remind", "cancel", unit))
 

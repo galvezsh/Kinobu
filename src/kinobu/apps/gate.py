@@ -16,6 +16,8 @@ from kinobu.apps.scrolled import scrolled
 from kinobu.tools.notify import given
 from kinobu.unseen import written
 
+HEIGHT = 220                                       # px of what is asked, at most
+SHORT = 4000                                       # letters: they fill that box more than four times over
 CSS = """
 window.kinobu-approve { border: 2px solid var(--accent-bg-color); border-radius: 15px; }
 .kinobu-approve .kinobu-icon { color: var(--accent-color); }
@@ -54,11 +56,14 @@ def line(text, css, **kwargs):
 
 
 def whole(text, more):
-    """All of it."""
+    """All of it, in a box that has its size from the first moment: a `TextView` knows its own a second later, and the buttons
+    moved under the pointer. Only what is long goes in one, that fills the box whatever it says."""
+    if len(text) <= SHORT:
+        return scrolled(line(text, ["monospace", "kinobu-detail"], xalign=0, selectable=True), HEIGHT, more)
     view = Gtk.TextView(editable=False, cursor_visible=False, accepts_tab=False, wrap_mode=Gtk.WrapMode.WORD_CHAR,
                         css_classes=["monospace", "kinobu-detail"])
     view.get_buffer().set_text(text)
-    return scrolled(view, 220, more)
+    return scrolled(view, HEIGHT, more, full=True)
 
 
 # Terminals that are GApplications: activated over D-Bus (as Echo's notices do)

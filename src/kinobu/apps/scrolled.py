@@ -6,10 +6,12 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk  # noqa: E402
 
 
-def scrolled(child: Gtk.Widget, height: int, more: str) -> Gtk.Widget:
-    """All of it. When it does not fit in `height`, its bar is always in sight, and the line `more` is below until its end is reached."""
-    scroll = Gtk.ScrolledWindow(child=child, propagate_natural_height=True, max_content_height=height, hscrollbar_policy=Gtk.PolicyType.NEVER)
-    below = Gtk.Label(label=f"↓ {more}", css_classes=["warning", "caption-heading"], margin_top=6, margin_bottom=6, visible=False)
+def scrolled(child: Gtk.Widget, height: int, more: str, *, full: bool = False) -> Gtk.Widget:
+    """All of it. When it does not fit in `height`, its bar is always in sight, and the line `more` is below until its end is reached.
+    `full`: it is known that it does not fit."""
+    scroll = Gtk.ScrolledWindow(child=child, propagate_natural_height=True, max_content_height=height, min_content_height=height if full else -1,
+                                hscrollbar_policy=Gtk.PolicyType.NEVER)
+    below = Gtk.Label(label=f"↓ {more}", css_classes=["warning", "caption-heading"], margin_top=6, margin_bottom=6, visible=full and bool(more))
     place = scroll.get_vadjustment()
 
     def look() -> bool:

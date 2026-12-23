@@ -70,6 +70,13 @@ class TestWindows(unittest.TestCase):
             self.assertIn(f"{line}\n", out)
         self.assertNotRegex(out, "markup|Traceback|CRITICAL")
 
+    def test_gate(self):
+        """All of what is asked, in a window that does not move under the pointer; nothing answers by itself nor too soon."""
+        out = windows("gate")
+        for lines, more in ((1, False), (8, False), (30, True), (3000, True)):
+            self.assertIn(f"gate, {lines} lines: whole: True its size at once: True more below: {more} with the keyboard: None too soon: ''\n", out)
+        self.assertNotRegex(out, "markup|Traceback|CRITICAL")
+
     def test_the_small_ones(self):
         """Ripple, Echo and the window of its drives, Iris, Trail and Sprout: with the keyboard alone, with letters of twice their size, and
         with what goes wrong in each one."""

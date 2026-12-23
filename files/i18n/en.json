@@ -785,5 +785,19 @@
     "no_trash": "it could not go to the Trash ({why}): {name}",
     "by_hand": "{file} is written in a way that cannot be changed from here: change it by hand",
     "no_copy": "the copy could not be made ({why})"
+  },
+  "launch": {
+    "no_browser": "There is no web browser: install one, or choose it in Settings, in Apps",
+    "no_mail": "There is no app for mail: install one, or choose it in Settings, in Apps",
+    "no_calendar": "There is no app for the calendar: install one, or choose it in Settings, in Apps",
+    "no_music": "There is no app for music: install one, or choose it in Settings, in Apps",
+    "no_editor": "There is no app for text: install one, or choose it in Settings, in Apps",
+    "no_monitor": "There is no app that shows what the computer is doing: install System Monitor",
+    "no_emoji": "GNOME's Characters app is not installed",
+    "no_settings": "GNOME's Settings are not installed",
+    "no_dictation": "Handy is not installed: run kinobu install in a terminal to add it",
+    "no_agent": "No agent has been chosen: run kinobu install in a terminal and choose one",
+    "no_marking": "To copy the text of the screen, log out and in again: Kinobu's part in GNOME is not running",
+    "reminder": "Reminder"
   }
 }

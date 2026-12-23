@@ -785,5 +785,19 @@
     "no_trash": "Não pôde ir para o Lixo ({why}): {name}",
     "by_hand": "{file} está escrito de uma forma que não pode ser alterada daqui: altera-o à mão",
     "no_copy": "A cópia não pôde ser feita ({why})"
+  },
+  "launch": {
+    "no_browser": "Não há nenhum navegador: instala um, ou escolhe-o nas Definições, em Aplicações",
+    "no_mail": "Não há nenhuma aplicação para o correio: instala uma, ou escolhe-a nas Definições, em Aplicações",
+    "no_calendar": "Não há nenhuma aplicação para o calendário: instala uma, ou escolhe-a nas Definições, em Aplicações",
+    "no_music": "Não há nenhuma aplicação para a música: instala uma, ou escolhe-a nas Definições, em Aplicações",
+    "no_editor": "Não há nenhuma aplicação para textos: instala uma, ou escolhe-a nas Definições, em Aplicações",
+    "no_monitor": "Não há nenhuma aplicação que mostre o que o computador está a fazer: instala o Monitor do Sistema",
+    "no_emoji": "A aplicação Caracteres do GNOME não está instalada",
+    "no_settings": "As Definições do GNOME não estão instaladas",
+    "no_dictation": "O Handy não está instalado: executa kinobu install num terminal para o adicionar",
+    "no_agent": "Nenhum agente foi escolhido: executa kinobu install num terminal e escolhe um",
+    "no_marking": "Para copiar o texto do ecrã, termina a sessão e volta a entrar: a parte do Kinobu no GNOME não está a funcionar",
+    "reminder": "Lembrete"
   }
 }

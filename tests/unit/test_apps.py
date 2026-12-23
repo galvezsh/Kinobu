@@ -1169,7 +1169,7 @@ class TestRepair(unittest.TestCase):
 
     def test_launch_default(self):
         """The person's own app, and a notice when there is none or it is gone."""
-        found, gone = {"text/calendar": "cal.desktop", "audio/mpeg": "play.desktop", "text/plain": "old.desktop"}, {"old.desktop"}
+        found, gone = {"text/calendar": "cal.desktop", "audio/mpeg": "play.desktop", "text/plain": "old.desktop", "x-scheme-handler/http": "web.desktop"}, {"old.desktop"}
         started = []
 
         def ran(argv, **_more):
@@ -1179,14 +1179,27 @@ class TestRepair(unittest.TestCase):
             started.append(argv[1])
             return mock.Mock(returncode=int(argv[1] in gone))
         with mock.patch.object(launch.subprocess, "run", ran), mock.patch.object(launch, "notice", return_value=1) as notice:
-            self.assertEqual([launch.main([what]) for what in ("calendar", "music", "mail", "editor")], [0, 0, 1, 1])
-        self.assertEqual((started, notice.call_count), (["cal.desktop", "play.desktop", "old.desktop"], 2))
+            self.assertEqual([launch.main([what]) for what in ("calendar", "music", "mail", "editor", "browser")], [0, 0, 1, 1, 0])
+            found.clear()
+            self.assertEqual(launch.main(["browser"]), 1)
+        self.assertEqual((started, [call.args for call in notice.call_args_list]),
+                         (["cal.desktop", "play.desktop", "old.desktop", "web.desktop"], [("no_mail",), ("no_editor",), ("no_browser",)]))
         with mock.patch.object(launch.os, "execvp") as went, mock.patch.object(launch.shutil, "which", lambda name: name), \
                 mock.patch("sys.stderr", io.StringIO()):
             launch.main(["settings", "sound"])
             went.assert_called_once_with("gnome-control-center", ["gnome-control-center", "sound"])
             self.assertEqual((launch.main(["settings", "--x y"]), launch.main(["settings"])), (1, 1))
             went.assert_called_once()
+
+    def test_launch_says(self):
+        """Why it does not open, in the person's language; each reason has its text."""
+        with mock.patch.dict(launch.os.environ, {"LANGUAGE": "es_ES"}), mock.patch.object(launch.subprocess, "run") as run, \
+                mock.patch.object(launch.shutil, "which", lambda name: name):
+            self.assertEqual(launch.notice("no_agent"), 1)
+        self.assertIn("No hay ningún agente", run.call_args.args[0][-1])
+        said = json.loads((I18N / "en.json").read_text())["launch"]
+        named = set(re.findall(r'notice\("(\w+)"\)', Path(launch.__file__).read_text())) | {f"no_{what}" for what in launch.DEFAULTS}
+        self.assertEqual(named, set(said) - {"reminder"})
 
     def test_launch(self):
         """Only a device's name gets to the window."""
@@ -1421,7 +1434,9 @@ class TestDo(unittest.TestCase):
         self.assertEqual(code, 0)
         argv = self.calls[0].args
         self.assertEqual(argv[:2], ("systemd-run", "--user"))
-        self.assertIn("--on-active=5m", argv)
+        moment = next(int(one.removeprefix("--on-calendar=@")) for one in argv if one.startswith("--on-calendar"))
+        self.assertLess(abs(moment - time.time() - 300), 30)       # at an hour: the minutes that the computer sleeps count too
+        self.assertIn("--timer-property=AccuracySec=1s", argv)
 
 
 class TestLaunch(unittest.TestCase):

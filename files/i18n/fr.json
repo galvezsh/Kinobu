@@ -785,5 +785,19 @@
     "no_trash": "Il n'a pas pu aller à la Corbeille ({why}) : {name}",
     "by_hand": "{file} est écrit d'une façon qui ne peut pas être modifiée d'ici : modifie-le à la main",
     "no_copy": "La copie n'a pas pu être faite ({why})"
+  },
+  "launch": {
+    "no_browser": "Il n'y a pas de navigateur web : installes-en un, ou choisis-le dans Paramètres, sous Applications",
+    "no_mail": "Il n'y a pas d'application pour le courrier : installes-en une, ou choisis-la dans Paramètres, sous Applications",
+    "no_calendar": "Il n'y a pas d'application pour l'agenda : installes-en une, ou choisis-la dans Paramètres, sous Applications",
+    "no_music": "Il n'y a pas d'application pour la musique : installes-en une, ou choisis-la dans Paramètres, sous Applications",
+    "no_editor": "Il n'y a pas d'application pour les textes : installes-en une, ou choisis-la dans Paramètres, sous Applications",
+    "no_monitor": "Il n'y a pas d'application qui montre ce que fait l'ordinateur : installe Moniteur système",
+    "no_emoji": "L'application Caractères de GNOME n'est pas installée",
+    "no_settings": "Les Paramètres de GNOME ne sont pas installés",
+    "no_dictation": "Handy n'est pas installé : lance kinobu install dans un terminal pour l'ajouter",
+    "no_agent": "Aucun agent n'est choisi : lance kinobu install dans un terminal et choisis-en un",
+    "no_marking": "Pour copier le texte de l'écran, ferme la session et reviens : la partie de Kinobu dans GNOME ne tourne pas",
+    "reminder": "Rappel"
   }
 }

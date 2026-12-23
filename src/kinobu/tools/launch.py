@@ -16,24 +16,25 @@ import time
 from pathlib import Path
 
 from kinobu import NAME
+from kinobu.apps.i18n import texts
 from kinobu.paths import ROOT, Paths
 from kinobu.tools.do import AT_ONCE, LET_GO
 
 APPS = {"keys": "keys", "welcome": "welcome", "themes": "seasons", "gestures": "ripple", "notices": "echo",
         "voice": "willow", "face": "iris"}
-# The person's own app for each of these, by what Settings > Default Apps sets: (content types, what it is called)
-DEFAULTS = {"mail": (("x-scheme-handler/mailto",), "mail"), "calendar": (("text/calendar",), "the calendar"),
-            "music": (("audio/x-vorbis+ogg", "audio/mpeg"), "music"), "editor": (("text/plain",), "text")}
+# The person's own app for each of these, by what Settings > Default Apps sets for these kinds of content
+DEFAULTS = {"browser": ("x-scheme-handler/https", "x-scheme-handler/http"), "mail": ("x-scheme-handler/mailto",), "calendar": ("text/calendar",),
+            "music": ("audio/x-vorbis+ogg", "audio/mpeg"), "editor": ("text/plain",)}
 MONITORS = ("mission-center", "resources", "gnome-system-monitor")
 SOUND_LIMIT = {"login": 10, "logout": 4}    # seconds: the session waits 5 s for the goodbye at most
 USAGE = ("Usage: kinobu-launch terminal|files|browser|mail|calendar|music|editor|monitor|agent|dictation|emoji|keys|welcome"
          "|voice|gestures|notices|face|themes|text|settings|repair|sound|user-setup")
 
 
-def notice(text: str) -> int:
-    """A desktop notification when something cannot be opened."""
+def notice(why: str) -> int:
+    """A desktop notification when something cannot be opened (`why`: a text of "launch"), in the person's language."""
     if shutil.which("notify-send"):
-        subprocess.run(["notify-send", NAME, text], check=False)
+        subprocess.run(["notify-send", NAME, texts("launch")[why]], check=False)
     return 1
 
 
@@ -89,18 +90,17 @@ def screen_text() -> int:
                            "/os/kinobu/Text", "--method", "os.kinobu.Text.Mark"], capture_output=True, check=False)
     if done.returncode == 0:
         return 0
-    return notice("To copy the text of the screen, log out and in again: Kinobu's extension for GNOME is not running")
+    return notice("no_marking")
 
 
 def default(what: str) -> int:
-    """The person's app for mail, the calendar, music or text. With none, a notice says so."""
-    types, name = DEFAULTS[what]
-    for kind in types:
+    """The person's browser, or their app for mail, the calendar, music or text. With none, a notice says so."""
+    for kind in DEFAULTS[what]:
         entry = subprocess.run(["xdg-mime", "query", "default", kind], capture_output=True, text=True, check=False).stdout.strip()
         # It may name one that was uninstalled: then gtk-launch ends with an error
         if entry and subprocess.run(["gtk-launch", entry], stderr=subprocess.DEVNULL, check=False).returncode == 0:
             return 0
-    return notice(f"There is no app for {name}: install one, or choose it in Settings > Apps > Default Apps")
+    return notice(f"no_{what}")
 
 
 def settings(page: str) -> int:
@@ -108,7 +108,7 @@ def settings(page: str) -> int:
     if not re.fullmatch("[a-z-]+", page):
         return 1
     if not shutil.which("gnome-control-center"):
-        return notice("Settings is not installed")
+        return notice("no_settings")
     os.execvp("gnome-control-center", ["gnome-control-center", page])
     return 0
 
@@ -116,9 +116,9 @@ def settings(page: str) -> int:
 def agent() -> int:
     """The default agent in a terminal, in the home folder."""
     path = Path.home() / ".config" / "kinobu" / "agent"
-    chosen = path.read_text().strip() if path.is_file() else ""
+    chosen = path.read_text(errors="replace").strip() if path.is_file() else ""
     if not chosen or not os.access(chosen, os.X_OK):
-        return notice("No default agent set: run kinobu install and choose one")
+        return notice("no_agent")
     os.chdir(Path.home())
     return terminal("bash", "-lc", f"exec {shlex.quote(chosen)}")
 
@@ -191,10 +191,6 @@ def main(argv: list[str]) -> int:
         if shutil.which("nautilus"):
             os.execvp("nautilus", ["nautilus", "--new-window", str(Path.home())])
         os.execvp("xdg-open", ["xdg-open", str(Path.home())])
-    if what == "browser":
-        browser = subprocess.run(["xdg-settings", "get", "default-web-browser"], capture_output=True, text=True,
-                                 check=False).stdout.strip()
-        os.execvp("gtk-launch", ["gtk-launch", browser])
     if what in DEFAULTS:
         return default(what)
     if what == "settings" and len(argv) > 1:
@@ -202,18 +198,18 @@ def main(argv: list[str]) -> int:
     if what == "emoji":
         if shutil.which("gnome-characters"):
             os.execvp("gnome-characters", ["gnome-characters"])
-        return notice("GNOME Characters is not installed")
+        return notice("no_emoji")
     if what == "monitor":
         monitor = first(*MONITORS)
         if monitor:
             os.execvp(monitor, [monitor])
-        return notice("No system monitor installed")
+        return notice("no_monitor")
     if what == "agent":
         return agent()
     if what == "dictation":
         if shutil.which("handy"):
             os.execvp("handy", ["handy", "--toggle-transcription"])
-        return notice("Handy is not installed: run kinobu install to add it")
+        return notice("no_dictation")
     if what == "voice" and pressed("os.kinobu.Voice"):
         return 0
     if what in APPS:

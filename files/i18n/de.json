@@ -785,5 +785,19 @@
     "no_trash": "Es konnte nicht in den Papierkorb ({why}): {name}",
     "by_hand": "{file} ist so geschrieben, dass es von hier aus nicht geändert werden kann: Ändere die Datei von Hand",
     "no_copy": "Die Kopie konnte nicht erstellt werden ({why})"
+  },
+  "launch": {
+    "no_browser": "Es gibt keinen Webbrowser: Installiere einen oder wähle ihn in den Einstellungen unter Apps",
+    "no_mail": "Es gibt keine App für E-Mails: Installiere eine oder wähle sie in den Einstellungen unter Apps",
+    "no_calendar": "Es gibt keine App für den Kalender: Installiere eine oder wähle sie in den Einstellungen unter Apps",
+    "no_music": "Es gibt keine App für Musik: Installiere eine oder wähle sie in den Einstellungen unter Apps",
+    "no_editor": "Es gibt keine App für Texte: Installiere eine oder wähle sie in den Einstellungen unter Apps",
+    "no_monitor": "Es gibt keine App, die zeigt, was der Computer tut: Installiere die Systemüberwachung",
+    "no_emoji": "GNOMEs App Zeichen ist nicht installiert",
+    "no_settings": "GNOMEs Einstellungen sind nicht installiert",
+    "no_dictation": "Handy ist nicht installiert: Führe kinobu install in einem Terminal aus, um es hinzuzufügen",
+    "no_agent": "Es ist kein Agent gewählt: Führe kinobu install in einem Terminal aus und wähle einen",
+    "no_marking": "Um den Text des Bildschirms zu kopieren, melde dich ab und wieder an: Kinobus Teil in GNOME läuft nicht",
+    "reminder": "Erinnerung"
   }
 }
