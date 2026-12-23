@@ -1,9 +1,11 @@
 """The quick system check that runs first: it asks for no password and changes nothing."""
 
+import contextlib
 import os
 import re
 import socket
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from kinobu import NAME, SUPPORTED_UBUNTU
 from kinobu.paths import Paths
@@ -38,9 +40,21 @@ def os_release(sys: System, key: str) -> str:
     return ""
 
 
+def way_out() -> tuple[tuple[str, int], ...]:
+    """Where to knock to know if there is internet: Ubuntu's servers, or the proxy that this computer goes out through (an
+    office's, a university's), as curl knows it."""
+    for name in ("https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
+        if value := os.environ.get(name, "").strip():
+            with contextlib.suppress(ValueError):                   # a port that is not a number
+                proxy = urlsplit(value if "://" in value else f"http://{value}")
+                if proxy.hostname:
+                    return ((proxy.hostname, proxy.port or 1080),)
+    return SERVERS
+
+
 def online(timeout: float = 3) -> bool:
-    """True when one of Ubuntu's servers answers (one address may be slow, several are tried)."""
-    for host, port in SERVERS:
+    """True when one of Ubuntu's servers answers (one address may be slow, several are tried), or the proxy."""
+    for host, port in way_out():
         try:
             with socket.create_connection((host, port), timeout=timeout):
                 return True

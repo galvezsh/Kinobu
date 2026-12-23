@@ -166,10 +166,13 @@ calls, keeps files in a temp root, answers from fixtures). Rules:
   power cut left goes in a run of another day. `files.beside(path)` — for a command that makes a folder of the user's by itself (`git clone`): next to its place,
   and there only whole and on the disk.
 - `net.download(url, dest, sha256=None, resume=False)` — curl with `-q --proto =https -fsSL
-  --connect-timeout 20 --speed-limit 10240 --speed-time 60 --retry 3 --retry-delay 5
-  --retry-connrefused` (proven in 0.3.3); without the person's `~/.curlrc` and never without HTTPS, also where a site sends it; `.part` + rename; resume `-C -`,
-  errors 33 and 22 (416: it had arrived whole) → restart; SHA-256 checked and the disk waited for before the rename; mismatch → `KinobuError(E-CHECKSUM)`.
-- `net.get_json(url)` — small API calls (GitHub, extensions.gnome.org), same timeouts.
+  --connect-timeout 20 --speed-limit 10240 --speed-time 60`; without the person's `~/.curlrc` and never without HTTPS, also where a site sends it; `.part` + rename;
+  SHA-256 checked and the disk waited for before the rename; mismatch → `KinobuError(E-CHECKSUM)`; it returns the SHA-256 of what arrived.
+  **Tried four times, 5 s apart, by Kinobu and not by curl's `--retry`** (which does not try again a connection that is cut, obeys a `Retry-After` of an hour, and with
+  `--retry-max-time` ends with 0 and no file): what passes by itself (`CUT`, `BUSY`), each time from where it was (`-C -`). Only 33 and a 416 begin again. Once nothing
+  answers, each of the ones that follow asks once: an update without internet does not wait 15 s for each.
+- `net.get_json(url)` — small API calls (GitHub, extensions.gnome.org), the same way.
+- `check.online` knocks at Ubuntu's servers, or at the proxy of `https_proxy`/`all_proxy` when there is one.
 - `apt.there(package)` is not `apt.installed(package)`: one that a cut left unpacked or half configured is there, and `apt.repair` ends it before anything else is
   asked of APT; the list of what was installed keeps it.
 - `apt.wait_idle()` — 0.3.3's lock holder from /proc/locks, plain messages, 60 min limit.

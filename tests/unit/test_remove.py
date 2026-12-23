@@ -2,6 +2,8 @@
 
 import contextlib
 import itertools
+import os
+import socket
 import unittest
 from unittest import mock
 
@@ -415,6 +417,18 @@ class TestRequirements(unittest.TestCase):
             fails = check.requirements(sys.ui, sys, world.ctx.paths, True, lambda: False, light=True)
             self.assertEqual(fails, [])
             self.assertTrue(check.requirements(sys.ui, sys, world.ctx.paths, True, lambda: False))
+
+    def test_behind_a_proxy(self):
+        """An office whose only way out is its proxy: curl goes through it, so it is where to knock."""
+        none = dict.fromkeys(("https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"), "")
+        with socket.create_server(("127.0.0.1", 0)) as proxy, mock.patch.object(check, "SERVERS", ()):
+            port = proxy.getsockname()[1]
+            for value, there in ((f"http://127.0.0.1:{port}", True), (f"127.0.0.1:{port}/", True), ("http://127.0.0.1:9", False), ("", False),
+                                 ("http://127.0.0.1:x", False)):
+                with mock.patch.dict(os.environ, {**none, "https_proxy": value}):
+                    self.assertEqual(check.online(0.5), there, value)
+        with mock.patch.dict(os.environ, none):
+            self.assertEqual(check.way_out(), check.SERVERS)
 
     def test_an_update_without_internet(self):
         """It goes on: what is installed is applied again, which may be what mends the network. An install does not."""

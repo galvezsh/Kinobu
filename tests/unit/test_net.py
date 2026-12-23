@@ -24,7 +24,8 @@ SHA = hashlib.sha256(BODY).hexdigest()
 
 
 class Site(http.server.BaseHTTPRequestHandler):
-    """/file (it can go on from where it was), /whole (it cannot), /json, /plain (to a site without HTTPS), anything else 404."""
+    """/file (it can go on from where it was), /whole (it cannot), /json, /plain (to a site without HTTPS), anything else 404. The
+    first time, /cut hangs up in the middle and /reset before it says anything; /busy answers 503 twice, and says to wait an hour."""
 
     asked: list[tuple[str, str]] = []
 
@@ -37,8 +38,17 @@ class Site(http.server.BaseHTTPRequestHandler):
             self.send_header("Location", f"http://localhost:{self.server.server_port}/file")
             self.end_headers()
             return
-        body = {"/file": BODY, "/whole": BODY, "/json": b'{"a": 1}', "/page": b"<html>"}.get(self.path)
-        since = int(part.removeprefix("bytes=").rstrip("-")) if part and self.path == "/file" else 0
+        turn = [path for path, _part in self.asked].count(self.path)
+        if self.path == "/busy" and turn < 3 or self.path == "/off":
+            self.send_response(503)
+            self.send_header("Retry-After", "3600")
+            self.end_headers()
+            return
+        if self.path == "/reset" and turn == 1:
+            self.connection.close()
+            return
+        body = {"/json": b'{"a": 1}', "/page": b"<html>", "/none": None}.get(self.path, BODY)
+        since = int(part.removeprefix("bytes=").rstrip("-")) if part and self.path != "/whole" else 0
         if body is None or since >= len(body):
             self.send_error(404 if body is None else 416)
             return
@@ -47,7 +57,7 @@ class Site(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Range", f"bytes {since}-{len(body) - 1}/{len(body)}")
         self.send_header("Content-Length", str(len(body) - since))
         self.end_headers()
-        self.wfile.write(body[since:])
+        self.wfile.write(body[since:since + 1000] if self.path == "/cut" and turn < 3 else body[since:])
 
     def log_message(self, *_args):
         """In silence."""
@@ -86,7 +96,8 @@ class TestDownloads(unittest.TestCase):
         self.dest, self.part = self.home / "it", self.home / "it.part"
         self.ui = Ui(out=open(os.devnull, "w"), tty=False)
         self.addCleanup(self.ui.out.close)
-        self.net = Net(proc := Proc(self.ui), Files(proc))
+        self.slept: list[int] = []
+        self.net = Net(proc := Proc(self.ui), Files(proc), sleep=self.slept.append)
         Site.asked.clear()
 
     def refused(self, code: str, path: str, **how) -> None:
@@ -136,6 +147,51 @@ class TestDownloads(unittest.TestCase):
         self.refused(E_CHECKSUM, "/file", sha256=SHA, resume=True)
         self.net.download(self.url + "/file", self.dest, sha256=SHA, resume=True)
         self.assertEqual(sha256_of(self.dest), SHA)
+
+    def test_tried_again(self):
+        """A connection that is cut goes on from where it was, and a busy site is asked again; it does not say how long to wait."""
+        for path, asked in (("/cut", ["", "bytes=1000-", "bytes=2000-"]), ("/reset", ["", ""]), ("/busy", [""] * 3)):
+            with self.subTest(path):
+                Site.asked.clear()
+                self.slept.clear()
+                self.net.download(self.url + path, self.dest, sha256=SHA)
+                self.assertEqual(([part for _path, part in Site.asked], self.slept), (asked, [net.PAUSE] * (len(asked) - 1)))
+        self.assertEqual(self.net.get_json(self.url + "/json"), {"a": 1})
+
+    def test_what_had_come_stays(self):
+        """A site that is down does not throw away what an earlier run had: only one that says that there is no more of it."""
+        self.part.write_bytes(BODY[:1000])
+        for path, tries in (("/off", net.TRIES), ("/none", 1)):
+            Site.asked.clear()
+            self.refused(E_DOWNLOAD, path, resume=True)
+            self.assertEqual((len(Site.asked), self.part.read_bytes()), (tries, BODY[:1000]))
+
+    def test_nothing_answers(self):
+        """The first one waits; the ones that follow ask once, until one goes well."""
+        away = "https://localhost:9/x"
+        self.assertIsNone(self.net.get_text(away))
+        self.assertEqual(len(self.slept), net.TRIES - 1)
+        self.assertIsNone(self.net.get_text(away))
+        self.assertEqual(len(self.slept), net.TRIES - 1)
+        self.net.get_text(self.url + "/json")
+        self.assertIsNone(self.net.get_text(away))
+        self.assertEqual(len(self.slept), 2 * (net.TRIES - 1))
+
+    def test_why(self):
+        """What is said is what happened: only a connection is the connection's fault."""
+        said = {}
+        for path in ("/none", "/off"):
+            with self.assertRaises(KinobuError) as e:
+                self.net.download(self.url + path, self.dest)
+            said[path] = f"{e.exception.message} · {e.exception.hint}"
+        with mock.patch.dict(os.environ), self.assertRaises(KinobuError) as e:
+            del os.environ["CURL_CA_BUNDLE"]
+            self.net.download(self.url + "/file", self.dest)
+        self.assertIn("date and the time", e.exception.hint)
+        self.assertIn("not there any more", said["/none"])
+        self.assertIn("answered 503", said["/off"])
+        self.assertIn("free space", net.why(23, 200)[1])
+        self.assertIn("internet connection", net.why(6, 0)[1])
 
     def test_small_answers(self):
         """A text, a JSON, and None when there is none."""
