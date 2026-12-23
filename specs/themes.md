@@ -205,6 +205,9 @@ A bar at the bottom with six sections (five decided on 2026-11-17; Sounds added 
 
 **The theme proposes, the user decides.** Icons, Cursors, Fonts and Wallpapers open with a **Follow the theme** switch. On, the theme chooses and the choices below rest. Off, what the theme gives now becomes the user's own pick, to change as they like; it is kept in `~/.config/kinobu/look.toml` (an empty value means "the theme's") and stays when the theme changes. Turning it on again goes back to the theme's. Kinobu's updates never change that file. The **The theme in GNOME's panels too** switch, over the theme cards, turns the panels' colours off (`panels = "off"`). `kinobu-theme pick icons|cursor|interface-font|monospace-font|wallpaper N …` does the same from the command line, and `seasons.py --page NAME` opens a section.
 
+**What the window says is so** (2026-12-23). While something is being changed its controls stay as they were put, and nothing else can be pressed (a switch that was drawn again from the look of before, inside its own signal, asked for the contrary a moment later). It
+reads the look again when `look.toml` changes and when the window comes back to the front. Closed in the middle of something, it goes out of sight and ends it. Of two pictures of Wallhaven asked for on the same workspace, the last one stays.
+
 **Your own themes** (built in 0.3, kept simple on purpose):
 
 1. **Duplicate**: the menu of any theme card (⋮) makes the user's copy under a name they give: the whole `theme.toml` (palettes, terminal, icons, cursor, wallpapers) in `~/.config/kinobu/themes/<id>/`, its id from the name (`theme_slug`), its opening comments replaced by `# Made in Seasons from …`, a description in the user's language. Then the colour editor opens.

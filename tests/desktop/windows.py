@@ -360,6 +360,96 @@ def seasons():
         opened(app_module.main, ["--page", "cursors"], use)
 
 
+def pressed():
+    """Seasons: each control that is a switch or a number is pressed once, and stays as it was put; and what others change is seen."""
+    from kinobu.apps import seasons as app_module
+    from kinobu.apps import theme as engine
+    from kinobu.apps import wallhaven
+    engine.apply("nord")
+    bell = HOME / "bell.ogg"
+    bell.write_bytes(b"OggS")
+    engine.pick_sound("login", str(bell))
+    asked = []
+
+    def noted(name):
+        """One of the engine's functions, that says what it is asked for."""
+        real = getattr(engine, name)
+        return mock.patch.object(engine, name, lambda *args, **more: (asked.append((name, *args, more)), real(*args, **more))[1])
+
+    def use(app, argv):
+        """What somebody does with it."""
+        ask(argv)
+        win = app.get_active_window()
+        until(lambda: win.get_width() > 0, "the window")
+        icons, _cursors, fonts, _walls, sounds = win.pages
+
+        def press(what, act, now):
+            """Once; then, how many things were asked for, and how it is."""
+            asked.clear()
+            act()
+            until(lambda: not win.working, what)
+            rest(0.02)
+            print(f"{what}:", len(asked), now())
+        press("icons of their own", lambda: icons.follow.row.set_active(False), lambda: (bool(engine.read_look()["icons"]), icons.follow.row.get_active()))
+        press("icons of the theme", lambda: icons.follow.row.set_active(True), lambda: (bool(engine.read_look()["icons"]), icons.follow.row.get_active()))
+        press("fonts of their own", lambda: fonts.follow.row.set_active(False), fonts.follow.row.get_active)
+        size = fonts.groups[0].size
+        press("larger letters", lambda: size.set_value(13), lambda: (engine.read_look()["interface_font"].rsplit(" ")[-1], size.get_value()))
+        login = sounds.groups[0]
+        press("no sound", lambda: login.switch.set_active(False), lambda: (engine.read_look()["login_sound"], login.switch.get_active()))
+        press("panels", lambda: win.panels.set_active(False), lambda: (engine.read_look()["panels"], win.panels.get_active()))
+
+        def card(name):
+            """The card of a theme."""
+            return next(one for one in win.theme_cards if one.theme["id"] == name)
+        card("gruvbox").chips["light"].set_active(True)
+        engine.apply("nord", "snow-storm")
+        engine.pick(interface_font="Ubuntu Sans 15")
+        until(lambda: card("nord").palette == "snow-storm" and size.get_value() == 15, "what somebody else changed")
+        print("what others did is seen: in use:", not card("nord").button.get_sensitive(), "| another palette can be chosen, and stays:", end=" ")
+        card("nord").chips["polar-night"].set_active(True)
+        win.refresh()
+        print(card("nord").palette, card("nord").button.get_sensitive())
+        engine.new_theme("nord", "Mine")
+        win.reload_themes()
+        print("the cards again:", card("nord").palette, card("gruvbox").palette, card("mine").palette)
+        engine.settings("org.gnome.desktop.interface").set_string("color-scheme", "prefer-dark")
+        engine.apply("mine", "snow-storm")
+        engine.settings("org.gnome.desktop.interface").set_string("color-scheme", "prefer-dark")
+        win.refresh()
+        editor = app_module.ColourEditor(win, engine.load("mine"), "snow-storm")
+        editor.present(win)
+        editor.edits["snow-storm"]["accent"] = "#3B5B8A"
+        press("a colour of the light palette, with GNOME in dark", lambda: editor.on_save(None),
+              lambda: (engine.load("mine")["palettes"]["snow-storm"]["accent"], engine.current(), engine.mode_now(), card("mine").palette))
+
+        slow, second = threading.Event(), HOME / "second.png"
+        for picture in (HOME / "first.png", second):
+            picture.write_bytes(picture.name.encode())
+        there = {"id": "slow", "resolution": "1x1", "url": "", "thumb": ""}
+        with mock.patch.object(wallhaven, "search", lambda *_args: ([], None)), \
+                mock.patch.object(wallhaven, "download", lambda one, _to: str(second) if one["id"] == "quick" else slow.wait(20) and str(HOME / "first.png")):
+            finder = app_module.WallhavenWindow(win)
+            finder.present()
+            asked.clear()
+            finder.use(there, 0)
+            finder.use({**there, "id": "quick"}, 0)
+            until(lambda: win.working == 1, "the second picture")
+            slow.set()
+            until(lambda: not win.working, "the first picture")
+            print("of two pictures, the last one that was asked for:", Path(engine.read_look()["wallpapers"][0]).name, len(asked))
+            slow.clear()
+            finder.use(there, None)
+            win.close()
+            rest()
+            print("closed too soon:", win.get_visible(), finder.get_visible(), len(app.get_windows()), end=" ")
+            slow.set()
+            until(lambda: not app.get_windows(), "the end of it")
+            print("and what was asked for is done:", {Path(one).name for one in engine.read_look()["wallpapers"]})
+    with noted("pick"), noted("pick_sound"), noted("set_colours"):
+        opened(app_module.main, [], use)
+
+
 def willow():
     """Willow's capsule over the talk of the unit tests, that has no microphone, no voice, no Claude Code and a clock of its own."""
     from kinobu.apps.willow_capsule import Capsule

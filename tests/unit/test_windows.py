@@ -40,6 +40,20 @@ class TestWindows(unittest.TestCase):
         self.assertRegex(out, r"applied: \[\('Rock & <Roll> · Polar Night[^']*', False\)\] \('rock', 'polar-night'\) in use: True")
         self.assertNotRegex(out, "markup|Traceback|CRITICAL")
 
+    def test_seasons_pressed(self):
+        """Each of its controls asks for one thing and stays as it was put; what others change is seen; the last picture asked for is the
+        one that stays; and what was asked for is done though the window is closed."""
+        out = windows("pressed")
+        for line in ("icons of their own: 1 (True, False)", "icons of the theme: 1 (False, True)", "fonts of their own: 1 False",
+                     "larger letters: 1 ('13', 13.0)", "no sound: 1 ('off', False)", "panels: 1 ('off', False)",
+                     "what others did is seen: in use: True | another palette can be chosen, and stays: polar-night True",
+                     "the cards again: snow-storm light polar-night",
+                     "a colour of the light palette, with GNOME in dark: 1 ('#3B5B8A', ('mine', 'snow-storm'), 'dark', 'snow-storm')",
+                     "of two pictures, the last one that was asked for: second.png 1",
+                     "closed too soon: False False 1 and what was asked for is done: {'first.png'}"):
+            self.assertIn(f"{line}\n", out)
+        self.assertNotRegex(out, "markup|Traceback|CRITICAL")
+
     def test_the_small_ones(self):
         """Ripple, Echo and the window of its drives, Iris, Trail and Sprout: with the keyboard alone, with letters of twice their size, and
         with what goes wrong in each one."""

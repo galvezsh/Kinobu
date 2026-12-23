@@ -299,10 +299,13 @@ def flow():
 
 # --- Themes -----------------------------------------------------------------------------------
 class ThemeCard(Gtk.Box):
-    def __init__(self, win, theme):
+    """A theme: its preview, its palettes to choose from (`palette`: the one that was chosen in the card before this one) and Apply."""
+
+    def __init__(self, win, theme, palette=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, css_classes=["card", "season"])
         self.win, self.theme = win, theme
-        self.palette = engine.resolve(theme)
+        self.palette = palette if palette in theme["palettes"] else engine.resolve(theme)
+        self.used = None                       # the palette in use, when it is this theme's: the card moves to it when it changes
         self.set_overflow(Gtk.Overflow.HIDDEN)
         self.preview = Canvas(lambda p, w, h: draw_preview(self.look(), p, w, h), 300, 180)
         self.append(self.preview)
@@ -391,13 +394,15 @@ class ThemeCard(Gtk.Box):
         self.palette_text.set_label(self.palette_label(pid))
         self.preview.queue_draw()
         self.swatches.queue_draw()
-        self.refresh(self.win.state)
+        self.refresh(self.win.state, self.win.working > 0)
 
     def refresh(self, state, busy=False):
+        """What is in use, and what can be pressed."""
         here = state["theme"] == self.theme["id"]
         self.badge.set_visible(here)
-        if here and state["first"] and state["palette"] in self.chips and state["palette"] != self.palette:
-            self.chips[state["palette"]].set_active(True)
+        before, self.used = self.used, state["palette"] if here else None
+        if self.used in self.chips and self.used not in (before, self.palette):
+            self.chips[self.used].set_active(True)
         in_use = here and state["palette"] == self.palette
         self.more.set_sensitive(not busy)
         self.button.set_sensitive(not in_use and not busy)
@@ -597,7 +602,7 @@ class ColourEditor(Adw.Dialog):
                 engine.set_buttons(theme_id, side)
             Look._terminals.clear()
             if in_use:
-                notes += engine.apply(theme_id, self.win.state["palette"])
+                notes += engine.apply()            # as it is: GNOME's mode is not the colours'
             return notes
         self.win.run(work, t("saved_applied" if in_use else "saved", name=name),
                      done=self.win.reload_themes)
@@ -649,11 +654,13 @@ class FollowRow:
             self.win.run(lambda: engine.pick(**own), t("now_yours"))
 
     def refresh(self, state, busy=False):
-        self.quiet = True
-        self.row.set_active(self.following(state))
+        """What the look says. While something is being changed the switch stays where it was put."""
+        if not busy:
+            self.quiet = True
+            self.row.set_active(self.following(state))
+            self.quiet = False
         self.row.set_sensitive(not busy)
-        self.quiet = False
-        return self.row.get_active()
+        return self.following(state)
 
 
 class PackCard(Gtk.Box):
@@ -807,6 +814,10 @@ class FontGroup:
         self.win.run(lambda: engine.pick(**{self.kind: f"{family} {size}"}), t("font_size", size=size))
 
     def refresh(self, state, busy=False):
+        """The family and the size in use. While something is being changed they stay as they were put."""
+        self.group.set_sensitive(not busy and not state["follow_fonts"])
+        if busy:
+            return
         self.quiet = True
         family, size = self.current(state)
         if family in self.rows:
@@ -819,7 +830,6 @@ class FontGroup:
             self.size.set_value(float(size))
         except ValueError:
             pass
-        self.group.set_sensitive(not busy and not state["follow_fonts"])
         self.quiet = False
 
 
@@ -988,7 +998,7 @@ def use_button(window, picture, css):
         button.connect("clicked", lambda b: (popover.popdown(), action()))
         menu.append(button)
     for i in range(engine.WALL_SLOTS):
-        item(t("workspace", n=i + 1), lambda i=i: window.use(picture, [i]))
+        item(t("workspace", n=i + 1), lambda i=i: window.use(picture, i))
     item(t("wh_everywhere"), lambda: window.use(picture, None))
     menu.append(Gtk.Separator(margin_top=2, margin_bottom=2))
     item(t("wh_open"), lambda: Gtk.UriLauncher(uri=picture["url"]).launch(window, None, None, None))
@@ -1080,6 +1090,7 @@ class WallhavenWindow(Adw.Window):
         super().__init__(transient_for=win, modal=False, title="Wallhaven",
                          default_width=1000, default_height=780)
         self.win, self.next, self.busy, self.generation = win, None, False, 0
+        self.asked = dict.fromkeys(range(engine.WALL_SLOTS))      # the last picture asked for on each workspace
         theme, palette = win.state["theme_obj"], win.state["palette"]
         self.suggestion = (engine.theme_value(theme, "wallhaven", palette),
                            engine.theme_value(theme, "wallhaven_colour", palette))
@@ -1208,35 +1219,22 @@ class WallhavenWindow(Adw.Window):
         threading.Thread(target=thumbs, daemon=True).start()
         return False
 
-    def use(self, picture, workspaces):
-        """Downloads the picture and sets it on those workspaces (None: on all of them)."""
+    def use(self, picture, workspace):
+        """Downloads the picture and sets it on that workspace (None: on all of them), unless another one was asked for there
+        meanwhile: of two, the last one stays, however long each one takes to come."""
         notice(self.toasts, t("wh_downloading"), 3)
+        order = object()
+        self.asked.update(dict.fromkeys(self.asked if workspace is None else [workspace], order))
 
         def work():
-            try:
-                path = wallhaven.download(picture, pictures_folder())
-                if workspaces is None:
-                    notes = engine.pick(wallpaper_everywhere=path)
-                else:
-                    notes = []
-                    for i in workspaces:
-                        notes = engine.pick(wallpaper=(i, path))
-                error = None
-            except Exception as e:   # shown to the user, never a crash
-                notes, error = [], t(e.key) if isinstance(e, wallhaven.WallhavenError) else str(e)
-            GLib.idle_add(done, notes, error)
-
-        def done(notes, error):
-            self.win.refresh()
-            if error:
-                notice(self.toasts, t("failed", error=error), 8)
-            else:
-                message = t("wh_all_set") if workspaces is None else t("wallpaper_set", n=workspaces[0] + 1)
-                notice(self.toasts, message)
-                for note in notes:
-                    notice(self.toasts, note)
-            return False
-        threading.Thread(target=work, daemon=True).start()
+            path = wallhaven.download(picture, pictures_folder())
+            still = [i for i, last in self.asked.items() if last is order]
+            if len(still) == engine.WALL_SLOTS:
+                return engine.pick(wallpaper_everywhere=path)
+            notes = [engine.pick(wallpaper=(i, path)) for i in still]
+            return notes[-1] if notes else False
+        self.win.run(work, t("wh_all_set") if workspace is None else t("wallpaper_set", n=workspace + 1),
+                     toasts=lambda: self.toasts if self.get_visible() else self.win.toasts)
 
 
 # --- The window ------------------------------------------------------------------------------
@@ -1310,19 +1308,21 @@ class SoundGroup:
         dialog.open(self.win, None, chosen)
 
     def refresh(self, state, busy=False):
-        self.quiet = True
+        """The sound that is chosen. While something is being changed the controls stay as they were put."""
         choice = engine.sound_choice(self.which, state["look"])
         own = engine.own_sound(self.which)
-        self.switch.set_active(choice != "off")
-        if choice != "off":
-            (self.own if choice == "own" else self.kinobu).check.set_active(True)
+        if not busy:
+            self.quiet = True
+            self.switch.set_active(choice != "off")
+            if choice != "off":
+                (self.own if choice == "own" else self.kinobu).check.set_active(True)
+            self.quiet = False
         self.own.set_subtitle(os.path.basename(own) if own else t("sound_own_none"))
         self.own.listen.set_sensitive(bool(own))
         for row in (self.kinobu, self.own):
             row.set_sensitive(not busy and choice != "off")
         self.switch.set_sensitive(not busy)
         self.choose_button.set_sensitive(not busy and choice != "off")
-        self.quiet = False
 
 
 class SoundsPage:
@@ -1370,7 +1370,7 @@ class Window(Adw.ApplicationWindow):
         self.set_content(view)
 
         threading.Thread(target=wallhaven.tidy, daemon=True).start()
-        self.state = self.read_state(first=True)
+        self.state = self.read_state()
         themes_widget, themes_page = page_box(t("intro"))
         self.theme_grid, self.user_grid = flow(), flow()
         self.panels = Adw.SwitchRow(title=t("panels"), subtitle=t("panels_desc"))
@@ -1392,11 +1392,29 @@ class Window(Adw.ApplicationWindow):
                                      "audio-speakers-symbolic")):
             self.stack.add_titled_with_icon(page.widget, name, t("tab_" + name), icon)
         self.refresh()
-        self.state["first"] = False
+        # Others change the look too: Willow and the command, with this window in front, and GNOME's own Settings and dark-style switch
+        self.written = Gio.File.new_for_path(engine.LOOK_FILE).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+        self.written.connect("changed", lambda *_: self.look_again())
+        self.connect("notify::is-active", lambda *_: self.look_again())
+        self.connect("close-request", self.on_close)
 
-    def read_state(self, first=False):
+    def on_close(self, _win):
+        """Closed while something is being changed, it goes out of sight with Wallhaven's, and closes when that ends."""
+        if self.working:
+            for one in Gtk.Window.list_toplevels():
+                if one.get_transient_for() is self:
+                    one.close()
+            self.set_visible(False)
+        return self.working > 0
+
+    def look_again(self):
+        """What there is now, unless something is being changed: then it is seen at its end."""
+        if not self.working:
+            self.refresh()
+
+    def read_state(self):
         look = engine.read_look()
-        state = {"look": look, "theme": look["theme"], "palette": look["palette"], "first": first,
+        state = {"look": look, "theme": look["theme"], "palette": look["palette"],
                  "yaru": "", "theme_icons": "", "theme_cursor": "", "theme_interface_font": "",
                  "theme_monospace_font": "",
                  "now_wallpapers": [],
@@ -1429,10 +1447,12 @@ class Window(Adw.ApplicationWindow):
         return Look(self.state["theme_obj"], self.state["palette"])
 
     def reload_themes(self, refresh=True):
-        """The theme cards again (a theme was made, changed or deleted)."""
+        """The theme cards again (a theme was made, changed or deleted), each one with the palette that it was showing."""
+        shown = {card.theme["id"]: card.palette for card in self.theme_cards}
         self.theme_grid.remove_all()
         self.user_grid.remove_all()
-        self.theme_cards = [ThemeCard(self, theme) for theme in engine.load_all(lambda why: notice(self.toasts, why, 8))]
+        self.theme_cards = [ThemeCard(self, theme, shown.get(theme["id"]))
+                            for theme in engine.load_all(lambda why: notice(self.toasts, why, 8))]
         for card in self.theme_cards:
             (self.user_grid if card.theme.get("own") else self.theme_grid).append(card)
             card.get_parent().set_focusable(False)
@@ -1465,9 +1485,8 @@ class Window(Adw.ApplicationWindow):
         """What there is now, in every page. While something is being changed nothing else can be."""
         busy = self.working > 0
         if not busy:
-            first = self.state.get("first", False)
-            self.state = self.read_state(first=first)
-        self.panels.set_active(self.state["look"]["panels"] != "off")
+            self.state = self.read_state()
+            self.panels.set_active(self.state["look"]["panels"] != "off")
         self.panels.set_sensitive(not busy and bool(self.state["theme"]))
         for card in self.theme_cards:
             card.refresh(self.state, busy)
@@ -1480,9 +1499,10 @@ class Window(Adw.ApplicationWindow):
         if on != (self.state["look"]["panels"] != "off"):
             self.run(lambda: engine.pick(panels="" if on else "off"), t("panels_on" if on else "panels_off"))
 
-    def run(self, work, message, waiting=None, done=None):
-        """Runs an engine call away from the window, then shows the result. While it works the
-        pointer says so, and waiting (a text) stays on screen until it ends."""
+    def run(self, work, message, waiting=None, done=None, toasts=None):
+        """Runs an engine call away from the window, then shows the result: the message and the notes that it gives, or nothing when it
+        gives False. While it works the pointer says so, and waiting (a text) stays on screen until it ends. `toasts` says where to
+        tell it, when it is not here."""
         self.working += 1
         self.refresh()
         self.set_cursor(Gdk.Cursor.new_from_name("progress"))
@@ -1492,7 +1512,7 @@ class Window(Adw.ApplicationWindow):
             try:
                 notes, error = work(), None
             except Exception as e:   # shown to the user, never a crash
-                notes, error = [], str(e)
+                notes, error = [], t(e.key) if isinstance(e, wallhaven.WallhavenError) else str(e)
             GLib.idle_add(done, notes, error)
 
         after = done
@@ -1501,17 +1521,20 @@ class Window(Adw.ApplicationWindow):
             self.working -= 1
             if not self.working:
                 self.set_cursor(None)
+                if not self.get_visible():
+                    self.destroy()
+                    return False
             if said:
                 said.dismiss()
             if after:
                 after(refresh=False)
             self.refresh()
+            here = toasts() if toasts else self.toasts
             if error:
-                notice(self.toasts, t("failed", error=error), 8)
-            else:
-                notice(self.toasts, message)
-                for note in notes or []:
-                    notice(self.toasts, note)
+                notice(here, t("failed", error=error), 8)
+            elif notes is not False:
+                for note in [message, *(notes or [])]:
+                    notice(here, note)
             return False
 
         threading.Thread(target=worker, daemon=True).start()
