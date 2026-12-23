@@ -32,7 +32,7 @@ import time
 import unicodedata
 from pathlib import Path
 
-from kinobu.paths import ROOT, files_dir
+from kinobu.paths import ROOT, files_dir, runtime
 
 MIN_SECONDS = 20        # "finished" only for tasks that took at least this long
 WAIT = 45               # seconds Gate waits before the terminal decides
@@ -199,9 +199,7 @@ def chime(event: str) -> None:
 
 def marks() -> Path:
     """The folder of what is remembered while the session lasts."""
-    path = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "kinobu-notify"
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+    return runtime("kinobu-notify")
 
 
 def take_away(id_file: Path) -> int:

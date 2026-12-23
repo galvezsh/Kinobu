@@ -275,7 +275,7 @@ class TestHelper(unittest.TestCase):
         self.assertEqual(seen["heard"][0]["message"]["content"], "-x @/etc/passwd")
         self.assertEqual(seen["env"]["CLAUDE_CODE_DISABLE_ATTACHMENTS"], "1")
         self.assertFalse({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"} & set(seen["env"]))
-        self.assertEqual(Path(seen["cwd"]).resolve(), (self.home / "kinobu-willow").resolve())
+        self.assertEqual(Path(seen["cwd"]).resolve(), claude.folder().resolve())
         self.pay("key")
         self.assertEqual(self.ask()[1]["env"]["ANTHROPIC_API_KEY"], "k")
 

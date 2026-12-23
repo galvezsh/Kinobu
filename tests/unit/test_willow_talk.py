@@ -1781,7 +1781,7 @@ class TestPresence(unittest.TestCase):
     def test_both(self):
         """It is told once, and not back until neither is true."""
         told = []
-        bus, system = mock.Mock(), mock.Mock()
+        bus, system = self.locked(False), mock.Mock()
         with mock.patch.object(shell.Gio, "bus_get_sync", return_value=system):
             presence = shell.Presence(bus, told.append)
         lock, sleep = (one.signal_subscribe.call_args.args[6] for one in (bus, system))
@@ -1792,6 +1792,45 @@ class TestPresence(unittest.TestCase):
         system.signal_unsubscribe.assert_called_once()
         with mock.patch.object(shell.Gio, "bus_get_sync", side_effect=shell.GLib.Error("none")):
             shell.Presence(bus, told.append).close()
+
+    def locked(self, so):
+        """GNOME, that is asked whether the screen is locked."""
+        bus = mock.Mock()
+        bus.call_sync.return_value = shell.GLib.Variant("(b)", (so,))
+        return bus
+
+    def test_since_before(self):
+        """Opened with the screen locked, by a key that something pressed or by a program: it is as if it was locked now. One that
+        does not say it, or late, is not."""
+        with mock.patch.object(shell.Gio, "bus_get_sync", side_effect=shell.GLib.Error("none")):
+            told, bus = [], self.locked(True)
+            shell.Presence(bus, told.append)
+            self.assertEqual(told, [True])
+            bus.signal_subscribe.call_args.args[6](None, "", "", "", "", shell.GLib.Variant("(b)", (False,)))
+            self.assertEqual(told, [True, False])
+            told, bus = [], mock.Mock()
+            bus.call_sync.side_effect = shell.GLib.Error("late")
+            shell.Presence(bus, told.append)
+            self.assertEqual(told, [])
+
+
+class TestDoor(unittest.TestCase):
+    """What is asked of GNOME is asked of GNOME."""
+
+    def test_who(self):
+        """The name of the extension is free while the screen is locked, and another program could take it: what is asked goes to
+        GNOME Shell itself, and only its signals are heard."""
+        bus = mock.Mock()
+        bus.call_sync.return_value = shell.GLib.Variant("()", ())
+        with mock.patch.object(shell.Gio, "bus_watch_name_on_connection"):
+            door = shell.Door(bus, mock.Mock(), mock.Mock())
+        self.assertEqual([call.args[:2] for call in bus.signal_subscribe.call_args_list], [("org.gnome.Shell", "os.kinobu.Shell")] * 2)
+        with self.assertRaises(shell.NoDoor):
+            door.copy("Hola")                  # nobody has the name
+        door.came()
+        door.copy("Hola")
+        door.esc(True)
+        self.assertEqual([bus.call_sync.call_args.args[0], bus.call.call_args.args[0]], ["org.gnome.Shell"] * 2)
 
 
 if __name__ == "__main__":

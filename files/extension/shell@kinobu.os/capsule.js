@@ -26,7 +26,8 @@ function dock() {
         icons: settings.get_int('dash-max-icon-size'), pace: settings.get_double('animation-time') * 1000} : {pace: PACE};
 }
 
-const isCapsule = window => window.get_wm_class() === APP && window.get_title() === TITLE;
+// An app in a sandbox writes its own name and title too, and nobody else has a place above every window
+const isCapsule = window => window.get_wm_class() === APP && window.get_title() === TITLE && !window.get_sandboxed_app_id();
 
 export class Capsule {
     constructor() {

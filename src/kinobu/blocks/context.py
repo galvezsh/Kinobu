@@ -3,6 +3,7 @@ subagent, the note in their global instructions, the answer style and the notifi
 
 import json
 import os
+import re
 
 from kinobu import APP_ID, NAME
 from kinobu.blocks.common import render, user_file
@@ -139,8 +140,8 @@ def hooks(c: Ctx) -> dict:
 
 
 def is_ours(hook: object) -> bool:
-    """A hook that runs kinobu-notify."""
-    return isinstance(hook, dict) and "kinobu-notify" in str(hook.get("command", ""))
+    """A hook that runs kinobu-notify and nothing else, as every version wrote it: one of the person's may name it, or run it too."""
+    return isinstance(hook, dict) and re.fullmatch(r"(\S*/)?kinobu-notify [a-z]+ [a-z]+", str(hook.get("command", ""))) is not None
 
 
 def without_ours(group: object) -> object:

@@ -38,11 +38,11 @@ def main(argv=None):
     actions = ["default", ""] if args.terminal else []
 
     def give(instead_of):
-        """Put it up, in the place of another or not."""
+        """Put it up, in the place of another or not. GNOME takes `<b>` and `&lt;` in its text for signs of its own: it is read as it is."""
         return bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
                              "org.freedesktop.Notifications", "Notify",
                              GLib.Variant("(susssasa{sv}i)", (args.app_name, instead_of, args.icon,
-                                                              args.summary, args.body, actions, hints, -1)),
+                                                              args.summary, GLib.markup_escape_text(args.body), actions, hints, -1)),
                              GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, -1, None)
     try:
         reply = give(args.replace_id)
@@ -93,7 +93,7 @@ def main(argv=None):
             loop.quit()
 
 
-    bus.signal_subscribe(None, "org.freedesktop.Notifications", None,
+    bus.signal_subscribe("org.freedesktop.Notifications", "org.freedesktop.Notifications", None,
                          "/org/freedesktop/Notifications", None, Gio.DBusSignalFlags.NONE, on_signal)
     GLib.timeout_add_seconds(4 * 3600, loop.quit)
     loop.run()

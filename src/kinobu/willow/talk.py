@@ -14,6 +14,7 @@ from kinobu.willow.done import Shown
 from kinobu.willow.ears import MISSES, Ears
 from kinobu.willow.loop import Clock
 from kinobu.willow.mind import LOOKING, Mind
+from kinobu.willow.server import folder, mine
 from kinobu.willow.settings import t
 from kinobu.willow.sound import Sound
 from kinobu.willow.voice import Answer, Voice
@@ -63,7 +64,7 @@ class Conversation(GObject.Object):
         self.clock = Clock()
         self.sound = Sound(self.looked)
         self.asking = Asking(self.clock, self.comes, self.goes)
-        self.folder = tempfile.mkdtemp(prefix="kinobu-voice-")
+        self.folder = tempfile.mkdtemp(prefix=mine(), dir=folder())
         self.ears = Ears(self.folder, self.hears, self.touched, self.on_words, self.on_utterance, self.on_heard)
         self.voice = Voice(self.folder, self.config, self.on_quiet)
         self.shown = Shown(lambda deed, came: self.emit("did", deed, came), self.refresh)

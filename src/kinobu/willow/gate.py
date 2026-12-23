@@ -9,7 +9,7 @@ from pathlib import Path
 
 from kinobu.tools import notify
 from kinobu.willow import process
-from kinobu.willow.server import RUN, folder
+from kinobu.willow.server import RUN, folder, mine
 from kinobu.willow.settings import t
 from kinobu.willow.tools import Plan
 
@@ -19,7 +19,7 @@ WAIT = 120                                     # seconds from when it is in sigh
 def listed(lines: tuple[str, ...]) -> str:
     """A file with the whole list, one per line, that only the person can read: a command line has a limit, and
     everybody on the computer sees it."""
-    number, path = tempfile.mkstemp(dir=folder(), suffix=".list")      # 0600
+    number, path = tempfile.mkstemp(dir=folder(), prefix=mine(), suffix=".list")      # 0600
     with open(number, "w", encoding="utf-8", errors="replace") as file:
         # a name with a line break would pass for two
         file.write("\n".join("  ".join(" ".join(part.splitlines()) for part in one.split("\t")) for one in lines))

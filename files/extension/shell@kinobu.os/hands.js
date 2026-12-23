@@ -208,10 +208,11 @@ export class Hands {
     // Kept, with a number to give it back
     async keep() {
         await this._back;
-        this._kept.set(++this._last, await this._content());
+        const number = ++this._last;        // of this one: another may come while it is read
+        this._kept.set(number, await this._content());
         for (const id of [...this._kept.keys()].slice(0, -KEPT))
             this._kept.delete(id);
-        return this._last;
+        return number;
     }
 
     async give(id) {

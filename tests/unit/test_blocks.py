@@ -660,6 +660,16 @@ class TestContext(unittest.TestCase):
         commands = [h["command"] for g in merged["hooks"]["Stop"] for h in g["hooks"]]
         self.assertEqual(commands, ["other-tool", "kinobu-notify new"])
 
+    def test_hooks_of_the_person(self):
+        """One of theirs that names Kinobu's, or that runs it after something of its own, is theirs."""
+        for command in ("~/bin/log-my-hours && kinobu-notify claude done", "~/bin/guard.sh  # like kinobu-notify, but mine",
+                        "/home/ana/kinobu-notify-guard check it", "kinobu-notify claude done; date >> ~/hours", ["kinobu-notify", "claude"]):
+            self.assertFalse(context.is_ours({"type": "command", "command": command}), command)
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        for group in context.hooks(w.ctx).values():
+            self.assertTrue(context.is_ours(group["hooks"][0]), group)
+
     def test_chosen_style_and_comments(self):
         """A chosen output style is kept; a settings file with comments is left alone."""
         w = World(chosen=set())

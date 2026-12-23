@@ -24,7 +24,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from kinobu.apps.willow_capsule import Capsule  # noqa: E402
 from kinobu.tools import notify  # noqa: E402
-from kinobu.willow import process, shell, states  # noqa: E402
+from kinobu.willow import process, server, shell, states  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.speak import prepare  # noqa: E402
 from kinobu.willow.talk import Conversation  # noqa: E402
@@ -56,8 +56,9 @@ class Willow(Adw.Application):
             self.other.close()                 # which brings the capsule back
             return
         if self.talk is None:
-            self.hold()                        # closed, it stays a while
+            server.sweep()
             self.talk = Conversation(self.notice)
+            self.hold()                        # closed, it stays a while
             self.capsule = Capsule(self, self.talk, self.aside)
             self.door = shell.Door(self.get_dbus_connection(), lambda: self.talk.happens("esc"), lambda: self.talk.happens("erase"))
             self.talk.mind.meet(self.door)

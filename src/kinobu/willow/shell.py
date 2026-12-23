@@ -3,11 +3,13 @@ what only GNOME can do for Willow: it is not there without the extension, nor wi
 
 import json
 from collections.abc import Callable
+from contextlib import suppress
 
 from gi.repository import Gio, GLib
 
 NAME, PATH = "os.kinobu.Shell", "/os/kinobu/Shell"
-WAIT = 5000                                    # ms for an answer
+GNOME = "org.gnome.Shell"                      # who is asked and heard: the same one, but the door's name is free with the screen locked, and this never is
+WAIT, SOON = 5000, 500                         # ms for an answer
 KEYS = {"Esc": "Escaped", "Erase": "Erased"}   # what asks for a key, Esc or Delete, and what says that it was pressed
 
 
@@ -27,7 +29,7 @@ class Door:
 
     def hear(self, key: str, pressed: Callable[[], object]) -> int:
         """Of one of the keys. One that was on its way when it was given back is of nobody."""
-        return self.bus.signal_subscribe(NAME, NAME, KEYS[key], PATH, None, Gio.DBusSignalFlags.NONE,
+        return self.bus.signal_subscribe(GNOME, NAME, KEYS[key], PATH, None, Gio.DBusSignalFlags.NONE,
                                          lambda *_: key in self.wants and pressed())
 
     def came(self) -> None:
@@ -59,7 +61,7 @@ class Door:
     def call(self, method: str, on: bool) -> None:
         """Asked without waiting: in their order, and nothing here depends on the answer."""
         if self.here:
-            self.bus.call(NAME, PATH, NAME, method, GLib.Variant("(b)", (on,)), None, Gio.DBusCallFlags.NO_AUTO_START,
+            self.bus.call(GNOME, PATH, NAME, method, GLib.Variant("(b)", (on,)), None, Gio.DBusCallFlags.NO_AUTO_START,
                           -1, None, None)
 
     # --- the windows and the text of the person: asked and waited for, also from another thread. `NoDoor` if it cannot be
@@ -68,7 +70,7 @@ class Door:
         if not self.here:
             raise NoDoor(method)
         try:
-            got = self.bus.call_sync(NAME, PATH, NAME, method, GLib.Variant(f"({kind})", args) if kind else None, None,
+            got = self.bus.call_sync(GNOME, PATH, NAME, method, GLib.Variant(f"({kind})", args) if kind else None, None,
                                      Gio.DBusCallFlags.NO_AUTO_START, WAIT, None).unpack()
         except GLib.Error as why:
             raise NoDoor(method) from why
@@ -129,12 +131,14 @@ class Door:
 class Presence:
     """Whether somebody can be there: not with the screen locked or off, nor with the computer going to sleep."""
 
-    SAVER, LOGIN = "org.gnome.ScreenSaver", "org.freedesktop.login1"
+    SAVER, SAVES, LOGIN = "org.gnome.ScreenSaver", "/org/gnome/ScreenSaver", "org.freedesktop.login1"
 
     def __init__(self, bus: Gio.DBusConnection, changed: Callable[[bool], object]):
         """`changed` gets True when nobody can be there, and False when they are back."""
         self.changed, self.away = changed, {"locked": False, "asleep": False}
-        self.heard = [(bus, self.hear(bus, self.SAVER, self.SAVER, "/org/gnome/ScreenSaver", "ActiveChanged", "locked"))]
+        self.heard = [(bus, self.hear(bus, self.SAVER, self.SAVER, self.SAVES, "ActiveChanged", "locked"))]
+        with suppress(GLib.Error):             # only the changes are told, and it may be locked since before
+            self.tell("locked", bus.call_sync(self.SAVER, self.SAVES, self.SAVER, "GetActive", None, None, Gio.DBusCallFlags.NO_AUTO_START, SOON, None).unpack()[0])
         try:
             system = Gio.bus_get_sync(Gio.BusType.SYSTEM)
         except GLib.Error:                     # it is locked before it sleeps anyway

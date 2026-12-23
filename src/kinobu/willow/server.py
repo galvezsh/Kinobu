@@ -11,11 +11,14 @@ import json
 import os
 import secrets
 import selectors
+import shutil
 import socket
 import sys
 import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from kinobu.paths import runtime
 
 if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
@@ -27,11 +30,22 @@ START = 5                                      # seconds for the desk to give it
 
 
 def folder() -> Path:
-    """Willow's folder while the session lasts, only the person's: the socket is in it."""
-    path = Path(os.environ.get("XDG_RUNTIME_DIR") or Path.home() / ".cache") / "kinobu-willow"
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path.chmod(0o700)
-    return path
+    """Willow's folder while the session lasts, only the person's: the socket is in it, and what was said. What it holds begins with
+    the number of its process (`mine`)."""
+    return runtime("kinobu-willow")
+
+
+def mine() -> str:
+    """How the name of what this process puts there begins."""
+    return f"{os.getpid()}-"
+
+
+def sweep() -> None:
+    """What a Willow that was killed left there goes; not what is of one that lives, in another session."""
+    for left in folder().iterdir():
+        number = left.name.partition("-")[0]
+        if not number.isdigit() or not Path("/proc", number).exists():
+            shutil.rmtree(left, ignore_errors=True) if left.is_dir() else left.unlink(missing_ok=True)
 
 
 def packed(message: dict) -> bytes:
@@ -55,7 +69,7 @@ class Calls:
         """Opens the socket and writes the file that tells Claude Code how to start the server: the word goes
         in it, and not in the command line, which everybody on the computer can read."""
         self.desk, self.word, self.lines = desk, secrets.token_hex(32), set()
-        place, name = folder(), secrets.token_hex(8)
+        place, name = folder(), mine() + secrets.token_hex(8)
         self.path, self.config = place / f"{name}.sock", place / f"{name}.json"
         server = {"command": sys.executable, "args": ["-I", "-X", "utf8", str(RUN), "willow-server"],
                   "env": {SOCKET: str(self.path), WORD: self.word}}

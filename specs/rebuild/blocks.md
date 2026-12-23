@@ -181,7 +181,8 @@ Skills rendered into `SYSTEM_DIR/skills/{kinobu-system,kinobu-dev,kinobu-council
 in shortcuts.md from SHORTCUTS), links in `~/.claude/skills`, the read-only subagent
 (`~/.claude/agents/kinobu-inspector.md`, `adm` group once), the note in `~/.claude/CLAUDE.md`
 (managed block, the user's language), Concise output style unless chosen, `verbose` false, the
-hooks in `~/.claude/settings.json` (only entries running kinobu-notify replaced).
+hooks in `~/.claude/settings.json` (replaced only the entries that run kinobu-notify and nothing else, `is_ours`: one of the person's that
+names it, or that runs it after something of its own, is theirs).
 **Change**: kinobu-notify is `tools/notify.py`; Gate is `apps/gate.py`.
 **A yes in Gate is to the whole of what will be done, and it is shown as it will be done** (`notify.asked`, 2026-12-23): Bash its command letter by letter, and first, in words, that it asks to leave its sandbox; Read its path, WebFetch its
 address, Write and Edit the path and what is written; any other tool all its input as JSON, never only its own words for it ("description"). What is on no screen (`notify.seen`: what turns a line round, what has no width, a loose carriage

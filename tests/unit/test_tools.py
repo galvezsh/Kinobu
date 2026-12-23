@@ -508,7 +508,7 @@ class TestNotify(unittest.TestCase):
         number = Path(self.dir) / "willow.id"
         for written, last in (("", "0"), ("?", "0"), ("7\n", "7")):
             number.write_text(written)
-            notify.notice("Willow", "normal", "✅ Willow", "--no", number, "os.kinobu.Voice", "os.kinobu.Voice")
+            notify.notice("Willow", "normal", "✅ Willow", "--no <b>a</b> &lt;", number, "os.kinobu.Voice", "os.kinobu.Voice")
             self.assertIn(f"--replace-id={last}", self.sent[-1])
         bus = mock.Mock()
         bus.call_sync.side_effect = [notice.GLib.Error("not yours"), mock.Mock(unpack=lambda: (9,))]
@@ -519,7 +519,7 @@ class TestNotify(unittest.TestCase):
                 notice.main([one for one in self.sent[-1][6:] if not one.startswith("private ")])
         self.assertEqual(number.read_text(), f"9 {os.getpid()}\n")
         name, last, icon, title, body, actions, hints, _wait = bus.call_sync.call_args[0][4].unpack()
-        self.assertEqual((name, last, icon, title, body, actions), ("Willow", 0, "os.kinobu.Voice", "✅ Willow", "--no", ["default", ""]))
+        self.assertEqual((name, last, icon, title, body, actions), ("Willow", 0, "os.kinobu.Voice", "✅ Willow", "--no &lt;b&gt;a&lt;/b&gt; &amp;lt;", ["default", ""]))
         self.assertEqual(hints["image-path"], "os.kinobu.Voice")
 
     def test_take_away(self):

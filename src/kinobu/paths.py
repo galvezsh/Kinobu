@@ -30,6 +30,15 @@ def installed_prefix() -> Path | None:
     return None
 
 
+def runtime(name: str) -> Path:
+    """A folder while the session lasts, that nobody but the person can enter. Without a session's (`su`, cron) it is in their own
+    cache: in /tmp, another user of the computer could have made it first."""
+    path = Path(os.environ.get("XDG_RUNTIME_DIR") or Path.home() / ".cache") / name
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path.chmod(0o700)
+    return path
+
+
 @dataclass(frozen=True)
 class Paths:
     """Kinobu's locations under a prefix (/usr/local) and a home folder."""

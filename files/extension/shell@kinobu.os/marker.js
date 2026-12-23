@@ -50,7 +50,7 @@ export class Marker {
         try {
             open = await this._open();
         } catch (e) {
-            this._close();
+            this._leave();
             console.error(`Kinobu: the text of the screen: ${e}`);
         }
         call.return_value(new GLib.Variant('(b)', [open]));

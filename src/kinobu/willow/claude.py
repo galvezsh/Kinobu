@@ -18,7 +18,7 @@ from typing import Any
 from gi.repository import Gio, GLib
 
 from kinobu.willow import memory, process, prompt, settings
-from kinobu.willow.server import folder, packed, unpacked
+from kinobu.willow.server import folder, mine, packed, unpacked
 from kinobu.willow.settings import agent_path, t
 
 LONGEST_WAIT = 90                              # seconds for a question on its own
@@ -235,7 +235,7 @@ class Account:
 def prompt_file(text: str) -> Any:
     """The instructions go in a file that only the person can read: they have their city and what they want of Willow,
     and every user of the computer can see a command line. It goes when it is closed."""
-    file = tempfile.NamedTemporaryFile("w", encoding="utf-8", prefix="kinobu-voice-", suffix=".txt")
+    file = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=folder(), prefix=mine(), suffix=".txt")
     file.write(text)
     file.flush()
     return file

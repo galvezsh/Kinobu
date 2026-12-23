@@ -5,6 +5,7 @@ import io
 import json
 import os
 import socket
+import subprocess
 import tempfile
 import threading
 import time
@@ -12,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from kinobu.paths import runtime
 from kinobu.willow import desk as desks
 from kinobu.willow import server, tools
 from kinobu.willow.desk import Desk
@@ -297,9 +299,23 @@ class TestServer(Base):
         home = tempfile.TemporaryDirectory()
         self.addCleanup(home.cleanup)
         self.home = Path(home.name)
-        patch = mock.patch.dict(os.environ, XDG_RUNTIME_DIR=home.name)
-        patch.start()
-        self.addCleanup(patch.stop)
+        for patch in (mock.patch.dict(os.environ, XDG_RUNTIME_DIR=home.name),
+                      mock.patch.object(server, "folder", lambda: runtime("kinobu-willow"))):     # the real one, there
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_what_a_killed_one_left(self):
+        """What was said goes when Willow opens again, with its sockets; not what is of one that lives."""
+        place = server.folder()
+        gone = subprocess.Popen(["/usr/bin/true"])
+        gone.wait()
+        (place / f"{gone.pid}-talk").mkdir()
+        (place / f"{gone.pid}-talk/heard-1.wav").write_bytes(b"RIFF")
+        for name in (f"{gone.pid}-ab.sock", f"{server.mine()}cd.sock", "0123abcd.json", "tmpx1.list"):
+            (place / name).touch()
+        server.sweep()
+        self.assertEqual([left.name for left in place.iterdir()], [f"{server.mine()}cd.sock"])
+        self.assertEqual(place.stat().st_mode & 0o777, 0o700)
 
     def start(self, *rows, answer=None):
         """(The desk, its socket, Claude Code)."""
