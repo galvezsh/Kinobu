@@ -10,36 +10,37 @@ if [[ ${KINOBU_TEST_HOME:-} != "$HOME" || $HOME != /tmp/* || -z ${XDG_CONFIG_HOM
 fi
 cd "$(dirname "$0")/../.." || exit 1
 k() { python3 -I -X utf8 src/kinobu/run.py theme "$@"; }
+now() { k current | tr '\t' ' '; }
 get() { gsettings get "$@"; }
 profile() { echo "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/$(get org.gnome.Ptyxis default-profile-uuid | tr -d "'")/"; }
 k set kinobu --mode light >/dev/null
 echo "kinobu-light scheme=$(get org.gnome.desktop.interface color-scheme) accent=$(get org.gnome.desktop.interface accent-color) icons=$(get org.gnome.desktop.interface icon-theme) palette=$(get "$(profile)" palette) style=$(get org.gnome.Ptyxis interface-style)"
 grep -c 'kinobu.css' "$XDG_CONFIG_HOME/gtk-4.0/gtk.css" | sed 's/^/gtk4-import=/'
 grep -c 'prefers-color-scheme' "$XDG_CONFIG_HOME/gtk-4.0/kinobu.css" | sed 's/^/gtk4-variants=/'
-echo "kinobu-light-palette=$(k current)"
+echo "kinobu-light-palette=$(now)"
 # Palettes: one asked for by name; a mode moves to the pair; the dark-style switch's CSS has both
 k set tokyo-night --palette storm >/dev/null
-echo "palette-storm=$(k current) css=$(grep -c 'prefers-color-scheme' "$XDG_CONFIG_HOME/gtk-4.0/kinobu.css") bg=$(grep -m1 -o 'window-bg-color: #[0-9A-F]*' "$XDG_CONFIG_HOME/gtk-4.0/kinobu.css")"
+echo "palette-storm=$(now) css=$(grep -c 'prefers-color-scheme' "$XDG_CONFIG_HOME/gtk-4.0/kinobu.css") bg=$(grep -m1 -o 'window-bg-color: #[0-9A-F]*' "$XDG_CONFIG_HOME/gtk-4.0/kinobu.css")"
 k set tokyo-night --mode light >/dev/null
-echo "mode-light=$(k current) scheme=$(get org.gnome.desktop.interface color-scheme)"
+echo "mode-light=$(now) scheme=$(get org.gnome.desktop.interface color-scheme)"
 k set tokyo-night --palette nothing 2>&1 | head -1
 # GNOME's own dark-style switch: what is put on again (an update, a pick) stays in the mode where the person has it, and the
 # palette they chose is still the one of before
 k set tokyo-night --palette storm >/dev/null
 gsettings set org.gnome.desktop.interface color-scheme default
 k refresh >/dev/null
-echo "switched=$(k current) scheme=$(get org.gnome.desktop.interface color-scheme) gtk3=$(grep -m1 -o 'theme_bg_color #[0-9A-F]*' "$XDG_CONFIG_HOME/gtk-3.0/kinobu.css") gtk-theme=$(get org.gnome.desktop.interface gtk-theme)"
+echo "switched=$(now) scheme=$(get org.gnome.desktop.interface color-scheme) gtk3=$(grep -m1 -o 'theme_bg_color #[0-9A-F]*' "$XDG_CONFIG_HOME/gtk-3.0/kinobu.css") gtk-theme=$(get org.gnome.desktop.interface gtk-theme)"
 k pick icons Yaru >/dev/null
 echo "switched-pick scheme=$(get org.gnome.desktop.interface color-scheme) icons=$(get org.gnome.desktop.interface icon-theme)"
 gsettings set org.gnome.desktop.interface color-scheme prefer-dark
 k pick icons theme >/dev/null
-echo "switched-back=$(k current) scheme=$(get org.gnome.desktop.interface color-scheme) gtk3=$(grep -m1 -o 'theme_bg_color #[0-9A-F]*' "$XDG_CONFIG_HOME/gtk-3.0/kinobu.css")"
+echo "switched-back=$(now) scheme=$(get org.gnome.desktop.interface color-scheme) gtk3=$(grep -m1 -o 'theme_bg_color #[0-9A-F]*' "$XDG_CONFIG_HOME/gtk-3.0/kinobu.css")"
 k set tokyo-night --mode light >/dev/null
 # kinobu-do style, as Willow uses it (its kinobu-theme found under a prefix of the test's own)
 export KINOBU_PREFIX="$HOME/prefix"
 mkdir -p "$KINOBU_PREFIX/bin" && printf '#!/bin/sh\nexec python3 -I -X utf8 %s/src/kinobu/run.py theme "$@"\n' "$PWD" >"$KINOBU_PREFIX/bin/kinobu-theme"
 chmod +x "$KINOBU_PREFIX/bin/kinobu-theme"
-echo "do-style=$(python3 -I -X utf8 src/kinobu/run.py "do" style dark) now=$(k current)"
+echo "do-style=$(python3 -I -X utf8 src/kinobu/run.py "do" style dark) now=$(now)"
 # A theme whose icon pack is not installed anywhere falls back to Yaru
 mkdir -p "$XDG_CONFIG_HOME/kinobu/themes/missing-pack"
 sed 's/^icons = .*/icons = "NoSuchIconPack"/' files/themes/macos/theme.toml >"$XDG_CONFIG_HOME/kinobu/themes/missing-pack/theme.toml"
@@ -51,7 +52,7 @@ test -s "$XDG_DATA_HOME/org.gnome.Ptyxis/palettes/kinobu-macos.palette" && echo 
 for mode in dark light; do
     grep -qE '^[0-9]+;[0-9]+;[0-9]+ [0-9]+;[0-9]+;[0-9]+ [0-9]+;[0-9]+;[0-9]+$' "$HOME/.local/state/kinobu/terminal-$mode" && echo "terminal-accent-$mode=yes"
 done
-k current
+now
 k set nothing-like-this 2>&1 | head -1
 # The user's picks: kept when the theme changes, back to the theme's with "theme"
 k pick icons Adwaita >/dev/null
@@ -190,7 +191,7 @@ echo "clay=$(get org.gnome.desktop.interface accent-color)"
 # A gtk.css that is a link to a theme of the whole computer: the rest of the look is put on, and it is said
 rm "$XDG_CONFIG_HOME/gtk-4.0/gtk.css" && ln -s /usr/share/themes/Yaru/gtk-4.0/gtk.css "$XDG_CONFIG_HOME/gtk-4.0/gtk.css"
 k set gruvbox | grep -o 'the windows of GTK 4 keep the colours'
-echo "linked-css=$(k current) $(get org.gnome.desktop.interface accent-color) $(test -e "$HOME/.local/state/kinobu/look.applying" && echo cut || echo whole)"
+echo "linked-css=$(now) $(get org.gnome.desktop.interface accent-color) $(test -e "$HOME/.local/state/kinobu/look.applying" && echo cut || echo whole)"
 rm "$XDG_CONFIG_HOME/gtk-4.0/gtk.css"
 # Willow's tools, from a thread as in a talk: done, and the whole desktop as it was with their undos, with what was
 # chosen in GNOME's own Settings and not in Seasons (the accent, the fonts, the cursor, the buttons, each wallpaper)

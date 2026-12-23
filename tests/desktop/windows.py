@@ -16,7 +16,7 @@ import gi  # noqa: E402
 
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, GLib, Gsk, Gtk  # noqa: E402
+from gi.repository import Adw, GdkPixbuf, GLib, Gsk, Gtk  # noqa: E402
 
 HOME = Path(os.environ["KINOBU_TEST_HOME"])
 
@@ -322,7 +322,7 @@ def seasons():
     from kinobu.apps import seasons as app_module
     from kinobu.apps import theme as engine
     nord = Path(engine.SYSTEM_THEMES, "nord/theme.toml").read_text()
-    for name, text in (("wrong", nord.replace('name = "Nord"', "name = 3")), ("rock", nord.replace('"Nord"', '"Rock & <Roll>"'))):
+    for name, text in (("wrong", nord.replace('name = "Nord"', "name = 3")), ("ended", nord.replace('"nord"', '"nord\\u0000"')), ("rock", nord.replace('"Nord"', '"Rock & <Roll>"'))):
         folder = Path(engine.USER_THEMES, name)
         folder.mkdir(parents=True)
         (folder / "theme.toml").write_text(text)
@@ -331,6 +331,9 @@ def seasons():
     whole = Path("/usr/share/icons/Yaru/cursors/left_ptr").read_bytes()
     for name, size in (("left_ptr", len(whole) - 100), ("pointer", 30), ("text", 0)):
         (cursors / name).write_bytes(whole[:size])
+    os.makedirs(HOME / ".local/share/icons/Pipe/cursors")
+    for name in ("index.theme", "cursors/left_ptr", "cursors/pointer"):
+        os.mkfifo(HOME / ".local/share/icons/Pipe" / name)          # who opens it waits for ever
     said = []
     toast = Adw.ToastOverlay.add_toast
     with mock.patch.object(Adw.ToastOverlay, "add_toast", lambda overlay, one: (said.append((one.get_title(), one.get_use_markup())),
@@ -428,7 +431,7 @@ def pressed():
 
         slow, second = threading.Event(), HOME / "second.png"
         for picture in (HOME / "first.png", second):
-            picture.write_bytes(picture.name.encode())
+            GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 8, 8).savev(str(picture), "png", [], [])
         there = {"id": "slow", "resolution": "1x1", "url": "", "thumb": ""}
         with mock.patch.object(wallhaven, "search", lambda *_args: ([], None)), \
                 mock.patch.object(wallhaven, "download", lambda one, _to: str(second) if one["id"] == "quick" else slow.wait(20) and str(HOME / "first.png")):

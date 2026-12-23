@@ -13,7 +13,7 @@ kinobu-theme list                            # themes and palettes, the one in u
 kinobu-theme current                         # theme, palette, mode
 kinobu-theme set tokyo-night --palette storm # apply a theme in one of its palettes
 kinobu-theme set nord --mode light           # its light palette
-kinobu-theme packs                           # icon packs and cursors installed
+kinobu-theme packs                           # icon packs and cursors installed, by the name that pick wants
 kinobu-theme pick icons Papirus              # the user's pick over the theme's ("theme" goes back)
 kinobu-theme pick interface-font "Inter 11"
 kinobu-theme pick wallpaper 2 ~/Pictures/forest.jpg   # wallpaper 2 of 4; 1 is also the lock screen

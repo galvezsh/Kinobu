@@ -235,7 +235,7 @@ def xcursor_texture(path, size=40):
     import struct
     try:
         with open(path, "rb") as f:
-            data = f.read()
+            data = f.read(16 << 20)
         if data[:4] != b"Xcur":
             return None
         header, _, ntoc = struct.unpack_from("<III", data, 4)
@@ -897,7 +897,7 @@ class WallpaperCard(Gtk.Box):
     def on_change(self, _button):
         dialog = Gtk.FileDialog(title=t("choose_wallpaper", n=self.index + 1), modal=True)
         images = Gtk.FileFilter(name=t("images"))
-        images.add_mime_type("image/*")
+        images.add_pixbuf_formats()            # those that GNOME can draw
         store = Gio.ListStore.new(Gtk.FileFilter)
         store.append(images)
         dialog.set_filters(store)
@@ -1422,8 +1422,12 @@ class Window(Adw.ApplicationWindow):
         shown = {card.theme["id"]: card.palette for card in self.theme_cards}
         self.theme_grid.remove_all()
         self.user_grid.remove_all()
-        self.theme_cards = [ThemeCard(self, theme, shown.get(theme["id"]))
-                            for theme in engine.load_all(lambda why: notice(self.toasts, why, 8))]
+        self.theme_cards = []
+        for theme in engine.load_all(lambda why: notice(self.toasts, why, 8)):
+            try:
+                self.theme_cards.append(ThemeCard(self, theme, shown.get(theme["id"])))
+            except (AttributeError, KeyError, TypeError, ValueError) as e:       # one from others: Seasons opens without it
+                notice(self.toasts, f"{theme['id']}: {e}", 8)
         for card in self.theme_cards:
             (self.user_grid if card.theme.get("own") else self.theme_grid).append(card)
             card.get_parent().set_focusable(False)

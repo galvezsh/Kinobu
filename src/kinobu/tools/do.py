@@ -125,6 +125,11 @@ def theme_cmd() -> str:
     return str(Paths.installed().command("kinobu-theme"))
 
 
+def in_use() -> list[str]:
+    """The theme, its palette and its mode; only "none" without one."""
+    return out(theme_cmd(), "current").split("\t")
+
+
 def volume_text() -> str:
     """"45%" or "45% (muted)"."""
     raw = out("wpctl", "get-volume", SINK)
@@ -182,7 +187,7 @@ def now(what: str) -> tuple[str, ...]:
         level = re.fullmatch(r"([0-9]+)%", brightness_text())
         return (what, str(max(int(level[1]), 1))) if level else ()
     if what == "theme":
-        fields = out(theme_cmd(), "current").split()
+        fields = in_use()
         if len(fields) > 1 and fields[1] != "-":
             return (what, fields[0], "--palette", fields[1])     # some palettes are called "dark" or "light"
         scheme = out("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")
@@ -256,9 +261,9 @@ def style(arg: str) -> Did:
     """Dark or light: the theme's palette for it, or GNOME's colour scheme."""
     if arg not in ("dark", "light"):
         raise Fail("say dark or light")
-    current, before = (out(theme_cmd(), "current").split() or [""])[0], now("theme")
+    current, before = in_use()[0], now("theme")
     if current and current != "none" and ok(theme_cmd(), "set", current, "--mode", arg, longest=None):     # it may download
-        return Did(f"Now {arg} ({' '.join(out(theme_cmd(), 'current').split()[:2])}). "
+        return Did(f"Now {arg} ({' '.join(in_use()[:2])}). "
                    "Open apps change when they open again.", before)
     ok("gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-dark" if arg == "dark" else "prefer-light")
     return Did(f"Now {arg}.", before)
@@ -368,7 +373,7 @@ def status() -> Did:
     if has_backlight():
         lines.append(f"Brightness: {brightness_text()}")
     lines.append(f"Mode: {out('gsettings', 'get', 'org.gnome.desktop.interface', 'color-scheme').strip(chr(39))}")
-    lines.append(f"Theme: {out(theme_cmd(), 'current') or 'none'}")
+    lines.append(f"Theme: {' '.join(in_use()) or 'none'}")
     lines.append(f"Night light: {out('gsettings', 'get', 'org.gnome.settings-daemon.plugins.color', 'night-light-enabled')}")
     banners = out("gsettings", "get", "org.gnome.desktop.notifications", "show-banners")
     lines.append(f"Do Not Disturb: {'on' if banners == 'false' else 'off'}")

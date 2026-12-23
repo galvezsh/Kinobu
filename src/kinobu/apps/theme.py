@@ -24,7 +24,7 @@ import sys
 import threading
 import tomllib
 
-from kinobu import whole
+from kinobu import unseen, whole
 from kinobu.apps.left import Left
 from kinobu.paths import files_dir
 
@@ -181,7 +181,7 @@ def theme_ids():
     seen = []
     for base in theme_dirs():
         for name in files_in(base):
-            if name not in seen and name[0] != "." and can_be_written(name) and os.path.isfile(os.path.join(base, name, "theme.toml")):
+            if name not in seen and name[0] != "." and can_be_written(name) and not SIGNS.search(name) and os.path.isfile(os.path.join(base, name, "theme.toml")):
                 seen.append(name)
     return seen
 
@@ -206,9 +206,12 @@ def load(theme_id):
 
 
 # What a theme.toml has: texts, texts that may be one per mode ({ dark = "…", light = "…" }), and the colours a palette may add
-TEXTS = ("name", "description", "author", "button_layout", "gnome_accent", "wallhaven", "wallhaven_colour")
-BY_MODE = ("icons", "cursor", "folders", "interface_font", "monospace_font")
+TEXTS = ("name", "author", "button_layout", "gnome_accent", "wallhaven", "wallhaven_colour")
+FONTS = ("interface_font", "monospace_font")
+BY_MODE = ("icons", "cursor", "folders", *FONTS)
 OWN_COLOURS = ("headerbar", "terminal_background", "terminal_foreground")
+SIGNS = re.compile(r"[\x00-\x1f\x7f-\x9f]")      # they draw nothing: they end a text, or are orders for a terminal
+FONT_SIZES, INTENSITIES = (6, 32), (0, 2)         # a letter of 500 leaves a desktop where nothing can be put right
 
 
 def faults(theme):
@@ -217,19 +220,32 @@ def faults(theme):
         """True when a value is right, or each one of a table by mode."""
         return all(map(right, value.values())) if isinstance(value, dict) else right(value)
 
-    out = [f"{key} must be a text in quotes" for key in TEXTS if not isinstance(theme.get(key, ""), str)]
-    out += [f"{key} must be a text in quotes" for key in BY_MODE if not each(theme.get(key, ""), lambda one: isinstance(one, str))]
-    if not each(theme.get("wallpapers", []), lambda some: isinstance(some, list) and all(isinstance(one, str) for one in some)):
+    def line(value):
+        """A text of one line, that can be read."""
+        return isinstance(value, str) and not SIGNS.search(value)
+
+    out = [f"{key} must be a text in quotes, of one line" for key in TEXTS if not line(theme.get(key, ""))]
+    if not isinstance(about := theme.get("description", ""), str) or SIGNS.search(re.sub(r"[\n\t]", "", about)):
+        out.append("description must be a text in quotes")
+    out += [f"{key} must be a text in quotes, of one line" for key in BY_MODE if not each(theme.get(key, ""), line)]
+    if not each(theme.get("wallpapers", []), lambda some: isinstance(some, list) and all(map(line, some))):
         out.append("wallpapers must be a list of texts in quotes")
-    if type(theme.get("intensity", 1)) not in (int, float):
-        out.append("intensity must be a number")
+    intensity = theme.get("intensity", 1)
+    if type(intensity) not in (int, float) or not INTENSITIES[0] <= intensity <= INTENSITIES[1]:
+        out.append("intensity must be a number from {} to {}".format(*INTENSITIES))
+    out += [f"{key} must have a size from {FONT_SIZES[0]} to {FONT_SIZES[1]}" for key in FONTS
+            if not each(theme.get(key, ""), lambda one: not isinstance(one, str) or font_can_be_read(one))]
     palettes = theme.get("palettes")
     if not isinstance(palettes, dict) or not palettes or not all(isinstance(table, dict) for table in palettes.values()):
         return [*out, "it needs at least one palette: a [palettes.<id>] table"]
+    if any(map(SIGNS.search, palettes)):
+        return [*out, "the name of a palette must be of one line"]
     for pid, table in palettes.items():
         where = f"[palettes.{pid}]"
-        out += [f"{where} {key} must be a text in quotes" for key in ("name", "mode", "pair", "terminal", "gnome_accent", *BY_MODE)
-                if not isinstance(table.get(key, ""), str)]
+        out += [f"{where} {key} must be a text in quotes, of one line" for key in ("name", "mode", "pair", "terminal", "gnome_accent", *BY_MODE)
+                if not line(table.get(key, ""))]
+        out += [f"{where} {key} must have a size from {FONT_SIZES[0]} to {FONT_SIZES[1]}" for key in FONTS
+                if isinstance(table.get(key), str) and not font_can_be_read(table[key])]
         out += [f"{where} {key} must be a colour like #A7C080" for key in (*COLOURS, *(key for key in OWN_COLOURS if table.get(key)))
                 if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(table.get(key, "")))]
         if table.get("mode", "dark") not in MODES:
@@ -843,13 +859,14 @@ NOT_ICON_THEMES = {"hicolor", "locolor", "default", "HighContrast", "ContrastHig
 
 
 def index_theme(path):
-    parser = configparser.ConfigParser(interpolation=None, strict=False)
-    parser.optionxform = str
-    try:
-        parser.read(os.path.join(path, "index.theme"), encoding="utf-8")
-        return dict(parser["Icon Theme"]) if parser.has_section("Icon Theme") else {}
-    except (configparser.Error, UnicodeDecodeError):
-        return {}
+    """What an icon pack or a cursor theme says of itself: its [Icon Theme], without the hundreds of folders that come after it."""
+    index, text = os.path.join(path, "index.theme"), ""
+    with contextlib.suppress(OSError):
+        if os.path.isfile(index):
+            with open(index, encoding="utf-8", errors="replace") as f:
+                text = f.read(1 << 20)
+    own = re.search(r"^\[Icon Theme\][ \t]*\n(.*?)(?=^\[|\Z)", text, re.M | re.S)
+    return dict(re.findall(r"^[ \t]*([^#;=\s][^=\n]*?)[ \t]*=[ \t]*(.*?)[ \t]*$", own[1], re.M)) if own else {}
 
 
 def icon_family(name):
@@ -898,23 +915,49 @@ def cursor_file(theme_id, names):
     for base in ICON_BASES():
         for name in names:
             path = os.path.join(base, theme_id, "cursors", name)
-            if os.path.exists(path):
+            if os.path.isfile(path):               # neither a pipe nor a device: nobody waits for them
                 return path
     return None
 
 
+ANY_FONT = ("Sans", "Serif", "Monospace", "System-ui")         # fontconfig's own names: which one each is, the computer says
+
+
 def font_families():
+    """The fonts that there are, by the names that GNOME gives them."""
     try:
-        out = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True, errors="replace", timeout=20).stdout
+        out = subprocess.run(["fc-list", "--format", "%{family}\n"], capture_output=True, text=True, errors="replace", timeout=20).stdout
     except (OSError, subprocess.SubprocessError):
         return set()
-    return {f.strip() for line in out.splitlines() for f in line.split(",") if f.strip()}
+    return {*ANY_FONT, *(f.strip() for line in out.splitlines() for f in line.split(",") if f.strip())}
 
 
 def font_family(font):
     """'Inter 11' → 'Inter'."""
     parts = font.rsplit(" ", 1)
     return parts[0] if len(parts) == 2 and re.fullmatch(r"[\d.]+", parts[1]) else font
+
+
+def font_can_be_read(font):
+    """False when it says a size that nobody could read, or that does not fit in the screen."""
+    try:
+        size = font[len(font_family(font)):].strip()
+        return not size or FONT_SIZES[0] <= float(size) <= FONT_SIZES[1]
+    except ValueError:
+        return False
+
+
+def not_there(what, value):
+    """Why a pick cannot be put on, or "": a pack or a font that is not installed, with those that are."""
+    if what == "icons" and not any(icon_theme(value, mode, "") for mode in MODES):
+        return f"there are no icons called {value}: " + ", ".join(pack for pack, _name in icon_families())
+    if what == "cursor" and not find_dir(value, "icons"):
+        return f"there is no cursor called {value}: " + ", ".join(pack for pack, _name in cursor_themes())
+    if what in FONTS and not font_can_be_read(value):
+        return "the size of a font goes from {} to {}".format(*FONT_SIZES)
+    if what in FONTS and font_family(value).casefold() not in map(str.casefold, font_families()):
+        return f"the font {font_family(value)} is not installed"
+    return ""
 
 
 def ptyxis_palette(name):
@@ -1403,24 +1446,45 @@ def copy_in(folder, name, raw):
     return path
 
 
-def lasting(picture):
-    """A picture as the look can keep it: itself, or a copy when it would go away with its disk or its name cannot be written."""
+def drawn(name, stream):
+    """Stops when GNOME cannot draw this as a picture: the desktop would be left of one plain colour."""
+    import gi
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf, GLib
+    try:
+        GdkPixbuf.Pixbuf.new_from_stream_at_scale(stream, 64, 64, True, None)
+    except GLib.Error as e:
+        raise ThemeError(f"{name} is not a picture that GNOME can show, or it is broken") from e
+
+
+def lasting(picture, chosen=True):
+    """A picture as the look can keep it: itself, or a copy when it would go away with its disk or its name cannot be written. One that
+    has just been `chosen` has to be a picture."""
     if not picture:
         return ""
-    from gi.repository import Gio
-    path = Gio.File.new_for_commandline_arg(picture).get_path() or ""
+    from gi.repository import Gio, GLib
+    file = Gio.File.new_for_commandline_arg(picture)
+    path = file.get_path() or ""
     if path and not os.path.isfile(path):
         raise ThemeError(f"{path} does not exist")
     real = os.path.realpath(path)
     if path and can_be_written(path) and (real.startswith(os.path.realpath(HOME) + os.sep) or not real.startswith(PASSING)):
+        if chosen:
+            try:
+                drawn(path, file.read(None))
+            except GLib.Error as e:
+                raise ThemeError(f"{path} cannot be read ({e.message})") from e
         return path
-    return copy_in(WALLPAPERS_DIR, *taken(picture, PICTURE_MAX_MB))
+    name, raw = taken(picture, PICTURE_MAX_MB)
+    if chosen:
+        drawn(name, Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(raw)))
+    return copy_in(WALLPAPERS_DIR, name, raw)
 
 
 def lasting_if_any(picture):
     """The same for one that nobody has just chosen: "" when it is not there."""
     try:
-        return lasting(picture)
+        return lasting(picture, chosen=False)
     except ThemeError:
         return ""
 
@@ -1461,6 +1525,8 @@ def pick(**changes):
             elif key == "wallpapers":
                 look["wallpapers"] = [lasting_if_any(one) for one in value[:WALL_SLOTS]]
             elif key in LOOK_KEYS or key == "panels":
+                if why := not_there(key, value) if value else "":
+                    raise ThemeError(why)
                 look[key] = value
         write_look(look)
     return apply(quiet=True, picked=picked)
@@ -1656,10 +1722,13 @@ def dress_gnome(theme, pid, use, mode, left):
 def set_fonts(interface, use, left):
     """The fonts: the pick, or the theme's, or GNOME's own (a theme without fonts resets them). Returns those not installed."""
     notes = []
-    families = font_families() if use["interface_font"] or use["monospace_font"] else set()
+    families = {one.casefold() for one in font_families()} if use["interface_font"] or use["monospace_font"] else set()
     for value, keys in ((use["interface_font"], ("font-name", "document-font-name")),
                         (use["monospace_font"], ("monospace-font-name",))):
-        if value and font_family(value) not in families:
+        if value and not font_can_be_read(value):              # written by hand in look.toml
+            notes.append(f"font {value}: its size goes from {FONT_SIZES[0]} to {FONT_SIZES[1]}: kept Ubuntu's")
+            value = ""
+        elif value and font_family(value).casefold() not in families:
             notes.append(f"font {font_family(value)} is not installed: kept Ubuntu's")
             value = ""
         for key in keys:
@@ -1850,7 +1919,7 @@ def main(argv):
     p.add_argument("path", nargs="?")
     p = sub.add_parser("sound", help="the file to play when the session starts or ends (none when off)")
     p.add_argument("which", choices=tuple(SOUND_KEYS))
-    sub.add_parser("packs", help="the icon packs, cursors and fonts installed")
+    sub.add_parser("packs", help="the icon packs and cursors installed, by the name that pick wants")
     sub.add_parser("look", help="your look: the theme and what you picked")
     sub.add_parser("own", help="your own themes, wallpapers and sounds: the files")
     sub.add_parser("remove", help="take the look's files out of your folders (kinobu remove uses it)")
@@ -1876,7 +1945,7 @@ def main(argv):
                     mode = mode_of(load(active), palette)
                 except (ThemeError, KeyError):
                     pass
-            print(f"{active} {palette or '-'} {mode or '-'}" if active else "none")
+            print("\t".join((active, palette or "-", mode or "-")) if active else "none")        # the folder of a theme may have a space
         elif args.command in ("set", "refresh"):
             if args.command == "refresh" and not look_to_change()["theme"]:
                 print("No theme applied yet")
@@ -1938,8 +2007,10 @@ def main(argv):
         elif args.command == "sound":
             print(sound_file(args.which))
         elif args.command == "packs":
-            print("Icons:   " + ", ".join(name for _, name in icon_families()))
-            print("Cursors: " + ", ".join(name for name, _ in cursor_themes()))
+            for what, there in (("Icons", icon_families()), ("Cursors", cursor_themes())):
+                print(f"{what}:")
+                for pack, name in there:           # what `pick` wants is first
+                    print(unseen.without(f"  {pack}" + (f"  ({name})" if name != pack else "")))
         elif args.command == "look":
             print(read(LOOK_FILE) if os.path.isfile(LOOK_FILE) else "No look chosen yet")
         elif args.command == "own":

@@ -33,7 +33,8 @@ class TestWindows(unittest.TestCase):
         """A theme of the person's that is not right does not stop it, nor a cursor's file that was cut; what they called it is shown as
         it is; a second call opens its page in the same window."""
         out = windows("seasons")
-        self.assertIn("said: [('wrong: name must be a text in quotes', False)]", out)
+        self.assertIn("('wrong: name must be a text in quotes, of one line', False)", out)
+        self.assertRegex(out, r"said: .*'ended: \[palettes.polar-night\] terminal must be a text in quotes, of one line")
         self.assertIn("cards: ['catppuccin', 'gruvbox', 'kinobu', 'macos', 'nord', 'rock', 'rose-pine', 'tokyo-night', 'windows']", out)
         self.assertIn("pages: cursors sounds icons windows: 1", out)
         self.assertIn("while it works: False False", out)

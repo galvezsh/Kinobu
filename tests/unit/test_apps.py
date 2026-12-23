@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,7 @@ import time
 import tomllib
 import types
 import unittest
+import zlib
 from pathlib import Path
 from typing import ClassVar
 from unittest import mock
@@ -309,6 +311,13 @@ class TestLook(unittest.TestCase):
         self.assertEqual(tomllib.loads(theme.set_top_key('name = "x"\n[palettes.a]\n', "name", 'a\x7f"\\\n'))["name"], 'a\x7f"\\\n')
 
 
+def png(shade=0):
+    """A picture of a few dots, as GNOME can draw it."""
+    piece = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))  # noqa: E731
+    return (b"\x89PNG\r\n\x1a\n" + piece(b"IHDR", struct.pack(">2I5B", 8, 8, 8, 0, 0, 0, 0)) +
+            piece(b"IDAT", zlib.compress(bytes([0, *[shade] * 8]) * 8)) + piece(b"IEND", b""))
+
+
 class InAnotherHome(unittest.TestCase):
     """The theme engine in a home of nobody's, with no GNOME behind it."""
 
@@ -355,7 +364,10 @@ class TestTheirThemes(InAnotherHome):
                 'intensity = 0.7': 'intensity = "a lot"', 'icons = "Papirus"': "icons = { dark = 3 }",
                 "[palettes.polar-night]": "[palettes]\nodd = 1\n[palettes.polar-night]", 'terminal = "nord" ': "terminal = 5 ",
                 'mode = "dark"': 'mode = "night"', 'button_layout = "': 'headerbar = "red"\nbutton_layout = 4 # "',
-                'muted = "#ABB4C4"': 'muted = "#ABB4C4"\nterminal_background = "dark"', "wallpapers = [": "wallpapers = [1, "}
+                'muted = "#ABB4C4"': 'muted = "#ABB4C4"\nterminal_background = "dark"', "wallpapers = [": "wallpapers = [1, ",
+                'author = "': 'interface_font = "Inter 500"\nauthor = "', 'name = "Polar Night"': 'name = "Polar Night"\nmonospace_font = "Mono 1"',
+                'description = "': 'description = "\\u001b[2J', 'terminal = "nord"': 'terminal = "nord\\u0000"', "\nintensity = 0": "\nintensity = 40",
+                "[palettes.snow-storm]": '[palettes."snow\\nstorm"]'}
         for good, wrong in ways.items():
             self.assertIn(good, self.GOOD)
             self.own(self.GOOD.replace(good, wrong, 1))
@@ -370,7 +382,12 @@ class TestTheirThemes(InAnotherHome):
         for odd in (b'name = "ni\xf1o"\n', b"", b"\xff\xfe"):
             self.own(odd)
             self.assertEqual((self.said("list")[0], self.said("set", "mine")[0]), (0, 1))
+        self.own(self.GOOD, "cl\x1b[2Jear")
+        self.assertNotIn("\x1b", self.said("list")[1])
         self.own(self.GOOD)
+        self.own(self.GOOD, "My Theme")
+        self.assertEqual((self.said("set", "My Theme")[0], self.said("current")[1]), (0, "My Theme\tpolar-night\tdark\n"))
+        shutil.rmtree(Path(self.engine.USER_THEMES, "My Theme"))
         self.own(self.GOOD, b"ni\xf1o")             # a folder whose name cannot be written
         self.assertEqual([one["id"] for one in self.engine.load_all() if one["own"]], ["mine"])
         self.assertEqual(self.said("set", "mine")[0], 0)
@@ -678,10 +695,10 @@ class TestPicked(InAnotherHome):
         self.look, self.copies = Path(self.engine.LOOK_FILE), Path(self.engine.WALLPAPERS_DIR)
         self.engine.apply("nord")
 
-    def picture(self, name, folder=None, what=b"a picture"):
+    def picture(self, name, folder=None, what=None):
         """A picture of theirs."""
         path = (folder or self.home / "Pictures") / os.fsdecode(name)
-        path.write_bytes(what)
+        path.write_bytes(png() if what is None else what)
         return str(path)
 
     def walls(self):
@@ -701,10 +718,10 @@ class TestPicked(InAnotherHome):
             for _ in range(2):
                 self.engine.pick(wallpaper=(1, theirs))
             copy = Path(self.walls()[1])
-            self.assertEqual((copy.parent, copy.read_bytes(), copy.suffix), (self.copies, b"a picture", ".jpg"), name)
-        self.picture("sea.jpg", self.disk, b"another")
+            self.assertEqual((copy.parent, copy.read_bytes(), copy.suffix), (self.copies, png(), ".jpg"), name)
+        self.picture("sea.jpg", self.disk, png(9))
         self.engine.pick(wallpaper=(2, str(self.disk / "sea.jpg")))
-        self.assertEqual([Path(one).read_bytes() for one in self.walls()[1:3]], [b"a picture", b"another"])
+        self.assertEqual([Path(one).read_bytes() for one in self.walls()[1:3]], [png(), png(9)])
         self.assertEqual(sorted(one.name for one in self.copies.iterdir()), ["ni_o.jpg", "sea-2.jpg", "sea.jpg"])
 
     def test_not_to_be_had(self):
@@ -717,6 +734,51 @@ class TestPicked(InAnotherHome):
             with self.assertRaises(self.engine.ThemeError, msg=gone):
                 self.engine.pick_sound("login", gone)
             self.assertEqual(self.look.read_text(), before)
+
+    def test_not_a_picture(self):
+        """What GNOME cannot draw would leave the desktop of one plain colour: it is said, in the home folder or out of it."""
+        before = self.look.read_text()
+        for wrong in (b"PK\x03\x04 a letter", png()[:50], b""):
+            for folder in (None, self.disk):
+                with self.assertRaisesRegex(self.engine.ThemeError, "not a picture"):
+                    self.engine.pick(wallpaper=(0, self.picture("letter.jpg", folder, wrong)))
+        self.assertEqual((self.look.read_text(), self.copies.exists()), (before, False))
+
+    def test_not_installed(self):
+        """What there is not is refused, with the names that there are; a size that nobody can read, too."""
+        self.engine.font_families = lambda: {"Sans", "Monospace"}
+        before = self.look.read_text()
+        for what, value, said in (("icons", "Nada", "called Nada: .*Yaru"), ("cursor", "Nada", "called Nada: .*Yaru"), ("interface_font", "Nada 11", "Nada is not"),
+                                  *(("monospace_font", f"Monospace {size}", "from 6 to 32") for size in ("0", "500", "1.2.3"))):
+            with self.assertRaisesRegex(self.engine.ThemeError, said):
+                self.engine.pick(**{what: value})
+        self.assertEqual(self.look.read_text(), before)
+        self.engine.pick(interface_font="sans 11", monospace_font="Monospace", icons="", cursor="Yaru")
+        self.look.write_text(self.look.read_text().replace('"sans 11"', '"Sans 500"'))
+        place = Place("/x/", {"font-name": "Ubuntu", "document-font-name": "Ubuntu", "monospace-font-name": "Ubuntu"})
+        left = self.engine.Left(self.engine.LEFT, False)
+        notes = self.engine.set_fonts(place, {**self.engine.read_look()}, left)
+        self.assertEqual((place.has, len(notes)), ({"monospace-font-name": "Monospace"}, 1))
+
+    def test_fonts_by_their_names(self):
+        """A dash in a name is a dash, and fontconfig's own names are always there."""
+        run = lambda *_args, **_more: types.SimpleNamespace(stdout="Ubuntu-Mono\nNoto Sans,Noto Sans Black\n\n")  # noqa: E731
+        with mock.patch.object(self.engine.subprocess, "run", run):
+            self.assertEqual(self.engine.font_families(), {"Ubuntu-Mono", "Noto Sans", "Noto Sans Black", "Sans", "Serif", "Monospace", "System-ui"})
+
+    def test_a_pack_of_others(self):
+        """What it says of itself is read without waiting for a pipe, and only its head; its pictures too."""
+        pack = self.home / ".icons/odd"
+        (pack / "cursors").mkdir(parents=True)
+        for one in ("index.theme", "cursors/left_ptr"):
+            os.mkfifo(pack / one)
+        self.assertEqual((self.engine.index_theme(str(pack)), self.engine.cursor_file("odd", ["left_ptr"])), ({}, None))
+        (pack / "index.theme").unlink()
+        (pack / "index.theme").write_bytes(b"\xef\xbb# one\n[Icon Theme]\nName = Odd\x1b[31m one\nName[es]=Raro\n;x=1\nDirectories=a,b\n\n[a]\nName=no\n")
+        self.assertEqual(self.engine.index_theme(str(pack)), {"Name": "Odd\x1b[31m one", "Name[es]": "Raro", "Directories": "a,b"})
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.engine.main(["packs"])
+        self.assertIn("  odd  (Odd[31m one)", out.getvalue())
 
     def test_two_at_once(self):
         """Two changes at the same time: both are there at the end."""

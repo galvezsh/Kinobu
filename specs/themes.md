@@ -110,6 +110,8 @@ mode = "light"
 # … the same keys
 ```
 
+A theme may come from anybody, so what is of no use is refused when it is read (`faults`), in a sentence that says which key and why: a value of another kind, a text with signs that nobody sees (a terminal takes them for orders, and a zero ended Seasons), an `intensity` out of 0 to 2, a font out of 6 to 32 (one of 500 leaves a desktop where nothing can be put right). It is left out of the list and the rest go on. A pick is looked at too (2026-12-23): a pack, a cursor or a font that is not installed is refused with the names that there are (`kinobu-theme packs` gives them as `pick` wants them), and a wallpaper has to be a picture that GNOME can draw.
+
 **A theme that is not right stops nothing** (2026-12-23). What is of another kind than it has to be, or a colour that is missing (`faults`), leaves that theme out: `kinobu-theme list` and Seasons say which and why, and the rest are there. What can be drawn but not put on (`validate`: a text that is hard to read, an accent GNOME does not have) is shown, and says why when it is asked for. A copy is made apart and gets its name when it is whole. A change of a colour looks for its palette whatever way it is written; what it does not understand it says, and leaves the file as it was.
 
 ## 5. The CSS, in three layers

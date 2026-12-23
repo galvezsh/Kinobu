@@ -230,7 +230,7 @@ class TestDoBefore(unittest.TestCase):
 
     SAYS = {"get-volume @DEFAULT_AUDIO_SINK@": "Volume: 0.45 [MUTED]", "get-volume @DEFAULT_AUDIO_SOURCE@": "Volume: 1.00",
             "-l -c backlight": "Device 'x' of class 'backlight'", "backlight -m": "x,backlight,30,60%,50",
-            "kinobu-theme current": "gruvbox dark dark", "color-scheme": "'default'", "night-light-enabled": "false",
+            "kinobu-theme current": "gruvbox\tdark\tdark", "color-scheme": "'default'", "night-light-enabled": "false",
             "show-banners": "false", "radio wifi": "enabled", "bluetoothctl show": "Powered: no",
             "inspect @DEFAULT_AUDIO_SOURCE@": '  * media.class = "Audio/Source"'}
 
