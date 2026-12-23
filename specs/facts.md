@@ -185,7 +185,8 @@ Carried over from Orkestr (October–November 2026); re-check when they may have
   |---|---|
   | GraalVM JDK 25.0.5 (`blocks/apps.py`) | Oracle publishes a `.sha256` next to 25.0.2–25.0.4 but **none for 25.0.5**: pinned from our own download (`2ae8b03d…d1e1`). Prefer a version with a published `.sha256` when updating |
   | Willow's Kokoro model and voices (`blocks/voice.py`) | The `digest` of each asset in the GitHub release API |
-  | Willow's Piper voices | The Git LFS `oid sha256:` of each file on Hugging Face (the API's `lfs.oid`) |
+  | Willow's Piper voices | The Git LFS `oid sha256:` of each file on Hugging Face (the API's `lfs.oid`); their small `.onnx.json`, worked out from the files. All of one commit, in `PIPER_URL` |
+  | The packages of Willow's voices (`apps/tts_worker.py.lock`) | PyPI's own sums, written by `uv lock --script` of packages two weeks old at least (`exclude-newer`). `uv run --frozen` refuses one that is not the same ("Hash mismatch", tried with uv 0.14, 2026-12-23) and asks the network nothing if it has them; `uv run --with-requirements` with sums does **not** look at them. Its Python 3.12 is checked by uv itself |
   | Handy (`.deb`) | Not pinned: the release asset's `digest` (`sha256:…`) read from GitHub's API at install time; an asset without a digest is not installed |
   | Ollama (`ollama.py`) | Not pinned: the `digest` of its release's files, as Handy's |
   | Nerd Font, icon and cursor packs | Kept from 0.3.3 (`blocks/shell.py`, `blocks/look.py`) |

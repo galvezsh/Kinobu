@@ -129,6 +129,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 - **A block**: its module in `blocks/`, then `ORDER` and the modes in `blocks/__init__.py`.
 - **An agent**: `CATALOGUE` and `AGENT_TOOLS`, `blocks/ai.py`, `blocks/context.py`
   (`AGENTS`), its name in `tools/notify.py`, a row in `files/skills/kinobu-system/agents.md`.
+- **The voices' packages**: their versions and the date in the head of `apps/tts_worker.py`, then `uv lock --script src/kinobu/apps/tts_worker.py`, and hear both engines.
 - **The logo or wordmark**: `python3 tools/branding.py`, `python3 tools/logo.py`.
 - **A release**: `VERSION` in `src/kinobu/__init__.py`, tests green, the author commits and tags,
   `kinobu rollback` tried in the test VM from it to the one before,

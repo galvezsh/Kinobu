@@ -1,9 +1,11 @@
 """Willow's voice with real programs that are scripts: what they do wrong does not keep it speaking, nor mute, nor leaves anything behind."""
 
 import os
+import re
 import tempfile
 import threading
 import time
+import tomllib
 import unittest
 import wave
 from pathlib import Path
@@ -56,6 +58,25 @@ class TestAnswer(unittest.TestCase):
         answer.skip()
         answer.add(" Hecho. ")
         self.assertEqual(list(answer.ready(final=False)), [" Hecho."])
+
+
+class TestPackages(unittest.TestCase):
+    """What the voices run as code is what was tried, and nothing else (the head of apps/tts_worker.py and its lock)."""
+
+    def test_every_one_with_its_sum(self):
+        """The lock is that of the head, each package has its sums and is made already for these computers; no other is taken."""
+        worker = Path(speak.TTS_ENV[speak.TTS_ENV.index("--script") + 1])
+        head = re.search(r"^# /// script\n((?:#.*\n)+?)# ///$", worker.read_text(), re.M)[1]
+        asked = tomllib.loads(re.sub(r"^# ?", "", head, flags=re.M))
+        lock = tomllib.loads(worker.with_name(f"{worker.name}.lock").read_text())
+        self.assertEqual({(one["name"], one["specifier"]) for one in lock["manifest"]["requirements"]},
+                         {tuple(re.match(r"([\w-]+)(==[\d.]+)$", one).groups()) for one in asked["dependencies"]})
+        self.assertEqual((asked["requires-python"], asked["tool"]["uv"]["exclude-newer"]), (lock["requires-python"], lock["options"]["exclude-newer"]))
+        for package in lock["package"]:
+            self.assertEqual([one for one in package["wheels"] if not re.fullmatch("sha256:[0-9a-f]{64}", one["hash"])], [], package["name"])
+            self.assertTrue([one for one in package["wheels"] if re.search(r"(none-any|(cp312|abi3|none)-manylinux[\w.]*x86_64)\.whl$", one["url"])], package["name"])
+        self.assertIn("--frozen", speak.TTS_ENV)
+        self.assertIn("--offline", speak.TTS_HERE)
 
 
 class TestSpeaker(unittest.TestCase):

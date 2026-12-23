@@ -470,7 +470,7 @@ class TestVoice(unittest.TestCase):
         w = World(chosen=set())
         self.addCleanup(w.close)
         run(w)
-        self.assertEqual(set(voice.SIZES), {*voice.KOKORO, *(f"{v.rsplit('/')[-1]}.onnx" for vs in voice.PIPER.values() for v, _ in vs)})
+        self.assertEqual(set(voice.SIZES), {*voice.KOKORO, *(f"{v.rsplit('/')[-1]}.onnx" for vs in voice.PIPER.values() for v, *_ in vs)})
         names = [*voice.KOKORO, f"{voice.PIPER[voice.language()][0][0].rsplit('/')[-1]}.onnx.json"]
         for name in names:
             w.m.real(f"{voice.models(w.ctx)}/{name}").write_bytes(b"" if name.endswith("json") else b"fix")

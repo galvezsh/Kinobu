@@ -103,10 +103,10 @@ What it does not do, and its installer does: take the old one out first, bring 1
 
 ## voice (Willow) — `install_voice` (ai.sh)
 Kokoro model and voices, Piper voices of the desktop language (en otherwise), `willow.py
---prepare` (uv: Python 3.12 + kokoro-onnx + piper-tts in uv's cache), `voice.json` created
+--prepare` (uv: Python 3.12 + the packages of `tts_worker.py.lock` in uv's cache, each checked by its sum), `voice.json` created
 with `"engine": "kokoro"` when missing, the `.desktop` and icon (system run). Downloads keep
 resuming (`fetch`); a model that is there with another size than its own (`SIZES`) was cut, and is brought again. **Changes**: no Qwen3-TTS, no llama.cpp, no `VOICE_QWEN`; model files get pinned SHA-256s
-(Kokoro's release and Piper's Hugging Face files; values recorded in facts.md when first read).
+(Kokoro's release and Piper's Hugging Face files, of one commit of theirs).
 
 ## drivers — `install_drivers` · services — `configure_services`
 `ubuntu-drivers devices` says, for each device, every version that would do and the one it recommends: there is something to install only when a device with a

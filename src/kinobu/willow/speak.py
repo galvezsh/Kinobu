@@ -26,10 +26,9 @@ from kinobu.willow.settings import LANG
 URL = re.compile(r"(?:https?://|www\.)[^\s<>\"']+[^\s<>\"'.,;:!?)\]]", re.I)
 MODELS = os.path.join(GLib.get_user_data_dir(), "kinobu", "voice", "models")
 UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
-# The speech worker runs in its own Python (uv caches it): Kokoro and Piper with their models loaded
-TTS_ENV = [UV, "run", "-q", "--no-project", "--python", "3.12", "--with", "kokoro-onnx==0.6.1",
-           "--with", "piper-tts==1.8.0", "--with", "soundfile", "python",
-           str(Path(__file__).parents[1] / "apps" / "tts_worker.py"), MODELS]
+# The speech worker runs in its own Python (uv caches it): Kokoro and Piper with their models loaded. --frozen: the packages of
+# tts_worker.py.lock and no others; one that is not the same, by its checksum, is refused
+TTS_ENV = [UV, "run", "-q", "--frozen", "--script", str(Path(__file__).parents[1] / "apps" / "tts_worker.py"), MODELS]
 # With what uv already has: every ten minutes it asks the network again, and one that does not answer takes 45 s to fail
 TTS_HERE = [*TTS_ENV[:2], "--offline", *TTS_ENV[2:]]
 

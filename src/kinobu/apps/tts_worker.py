@@ -4,7 +4,15 @@ model is loaded only once. One JSON request per line on stdin:
 One JSON answer per line on stdout: {"out": path} or {"error": text}.
 Usage: tts_worker.py MODELS_DIR   (runs in its own Python environment made by uv, see willow/speak.py; it
 imports nothing of Kinobu's, so it runs by path)
+Its packages are those of tts_worker.py.lock, each with its checksum; to bring newer ones, change the versions
+below and run `uv lock --script src/kinobu/apps/tts_worker.py`.
 """
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = ["kokoro-onnx==0.6.1", "piper-tts==1.8.0", "soundfile==0.14.0"]
+# [tool.uv]
+# exclude-newer = "2026-12-09T00:00:00Z"
+# ///
 
 import json
 import os

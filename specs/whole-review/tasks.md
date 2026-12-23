@@ -7,7 +7,7 @@ who waits, and until when? who else can call this, and with what? what is done t
 4) which lines no test goes through, and what would break there without anybody knowing.
 
 ## Before
-- [ ] B1. The branch, the figures of before (AC5), and the list of files to read (AC1).
+- [x] B1. The branch, the figures of before (AC5), and the list of files to read (AC1).
   - Figures: the login, the unlock (`tests/vm/lock.sh`), each key until its window is seen, each app's start and memory, Willow (`willow_figures.py`), GNOME Shell at rest and with the extension, `kinobu plan`, an update with nothing to do, the tests.
 
 ## What can do harm
@@ -15,9 +15,9 @@ who waits, and until when? who else can call this, and with what? what is done t
 - [ ] S2. What comes from the internet: `system/net.py`, `selfupdate.py`, `catalogue.py`, the sources of APT and their keys, the models, the extensions, the icon packs, `apps/wallhaven.py`, `tools/release.py`
 - [ ] S3. What puts back and takes out: `ledger`, `adopt.py`, `listing.py`, `undo.py`, `removal.py`, `rollback.py`, `blocks/remove.py`
 - [ ] S4. What opens the session: `blocks/face.py`, `tools/face.py`, `files/face/`, `apps/iris.py`, `tools/login_screen.py`, the lock in `restyle.js`
-- [ ] S5. Who may call: the doors on D-Bus (`door.js`, `hands.js`, `marker.js`, Willow's), `apps/gate.py`, `tools/notify.py` and the agents' hooks, Willow's MCP server
-- [ ] S6. Willow with what others wrote: `desk.py` and its levels, `claude.py`, `web.py`, `files.py`, `documents.py`, `file_changes.py`, `memory.py`, `agenda.py`, `mail`, `computer.py`, `windows.py`; hidden orders tried again with new ones
-- [ ] S7. Private data: what is written in logs, requests, `User-Agent`, notices and files that others can read; the history of git, whole
+- [x] S5. Who may call: the doors on D-Bus (`door.js`, `hands.js`, `marker.js`, Willow's), `apps/gate.py`, `tools/notify.py` and the agents' hooks, Willow's MCP server — 12 faults
+- [x] S6. Willow with what others wrote: `desk.py` and its levels, `claude.py`, `web.py`, `files.py`, `documents.py`, `file_changes.py`, `memory.py`, `agenda.py`, `mail`, `computer.py`, `windows.py`; hidden orders tried again with new ones — 27 faults, 26 corrected and one that is GNOME's
+- [x] S7. Private data: what is written in logs, requests, `User-Agent`, notices and files that others can read; the history of git, whole — 8 faults, 7 corrected and one that has no other way
 
 ## What fails
 - [ ] F1. The blocks, one by one, against `specs/rebuild/blocks.md`: cut in every step, done again, with everything chosen and with nothing
