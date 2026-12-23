@@ -1,6 +1,7 @@
 """Willow's changes to the person's files: move, rename, throw away (always to the trash) and a new note. The card shows exactly
 what will be done; nothing is ever written over, and each thing can be put back while nobody has touched it since."""
 
+import ctypes
 import os
 import re
 import shutil
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
 TOGETHER = 500                                 # things of one order
 LONGEST = 200                                  # bytes of a name; a disk takes 255
 KEEP = Gio.FileCopyFlags.NOFOLLOW_SYMLINKS | Gio.FileCopyFlags.ALL_METADATA
+SAME_DISK = KEEP | Gio.FileCopyFlags.NO_FALLBACK_FOR_MOVE
 CHANGED = "it changed since"
 
 
@@ -43,11 +45,16 @@ class Step:
     was: tuple
 
 
+def is_folder(path: Path) -> bool:
+    """A folder itself, and not a shortcut to one."""
+    return path.is_dir() and not path.is_symlink()
+
+
 def identity(path: Path) -> tuple:
-    """What tells that it is the same one, untouched. A folder is itself whatever came into it."""
+    """What tells that it is the same one, untouched. A folder is itself whatever came into it, and a shortcut whatever it leads to."""
     about = path.lstat()
     same = about.st_dev, about.st_ino
-    return same if path.is_dir() else (*same, about.st_size, about.st_mtime_ns)
+    return same if is_folder(path) else (*same, about.st_size, about.st_mtime_ns)
 
 
 def why(error: Exception) -> str:
@@ -79,24 +86,81 @@ def free(to: Path, folder: bool, taken: Iterable[Path] = ()) -> Path:
 def moved(path: Path, to: Path) -> None:
     """Takes it there, to another disk too. Never over something. `Not` if it could not be, and then it is where it was."""
     try:
-        Gio.File.new_for_path(str(path)).move(Gio.File.new_for_path(str(to)), KEEP, None, None)
+        Gio.File.new_for_path(str(path)).move(Gio.File.new_for_path(str(to)), SAME_DISK, None, None)
     except GLib.Error as error:
-        if not error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.WOULD_RECURSE):
+        if not error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_SUPPORTED):
             raise Not(why(error)) from error
-        # A folder, to another disk: whole there before it goes from here. One that could not go is not even copied
-        if not all(os.access(place, os.W_OK | os.X_OK) for place in (path.parent, *(Path(top) for top, _folders, _names in os.walk(path)))):
-            raise Not("there is no permission to take all of it away from where it is") from error
         try:
-            shutil.copytree(path, to, symlinks=True)
-        except FileExistsError as failure:     # it came meanwhile: it is somebody else's, and nothing was copied yet
-            raise Not("something else has its name there now") from failure
-        except (OSError, shutil.Error) as failure:
-            shutil.rmtree(to, ignore_errors=True)
-            raise Not("not all of it could be copied to the other disk") from failure
-        try:
-            shutil.rmtree(path)
+            across(path, to)
         except OSError as failure:
-            raise Both from failure
+            raise Not(why(failure)) from failure
+
+
+def all_of(path: Path) -> dict[Path, tuple]:
+    """It and all that there is in it, each folder before what it has, with what tells that nobody has touched it."""
+    def fail(error: OSError) -> None:
+        """A folder that cannot be looked at is not an empty one."""
+        raise error
+    found = {path: identity(path)}
+    if is_folder(path):
+        for top, folders, names in os.walk(path, onerror=fail):
+            found.update({place: identity(place) for place in (Path(top, name) for name in (*folders, *names))})
+    return found
+
+
+def taken_away(was: dict[Path, tuple]) -> bool:
+    """Deletes those things, and only as they were: what somebody saved since stays. False if some of it is still there."""
+    whole = True
+    for place, same in reversed(was.items()):
+        try:
+            if identity(place) != same:
+                raise Not(CHANGED)
+            if is_folder(place):
+                place.rmdir()                  # it fails if something came into it
+            else:
+                place.unlink()
+        except (OSError, Not):
+            whole = False
+    return whole
+
+
+def written(place: Path) -> None:
+    """Waits until that disk has all that it was given: a USB stick is pulled out as soon as it is heard that it is done."""
+    number = os.open(place, os.O_RDONLY)
+    try:
+        if ctypes.CDLL(None, use_errno=True).syncfs(number):
+            raise OSError(ctypes.get_errno(), os.strerror(ctypes.get_errno()))
+    finally:
+        os.close(number)
+
+
+def across(path: Path, to: Path) -> None:
+    """To another disk: whole there, and written, before it goes from here. Copying takes its time, and somebody may be working in it:
+    then it is not moved."""
+    was = all_of(path)
+    if not all(os.access(place, os.W_OK | os.X_OK) for place in (path.parent, *filter(is_folder, was))):
+        raise Not("there is no permission to take all of it away from where it is")          # so it is not even copied
+    try:
+        if is_folder(path):
+            shutil.copytree(path, to, symlinks=True)
+        else:
+            Gio.File.new_for_path(str(path)).copy(Gio.File.new_for_path(str(to)), KEEP, None, None)
+        written(to.parent)
+        copy = all_of(to)
+    except (OSError, shutil.Error, GLib.Error) as error:
+        if isinstance(error, FileExistsError) or isinstance(error, GLib.Error) and error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.EXISTS):
+            raise Not("something else has its name there now") from error        # it came meanwhile: it is somebody else's
+        shutil.rmtree(to, ignore_errors=True) if is_folder(to) else to.unlink(missing_ok=True)
+        raise Not("not all of it could be copied to the other disk") from error
+    try:
+        same = all_of(path) == was
+    except OSError:
+        same = False
+    if not same:
+        taken_away(copy)
+        raise Not("something in it was saved while it was being copied, so it was left where it was: it can be moved when nobody is using it")
+    if not taken_away(was):
+        raise Both
 
 
 def throw(path: Path) -> None:
@@ -218,7 +282,7 @@ def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
         raise Refused(f"That folder could not be made: {why(error)}. Nothing was moved.") from error
     for step in steps:
         try:
-            if step.path.resolve(strict=True) != step.path or identity(step.path) != step.was:
+            if step.path.parent.resolve(strict=True) != step.path.parent or identity(step.path) != step.was:
                 raise Not(CHANGED)
             if step.to is None:
                 place = thrown(step.path)
@@ -258,12 +322,13 @@ def unread(folder: Path) -> int:
 
 
 def chosen(desk: "Desk", paths: list[str]) -> list[Path]:
-    """The real files and folders, each one once, and not those inside a folder that goes whole."""
+    """The real files and folders, and shortcuts themselves, each one once, and not those inside a folder that goes whole."""
     if not paths or len(paths) > TOGETHER:
         raise Refused(f"From 1 to {TOGETHER} files or folders at a time. Nothing was done.")
-    real = list(dict.fromkeys(reach(desk, path) for path in paths))
-    home = Path.home().resolve()
-    own = {home, *(Path(place).resolve() for name in FOLDERS if (place := own_folder(name)))}
+    real = list(dict.fromkeys(reach(desk, path, itself=True) for path in paths))
+    # Documents may be a shortcut to another disk: neither it nor where it leads
+    theirs = Path.home(), *map(Path, filter(None, map(own_folder, FOLDERS)))
+    own = {one for place in theirs for one in (place.resolve(), place.parent.resolve() / place.name)}
     for path in real:
         if any(one.is_relative_to(path) for one in own) or path.is_mount():
             raise Refused("The person's home and its own folders (Documents, Downloads…) are neither moved nor thrown away. Nothing was done.")
@@ -336,11 +401,13 @@ def files_change(desk: "Desk", do: str, paths: list[str], to: str = "") -> Plan:
         steps = [Step(path, place, named.name if named else path.name, identity(path)) for path, place in places.items()]
     except OSError as error:
         raise Refused(f"One of them cannot be looked at: {why(error)}. Nothing was done.") from error
-    lines: list[str | tuple[str, ...]] = [t("files_new_folder").format(name=clean(str(new)))] if new else []
+    lines: list[str | tuple[str, ...]] = []
+    if do == "move":                           # there may be two folders of that name, one of them shared
+        lines.append(t("files_new_folder").format(name=clean(str(folder))) if new else f"→ {clean(str(folder))}")
     for path, place in places.items():
-        inside = unread(path) if path.is_dir() else 0
-        lines.append((clean(path.name) + (f" → {clean(place.name)}" if place and place.name != path.name else ""),
-                      clean(str(path.parent)), t("files_unread").format(count=inside) if inside else ""))
+        inside = unread(path) if is_folder(path) else 0
+        lines.append((clean(path.name) + (f" → {clean(place.name)}" if place and place.name != path.name else ""), clean(str(path.parent)),
+                      t("files_shortcut") if path.is_symlink() else t("files_unread").format(count=inside) if inside else ""))
     one = len(steps) == 1
     words = {"name": clean(found[0].name)[:80], "count": len(steps), "to": clean(where)[:80]}
     return Plan(lambda _choice: carry_out(desk, steps, new), t(f"ask_{key}_one" if one else f"ask_{key}_many").format(**words), tuple(lines),
@@ -392,7 +459,7 @@ TOOLS = (
     Tool("files_change", "Move, rename or throw away (to the trash) files and folders of the person's, all those of one order in one call. "
          "paths: their ids in files_find, or whole paths; look for them first, and take only the ones that were asked for. to: for move, "
          "the folder (downloads, documents…, its id or its whole path; it is made if it is not there); for rename, the new name. "
-         "The window shows the list and asks.",
+         "A shortcut is changed itself, not what it leads to. The window shows the list and asks.",
          takes(("do", "paths"), do={"type": "string", "enum": ["move", "rename", "trash"]}, paths={"type": "array", "items": WORDS}, to=WORDS),
          ASK, files_change),
     Tool("note_new", "Write a note that the person dictates or asks for: a new text file in their Documents.",

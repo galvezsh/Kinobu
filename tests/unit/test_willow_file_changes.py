@@ -10,7 +10,7 @@ from unittest import mock
 
 from gi.repository import Gio, GLib
 
-from kinobu.willow import file_changes, files, tools
+from kinobu.willow import file_changes, files, settings, tools
 from kinobu.willow.desk import Desk
 from kinobu.willow.tools import ASK, DO
 
@@ -105,7 +105,7 @@ class TestChange(Base):
         after = self.both_ways("move", paths[:2], "documents")
         self.assertEqual([name for name in after if "." in name], ["Descargas/c.txt", "Documentos/a.jpg", "Documentos/b.jpg"])
         plan = self.cards[0]
-        self.assertEqual((plan.lines, plan.can_undo), (tuple((name, f"{self.home}/Descargas", "") for name in ("a.jpg", "b.jpg")), True))
+        self.assertEqual((plan.lines, plan.can_undo), ((f"→ {self.home}/Documentos", *((name, f"{self.home}/Descargas", "") for name in ("a.jpg", "b.jpg"))), True))
         self.assertIn("2", plan.say)
 
     def test_new_folder(self):
@@ -138,7 +138,7 @@ class TestChange(Base):
         after = self.both_ways("move", paths[:2], "documents")
         self.assertEqual((after["Documentos/a.jpg"], after["Documentos/a (3).jpg"], after["Documentos/a (4).jpg"]),
                          ("Documentos/a.jpg", "Descargas/a.jpg", "Descargas/otra/a.jpg"))
-        self.assertIn("a.jpg → a (4).jpg", self.cards[0].lines[1])
+        self.assertIn("a.jpg → a (4).jpg", self.cards[0].lines[2])
         self.meanwhile = lambda: self.put("Documentos/a (3).jpg")          # it was free when it was asked
         self.change("move", paths[:1], "documents")
         self.assertEqual((self.home / "Documentos/a (3).jpg").read_text(), "Documentos/a (3).jpg")
@@ -149,7 +149,7 @@ class TestChange(Base):
         paths = self.put("Descargas/v/a.jpg")
         folder = str(self.home / "Descargas/v")
         self.both_ways("move", [paths[0], paths[0], folder, f"{folder}/"], "documents")
-        self.assertEqual(len(self.cards[0].lines), 1)
+        self.assertEqual(self.cards[0].lines, (f"→ {self.home}/Documentos", ("v", f"{self.home}/Descargas", "")))
 
     def test_secrets(self):
         """They are not moved by themselves, nor written into; inside a folder, the card says how many."""
@@ -289,54 +289,168 @@ class TestChange(Base):
         self.assertTrue(self.desk.outside)     # the name of the file was told
         self.assertTrue(Path(paths[0]).exists())
 
+    def disk(self):
+        """Another disk, a real one."""
+        folder = tempfile.TemporaryDirectory(dir="/dev/shm")
+        self.addCleanup(folder.cleanup)
+        place = Path(folder.name).resolve()
+        if place.stat().st_dev == self.home.stat().st_dev:
+            self.skipTest("there is no other disk here")
+        self.patch(files, "DISKS", (str(place),))
+        return place
+
+    def there(self, disk):
+        """What is on it."""
+        return sorted(str(path.relative_to(disk)) for path in disk.rglob("*"))
+
     def test_another_disk(self):
-        """A folder is copied whole before it goes; if it cannot be, it stays."""
-        self.put("viaje/a.txt", "viaje/b/c.txt")
-        folder, to = self.home / "viaje", self.home / "Documentos/viaje"
+        """Folders and files, whole, with their day, and back."""
+        paths, disk = self.put("viaje/a.txt", "viaje/b/c.txt", "foto.jpg"), self.disk()
+        (self.home / "viaje/nada").mkdir()
+        (self.home / "viaje/atajo").symlink_to(self.home / "foto.jpg")
+        for path in paths:
+            os.utime(path, (1e9, 1e9))
+        (disk / "foto.jpg").write_text("another one")
         before = self.tree()
-        gio = mock.Mock(io_error_quark=Gio.io_error_quark, IOErrorEnum=Gio.IOErrorEnum)
-        gio.File.new_for_path.return_value.move.side_effect = error(Gio.IOErrorEnum.WOULD_RECURSE)
-        self.patch(file_changes, "Gio", gio)
-        with mock.patch.object(file_changes.shutil, "copytree", side_effect=shutil.Error("x")):
-            self.assertIn("not all of it could be copied", self.change("move", [str(folder)], "documents"))
-        self.assertEqual(self.tree(), before)
-        self.both_ways("move", [str(folder)], "documents")
-        self.assertFalse(to.exists())
-        with mock.patch.object(file_changes.shutil, "rmtree", side_effect=PermissionError(13, "no")):
-            said = self.change("move", [str(folder)], "documents")
+        self.assertIn("2 of 2 done", self.change("move", [str(self.home / "viaje"), paths[2]], str(disk)))
+        self.assertEqual(self.there(disk), ["foto (2).jpg", "foto.jpg", "viaje", "viaje/a.txt", "viaje/atajo", "viaje/b", "viaje/b/c.txt", "viaje/nada"])
+        self.assertEqual([name for name in self.tree() if not name.startswith("D")], [])
+        self.assertEqual({(disk / name).stat().st_mtime for name in ("viaje/a.txt", "viaje/b/c.txt", "foto (2).jpg")}, {1e9})
+        self.assertEqual(os.readlink(disk / "viaje/atajo"), str(self.home / "foto.jpg"))
+        self.assertIn("2 of 2 are back", self.call("undo"))
+        self.assertEqual((self.tree(), self.there(disk)), (before, ["foto.jpg"]))
+
+    def test_written_first(self):
+        """What goes to another disk is written there before it goes from here; if that disk does not keep it, it does not go."""
+        paths, disk = self.put("viaje/a.txt", "foto.jpg"), self.disk()
+        real, seen = file_changes.written, []
+
+        def written(place):
+            """The two of them are whole."""
+            real(place)
+            seen.append((place, self.there(disk), sorted(name for name in self.tree() if name[0] in "vf")))
+        self.patch(file_changes, "written", written)
+        self.change("move", [str(self.home / "viaje")], str(disk))
+        self.change("move", paths[1:], str(disk))
+        self.assertEqual(seen, [(disk, ["viaje", "viaje/a.txt"], ["foto.jpg", "viaje", "viaje/a.txt"]), (disk, ["foto.jpg", "viaje", "viaje/a.txt"], ["foto.jpg"])])
+        self.put("otra.jpg")
+        with mock.patch.object(file_changes, "written", side_effect=OSError(5, "Input/output error")):
+            self.assertIn("not all of it could be copied", self.change("move", [str(self.home / "otra.jpg")], str(disk)))
+        self.assertEqual((self.there(disk), (self.home / "otra.jpg").read_text()), (["foto.jpg", "viaje", "viaje/a.txt"], "otra.jpg"))
+
+    def test_saved_meanwhile(self):
+        """Somebody works in it while it is copied: nothing of theirs is lost, wherever they saved it."""
+        self.put("tesis/a.txt", "tesis/b/c.txt", "foto.jpg")
+        disk, home = self.disk(), self.home
+        for who, does in {"changes one": lambda: (home / "tesis/a.txt").write_text("an hour of work"), "a new one": lambda: self.put("tesis/b/d.txt"),
+                          "takes one": (home / "tesis/b/c.txt").unlink, "takes all": lambda: (home / "tesis").rename(home / "tesis2")}.items():
+            with self.subTest(who=who), mock.patch.object(file_changes, "written", lambda _place, does=does: does()):
+                said = self.change("move", [str(home / "tesis")], str(disk))
+                self.assertIn("left where it was", said)
+                self.assertEqual(self.there(disk), [])
+                if (home / "tesis2").exists():
+                    (home / "tesis2").rename(home / "tesis")
+        self.assertEqual(((home / "tesis/a.txt").read_text(), (home / "tesis/b/d.txt").exists()), ("an hour of work", True))
+        with mock.patch.object(file_changes, "written", lambda _place: (home / "foto.jpg").write_text("another")):
+            self.assertIn("left where it was", self.change("move", [str(home / "foto.jpg")], str(disk)))
+        self.assertEqual((self.there(disk), (home / "foto.jpg").read_text()), ([], "another"))
+        real = file_changes.all_of             # at the last moment: that one stays, and it is said
+
+        def all_of(path):
+            """Looked at, and then it changes."""
+            found = real(path)
+            if path == home / "tesis" and self.there(disk):
+                (path / "b/d.txt").write_text("saved now")
+            return found
+        with mock.patch.object(file_changes, "all_of", all_of):
+            said = self.change("move", [str(home / "tesis")], str(disk))
+        self.assertIn("in both places", said)
+        self.assertEqual((self.there(home / "tesis"), (home / "tesis/b/d.txt").read_text()), (["b", "b/d.txt"], "saved now"))
+        self.assertEqual(self.there(disk), ["tesis", "tesis/a.txt", "tesis/b", "tesis/b/d.txt"])
+
+    def test_not_copied(self):
+        """What cannot be copied whole, or could not go from here, stays, and nothing is left on the other disk."""
+        self.put("viaje/a.txt", "viaje/b/c.txt")
+        folder, disk = self.home / "viaje", self.disk()
+        os.mkfifo(folder / "b/x")
+        self.assertIn("not all of it could be copied", self.change("move", [str(folder)], str(disk)))
+        (folder / "b/x").unlink()
+        self.assertEqual((self.there(disk), self.there(folder)), ([], ["a.txt", "b", "b/c.txt"]))
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError(13, "no")):
+            said = self.change("move", [str(folder)], str(disk))
         self.assertIn("1 of 1 done", said)
         self.assertIn("in both places", said)
-        self.assertEqual((to / "b/c.txt").read_text(), "viaje/b/c.txt")
-        shutil.rmtree(to)
-        self.call("files_change", do="move", paths=[str(folder)], to="documents")
+        self.assertTrue(self.desk.outside)     # its name was told
+        self.assertEqual(self.there(disk), ["viaje", "viaje/a.txt", "viaje/b", "viaje/b/c.txt"])
+        shutil.rmtree(disk / "viaje")
+        if os.getuid():
+            (folder / "b").chmod(0o500)
+            self.addCleanup(lambda: (folder / "b").chmod(0o700))
+            self.assertIn("no permission to take all", self.change("move", [str(folder)], str(disk)))
+            (folder / "b").chmod(0o300)        # what cannot be looked at is not taken for empty
+            self.assertIn("there is no permission", self.change("move", [str(folder)], str(disk)))
+            self.assertEqual(self.there(disk), [])
+
+    def test_another_disk_taken(self):
+        """What comes there meanwhile, with the same name, is somebody else's: it is not touched."""
+        paths, disk, real = self.put("viaje/a.txt", "foto.jpg"), self.disk(), file_changes.across
+
+        def late(path, to):
+            """It comes between the look and the copy."""
+            (to if to.suffix else to / "suyo").parent.mkdir(exist_ok=True)
+            (to if to.suffix else to / "suyo").write_text("theirs")
+            real(path, to)
+        with mock.patch.object(file_changes, "across", late):
+            for path in (str(self.home / "viaje"), paths[1]):
+                self.assertIn("something else has its name there", self.change("move", [path], str(disk)))
+        self.assertEqual((self.there(disk), (disk / "foto.jpg").read_text()), (["foto.jpg", "viaje", "viaje/suyo"], "theirs"))
+        self.assertEqual([Path(path).read_text() for path in paths], ["viaje/a.txt", "foto.jpg"])
+
+    def test_undone_both(self):
+        """It comes back, and what could not be taken away from there is told."""
+        paths, disk = self.put("foto.jpg"), self.disk()
+        self.change("move", paths, str(disk))
         self.desk.outside = False
-        with mock.patch.object(file_changes.shutil, "rmtree", side_effect=PermissionError(13, "no")):
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError(13, "no")):
             said = self.call("undo")
         self.assertIn("1 of 1 are back", said)
         self.assertIn("in both places", said)
-        self.assertTrue(self.desk.outside)     # its name was told
-        shutil.rmtree(to)
-        (folder / "b").chmod(0o500)
-        self.addCleanup(lambda: (folder / "b").chmod(0o700))
-        if os.getuid():                        # not even copied, if it could not go from here
-            self.assertIn("no permission to take all", self.change("move", [str(folder)], "documents"))
-            self.assertFalse(to.exists())
+        self.assertTrue(self.desk.outside)
 
-    def test_another_disk_taken(self):
-        """A folder that comes there meanwhile, with the same name, is somebody else's: it is not touched."""
-        self.put("viaje/a.txt")
-        folder, to = self.home / "viaje", self.home / "Documentos/viaje"
+    def test_shortcut(self):
+        """It is itself, and not what it leads to: thrown away, moved, renamed, and back."""
+        self.put("Documentos/viejas/boda.jpg", "Documentos/viejas/hijo.jpg")
+        link = self.home / "Descargas/Fotos"
+        link.symlink_to(self.home / "Documentos/viejas")
+        said = self.call("files_find", words="fotos", folder="downloads")
+        self.assertIn(f" · Fotos · shortcut to {self.home}/Documentos/viejas\n", said)
+        name = next(line for line in said.splitlines() if "shortcut" in line).split(" · ")[0]
+        photos = {path: text for path, text in self.tree().items() if "viejas" in path}
+        for do, more in (("trash", ""), ("move", "documents"), ("rename", "Fotos viejas")):
+            for path in (name, str(link)):
+                with self.subTest(do=do, path=path):
+                    self.assertIn("1 of 1", self.change(do, [path], *filter(None, (more,))))
+                    self.assertEqual(self.cards[-1].lines[-1][1:], (f"{self.home}/Descargas", settings.t("files_shortcut")))
+                    self.assertFalse(link.is_symlink())
+                    self.assertEqual({path: text for path, text in self.tree().items() if path.startswith("Documentos/viejas")}, photos)
+                    self.assertIn("1 of 1 are back", self.call("undo"))
+                    self.assertEqual(os.readlink(link), str(self.home / "Documentos/viejas"))
+        self.assertIn("boda.jpg", self.call("files_find", folder=str(link)))   # to look at, it is what it leads to
+        self.assertIn("1 of 1", self.change("trash", [str(self.home / "Documentos/viejas")]))
+        self.assertTrue(link.is_symlink())     # and what it leads to is still what it was
 
-        def late(*_args):
-            """It comes between the first try and the copy."""
-            (to / "suyo").mkdir(parents=True)
-            raise error(Gio.IOErrorEnum.WOULD_RECURSE)
-        gio = mock.Mock(io_error_quark=Gio.io_error_quark, IOErrorEnum=Gio.IOErrorEnum)
-        gio.File.new_for_path.return_value.move.side_effect = late
-        self.patch(file_changes, "Gio", gio)
-        self.assertIn("something else has its name there", self.change("move", [str(folder)], "documents"))
-        self.assertTrue((to / "suyo").is_dir())
-        self.assertTrue((folder / "a.txt").exists())
+    def test_own_folder_elsewhere(self):
+        """Documents that is a shortcut to another disk: neither it nor where it leads is touched."""
+        disk = self.disk()
+        (disk / "papeles").mkdir()
+        (disk / "papeles/a.txt").write_text("a")
+        (self.home / "Documentos").rmdir()
+        (self.home / "Documentos").symlink_to(disk / "papeles")
+        for path in (self.home / "Documentos", disk / "papeles"):
+            for do, more in (("trash", ()), ("rename", ("Otros",)), ("move", ("downloads",))):
+                self.assertIn("neither moved", self.change(do, [str(path)], *more))
+        self.assertEqual(self.cards, [])
+        self.assertIn("1 of 1", self.change("move", [str(self.home / "Documentos/a.txt")], "downloads"))
 
     def test_undone_late(self):
         """What somebody touched since is left alone, and said; the rest goes back."""

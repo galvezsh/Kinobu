@@ -190,6 +190,7 @@
     "what_trash_many": "Tirar {count} elementos a la papelera",
     "files_new_folder": "Se crea la carpeta {name}",
     "files_unread": "y {count} que no leo",
+    "files_shortcut": "solo el acceso directo",
     "what_note": "Nota: «{title}»",
     "small_words": "el la los las lo un una unos unas de del a al en con y e o que es son soy eres era está están mi mis me tu tus te su sus se le les nos nuestro nuestra usuario persona",
     "not_words": "no ni nunca jamás tampoco nada nadie ningún ninguno ninguna sin",

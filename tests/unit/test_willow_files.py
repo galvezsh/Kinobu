@@ -210,7 +210,7 @@ class TestFind(Base):
         self.assertIn("no time", self.call("files_find"))
 
     def test_links(self):
-        """One that goes round does not go round; Documents on another disk is looked at, and each file is there once."""
+        """One that goes round does not go round; Documents on another disk is looked at, each file is there once, and a shortcut as what it is."""
         self.put("a/b/c.txt")
         (self.home / "a/b/arriba").symlink_to(self.home)
         (self.home / "nada").symlink_to(self.home / "no existe")
@@ -221,7 +221,8 @@ class TestFind(Base):
         (disk / "papeles/d.txt").write_text("x")
         (self.home / "Documentos").symlink_to(disk / "papeles")
         self.patch(files, "DISKS", (str(disk),))
-        self.assertEqual(sorted(self.names()), ["c.txt", "d.txt"])
+        self.assertEqual(sorted(self.names()), ["c.txt", "c2.txt", "d.txt"])
+        self.assertIn(f" · c2.txt · shortcut to {self.home}/a/b/c.txt\n", self.call("files_find"))
 
     def test_projects(self):
         """The newest files are not those of a project, but by its name they are found."""

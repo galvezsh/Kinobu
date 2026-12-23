@@ -47,13 +47,17 @@ def forbidden(path: Path) -> bool:
             or root == home and parts[:1] == ("snap",) and parts[2:3] == (PROFILES,))
 
 
-def reachable(text: str) -> Path:
+def reachable(text: str, itself: bool = False) -> Path:
     """The real path of a file or folder of the person's. One that is never read is said not to be there: that
-    it is may tell something."""
+    it is may tell something. `itself`: a shortcut is its own, in its place, and not what it leads to."""
     try:
         path = Path(text).expanduser()
-        if path.is_absolute() and (path := path.resolve(strict=True)) and not forbidden(path):
-            return path
+        if path.is_absolute() and not forbidden(real := path.resolve(strict=True)):
+            own = path.parent.resolve() / path.name
+            if not itself or not own.is_symlink():
+                return real
+            if not forbidden(own):
+                return own
     except (OSError, RuntimeError, ValueError):
         pass
     raise Refused(NOWHERE)
@@ -68,9 +72,9 @@ def own_folder(what: str) -> str | None:
     return None
 
 
-def reach(desk: "Desk", text: str) -> Path:
+def reach(desk: "Desk", text: str, itself: bool = False) -> Path:
     """The same, also by the short name that `files_find` gave it."""
-    return reachable(str(desk.names.thing(text.strip(), Path) or text))
+    return reachable(str(desk.names.thing(text.strip(), Path) or text), itself)
 
 
 def launch(uri: str) -> None:
@@ -110,6 +114,7 @@ class Found:
     when: float
     words: set[str] = field(default_factory=set)
     named: int = 0                             # how many of them are in its name
+    to: Path | None = None                     # where it leads, if it is a shortcut
 
 
 def bare(text: str) -> str:
@@ -127,8 +132,8 @@ def is_kind(name: str, folder: bool, kind: str) -> bool:
 
 
 def walk(top: Path, projects: bool, end: float) -> Iterator[Found]:
-    """All that there is in a folder, what is never read aside. Links are followed once, for many people have their
-    Documents on another disk. `projects`: those of `git` too. It stops at `end`."""
+    """All that there is in a folder, what is never read aside. A shortcut is itself, in its place, and what it leads to is
+    looked at once, for many people have their Documents on another disk. `projects`: those of `git` too. It stops at `end`."""
     seen, waiting = set(), [top]
     while waiting and time.monotonic() < end:
         folder = waiting.pop(0)
@@ -146,17 +151,19 @@ def walk(top: Path, projects: bool, end: float) -> Iterator[Found]:
         for entry in entries:
             if secret(entry.name):
                 continue
+            path, to = folder / entry.name, None
             try:
-                path = Path(entry.path).resolve() if entry.is_symlink() else folder / entry.name
-                if (entry.is_symlink() or entry.name == PROFILES) and forbidden(path):
+                if entry.is_symlink():
+                    to = Path(entry.path).resolve()
+                if (to or entry.name == PROFILES) and forbidden(to or path):
                     continue
                 about, inside = entry.stat(), entry.is_dir()
             except (OSError, RuntimeError):
                 continue                       # a link to nowhere, or round and round
             if inside and entry.name not in HEAVY:
-                waiting.append(path)
+                waiting.append(to or path)
             if inside or entry.is_file():
-                yield Found(path, inside, about.st_size, about.st_mtime)
+                yield Found(path, inside, about.st_size, about.st_mtime, to=to)
 
 
 def indexed(word: str) -> set[str]:
@@ -257,7 +264,8 @@ def files_find(desk: "Desk", words: str = "", kind: str = "", folder: str = "", 
         for one in found[:LISTED]:
             name = desk.names.of("f", str(one.path), one.path)
             places[one.path.parent].append(f"{name} · {clean(one.path.name)} · " + (
-                "folder" if one.folder else f"{weight(one.size)} · {datetime.fromtimestamp(one.when):%Y-%m-%d %H:%M}"))
+                f"shortcut to {clean(str(one.to))}" if one.to else "folder" if one.folder else
+                f"{weight(one.size)} · {datetime.fromtimestamp(one.when):%Y-%m-%d %H:%M}"))
         lines = "\n".join(f"In {clean(str(place))}:\n" + "\n".join(some) for place, some in places.items())
         more = f"\n({len(found) - LISTED} more are not in the list.)" if len(found) > LISTED else ""
         some = f"\n(None has all the words; these have {len(found[0].words)} of the {len(asked)}.)" if asked and len(found[0].words) < len(asked) else ""

@@ -381,6 +381,7 @@
     "what_trash_many": "Mettre {count} éléments à la corbeille",
     "files_new_folder": "Le dossier {name} est créé",
     "files_unread": "et {count} que je ne lis pas",
+    "files_shortcut": "seulement le raccourci",
     "what_note": "Note : « {title} »",
     "small_words": "le la les l un une des de du d à au aux en et ou que qu est sont suis es était mon ma mes me m moi ton ta tes te t toi son sa ses se s il elle je tu nous notre utilisateur personne",
     "not_words": "ne n pas jamais rien aucun aucune sans ni",
