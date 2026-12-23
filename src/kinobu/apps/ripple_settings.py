@@ -3,10 +3,12 @@
 import glob
 import os
 import subprocess
+from contextlib import suppress
 from pathlib import Path
 
 from gi.repository import Gio, GLib
 
+from kinobu import whole
 from kinobu.apps import shellext
 from kinobu.paths import Paths
 
@@ -26,17 +28,28 @@ WAYS = {"sides": (GNOME, *PAIRS),
         "down": (GNOME, *(a for a in ACTIONS if a != "nothing"))}
 
 
+def written() -> dict[str, str]:
+    """What the file has, also what this version does not know."""
+    chosen = shellext.read(CONFIG).get("gestures")
+    return chosen if isinstance(chosen, dict) else {}
+
+
 def gestures() -> dict[str, str]:
     """The user's choices that are valid: slot ("3-up") → action."""
-    chosen = shellext.read(CONFIG).get("gestures")
-    chosen = chosen if isinstance(chosen, dict) else {}
+    chosen = written()
     return {f"{n}-{way}": chosen[f"{n}-{way}"] for n in FINGERS for way, offered in WAYS.items()
             if chosen.get(f"{n}-{way}") in offered[1:]}
 
 
-def save(choices: dict[str, str]) -> None:
-    """Write the choices; GNOME's own are left out."""
-    shellext.write(CONFIG, gestures={slot: action for slot, action in choices.items() if action != GNOME})
+def choose(slot: str, action: str) -> None:
+    """Another gesture for one slot; GNOME's own is left out. The rest of the file stays as it is."""
+    rest = {one: does for one, does in written().items() if one != slot}
+    shellext.write(CONFIG, gestures=rest if action == GNOME else {**rest, slot: action})
+
+
+def clear() -> None:
+    """Every gesture is GNOME's own again."""
+    shellext.write(CONFIG, gestures={})
 
 
 def scroll_speed() -> int:
@@ -54,20 +67,17 @@ def set_scroll_speed(percent: int) -> None:
     if percent == USUAL:
         SPEED.unlink(missing_ok=True)
     else:
-        SPEED.parent.mkdir(parents=True, exist_ok=True)
-        new = SPEED.with_suffix(".new")
-        new.write_text(f"{percent}\n")
-        new.replace(SPEED)
+        whole.write(str(SPEED), f"{percent}\n")
     wanted = f"# Kinobu: the scroll speed chosen in Ripple\n[Service]\nEnvironment=LD_PRELOAD={LIBRARY}\n"
-    now = DROP_IN.read_text() if DROP_IN.is_file() else ""
+    now = DROP_IN.read_text(errors="replace") if DROP_IN.is_file() else ""
     if now == (wanted if percent != USUAL else ""):
         return
     if percent == USUAL:
         DROP_IN.unlink()
     else:
-        DROP_IN.parent.mkdir(parents=True, exist_ok=True)
-        DROP_IN.write_text(wanted)
-    subprocess.run(["systemctl", "--user", "daemon-reload"], check=False, capture_output=True)
+        whole.write(str(DROP_IN), wanted)
+    with suppress(OSError, subprocess.TimeoutExpired):         # if not now, at the next login, which is when it counts
+        subprocess.run(["systemctl", "--user", "daemon-reload"], check=False, capture_output=True, timeout=10)
 
 
 def has_touchpad() -> bool:

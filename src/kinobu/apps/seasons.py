@@ -568,7 +568,7 @@ class ColourEditor(Adw.Dialog):
         for what, ratio, minimum in ratios:
             good = ratio >= engine.QUALITY[what]
             row = Gtk.Box(spacing=8)
-            row.append(Gtk.Image(icon_name="emblem-ok-symbolic" if good else "dialog-warning-symbolic",
+            row.append(Gtk.Image(icon_name="object-select-symbolic" if good else "dialog-warning-symbolic",
                                  css_classes=["success" if good else ("error" if ratio < minimum else "warning")]))
             row.append(Gtk.Label(label=t(f"reads_{what}", ratio=f"{ratio:.1f}", wanted=f"{engine.QUALITY[what]:g}"),
                                  xalign=0))
@@ -1122,7 +1122,7 @@ class WallhavenWindow(Adw.Window):
         self.stack.add_named(scroll, "grid")
         self.stack.add_named(Adw.Spinner(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER,
                                          width_request=48, height_request=48), "loading")
-        self.status = Adw.StatusPage(icon_name="image-missing-symbolic")
+        self.status = Adw.StatusPage(icon_name="image-x-generic-symbolic")
         self.stack.add_named(self.status, "status")
         self.toasts = Adw.ToastOverlay(child=self.stack)
         view.set_content(self.toasts)

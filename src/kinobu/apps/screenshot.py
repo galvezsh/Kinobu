@@ -1,6 +1,7 @@
-# The screen as a picture, through the desktop's screenshot portal (GNOME 50 lets no other app
-# take one silently). GNOME asks the user once whether the app may take screenshots and remembers
-# the answer. Usage: run.py screenshot OUTPUT.png   (prints the file, or an error and exits 1)
+"""The screen as a picture, through the desktop's screenshot portal (GNOME 50 lets no other app take one silently). GNOME asks the
+person once whether the app may take screenshots, and remembers the answer. Usage: run.py screenshot OUTPUT.png (it says the file,
+or an error and exits 1)."""
+
 import os
 import shutil
 import sys
@@ -8,7 +9,7 @@ import sys
 from gi.repository import Gio, GLib
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     """Take the screenshot into argv[0]."""
     dest = argv[0]
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
@@ -17,7 +18,9 @@ def main(argv):
     handle = f"/org/freedesktop/portal/desktop/request/{sender}/{token}"
     loop, result = GLib.MainLoop(), {}
 
-    def on_response(_bus, _sender, _path, _iface, _signal, params):
+    def on_response(*signal: object) -> None:
+        """What GNOME or the person answered."""
+        params = signal[5]
         code, results = params.unpack()
         result["code"], result["uri"] = code, results.get("uri", "")
         loop.quit()

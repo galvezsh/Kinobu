@@ -339,6 +339,7 @@
   },
   "notify": {
     "no_window": "It could not open. Log out and in again; if it goes on, ask Claude Code to look at why.",
+    "not_saved": "It could not be saved: the disk may be full",
     "approval": "approval",
     "needs": "needs your approval",
     "allow": "Allow",

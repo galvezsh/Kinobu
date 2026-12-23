@@ -1,7 +1,6 @@
-# Kinobu welcome tour. Written by Kinobu: rewritten on every run.
-# Eight short pages in one libadwaita window. The first full setup makes it open once (an
-# autostart entry this window deletes when it closes); afterwards it is in the app grid.
-# Arrows or the buttons change page; Esc closes it. Texts: i18n/<language>.json ("welcome").
+"""Sprout, Kinobu's welcome tour: eight short pages in one window. The first full setup makes it open once (an autostart entry
+that this window deletes when it closes); afterwards it is in the app grid. Arrows or the buttons change page; Esc closes it."""
+
 import os
 import shutil
 import subprocess
@@ -13,6 +12,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
+from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.paths import Paths  # noqa: E402
 
 HOME = os.path.expanduser("~")
@@ -20,10 +20,7 @@ AUTOSTART = os.path.join(HOME, ".config/autostart/kinobu-welcome.desktop")
 LAUNCH = str(Paths.installed().command("kinobu-launch"))
 SEARCH_PATH = os.environ.get("PATH", "") + os.pathsep + os.path.join(HOME, ".local/bin")
 
-from kinobu.apps.i18n import language, texts  # noqa: E402
-
-lang = language()
-TEXT = texts("welcome", lang)                    # i18n/<language>.json, section "welcome"
+TEXT = texts("welcome")
 
 # Coding agents Kinobu can install: (binary, name)
 AGENTS = [("claude", "Claude Code")]
@@ -75,15 +72,18 @@ CSS = """
 ACCENTED = []
 
 
-def t(key):
+def t(key: str) -> str:
+    """A text in the desktop's language."""
     return TEXT.get(key, key)
 
 
-def has(cmd):
+def has(cmd: str) -> bool:
+    """Whether a program is on this computer."""
     return shutil.which(cmd, path=SEARCH_PATH) is not None
 
 
-def run(*cmd):
+def run(*cmd: str) -> None:
+    """Opens something, which goes on when this window closes."""
     try:
         subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -91,9 +91,13 @@ def run(*cmd):
         pass
 
 
-def page(icon, title, body, *extra):
+def page(icon: str, title: str, body: str, *extra: Gtk.Widget) -> Adw.StatusPage:
+    """One page: what it is about, and the rows that it has. An icon that the person's pack has not (Papirus has no logo of Ubuntu)
+    is that of Yaru, which Ubuntu always has."""
     status = Adw.StatusPage(icon_name=icon, title=title,
                             css_classes=["kinobu-page"], vexpand=True, hexpand=True)
+    if not Gtk.IconTheme.get_for_display(status.get_display()).has_icon(icon):
+        status.set_paintable(Gtk.IconTheme(theme_name="Yaru").lookup_icon(icon, None, 128, 1, Gtk.TextDirection.NONE, 0))
     ACCENTED.append((status.set_description, body))
     if extra:
         status.add_css_class("compact")     # smaller icon: room for the rows below
@@ -104,7 +108,8 @@ def page(icon, title, body, *extra):
     return status
 
 
-def agents_widget():
+def agents_widget() -> Gtk.Widget:
+    """The agents that are installed, or how to have one."""
     installed = [name for cmd, name in AGENTS if has(cmd)]
     if not installed:
         return Gtk.Label(label=t("p5.none"), use_markup=True, wrap=True,
@@ -115,7 +120,8 @@ def agents_widget():
     return chips
 
 
-def shortcuts_widgets():
+def shortcuts_widgets() -> list[Gtk.Widget]:
+    """The first keys to learn, and the way to all of them."""
     groups = {"windows": Adw.PreferencesGroup(title=t("p6.windows")),
               "kinobu": Adw.PreferencesGroup(title=t("p6.kinobu"))}
     for group, accels, key in SHORTCUTS:
@@ -129,7 +135,8 @@ def shortcuts_widgets():
     return [groups["windows"], groups["kinobu"], button]
 
 
-def step_row(icon, title, subtitle, command=None):
+def step_row(icon: str, title: str, subtitle: str, command: list[str] | None = None) -> Adw.ActionRow:
+    """Something to do or to know, with a button if there is something to open."""
     row = Adw.ActionRow(title=title, use_markup=True)
     ACCENTED.append((row.set_subtitle, subtitle))
     row.add_prefix(Gtk.Image(icon_name=icon))
@@ -140,7 +147,7 @@ def step_row(icon, title, subtitle, command=None):
     return row
 
 
-def battery_can_rest(bus=None):
+def battery_can_rest(bus: Gio.DBusConnection | None = None) -> bool:
     """Whether a battery of this computer can be told to stop before 100 %, as UPower says (what Settings > Power asks too)."""
     def ask(path, interface, method, *args):
         """A question to UPower, half a second at most: the window waits for it."""
@@ -158,13 +165,13 @@ def battery_can_rest(bus=None):
     return False
 
 
-def hidden_widgets():
+def hidden_widgets() -> list[Gtk.Widget]:
     """What the desktop already does and is hard to find."""
     group = Adw.PreferencesGroup()
     group.add(step_row("camera-video-symbolic", t("more.record"), t("more.record.sub")))
     group.add(step_row("edit-copy-symbolic", t("more.text"), t("more.text.sub")))
     group.add(step_row("network-wireless-symbolic", t("more.wifi"), t("more.wifi.sub"), ["gnome-control-center", "wifi"]))
-    group.add(step_row("multimedia-volume-control-symbolic", t("more.sound"), t("more.sound.sub"),
+    group.add(step_row("audio-volume-high-symbolic", t("more.sound"), t("more.sound.sub"),
                        ["gnome-control-center", "sound"]))
     if battery_can_rest():
         group.add(step_row("battery-good-symbolic", t("more.battery"), t("more.battery.sub"),
@@ -172,7 +179,8 @@ def hidden_widgets():
     return [group]
 
 
-def steps_widgets():
+def steps_widgets() -> list[Gtk.Widget]:
+    """What is left to set up, of what this computer has."""
     group = Adw.PreferencesGroup()
     mail = "p7.google.mail" if has("geary") else "p7.google.nomail"
     group.add(step_row("system-users-symbolic", t("p7.google"), t(mail),
@@ -188,7 +196,14 @@ def steps_widgets():
     return [group, again]
 
 
-def build(app):
+def colour(widget: Gtk.Widget) -> str:
+    """The colour of its text, as Pango wants it. The accent that GTK works out may be one that no screen has, over the top or under zero."""
+    c = widget.get_color()
+    return "#%02x%02x%02x" % tuple(round(min(max(part, 0), 1) * 255) for part in (c.red, c.green, c.blue))
+
+
+def build(app: Adw.Application) -> Adw.ApplicationWindow:
+    """The window, on its first page."""
     provider = Gtk.CssProvider()
     provider.load_from_string(CSS)
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
@@ -204,7 +219,7 @@ def build(app):
         page("utilities-terminal-symbolic", t("p5.title"), t("p5.body") + voice, agents_widget()),
         page("input-keyboard-symbolic", t("p6.title"), t("p6.body"), *shortcuts_widgets()),
         page("system-search-symbolic", t("more.title"), t("more.body"), *hidden_widgets()),
-        page("emblem-ok-symbolic", t("p7.title"), t("p7.body"), *steps_widgets()),
+        page("object-select-symbolic", t("p7.title"), t("p7.body"), *steps_widgets()),
     ]
     carousel = Adw.Carousel(allow_scroll_wheel=False, vexpand=True)
     for widget in pages:
@@ -226,10 +241,9 @@ def build(app):
     view.add_top_bar(header)
     view.add_bottom_bar(bar)
 
-    def paint(*_):
-        c = probe.get_color()
-        span = '<span weight="bold" foreground="#%02x%02x%02x">' % (
-            round(c.red * 255), round(c.green * 255), round(c.blue * 255))
+    def paint(*_: object) -> bool:
+        """The words that count, in the accent's colour."""
+        span = f'<span weight="bold" foreground="{colour(probe)}">'
         for setter, markup in ACCENTED:
             setter(markup.replace("<b>", span).replace("</b>", "</span>"))
         return False
@@ -243,27 +257,29 @@ def build(app):
     paint()                                 # the probe is in the window now: it has the theme
     win.carousel = carousel
 
-    def current():
-        return round(carousel.get_position())
+    at, last = 0, carousel.get_n_pages() - 1    # the page that is in sight, or that comes: a second key does not wait for it
 
-    def go(delta):
-        index = current() + delta
-        if index >= carousel.get_n_pages():
-            win.close()
-        elif index >= 0:
+    def go(delta: int) -> bool:
+        """The page before or the next one. After the last one, once it has been seen, nothing is left."""
+        if at + delta <= last:
+            index = max(at + delta, 0)
             carousel.scroll_to(carousel.get_nth_page(index), True)
+            changed(carousel, index)
+        elif round(carousel.get_position(), 2) == last:
+            win.close()
         return True
 
-    def changed(*_):
-        index = current()
+    def changed(_carousel: Adw.Carousel, index: int) -> None:
+        """The buttons of that page."""
+        nonlocal at
+        at = index
         back.set_sensitive(index > 0)
-        last = index == carousel.get_n_pages() - 1
-        forward.set_label(t("start") if last else t("next"))
+        forward.set_label(t("start") if index == last else t("next"))
 
     carousel.connect("page-changed", changed)
     back.connect("clicked", lambda *_: go(-1))
     forward.connect("clicked", lambda *_: go(1))
-    changed()
+    changed(carousel, 0)
 
     keys = Gtk.ShortcutController(propagation_phase=Gtk.PropagationPhase.CAPTURE)
     for trigger, action in (("Left", lambda *_: go(-1)), ("Right", lambda *_: go(1)),
@@ -272,8 +288,8 @@ def build(app):
                                            Gtk.CallbackAction.new(action)))
     win.add_controller(keys)
 
-    def closing(*_):
-        # Shown once: the autostart entry written by the setup goes away
+    def closing(*_: object) -> bool:
+        """Shown once: the autostart entry that the setup wrote goes away."""
         try:
             os.remove(AUTOSTART)
         except OSError:
@@ -287,7 +303,8 @@ def build(app):
     return win
 
 
-def activate(app):
+def activate(app: Adw.Application) -> None:
+    """Open the window, or bring the open one to the front."""
     win = app.get_active_window()
     if win:
         win.present()
@@ -295,7 +312,8 @@ def activate(app):
         build(app)
 
 
-def main(argv=None):
+def main(_argv: list[str] | None = None) -> int:
+    """Run the app."""
     app = Adw.Application(application_id="os.kinobu.Welcome")
     app.connect("activate", activate)
     return app.run([])

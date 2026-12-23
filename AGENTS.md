@@ -163,7 +163,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   `claude.py`, and each tool with its row and its level in plan.md.
 - **Willow's evals**: `python3 tests/evals/willow.py [automatic | orders | hidden | languages]` after a change of its prompt, of a tool's text or of a
   model; nothing is done on the computer. What passes, and what each run gave: [specs/willow/evals.md](specs/willow/evals.md).
-- **The windows opened for real with no screen** (`test_windows.py`, 4 s): `tests/desktop/windows.sh` gives them GTK's own server (Broadway, which Ubuntu has with GTK), a session and a home of nobody's;
+- **The windows opened for real with no screen** (`test_windows.py`, 7 s): `tests/desktop/windows.sh SCRIPT CASE[,CASE…]` gives each case GTK's own server (Broadway, which Ubuntu has with GTK), in a session and a home of nobody's;
   what somebody does in each app is a function of `tests/desktop/windows.py`, which can also leave pictures of it in a folder. A new window, or a fault of one, goes there.
 - **Looking at the desktop**: `bash tests/desktop/shots.sh SCENE OUT_DIR` runs a headless GNOME
   Shell with a fake home and takes screenshots (`tests/desktop/scenes/`). Willow's capsule in each of its moments, with nothing real behind:

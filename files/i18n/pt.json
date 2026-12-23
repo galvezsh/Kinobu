@@ -1,6 +1,7 @@
 {
   "notify": {
     "no_window": "A janela não abriu. Termina a sessão e volta a entrar; se continuar, pede ao Claude Code que procure a razão.",
+    "not_saved": "Não foi possível guardar: talvez o disco esteja cheio",
     "approval": "aprovação",
     "needs": "precisa da tua aprovação",
     "allow": "Permitir",

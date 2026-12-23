@@ -1,6 +1,7 @@
 {
   "notify": {
     "no_window": "La finestra non si è aperta. Esci dalla sessione e rientra; se continua, chiedi a Claude Code di cercarne il motivo.",
+    "not_saved": "Non è stato possibile salvare: forse il disco è pieno",
     "approval": "approvazione",
     "needs": "chiede la tua approvazione",
     "allow": "Consenti",

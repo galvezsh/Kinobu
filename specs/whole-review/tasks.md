@@ -21,7 +21,7 @@ who waits, and until when? who else can call this, and with what? what is done t
 
 ## What fails
 - [x] F1. The blocks, one by one, against `specs/rebuild/blocks.md`: cut in every step, done again, with everything chosen and with nothing
-- [ ] F2. The rest of Willow: the talk and its parts, the voice, the ears, its windows
+- [x] F2. The rest of Willow: the talk and its parts, the voice, the ears, its windows
 - [ ] F3. Seasons and the theme engine (`apps/theme.py`, `apps/seasons.py`: 3,250 lines, the least tested)
 - [ ] F4. The other apps: Ripple, Trail, Sprout, Echo, Iris, the notices, the text of the screen; each with no network, no hardware, another language, a font twice as large, the keyboard alone
 - [ ] F5. The extension, file by file: what it leaves behind when it goes off, what it does with GNOME's own parts that may not be there

@@ -345,13 +345,13 @@ def gesture(value: str) -> Plan:
     def run(_choice: str) -> Done:
         """The extension follows the file: it works at once."""
         before = ripple.gestures()
-        ripple.save({**before, slot: action})
+        ripple.choose(slot, action)
         after = ripple.gestures()
 
         def undo() -> str:
             """Every gesture as it was."""
             same(ripple.gestures, after)
-            ripple.save(before)
+            ripple.choose(slot, before.get(slot, ripple.GNOME))
             return "The gestures are as they were before."
         return Done(f"Swiping {slot} does {action} now.", undo)
     does = words[f"{way}_gnome" if action == ripple.GNOME else f"do_{action}"]

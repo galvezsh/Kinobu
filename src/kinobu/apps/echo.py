@@ -9,9 +9,9 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, GObject, Gtk  # noqa: E402
 
-from kinobu.apps import shellext  # noqa: E402
+from kinobu.apps import choices, shellext  # noqa: E402
 from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.apps.player import Player  # noqa: E402
 from kinobu.paths import files_dir  # noqa: E402
@@ -28,10 +28,21 @@ def t(key: str) -> str:
     return T.get(key, key)
 
 
+def written() -> list[str]:
+    """Those that are off in the file, also the ones that this version does not know."""
+    chosen = shellext.read(CONFIG).get("off")
+    return chosen if isinstance(chosen, list) else []
+
+
 def off() -> list[str]:
     """The notices the user turned off."""
-    chosen = shellext.read(CONFIG).get("off")
-    return [n for n in NOTICES if n in chosen] if isinstance(chosen, list) else []
+    chosen = written()
+    return [name for name in NOTICES if name in chosen]
+
+
+def turn(name: str, on: bool) -> None:
+    """One notice, on or off. The rest of the file stays as it is."""
+    shellext.write(CONFIG, off=[one for one in written() if one != name] + ([] if on else [name]))
 
 
 def agent_sounds() -> bool:
@@ -39,42 +50,29 @@ def agent_sounds() -> bool:
     return shellext.read(CONFIG).get("agent_sounds") is not False
 
 
-class Window(Adw.ApplicationWindow):
+class Window(choices.Choices):
     """The agents' sounds, and one switch per notice about the computer."""
 
     def __init__(self, app: Adw.Application) -> None:
         """Build the window from the file."""
-        super().__init__(application=app, title="Echo", default_width=620, default_height=790)
+        super().__init__(app, "Echo", t, 790)
         self.player = Player()
-        silent = off()
         self.rows: dict[str, Adw.SwitchRow] = {}
         group = Adw.PreferencesGroup(title=t("computer"))
         for name in NOTICES:
-            row = Adw.SwitchRow(title=t(f"switch_{name}"), subtitle=t(f"switch_{name}_desc"), active=name not in silent)
-            row.connect("notify::active", self.on_switch)
+            row = Adw.SwitchRow(title=t(f"switch_{name}"), subtitle=t(f"switch_{name}_desc"))
+            row.connect("notify::active", self.on_switch, name)
             group.add(row)
             self.rows[name] = row
-        more = Adw.PreferencesGroup()
-        settings = Adw.ActionRow(title=t("settings"), subtitle=t("settings_desc"), activatable=True)
-        settings.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-        settings.connect("activated", lambda _r: Gio.AppInfo.create_from_commandline(
-            "gnome-control-center notifications", None, Gio.AppInfoCreateFlags.NONE).launch([], None))
-        more.add(settings)
-        page = Adw.PreferencesPage(description=t("intro"))
-        page.add(self.agents_group())
-        page.add(group)
-        page.add(more)
-        view = Adw.ToolbarView(content=page)
-        view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Echo", subtitle=t("subtitle"))))
-        if not shellext.running():
-            view.add_top_bar(Adw.Banner(title=t("log_out"), revealed=True))
-        self.set_content(view)
+        self.page.add(self.agents_group())
+        self.page.add(group)
+        self.finish("notifications", "" if shellext.running() else t("log_out"))
 
     def agents_group(self) -> Adw.PreferencesGroup:
         """The switch of the agents' sounds, and each sound with Listen."""
         group = Adw.PreferencesGroup(title=t("agents"))
-        self.sounds = Adw.SwitchRow(title=t("sounds"), subtitle=t("sounds_desc"), active=agent_sounds())
-        self.sounds.connect("notify::active", lambda row, _p: shellext.write(CONFIG, agent_sounds=row.get_active()))
+        self.sounds = Adw.SwitchRow(title=t("sounds"), subtitle=t("sounds_desc"))
+        self.sounds.connect("notify::active", lambda row, _p: self.keep(lambda: shellext.write(CONFIG, agent_sounds=row.get_active())))
         group.add(self.sounds)
         for name in SOUNDS:
             row = Adw.ActionRow(title=t(f"sound_{name}"), subtitle=t(f"sound_{name}_desc"))
@@ -87,16 +85,21 @@ class Window(Adw.ApplicationWindow):
             group.add(row)
         return group
 
-    def on_switch(self, *_args) -> None:
-        """Save every switch: the extension follows the file."""
-        shellext.write(CONFIG, off=[name for name, row in self.rows.items() if not row.get_active()])
+    def show_choices(self) -> None:
+        """The switches as the file says."""
+        silent = off()
+        for name, row in self.rows.items():
+            row.set_active(name not in silent)
+        self.sounds.set_active(agent_sounds())
+
+    def on_switch(self, row: Adw.SwitchRow, _what: object, name: str) -> None:
+        """Only that one is written: the extension follows the file."""
+        self.keep(lambda: turn(name, row.get_active()))
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(_argv: list[str] | None = None) -> int:
     """Open the window (or bring the open one to the front)."""
-    app = Adw.Application(application_id=APP_ID)
-    app.connect("activate", lambda a: (a.get_active_window() or Window(a)).present())
-    return app.run([])
+    return choices.main(APP_ID, Window)
 
 
 if __name__ == "__main__":

@@ -11,9 +11,9 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
-from kinobu.apps import shellext  # noqa: E402
+from kinobu.apps import choices, shellext  # noqa: E402
 from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.apps.ripple_settings import (  # noqa: E402
     FASTEST,
@@ -23,9 +23,10 @@ from kinobu.apps.ripple_settings import (  # noqa: E402
     SLOWEST,
     USUAL,
     WAYS,
+    choose,
+    clear,
     gestures,
     has_touchpad,
-    save,
     scroll_speed,
     scroll_works,
     set_scroll_speed,
@@ -40,52 +41,35 @@ def t(key: str) -> str:
     return T.get(key, key)
 
 
-class Window(Adw.ApplicationWindow):
+class Window(choices.Choices):
     """One group per number of fingers, one row per way."""
 
     def __init__(self, app: Adw.Application) -> None:
         """Build the window from the file."""
-        super().__init__(application=app, title="Ripple", default_width=620, default_height=760)
-        self.rows: dict[str, Adw.ComboRow] = {}
-        self.quiet = False
-        page = Adw.PreferencesPage(description=t("intro"))
+        super().__init__(app, "Ripple", t, 760)
+        self.rows: dict[str, tuple[Adw.ComboRow, tuple[str, ...]]] = {}        # by slot, with what each one offers
         for fingers in FINGERS:
             group = Adw.PreferencesGroup(title=t(f"fingers_{fingers}"))
             for way, offered in WAYS.items():
                 row = Adw.ComboRow(title=t(way))
                 row.set_model(Gtk.StringList.new([t(f"{way}_gnome") if a == GNOME else t(f"do_{a}") for a in offered]))
-                row.connect("notify::selected", self.on_choice)
+                row.connect("notify::selected", self.on_choice, f"{fingers}-{way}")
                 group.add(row)
-                self.rows[f"{fingers}-{way}"] = row
-            page.add(group)
-        page.add(Adw.PreferencesGroup(description=t("overview_note")))
+                self.rows[f"{fingers}-{way}"] = row, offered
+            self.page.add(group)
+        self.page.add(Adw.PreferencesGroup(description=t("overview_note")))
+        self.scale: Gtk.Scale | None = None
         if LIBRARY.is_file():
-            page.add(self.scrolling())
-        more = Adw.PreferencesGroup()
-        settings = Adw.ActionRow(title=t("settings"), subtitle=t("settings_desc"), activatable=True)
-        settings.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-        settings.connect("activated", lambda _r: Gio.AppInfo.create_from_commandline(
-            "gnome-control-center mouse", None, Gio.AppInfoCreateFlags.NONE).launch([], None))
-        more.add(settings)
+            self.page.add(self.scrolling())
         self.reset = Adw.ButtonRow(title=t("reset"))
-        self.reset.connect("activated", self.on_reset)
-        more.add(self.reset)
-        page.add(more)
-
-        view = Adw.ToolbarView(content=page)
-        view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Ripple", subtitle=t("subtitle"))))
-        problem = t("no_touchpad") if not has_touchpad() else t("log_out") if not shellext.running() else ""
-        if problem:
-            view.add_top_bar(Adw.Banner(title=problem, revealed=True))
-        self.set_content(view)
-        self.show_choices()
+        self.reset.connect("activated", lambda _r: self.keep(clear))
+        self.finish("mouse", t("no_touchpad") if not has_touchpad() else t("log_out") if not shellext.running() else "", self.reset)
 
     def scrolling(self) -> Adw.PreferencesGroup:
-        """The slider of the scroll speed: it saves a moment after it stops."""
+        """The slider of the scroll speed: it saves a moment after it stops, or with the window."""
         self.waiting = 0
         self.loaded = scroll_works()
         self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, SLOWEST, FASTEST, 5)
-        self.scale.set_value(scroll_speed())
         self.scale.add_mark(USUAL, Gtk.PositionType.BOTTOM, "GNOME")
         self.scale.set_format_value_func(lambda _scale, value: f"{value:.0f} %")
         self.scale.set_draw_value(True)
@@ -94,52 +78,53 @@ class Window(Adw.ApplicationWindow):
         for side in ("top", "bottom", "start", "end"):
             getattr(self.scale, f"set_margin_{side}")(12)
         self.scale.connect("value-changed", self.on_scale)
+        self.connect("close-request", self.on_close)
         group = Adw.PreferencesGroup(title=t("scroll"), description=t("scroll_desc"))
         group.add(Adw.PreferencesRow(child=self.scale, activatable=False, title=t("scroll")))
-        self.later = Gtk.Label(label=t("scroll_log_out"), wrap=True, xalign=0, margin_top=8, css_classes=["dim-label"],
-                               visible=not self.loaded and scroll_speed() != USUAL)
+        self.later = Gtk.Label(label=t("scroll_log_out"), wrap=True, xalign=0, margin_top=8, css_classes=["dim-label"])
         group.add(self.later)
         return group
 
     def on_scale(self, scale: Gtk.Scale) -> None:
         """Save once the hand stops."""
+        self.later.set_visible(not self.loaded and round(scale.get_value()) != USUAL)
+        if self.quiet:
+            return
         if self.waiting:
             GLib.source_remove(self.waiting)
         self.waiting = GLib.timeout_add(300, self.save_scale)
-        self.later.set_visible(not self.loaded and round(scale.get_value()) != USUAL)
 
     def save_scale(self) -> bool:
         """Once."""
         self.waiting = 0
-        set_scroll_speed(round(self.scale.get_value()))
+        self.keep(lambda: set_scroll_speed(round(self.scale.get_value())))
         return GLib.SOURCE_REMOVE
 
+    def on_close(self, _win: Adw.ApplicationWindow) -> bool:
+        """What was still waiting is saved with it."""
+        if self.waiting:
+            GLib.source_remove(self.waiting)
+            self.save_scale()
+        return False
+
     def show_choices(self) -> None:
-        """The rows as the file says."""
-        self.quiet, chosen = True, gestures()
-        for slot, row in self.rows.items():
-            row.set_selected(WAYS[slot.split("-")[1]].index(chosen.get(slot, GNOME)))
+        """The rows and the slider as the files say; not under a hand that is moving it."""
+        chosen = gestures()
+        for slot, (row, offered) in self.rows.items():
+            row.set_selected(offered.index(chosen.get(slot, GNOME)))
         self.reset.set_sensitive(bool(chosen))
-        self.quiet = False
+        if self.scale and not self.waiting:
+            self.scale.set_value(scroll_speed())
+            self.on_scale(self.scale)
 
-    def on_choice(self, *_args) -> None:
-        """Save every row: the extension follows the file."""
-        if self.quiet:
-            return
-        save({slot: WAYS[slot.split("-")[1]][row.get_selected()] for slot, row in self.rows.items()})
-        self.reset.set_sensitive(bool(gestures()))
-
-    def on_reset(self, *_args) -> None:
-        """Everything back to GNOME's own gestures."""
-        save({})
-        self.show_choices()
+    def on_choice(self, row: Adw.ComboRow, _what: object, slot: str) -> None:
+        """Only that one is written: the extension follows the file."""
+        self.keep(lambda: choose(slot, self.rows[slot][1][row.get_selected()]))
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(_argv: list[str] | None = None) -> int:
     """Open the window (or bring the open one to the front)."""
-    app = Adw.Application(application_id=APP_ID)
-    app.connect("activate", lambda a: (a.get_active_window() or Window(a)).present())
-    return app.run([])
+    return choices.main(APP_ID, Window)
 
 
 if __name__ == "__main__":

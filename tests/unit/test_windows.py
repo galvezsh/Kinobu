@@ -40,6 +40,33 @@ class TestWindows(unittest.TestCase):
         self.assertRegex(out, r"applied: \[\('Rock & <Roll> · Polar Night[^']*', False\)\] \('rock', 'polar-night'\) in use: True")
         self.assertNotRegex(out, "markup|Traceback|CRITICAL")
 
+    def test_the_small_ones(self):
+        """Ripple, Echo and the window of its drives, Iris, Trail and Sprout: with the keyboard alone, with letters of twice their size, and
+        with what goes wrong in each one."""
+        out = windows("ripple,echo,repair,iris,trail,sprout")
+        for line in ("ripple, big letters: fits | by keyboard: 10", "ripple, as the file says: Lock the screen | 0",
+                     'ripple, the file: {"later": 1, "gestures": {"3-up": "explode", "5-up": "apps", "4-down": "lock", "4-up": "terminal", "3-sides": "windows"}}',
+                     "ripple, what Willow did is seen: Terminal", "ripple, all of GNOME: {} 0 False",
+                     "ripple, not kept: 0 ['It could not be saved: the disk may be full']", "ripple, a speed: 50 log out: True", "ripple, closed at once: 60 True",
+                     "echo, big letters: fits | by keyboard: 15", "echo, the file: {'off': ['of a newer one', 'disk'], 'agent_sounds': False}",
+                     "echo, heard: agent-finished.oga",
+                     "repair, big letters: fits | by keyboard: 3", "repair, failed: ['R&D <2026>', 'It could not be repaired here. Plug it into a Windows computer, open "
+                     "its Properties > Tools and choose Check.'] ['Close']", "repair, done: ['It opens again', 'R&D <2026>'] ['Close', 'Open folder']",
+                     "repair, gone: ['The drive is no longer plugged in']",
+                     "iris: none", "iris, a camera: face | big letters: fits | by keyboard: 1", "iris, meanwhile: True True False False",
+                     "iris, not seen: ('Look at the camera', 'The picture is too dark. Come closer, or the infrared light of this camera does not work in Linux.')",
+                     "iris, added: ('Your face opens the lock screen', 'Done: your face opens the lock screen. Try it with Super+L.') True",
+                     "iris, deleted: True | what was asked, and the camera then: [('add', False), ('add', False), ('clear', False)]",
+                     "iris, closed: the camera is off",
+                     "trail: ['Windows', 'Files & <folders>', 'Super_+_Shift_+_F  or  Alt_+_F4', 'Trail', 'Keyboard shortcuts'] | big letters: fits | by keyboard: 5",
+                     "trail, the key again: []", "sprout, big letters: fits | by keyboard: 35", "sprout, the colour of its words: #ff8000",
+                     "sprout, Ubuntu's logo in a pack that has none: distributor-logo-symbolic", "sprout, at first: False Next True",
+                     "sprout, Next twice: (True, 'Next')", "sprout, one more than there are, before the last one is there: (True, 'Get started') True",
+                     "sprout, its end: False False"):
+            with self.subTest(line=line):
+                self.assertIn(f"{line}\n", out)
+        self.assertNotRegex(out, "markup|Traceback|CRITICAL")
+
     def test_willow(self):
         """The keyboard stays where it is, what is typed waits for whoever types it, and a question that is up is not another one."""
         out = windows("willow")

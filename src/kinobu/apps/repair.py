@@ -127,7 +127,7 @@ class Window(Adw.ApplicationWindow):
             "failed": (name, T["failed"]),
             "gone": (T["gone"], ""),
         }[state]
-        self.page.set_title(GLib.markup_escape_text(title))
+        self.page.set_title(title)             # as it is: only the text under it is read as markup
         self.page.set_description(GLib.markup_escape_text(text))
         if state == "busy":
             self.page.set_paintable(Adw.SpinnerPaintable(widget=self.page))

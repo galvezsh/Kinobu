@@ -339,6 +339,7 @@
   },
   "notify": {
     "no_window": "No se ha podido abrir. Cierra la sesión y vuelve a entrar; si sigue igual, pídele a Claude Code que mire por qué.",
+    "not_saved": "No se ha podido guardar: puede que el disco esté lleno",
     "approval": "aprobación",
     "needs": "necesita tu aprobación",
     "allow": "Permitir",

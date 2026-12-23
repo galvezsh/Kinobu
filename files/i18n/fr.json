@@ -1,6 +1,7 @@
 {
   "notify": {
     "no_window": "La fenêtre n'a pas pu s'ouvrir. Ferme ta session et ouvre-la de nouveau ; si ça continue, demande à Claude Code d'en chercher la raison.",
+    "not_saved": "Impossible d'enregistrer : le disque est peut-être plein",
     "approval": "approbation",
     "needs": "attend ton approbation",
     "allow": "Autoriser",

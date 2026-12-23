@@ -80,6 +80,243 @@ def inside(widget, kind):
     return found
 
 
+def by_keyboard(win):
+    """What the Tab key goes through, by its name."""
+    seen = []
+    win.set_focus(None)
+    while win.child_focus(Gtk.DirectionType.TAB_FORWARD) and (has := win.get_focus()) not in seen and len(seen) < 40:
+        seen.append(has)
+    return len(seen)
+
+
+def short(win):
+    """The least width that it needs, with letters of twice their size, of what it has."""
+    settings = Gtk.Settings.get_default()
+    before = settings.props.gtk_xft_dpi
+    settings.props.gtk_xft_dpi = 2 * 96 * 1024
+    rest(0.05)
+    least = win.get_first_child().measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    settings.props.gtk_xft_dpi = before
+    return "fits" if least <= win.get_width() else f"does not fit: {least} of {win.get_width()}"
+
+
+def seen(app):
+    """Its window, once it is there."""
+    app.activate()
+    win = app.get_active_window()
+    until(lambda: win.get_width() > 0, "the window")
+    return win
+
+
+def words(widget):
+    """What is written in it."""
+    return [one.get_text() for one in inside(widget, Gtk.Label) if one.get_mapped() and one.get_text()]
+
+
+def ripple():
+    """Ripple: a gesture, while somebody else changes another; the speed, with the window closed at once; and nowhere to write."""
+    from kinobu.apps import ripple as app_module
+    from kinobu.apps import ripple_settings as kept
+    library, config = HOME / "libkinobu-scroll.so", Path(kept.CONFIG)
+    library.write_text("")
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text('{"later": 1, "gestures": {"3-up": "explode", "5-up": "apps", "4-down": "lock"}}')
+
+    def use(app, _argv):
+        """What somebody does with it."""
+        win = seen(app)
+        draw(win, "ripple")
+        print("ripple, big letters:", short(win), "| by keyboard:", by_keyboard(win))
+        print("ripple, as the file says:", win.rows["4-down"][0].get_selected_item().get_string(), "|", win.rows["3-up"][0].get_selected())
+        kept.choose("4-up", "terminal")
+        win.rows["3-sides"][0].set_selected(1)
+        print("ripple, the file:", " ".join(config.read_text().split()).replace("{ ", "{").replace(" }", "}"))
+        print("ripple, what Willow did is seen:", win.rows["4-up"][0].get_selected_item().get_string())
+        win.reset.emit("activated")
+        print("ripple, all of GNOME:", kept.written(), win.rows["4-up"][0].get_selected(), win.reset.get_sensitive())
+        with mock.patch.object(kept.whole, "write", side_effect=OSError(28, "no space")):
+            win.rows["3-sides"][0].set_selected(1)
+            print("ripple, not kept:", win.rows["3-sides"][0].get_selected(), words(win.toasts)[-1:])
+        win.scale.set_value(50)
+        until(lambda: not win.waiting, "the speed")
+        print("ripple, a speed:", kept.scroll_speed(), "log out:", win.later.get_visible())
+        win.scale.set_value(60)
+        win.close()
+        print("ripple, closed at once:", kept.scroll_speed(), kept.DROP_IN.is_file())
+    with mock.patch.object(app_module, "LIBRARY", library), mock.patch.object(kept, "LIBRARY", library):
+        opened(app_module.main, [], use)
+
+
+def echo():
+    """Echo: a notice off, with one of a newer Kinobu that is off too; the agents' sounds; and one that is heard."""
+    from kinobu.apps import echo as app_module
+    app_module.shellext.write(app_module.CONFIG, off=["usb", "of a newer one"])
+
+    def use(app, _argv):
+        """What somebody does with it."""
+        win = seen(app)
+        draw(win, "echo")
+        print("echo, big letters:", short(win), "| by keyboard:", by_keyboard(win))
+        win.rows["disk"].set_active(False)
+        win.rows["usb"].set_active(True)
+        win.sounds.set_active(False)
+        print("echo, the file:", app_module.shellext.read(app_module.CONFIG))
+        with mock.patch.object(win.player, "play") as play:
+            next(one for one in inside(win, Gtk.Button) if one.get_icon_name() == "media-playback-start-symbolic").emit("clicked")
+        print("echo, heard:", Path(play.call_args.args[0]).name)
+    opened(app_module.main, [], use)
+
+
+def repair():
+    """The window of a Windows drive, whose name has signs, from the question to its end."""
+    from kinobu.apps import repair as app_module
+    from tests.unit.test_apps import FakeUDisks
+    disks = FakeUDisks(Repair=True)
+    disks.block["IdLabel"] = "R&D <2026>"
+
+    def use(app, _argv):
+        """What somebody does with it."""
+        win = seen(app)
+        draw(win, "repair")
+        print("repair, big letters:", short(win), "| by keyboard:", by_keyboard(win))
+        for moment in ("ask", "failed", "done"):
+            if moment != "ask":
+                disks.answers["Mount"] = "/media/me/RD" if moment == "done" else None
+                win.repairer.start()
+            rest(0.05)
+            print(f"repair, {moment}:", [one.split("\n")[0] for one in words(win.page)], [one.get_label() for one in inside(win, Gtk.Button) if one.get_mapped() and one.get_label()])
+            draw(win, f"repair-{moment}")
+        disks.there = False
+        win.repairer.start()
+        print("repair, gone:", words(win.page))
+    with mock.patch.object(app_module.Gio, "bus_get_sync", return_value=disks):
+        opened(app_module.main, ["sdb1"], use)
+
+
+def iris():
+    """Iris with a camera that is made up: none, one that is plugged in, a face added, tried and deleted, and one that another program has."""
+    from kinobu.apps import iris as app_module
+    state, asked = {"camera": "", "face": False, "sees": True, "says": "ok"}, []
+
+    class Frame:
+        """A picture."""
+        ndim, shape = 2, (48, 64)
+        mean = staticmethod(lambda: 100.0)
+        tobytes = staticmethod(lambda: bytes(48 * 64 * 3))
+        __getitem__ = __call__ = lambda self, *_: self
+
+    class Capture:
+        """The camera."""
+        def __init__(self, *_):
+            """Turned on."""
+            state["on"] = True
+
+        def read(self):
+            """One of them."""
+            return state["sees"], Frame()
+
+        def release(self):
+            """Turned off."""
+            state["on"] = False
+
+    def command(argv, **_more):
+        """kinobu-face, with the administrator's yes."""
+        asked.append((argv[-1], state["on"]))
+        state["face"] = {"add": True, "clear": False}.get(argv[-1], state["face"]) if state["says"] == "ok" else state["face"]
+        return subprocess.CompletedProcess(argv, 0, f"{state['says']}\n", "")
+    cv2 = mock.Mock(VideoCapture=Capture, flip=Frame(), cvtColor=Frame())
+
+    def use(app, _argv):
+        """What somebody does with it."""
+        win = seen(app)
+
+        def ended(action):
+            """A press, and what it says at the end."""
+            action()
+            print("iris, meanwhile:", win.working, win.spinner.get_visible(), win.add_face.get_sensitive(), win.rows.get_sensitive())
+            until(lambda: not win.working, "kinobu-face")
+            return win.title.get_label(), win.said.get_label()
+        print("iris:", win.pages.get_visible_child_name())
+        state["camera"] = "/dev/video9"
+        win.look()
+        until(win.picture.get_paintable, "its picture")
+        draw(win, "iris-none")
+        print("iris, a camera:", win.pages.get_visible_child_name(), "| big letters:", short(win), "| by keyboard:", by_keyboard(win))
+        state["says"] = "dark"
+        print("iris, not seen:", ended(lambda: win.add_face.emit("clicked")))
+        state["says"] = "ok"
+        print("iris, added:", ended(lambda: win.add_face.emit("clicked")), win.rows.get_visible())
+        draw(win, "iris-added")
+        until(win.picture.get_paintable, "its picture again")
+        win.on_delete()
+        until(win.get_visible_dialog, "the question")
+        ended(lambda: next(one for one in inside(win.get_visible_dialog(), Gtk.Button) if one.get_label() == app_module.t("delete")).emit("clicked"))
+        print("iris, deleted:", win.add_face.get_visible(), "| what was asked, and the camera then:", asked)
+        state["sees"] = False
+        until(lambda: win.said.get_label() == app_module.t("why_busy"), "that somebody else has it")
+        state["sees"] = True
+        win.look()
+        until(lambda: win.picture.get_paintable() and not win.said.get_label(), "its picture, a third time")
+        win.close()
+        print("iris, closed: the camera is", "on" if state["on"] else "off")
+    with mock.patch.dict(sys.modules, cv2=cv2), mock.patch.object(app_module, "infrared", lambda: state["camera"]), \
+            mock.patch.object(app_module, "has_face", lambda: state["face"]), mock.patch.object(app_module.subprocess, "run", command):
+        opened(app_module.main, [], use)
+
+
+def trail():
+    """Trail: the sheet with something odd in it; the same key again closes it."""
+    from kinobu.apps import keys as app_module
+    sheet = HOME / "sheet.tsv"
+    sheet.write_text("Windows\tSuper + Shift + F  or  Alt + F4\tFiles & <folders>\nnothing\n")
+
+    def use(app, _argv):
+        """What somebody does with it."""
+        win = seen(app)
+        draw(win, "trail")
+        print("trail:", [one.replace("\u00a0", "_") for one in words(win)][-5:], "| big letters:", short(win), "| by keyboard:", by_keyboard(win))
+        app.activate()
+        print("trail, the key again:", app.get_windows())
+    with mock.patch.object(app_module, "SHEET", sheet):
+        opened(app_module.main, [], use)
+
+
+def sprout():
+    """Sprout: its pages, two presses in a moment, an accent that no screen has, a pack with no logo of Ubuntu, and its end."""
+    from kinobu.apps import welcome as app_module
+    Gtk.Settings.get_default().props.gtk_icon_theme_name = "hicolor"
+    start = Path(app_module.AUTOSTART)
+    start.parent.mkdir(parents=True, exist_ok=True)
+    start.write_text("")
+    colour = mock.Mock(red=1.2, green=0.5, blue=-0.3)
+
+    def use(app, _argv):
+        """What somebody does with it."""
+        win = seen(app)
+        last = win.carousel.get_n_pages() - 1
+        back, forward = (next(one for one in inside(win, Gtk.Button) if one.get_label() == app_module.t(text)) for text in ("back", "next"))
+
+        def there(page):
+            """It gets to that page, and the buttons are its own."""
+            until(lambda: win.carousel.get_position() == page, f"page {page}")
+            return back.get_sensitive(), forward.get_label()
+        draw(win, "sprout-first")
+        print("sprout, big letters:", short(win), "| by keyboard:", by_keyboard(win))
+        print("sprout, the colour of its words:", app_module.colour(mock.Mock(get_color=lambda: colour)))
+        print("sprout, Ubuntu's logo in a pack that has none:", inside(win, Adw.StatusPage)[2].get_paintable().get_icon_name())
+        print("sprout, at first:", back.get_sensitive(), forward.get_label(), start.is_file())
+        forward.emit("clicked")
+        forward.emit("clicked")
+        print("sprout, Next twice:", there(2))
+        for _ in range(last - 1):
+            forward.emit("clicked")
+        print("sprout, one more than there are, before the last one is there:", there(last), win.get_visible())
+        draw(win, "sprout-last")
+        forward.emit("clicked")
+        print("sprout, its end:", win.get_visible(), start.is_file())
+    opened(app_module.main, [], use)
+
+
 def seasons():
     """Seasons with things of the person's that are not right, each page, a second call, and a theme put on."""
     from kinobu.apps import seasons as app_module

@@ -1,6 +1,7 @@
 {
   "notify": {
     "no_window": "Das Fenster konnte sich nicht öffnen. Melde dich ab und wieder an; bleibt es so, bitte Claude Code, nach dem Grund zu suchen.",
+    "not_saved": "Konnte nicht gespeichert werden: Vielleicht ist die Festplatte voll",
     "approval": "Freigabe",
     "needs": "braucht deine Freigabe",
     "allow": "Erlauben",

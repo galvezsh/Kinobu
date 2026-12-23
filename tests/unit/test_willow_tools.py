@@ -241,7 +241,7 @@ class TestSetting(Base):
                            ("LIBRARY", place / "library.so"), ("has_touchpad", lambda: True), ("scroll_works", lambda: False)):
             self.patch(ripple, name, fake)
         self.patch(ripple.subprocess, "run", mock.Mock())
-        ripple.save({"4-up": "lock"})
+        ripple.choose("4-up", "lock")
         self.assertIn("logs in", self.call("setting", name="scroll_speed", value="50"))
         self.call("setting", name="gesture", value="3-up apps")
         self.assertEqual((ripple.scroll_speed(), ripple.gestures()), (50, {"4-up": "lock", "3-up": "apps"}))

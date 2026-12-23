@@ -675,13 +675,16 @@ class TestRipple(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def test_saved_and_read(self):
-        """GNOME's own gestures are left out; what else the file holds stays."""
+        """GNOME's own gestures are left out; what else the file holds stays, also a gesture of a newer Kinobu."""
         self.assertEqual(self.ripple.gestures(), {})
         self.file.parent.mkdir()
-        self.file.write_text('{"later": 1}')
-        self.ripple.save({"3-sides": "windows", "4-sides": "gnome", "3-up": "apps"})
-        self.assertEqual(json.loads(self.file.read_text()), {"later": 1, "gestures": {"3-sides": "windows", "3-up": "apps"}})
-        self.assertEqual(self.ripple.gestures(), {"3-sides": "windows", "3-up": "apps"})
+        self.file.write_text('{"later": 1, "gestures": {"3-up": "explode", "5-up": "apps"}}')
+        for slot, action in (("3-sides", "windows"), ("4-sides", "tracks"), ("4-sides", "gnome")):
+            self.ripple.choose(slot, action)
+        self.assertEqual(json.loads(self.file.read_text()), {"later": 1, "gestures": {"3-up": "explode", "5-up": "apps", "3-sides": "windows"}})
+        self.assertEqual(self.ripple.gestures(), {"3-sides": "windows"})
+        self.ripple.clear()
+        self.assertEqual(json.loads(self.file.read_text()), {"later": 1, "gestures": {}})
 
     def test_wrong_file(self):
         """A broken file or an unknown action is GNOME's gesture, never a crash."""
@@ -704,6 +707,9 @@ class TestRipple(unittest.TestCase):
             self.assertIn(f"LD_PRELOAD={self.ripple.LIBRARY}\n", drop_in.read_text())
             self.ripple.set_scroll_speed(100)
             self.assertEqual((speed.exists(), drop_in.exists(), run.call_count), (False, False, 2))
+            run.side_effect = subprocess.TimeoutExpired("systemctl", 10)            # it works at the next login all the same
+            self.ripple.set_scroll_speed(50)
+            self.assertEqual((self.ripple.scroll_speed(), drop_in.is_file()), (50, True))
             speed.write_text("900")
             self.assertEqual(self.ripple.scroll_speed(), 100)
 
@@ -747,6 +753,10 @@ class TestEcho(unittest.TestCase):
             for text in ("[]", '{"off": 3}', '{"off": ["other"]}', "{"):
                 Path(echo.CONFIG).write_text(text)
                 self.assertEqual(echo.off(), [], text)
+            echo.shellext.write(echo.CONFIG, off=["usb", "of a newer Kinobu"], later=1)
+            for name, on in (("disk", False), ("usb", True), ("usb", True)):
+                echo.turn(name, on)
+            self.assertEqual(echo.shellext.read(echo.CONFIG), {"off": ["of a newer Kinobu", "disk"], "later": 1})
             echo.shellext.write(echo.CONFIG, off=["usb"], agent_sounds=False)
             self.assertFalse(echo.agent_sounds())
             echo.shellext.write(echo.CONFIG, off=[])            # a switch of the computer's leaves the sounds as they are
@@ -1186,6 +1196,23 @@ class TestLaunch(unittest.TestCase):
         """An unknown name prints the usage."""
         with mock.patch("sys.stderr", io.StringIO()):
             self.assertEqual(launch.main(["fly"]), 1)
+
+
+class TestIcons(unittest.TestCase):
+    """The small icons of the windows."""
+
+    def test_in_every_pack(self):
+        """Each one is in all the packs of this computer that Kinobu's themes or a person would put: one that is not there is a broken picture."""
+        import gi
+        gi.require_version("Gtk", "4.0")
+        from gi.repository import Gtk
+        named = {name for file in (ROOT / "src/kinobu/apps").glob("*.py") for name in re.findall(r"[\"']([a-z][a-z0-9-]+-symbolic)[\"']", file.read_text())}
+        self.assertGreater(len(named), 30)
+        named.remove("distributor-logo-symbolic")               # Sprout takes it from Yaru when the pack has none
+        for name in ("Adwaita", "HighContrast", "Yaru", "Papirus", "Numix", "elementary"):
+            if Path("/usr/share/icons", name).is_dir():
+                pack = Gtk.IconTheme(theme_name=name)
+                self.assertEqual([icon for icon in sorted(named) if not pack.has_icon(icon)], [], name)
 
 
 class TestTexts(unittest.TestCase):
