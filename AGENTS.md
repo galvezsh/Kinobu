@@ -26,9 +26,9 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
   `CONTEXT.md` (git-ignored) and the specs point there. Never put an e-mail address or other
   personal data in a request, a `User-Agent`, a test or a log.
 - They sign commits themselves (GPG): commit only when asked, never push.
-- **One branch, `dev`** (the author, 2026-12-19): everything is built there, in small versions (0.6.1, 0.6.2…), Willow too. The branch `willow`, where 0.6 was
-  built apart, is merged. One exception (theirs, 2026-12-22): the inside of Willow is rebuilt in `willow-inside`, from `dev` once 0.6.2 is in it, and
-  they merge it when they have tried it (`specs/willow-inside/`).
+- **One branch, `dev`** (the author, 2026-12-19): everything is built there, in small versions (0.6.1, 0.6.2…), Willow too. The branches `willow` and
+  `willow-inside` are merged. One exception (theirs, 2026-12-23): the whole review of Kinobu goes in `review`, from `dev`, and they merge it when they have
+  tried it (`specs/whole-review/`).
 - **Never run `kinobu install`, `kinobu update`, `kinobu user`, `kinobu remove`, `kinobu rollback` or a block against the author's
   computer.** `kinobu check` and `kinobu plan` only read and are safe there. Use the tests (§6).
 - Verify facts (URLs, formats, paths) against official sources; record them in

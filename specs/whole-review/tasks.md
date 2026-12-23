@@ -1,0 +1,49 @@
+# The whole review — tasks
+In this order (D2 of [spec.md](spec.md)). A task ends with its files read whole, its faults proved, corrected and committed one by one, and its line here ticked, with the number of faults. What is found is
+written at once in the list of findings, which is not in the repository (D4; `CONTEXT.md` says where).
+
+**How each part is read (P)**: 1) whole, with these questions at hand: what if this is missing, empty, enormous, in another language, of another user, a link, or changes while it is read? what if it is cut here?
+who waits, and until when? who else can call this, and with what? what is done twice, or by nobody? is what its docstring says true? 2) by the reader apart (D3); 3) what the tools say of those files;
+4) which lines no test goes through, and what would break there without anybody knowing.
+
+## Before
+- [ ] B1. The branch, the figures of before (AC5), and the list of files to read (AC1).
+  - Figures: the login, the unlock (`tests/vm/lock.sh`), each key until its window is seen, each app's start and memory, Willow (`willow_figures.py`), GNOME Shell at rest and with the extension, `kinobu plan`, an update with nothing to do, the tests.
+
+## What can do harm
+- [ ] S1. What runs commands and writes files: `system/`, `engine/`, `errors.py`, `paths.py`, `run.py`, `kinobu`
+- [ ] S2. What comes from the internet: `system/net.py`, `selfupdate.py`, `catalogue.py`, the sources of APT and their keys, the models, the extensions, the icon packs, `apps/wallhaven.py`, `tools/release.py`
+- [ ] S3. What puts back and takes out: `ledger`, `adopt.py`, `listing.py`, `undo.py`, `removal.py`, `rollback.py`, `blocks/remove.py`
+- [ ] S4. What opens the session: `blocks/face.py`, `tools/face.py`, `files/face/`, `apps/iris.py`, `tools/login_screen.py`, the lock in `restyle.js`
+- [ ] S5. Who may call: the doors on D-Bus (`door.js`, `hands.js`, `marker.js`, Willow's), `apps/gate.py`, `tools/notify.py` and the agents' hooks, Willow's MCP server
+- [ ] S6. Willow with what others wrote: `desk.py` and its levels, `claude.py`, `web.py`, `files.py`, `documents.py`, `file_changes.py`, `memory.py`, `agenda.py`, `mail`, `computer.py`, `windows.py`; hidden orders tried again with new ones
+- [ ] S7. Private data: what is written in logs, requests, `User-Agent`, notices and files that others can read; the history of git, whole
+
+## What fails
+- [ ] F1. The blocks, one by one, against `specs/rebuild/blocks.md`: cut in every step, done again, with everything chosen and with nothing
+- [ ] F2. The rest of Willow: the talk and its parts, the voice, the ears, its windows
+- [ ] F3. Seasons and the theme engine (`apps/theme.py`, `apps/seasons.py`: 3,250 lines, the least tested)
+- [ ] F4. The other apps: Ripple, Trail, Sprout, Echo, Iris, the notices, the text of the screen; each with no network, no hardware, another language, a font twice as large, the keyboard alone
+- [ ] F5. The extension, file by file: what it leaves behind when it goes off, what it does with GNOME's own parts that may not be there
+- [ ] F6. The tools and the terminal: `launch.py`, `do.py`, `boot_splash.py`, `files/shell/`, the texts in the six languages (a key that is missing, a mark that is not filled)
+- [ ] F7. The tests themselves: AC7 and AC8 (three of Willow's fail in an English computer), and those that pass without looking at anything
+
+## What is slow or heavy
+- [ ] L1. The start of each app and of each command: what is imported and not used, what is read twice, what could wait
+- [ ] L2. The memory and the processor of what is always there: the extension, the notices, Willow closed
+- [ ] L3. `kinobu update` and `install`: what is asked again and again of the same program, what can be done at the same time
+- [ ] L4. The table of what another language would give, program by program (out of scope to do it)
+
+## What is too much
+- [ ] C1. What nothing uses, what is twice, and the knots (AC6). `theme.py` and `seasons.py` cut by subjects, with their pictures the same before and after
+- [ ] C2. The documents: what they say is so; what is history goes out of what has to be read each time
+
+## The skills
+- [ ] K1. `files/skills/`, the subagent, the note, the hooks and the settings against the official guides of that day (AC9)
+- [ ] K2. Tried: an agent with them does a dozen real errands in the VM, and what it does wrong is corrected in them
+
+## The end
+- [ ] E1. The whole in the VM (AC11), the pictures, the evals, the figures of after
+- [ ] E2. All that has changed, read once more from beginning to end, as if somebody else had written it
+- [ ] E3. The documents, `CONTEXT.md`, and the report (AC12)
+- [ ] [author] They try it, and merge the branch
