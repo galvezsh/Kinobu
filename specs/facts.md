@@ -280,6 +280,7 @@ For [cleanup/](cleanup/spec.md), [installed/](installed/spec.md), [remove/](remo
 - **uv's** ([installation](https://docs.astral.sh/uv/getting-started/installation/)): `uv cache clean`, `uv python dir`, `uv tool dir` (under `~/.cache/uv` and `~/.local/share/uv`) and `~/.local/bin/{uv,uvx}`. Its installer also leaves `~/.config/uv/uv-receipt.json`.
 - **Ollama's** ([Linux](https://docs.ollama.com/linux)): stop and disable the service, its unit, its `lib` folder, the binary, the user and the group `ollama`, and `/usr/share/ollama` (the models). It does not name `/etc/systemd/system/ollama.service.d/`.
 - **Handy** writes `~/.config/autostart/Handy.desktop` by itself when `autostart_enabled` is on.
+- **`dconf dump /` says of each key letter by letter what `dconf read` does** (345 of a desktop in use compared, 2026-12-24), also U+2028, which Python's `splitlines` takes for the end of a line: it is cut with `split("\n")`.
 - **A fresh GNOME's settings**: `dconf dump /` gives some 70 lines: `color-scheme='default'`, `icon-theme='Yaru'`, `disable-user-extensions=true`, `folder-children=['System', 'Utilities', 'YaST', 'Pardus']`. Most of what Kinobu sets is not set there: putting it back is `dconf reset KEY`.
 
 ### Asked and answered by the commands themselves (2026-12-23, on Ubuntu 26.04)

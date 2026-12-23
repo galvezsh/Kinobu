@@ -934,11 +934,11 @@ class TestAptRepair(unittest.TestCase):
     def test_what_is_there(self):
         """In two architectures it is there once; one left halfway is there, though not installed: `repair` ends it, and the list
         would lose it. One whose settings are all that is left is not."""
-        for said, there, whole in (("installed\n", True, True), ("installed\ninstalled\n", True, True), ("config-files\ninstalled\n", True, True),
-                                   ("unpacked\n", True, False), ("half-configured\n", True, False), ("config-files\n", False, False),
-                                   ("not-installed\n", False, False), ("", False, False)):
+        for said, there, whole in (("installed", True, True), ("installed installed", True, True), ("config-files installed", True, True),
+                                   ("unpacked", True, False), ("half-configured", True, False), ("config-files", False, False),
+                                   ("not-installed", False, False), ("", False, False)):
             with self.subTest(said):
-                self.m.sys.proc.on("dpkg-query", "-W", "-f=${db:Status-Status}\\n", out=said)
+                self.m.sys.proc.on("dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n", out="".join(f"x {one}\n" for one in said.split()))
                 self.assertEqual((self.apt.there("x"), self.apt.installed("x")), (there, whole))
         self.m.sys.proc.on("dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n",
                            out="a installed\nb unpacked\nc config-files\nd not-installed\n")

@@ -4,6 +4,7 @@ a list that was cut. Each line of them has to have been run once before it is ru
 import errno
 import io
 import json
+import locale
 import os
 import runpy
 import struct
@@ -19,7 +20,7 @@ from kinobu.engine.step import REMOVE
 from kinobu.errors import E_APT, E_COMMAND, E_UPDATE, KinobuError
 from kinobu.system import System, camera
 from kinobu.system import files as files_module
-from kinobu.system.apt import WAIT_LIMIT, Apt
+from kinobu.system.apt import STATUS, WAIT_LIMIT, Apt
 from kinobu.system.dconf import Dconf
 from kinobu.system.ledger import Item, uncut
 from kinobu.system.net import Net, Release
@@ -91,12 +92,29 @@ class TestApt(Seldom):
         with mock.patch("kinobu.system.apt.APT_GET", ["apt-get"]):
             self.assertIn("could not be finished", self.fails(E_APT, self.apt.repair))
 
+    def test_asked_once(self):
+        """Forty packages in a run are one question, and another one when dpkg has written something; one that cannot be answered is no answer."""
+        for path in STATUS:
+            self.m.write(path + "/x" if path.endswith("updates") else path, "x")
+        self.proc.on("dpkg-query", out="a installed\nb installed\nb config-files\nc unpacked\n")
+        self.assertEqual([self.apt.states(one) for one in "abcd"], [{"installed"}, {"installed", "config-files"}, {"unpacked"}, set()])
+        self.assertEqual((self.apt.all_there(), len(self.proc.calls)), ({"a", "b", "c"}, 1))
+        self.m.write(STATUS[0], "other")
+        self.proc.on("dpkg-query", code=2)
+        self.fails(E_COMMAND, self.apt.installed, "a")
+        self.fails(E_COMMAND, self.apt.installed, "a")
+        self.proc.on("dpkg-query", out="d installed\n")
+        self.assertEqual((self.apt.installed("a"), self.apt.installed("d")), (False, True))
+        self.m.write(f"{STATUS[1]}/0001", "x")                    # it is changing something now
+        self.proc.on("dpkg-query", out="")
+        self.assertFalse(self.apt.installed("d"))
+
     def test_what_dpkg_says(self):
         """Versions, of what is there and of what only left its settings; what there is to install; and who asks for a restart."""
-        self.proc.on("dpkg-query", out="installed\n")
+        self.proc.on("dpkg-query", out="a installed\n")
         self.proc.on("dpkg-query", "-W", "-f=${Version}", out="2.1-1\n")
         self.assertEqual(self.apt.version("a"), "2.1-1")
-        self.proc.on("dpkg-query", out="config-files\n")
+        self.proc.on("dpkg-query", out="a config-files\n")
         self.assertEqual(self.apt.version("a"), "")
         both = ("dpkg-query", "-W", "-f=${db:Status-Status} ${Version}")
         self.proc.on(*both, out="config-files 1.9")
@@ -342,6 +360,8 @@ class TestTheList(Seldom):
 
     def test_read(self):
         """A date that is not one is said as it is; with nothing to take out nobody is asked."""
+        self.addCleanup(locale.setlocale, locale.LC_TIME, locale.setlocale(locale.LC_TIME))
+        locale.setlocale(locale.LC_TIME, "C")                    # GTK, in another test, brings the desktop's
         self.assertEqual((listing.spoken_date("2026-12-12"), listing.spoken_date("once")), ("12 Dec 2026", "once"))
         with mock.patch.object(removal, "items", return_value=[]):
             self.assertEqual(removal.choose(self.m.sys.ui, self.ctx, checklist=self.fail), set())

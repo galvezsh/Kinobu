@@ -196,7 +196,7 @@ def taken(ctx: Ctx) -> list[tuple[str, list[str], list[str]]]:
     found = []
     for folder in KEY_FOLDERS:
         section = ""
-        for line in ctx.sys.dconf.dump(folder).splitlines():
+        for line in ctx.sys.dconf.dump(folder).split("\n"):
             if line.startswith("[") and line.endswith("]"):
                 section = "" if line == "[/]" else line[1:-1] + "/"
                 continue

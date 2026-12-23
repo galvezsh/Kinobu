@@ -11,6 +11,7 @@ from kinobu.system.net import Net
 from kinobu.system.proc import Proc
 
 ARCHIVES = "/var/cache/apt/archives"
+STATUS = ("/var/lib/dpkg/status", "/var/lib/dpkg/updates")       # where dpkg writes what there is, and what it is changing now
 LOCKS = ("/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock", "/var/lib/apt/lists/lock", f"{ARCHIVES}/lock")
 WAIT_LIMIT = 3600
 # What a desktop cannot lose: no removal of Kinobu's may take one of these
@@ -56,6 +57,8 @@ class Apt:
         self.ledger = files.ledger
         self.sleep = sleep
         self.fresh = False                     # whether this run has asked the repositories what they have
+        self.told: dict[str, set[str]] = {}    # what dpkg said of each package…
+        self.seen: tuple = ()                  # …when its files were these
 
     # --- waiting for other programs ---
     def lock_holder(self) -> int | None:
@@ -283,8 +286,16 @@ class Apt:
                               "the log says which package fails") from e
 
     def states(self, package: str) -> set[str]:
-        """What dpkg says of a package, in each architecture it is in: "installed", "unpacked", "config-files"…"""
-        return set(self.proc.ask(["dpkg-query", "-W", "-f=${db:Status-Status}\\n", package], fine=(0, 1)).split())
+        """What dpkg says of a package, in each architecture it is in: "installed", "unpacked", "config-files"… All are asked about at
+        once, and again only when dpkg has written something: one by one, a run waits for it forty times."""
+        now = tuple(map(self.files.stamp, STATUS))
+        if now != self.seen or not all(now):
+            told: dict[str, set[str]] = {}
+            for line in self.proc.ask(["dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n"]).splitlines():
+                name, _, state = line.partition(" ")
+                told.setdefault(name, set()).add(state)
+            self.told, self.seen = told, now
+        return self.told.get(package, set())
 
     def installed(self, package: str) -> bool:
         """True when a package is installed, whole."""
@@ -296,8 +307,8 @@ class Apt:
 
     def all_there(self) -> set[str]:
         """Every package on the computer, the ones left halfway too."""
-        out = self.proc.ask(["dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n"])
-        return {name for name, _, state in (line.partition(" ") for line in out.splitlines()) if state not in OUT}
+        self.states("")
+        return {name for name, states in self.told.items() if states - OUT}
 
     def manual(self) -> set[str]:
         """The packages someone asked for (APT marks as automatic the ones Ubuntu's installer and the

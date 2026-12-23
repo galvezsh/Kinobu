@@ -155,6 +155,14 @@ class Files:
         real = self.p(path)
         return real.stat().st_size if real.is_file() else 0
 
+    def stamp(self, path: str | Path) -> tuple[int, ...]:
+        """What changes when somebody writes there; nothing when it cannot be seen."""
+        try:
+            seen = self.p(path).stat()
+        except OSError:
+            return ()
+        return seen.st_ino, seen.st_size, seen.st_mtime_ns
+
     def is_link(self, path: str | Path) -> bool:
         """True for a symbolic link."""
         return self.p(path).is_symlink()

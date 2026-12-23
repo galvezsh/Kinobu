@@ -149,6 +149,8 @@ One object `System` with sub-objects (`proc`, `files`, `net`, `apt`, `dconf`, `l
 calls, keeps files in a temp root, answers from fixtures). Rules:
 - What changes the computer is written down by the method that does it (`files.put`, `apt.install`, `dconf.write`,
   `unit`…), before a package, snap or tool starts installing and after the rest; the runner saves the list after each step.
+- What is asked again and again is asked whole and once, until the file it comes from is another one (`files.stamp`): the packages (dpkg's `status`
+  and `updates`) and GNOME's settings (`~/.config/dconf/user`, which dconf writes anew at each change). `kinobu plan update`: 234 commands and 1.9 s before, 31 and 0.75 s after.
 - Commands are argv lists, never `shell=True`; output to the log; `env` passed explicitly.
 - `proc.run(argv, root=False, live=True, check=True, input=None, env=None) -> Result` — `root`
   prefixes `sudo -n`; `live` shows the spinner with the last log line (when stdout is a tty). Nobody answers a command (its input is `input` or nothing);

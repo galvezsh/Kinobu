@@ -31,7 +31,7 @@ who waits, and until when? who else can call this, and with what? what is done t
 ## What is slow or heavy
 - [ ] L1. The start of each app and of each command: what is imported and not used, what is read twice, what could wait
 - [ ] L2. The memory and the processor of what is always there: the extension, the notices, Willow closed
-- [ ] L3. `kinobu update` and `install`: what is asked again and again of the same program, what can be done at the same time
+- [x] L3. `kinobu update` and `install`: what is asked again and again of the same program, what can be done at the same time — 234 commands to 31 in a plan
 - [ ] L4. The table of what another language would give, program by program (out of scope to do it)
 
 ## What is too much

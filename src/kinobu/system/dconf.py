@@ -1,8 +1,10 @@
 """GNOME settings through dconf paths (the same values gsettings shows), and GVariant helpers."""
 
 import ast
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 
 from kinobu.paths import PYTHON
 from kinobu.system.ledger import Ledger, merge
@@ -59,7 +61,7 @@ def gv_text(value: str) -> str:
 def ini_values(text: str) -> dict[str, str]:
     """dconf keys and values of a keyfile."""
     values, group = {}, ""
-    for line in text.splitlines():
+    for line in text.split("\n"):                              # a value may have in it other signs that end a line for Python
         line = line.strip()
         if line.startswith("[") and line.endswith("]"):
             group = line[1:-1].strip("/")
@@ -67,6 +69,11 @@ def ini_values(text: str) -> dict[str, str]:
             key, _, value = line.partition("=")
             values[f"/{group}/{key.strip()}"] = value.strip()
     return values
+
+
+def database() -> Path:
+    """The file with the person's settings."""
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "dconf" / "user"
 
 
 class Dconf:
@@ -78,6 +85,8 @@ class Dconf:
         self.ledger = ledger
         self.waiting: dict[str, str | None] | None = None        # what together() will write: None in it is a reset
         self.before: dict[str, str] = {}                         # what the keys that it writes were
+        self.values: dict[str, str] = {}                         # what there was in the database…
+        self.seen: tuple = ()                                    # …when its file was this one
 
     def read(self, key: str) -> str:
         """A key's value as dconf prints it, "" when unset."""
@@ -87,8 +96,14 @@ class Dconf:
         return self._read(key)
 
     def _read(self, key: str) -> str:
-        """What is in the database."""
-        return self.proc.out(["dconf", "read", key]).strip()
+        """What is in the database: all of it is asked for at once, and again only when somebody has written in it (a new file takes
+        its place each time). One by one, a run waits for it two hundred times."""
+        now = () if "DCONF_PROFILE" in os.environ else self.ledger.files.stamp(database())
+        if not now:
+            return self.proc.out(["dconf", "read", key]).strip()
+        if now != self.seen:
+            self.values, self.seen = ini_values(self.dump("/", must=True)), now
+        return self.values.get(key, "")
 
     @contextmanager
     def together(self) -> Iterator[None]:
@@ -195,5 +210,4 @@ class Dconf:
 
     def available(self) -> bool:
         """True when a session bus is there (dconf writes would fail without it)."""
-        import os
         return bool(os.environ.get("DBUS_SESSION_BUS_ADDRESS"))
