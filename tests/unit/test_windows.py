@@ -47,8 +47,9 @@ class TestWindows(unittest.TestCase):
         for line in ("icons of their own: 1 (True, False)", "icons of the theme: 1 (False, True)", "fonts of their own: 1 False",
                      "larger letters: 1 ('13', 13.0)", "no sound: 1 ('off', False)", "panels: 1 ('off', False)",
                      "what others did is seen: in use: True | another palette can be chosen, and stays: polar-night True",
+                     "a font of GNOME's Settings: 17.0 False",
                      "the cards again: snow-storm light polar-night",
-                     "a colour of the light palette, with GNOME in dark: 1 ('#3B5B8A', ('mine', 'snow-storm'), 'dark', 'snow-storm')",
+                     "a colour of the light palette, with GNOME in dark: 1 ('#3B5B8A', ('mine', 'snow-storm'), 'dark', 'polar-night')",
                      "of two pictures, the last one that was asked for: second.png 1",
                      "closed too soon: False False 1 and what was asked for is done: {'first.png'}"):
             self.assertIn(f"{line}\n", out)

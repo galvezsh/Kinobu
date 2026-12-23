@@ -70,6 +70,22 @@ class TestThemesOnADesktop(unittest.TestCase):
         self.has("switched-pick scheme='default' icons='Yaru-blue'")
         self.has("switched-back=tokyo-night storm dark scheme='prefer-dark' gtk3=theme_bg_color #24283B")
 
+    def test_chosen_in_gnomes_settings(self):
+        """What is chosen in GNOME's own Settings, or in the terminal's, stays when the theme is put on again, with another pick or in its other
+        palette. What is picked in Seasons, or another theme, goes over it."""
+        kept = ("'pink' 'Ubuntu Sans 15' 'Adwaita Sans 12' 'Adwaita' 'HighContrast' 'close:' mine.png mine.png 'dracula' 'dark' "
+                "new='kinobu-tokyo-night' red='red'")
+        for line in (f"1 theirs-refresh {kept}", f"1 theirs-pick {kept}", f"2 theirs-set {kept}",
+                     "theirs-picked 'pink' 'Adwaita Sans 11' 'Adwaita Sans 12' 'Adwaita' 'Yaru-blue-dark' 'close:'",
+                     "theirs-another-theme 'blue' 'Adwaita Sans 11'"):
+            self.has(line)
+        self.assertRegex(self.out, r"theirs-another-theme .* 'kinobu-nord' 'system' new='kinobu-nord' red='kinobu-nord'")
+
+    def test_what_cannot_be(self):
+        """Ubuntu's own accent is written by its name; a gtk.css that cannot be written stops nothing else."""
+        self.has("clay='brown'")
+        self.has("the windows of GTK 4 keep the colours\nlinked-css=gruvbox dark dark 'orange' whole")
+
     def test_gnome_and_terminal(self):
         """Accent, icons, Ptyxis' palette, window buttons, the terminal's accents."""
         self.has("accent='green' icons='Yaru-olive'")

@@ -105,8 +105,7 @@ class Look:
         if key not in Look._terminals:
             Look._terminals[key] = engine.terminal_colours(theme, palette)
         self.term = Look._terminals[key]
-        pictures = engine.backgrounds(theme, self.mode)
-        self.wallpaper = pictures[0] if pictures else None
+        self.wallpaper = next(filter(None, engine.backgrounds(theme, self.mode)), None)
         self.left_buttons = theme.get("button_layout", "").startswith("close")
 
     def ansi(self, n, fallback):
@@ -643,14 +642,7 @@ class FollowRow:
             self.win.run(lambda: engine.pick(**{k: ([] if k == "wallpapers" else "") for k in self.kinds}),
                          t("back_to_theme"))
         else:
-            state = self.win.state
-            own = {}
-            for k in self.kinds:
-                if k == "wallpapers":
-                    own[k] = [w or (state["now_wallpapers"][i] if i < len(state["now_wallpapers"]) else "")
-                              for i, w in enumerate(state["use"]["wallpapers"])]
-                else:
-                    own[k] = state["use"][k] or state.get("system_" + k, "")
+            own = {k: self.win.state["use"][k] for k in self.kinds}
             self.win.run(lambda: engine.pick(**own), t("now_yours"))
 
     def refresh(self, state, busy=False):
@@ -790,7 +782,7 @@ class FontGroup:
         self.quiet = False
 
     def current(self, state):
-        value = state["use"][self.kind] or state["system_" + self.kind]
+        value = state["use"][self.kind]
         return engine.font_family(value), (value.rsplit(" ", 1)[-1] if value != engine.font_family(value) else "11")
 
     def choose(self, family):
@@ -922,18 +914,11 @@ class WallpaperCard(Gtk.Box):
         dialog.open(self.win, None, done)
 
     def refresh(self, state, busy=False):
-        walls = state["use"]["wallpapers"]
-        path = walls[self.index] if self.index < len(walls) else ""
-        mine = self.index < len(state["look"]["wallpapers"]) and bool(state["look"]["wallpapers"][self.index])
-        now = state["now_wallpapers"][self.index] if self.index < len(state["now_wallpapers"]) else ""
-        theirs = bool(path) and not mine
-        if not path:   # neither yours nor the theme's: the one the desktop has now
-            path = now
-        is_now = not theirs and bool(path) and os.path.isfile(path)
-        self.theirs.set_label(t("current") if is_now else t("from_theme"))
-        self.path = path if path and os.path.isfile(path) else ""
+        """The picture that there is: theirs, the theme's, or another one that they put in GNOME."""
+        self.path = state["use"]["wallpapers"][self.index]
         self.canvas.queue_draw()
-        self.theirs.set_visible(not mine)
+        self.theirs.set_label(t("current" if self.path and self.path not in state["theme_wallpapers"] else "from_theme"))
+        self.theirs.set_visible(self.path not in state["look"]["wallpapers"])
         self.change.set_sensitive(not busy and not state["follow_wallpapers"])
 
 
@@ -1413,35 +1398,21 @@ class Window(Adw.ApplicationWindow):
             self.refresh()
 
     def read_state(self):
+        """What was chosen (`look`), the theme with the palette that is seen, what the theme gives, and what there is (`use`)."""
         look = engine.read_look()
-        state = {"look": look, "theme": look["theme"], "palette": look["palette"],
-                 "yaru": "", "theme_icons": "", "theme_cursor": "", "theme_interface_font": "",
-                 "theme_monospace_font": "",
-                 "now_wallpapers": [],
-                 "use": {"icons": "", "cursor": "", "interface_font": "", "monospace_font": "", "wallpapers": []}}
-        interface = engine.settings("org.gnome.desktop.interface")
-        state["system_interface_font"] = interface.get_string("font-name") if interface else "Ubuntu Sans 11"
-        state["system_monospace_font"] = interface.get_string("monospace-font-name") if interface else "Ubuntu Sans Mono 13"
         try:
             theme = engine.load(look["theme"] or "kinobu")
-            palette = engine.resolve(theme, None, None, look["palette"])
+            palette = engine.seen_palette(theme, engine.resolve(theme, None, None, look["palette"]))
         except engine.ThemeError:   # it is gone, or its file is not right
             theme = engine.load_all()[0]
             palette = engine.resolve(theme)
-        state["theme_obj"], state["palette"] = theme, palette
-        state["mode"] = mode = engine.mode_of(theme, palette)
-        state["yaru"] = engine.GNOME_ACCENTS.get(engine.gnome_accent(theme, palette), ("", ""))[1]
-        state["theme_icons"] = engine.theme_value(theme, "icons", palette, "Yaru")
-        state["theme_cursor"] = engine.theme_value(theme, "cursor", palette, "Yaru")
-        state["theme_interface_font"] = engine.theme_value(theme, "interface_font", palette)
-        state["theme_monospace_font"] = engine.theme_value(theme, "monospace_font", palette)
-        state["use"] = engine.effective(look, theme, palette)
-        state["now_wallpapers"] = engine.current_wallpapers()
-        if not engine.find_dir(state["use"]["cursor"], "icons"):
-            state["use"]["cursor"] = "Yaru"
-        if not engine.icon_theme(state["use"]["icons"], mode, state["yaru"]):
-            state["use"]["icons"] = "Yaru"
-        return state
+        return {
+            "look": look, "theme": look["theme"], "theme_obj": theme, "palette": palette, "mode": engine.mode_of(theme, palette),
+            "yaru": engine.GNOME_ACCENTS.get(engine.gnome_accent(theme, palette), ("", ""))[1],
+            "theme_icons": engine.theme_value(theme, "icons", palette, "Yaru"),
+            "theme_cursor": engine.theme_value(theme, "cursor", palette, "Yaru"),
+            "theme_wallpapers": engine.effective({**look, "wallpapers": []}, theme, palette)["wallpapers"],
+            "use": engine.in_use(look, theme, palette)}
 
     def look_preview(self):
         return Look(self.state["theme_obj"], self.state["palette"])

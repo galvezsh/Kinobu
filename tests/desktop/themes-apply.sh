@@ -147,6 +147,51 @@ k pick login-sound /etc/hostname 2>&1 | head -1
 k pick login-sound kinobu >/dev/null
 k pick login-sound own >/dev/null
 echo "sound-own-again=$(basename "$(k sound login)")"
+# What was chosen in GNOME's own Settings: an update, a pick of something else and the other palette leave it; that very thing picked, or
+# another theme, goes over it. A terminal's profile made since then too, but for one with a palette of its own
+k set tokyo-night --palette storm >/dev/null
+gsettings set org.gnome.desktop.interface accent-color pink
+gsettings set org.gnome.desktop.interface font-name 'Ubuntu Sans 15'
+gsettings set org.gnome.desktop.interface cursor-theme Adwaita
+gsettings set org.gnome.desktop.interface icon-theme HighContrast
+gsettings set org.gnome.desktop.wm.preferences button-layout 'close:'
+gsettings set org.gnome.desktop.background picture-uri "file://$HOME/Pictures/mine.png"
+gsettings set org.gnome.desktop.screensaver picture-uri "file://$HOME/Pictures/mine.png"
+gsettings set "$(profile)" palette dracula
+gsettings set org.gnome.Ptyxis interface-style dark
+first=$(get org.gnome.Ptyxis default-profile-uuid)
+gsettings set org.gnome.Ptyxis profile-uuids "[$first, 'new', 'red']"
+gsettings set org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/red/ palette red
+theirs() {
+    echo "$1 $(get org.gnome.desktop.interface accent-color) $(get org.gnome.desktop.interface font-name) $(get org.gnome.desktop.interface document-font-name)" \
+        "$(get org.gnome.desktop.interface cursor-theme) $(get org.gnome.desktop.interface icon-theme) $(get org.gnome.desktop.wm.preferences button-layout)" \
+        "$(get org.gnome.desktop.background picture-uri | grep -o '[a-z]*.png') $(get org.gnome.desktop.screensaver picture-uri | grep -o '[a-z]*.png')" \
+        "$(get "$(profile)" palette) $(get org.gnome.Ptyxis interface-style) new=$(get org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/new/ palette) red=$(get org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/red/ palette)"
+}
+for again in "refresh" "pick monospace-font theme" "set tokyo-night --mode light" "set tokyo-night --mode dark"; do
+    # shellcheck disable=SC2086
+    k $again >/dev/null
+    theirs "theirs-$(cut -d' ' -f1 <<<"$again")"
+done | sort | uniq -c
+k pick interface-font theme >/dev/null
+k pick icons Yaru >/dev/null
+theirs "theirs-picked"
+k pick icons theme >/dev/null
+k pick wallpapers theme >/dev/null
+k set nord >/dev/null
+theirs "theirs-another-theme"
+gsettings set org.gnome.Ptyxis profile-uuids "[$first]"
+k pick wallpapers "$HOME/Pictures/a.png" >/dev/null
+# GNOME's accent of a colour that only Ubuntu has
+k new Clay --from nord >/dev/null && k colour clay polar-night accent=#D08770 >/dev/null
+sed -i '/^gnome_accent/d' "$XDG_CONFIG_HOME/kinobu/themes/clay/theme.toml"
+k set clay >/dev/null
+echo "clay=$(get org.gnome.desktop.interface accent-color)"
+# A gtk.css that is a link to a theme of the whole computer: the rest of the look is put on, and it is said
+rm "$XDG_CONFIG_HOME/gtk-4.0/gtk.css" && ln -s /usr/share/themes/Yaru/gtk-4.0/gtk.css "$XDG_CONFIG_HOME/gtk-4.0/gtk.css"
+k set gruvbox | grep -o 'the windows of GTK 4 keep the colours'
+echo "linked-css=$(k current) $(get org.gnome.desktop.interface accent-color) $(test -e "$HOME/.local/state/kinobu/look.applying" && echo cut || echo whole)"
+rm "$XDG_CONFIG_HOME/gtk-4.0/gtk.css"
 # Willow's tools, from a thread as in a talk: done, and the whole desktop as it was with their undos, with what was
 # chosen in GNOME's own Settings and not in Seasons (the accent, the fonts, the cursor, the buttons, each wallpaper)
 desktop_now() { dconf dump / | cksum; cksum <"$XDG_CONFIG_HOME/kinobu/look.toml"; cksum <"$XDG_CONFIG_HOME/gtk-4.0/kinobu.css"; }

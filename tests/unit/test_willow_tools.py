@@ -307,6 +307,7 @@ class TestLook(Base):
         self.patch(engine, "USER_THEMES", str(self.home / "themes"))
         self.patch(engine, "HOME", str(self.home))
         self.patch(engine, "apply", self.apply)
+        self.patch(engine, "bring_wallpapers", lambda: ["The pictures came."])
         self.patch(engine, "current_wallpapers", lambda: list(self.walls))
         self.patch(engine, "icon_families", lambda: [("Yaru", "Yaru"), ("kora", "Kora icons")])
         self.patch(engine, "font_families", lambda: {"Inter", "Ubuntu Sans"})
@@ -321,7 +322,7 @@ class TestLook(Base):
         self.walls = engine.effective(engine.read_look(), engine.load("gruvbox"), "dark")["wallpapers"]
         self.before = engine.read_look()
 
-    def apply(self, theme_id=None, palette=None, mode=None, quiet=False):
+    def apply(self, theme_id=None, palette=None, mode=None, quiet=False, picked=None):
         """What the real one leaves in the look."""
         look = engine.read_look()
         theme_id = theme_id or look["theme"]
@@ -428,10 +429,21 @@ class TestLook(Base):
         self.assertEqual(engine.read_look()["icons"], "kora")
 
     def test_fails(self):
-        """A theme that cannot be applied leaves the look as it was."""
+        """A theme that cannot be applied leaves the look as it was; one that stops half way, with the disk full, is put back whole."""
         with mock.patch.object(engine, "apply", side_effect=engine.ThemeError("broken")):
             self.assertIn("broken", self.refused("setting", name="icons", value="kora"))
         self.assertEqual(engine.read_look(), self.before)
+        real = engine.apply
+
+        def full(theme_id, *args, **more):
+            """There is room only for the look of before."""
+            if theme_id == "nord":
+                engine.write_look({**self.before, "theme": theme_id})
+                raise OSError(28, "No space left on device")
+            return real(theme_id, *args, **more)
+        with mock.patch.object(engine, "apply", full):
+            self.assertIn("No space left", self.refused("setting", name="theme", value="nord"))
+        self.assertEqual((engine.read_look(), self.applied), (self.before, 1))
 
     def test_without_a_theme(self):
         """There is nothing to put icons on."""

@@ -30,6 +30,8 @@ kinobu-theme delete my-nord                  # to the Trash (not the theme in us
 - The user's picks live in `~/.config/kinobu/look.toml`: updates never change it, and picks stay
   when the theme changes (Seasons' "Follow the theme" switches). Change it with `kinobu-theme`; when it
   cannot be read, a pick says so, and choosing a theme again keeps it as `look.toml.broken`.
+- What the user changes in GNOME's own Settings (accent, font, cursor, a wallpaper, a terminal profile's palette…) stays in the
+  updates and when they pick something else. `kinobu-theme set <the theme in use>` puts all of the theme's again.
 - GNOME's dark-style switch (quick settings) moves to the pair of the palette in use, and an update or
   a pick leaves it there.
 - Factory themes: `@SYSTEM_DIR@/current/files/themes/` (read-only). The user's own: `~/.config/kinobu/themes/<id>/theme.toml`.

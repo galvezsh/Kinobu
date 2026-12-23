@@ -5,6 +5,7 @@ nobody has changed it since."""
 import difflib
 import re
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -127,33 +128,44 @@ def look() -> tuple[dict, list[str], list[str]]:
     return engine.read_look(), there, engine.current_wallpapers()[:1]
 
 
-def dress(change: Callable[[], list[str]], text: str) -> Done:
-    """Changes the look, and can put back the whole of it as it was, with what was chosen in GNOME's own Settings."""
+def dress(change: Callable[[], list[str]], text: str, pictures: bool = False) -> Done:
+    """Changes the look, and can put back the whole of it as it was, with what was chosen in GNOME's own Settings. `pictures`: it is about
+    the theme's wallpapers too, which come once nobody else has to wait for the look."""
     with engine.alone():
         before, wore = engine.read_look(), worn()
         try:
             wallpapers = seen_wallpapers(before) if before["theme"] else None
         except engine.ThemeError:              # that theme is gone
             wallpapers = None
+
+        def put_back() -> None:
+            """The look of before, whole."""
+            engine.write_look({**before, "wallpapers": wallpapers} if wallpapers else before)
+            engine.apply(before["theme"], before["palette"] or None, quiet=True)
+            engine.write_look(before)          # what is of GNOME's Settings stays out of it
+            wear(wore)
         try:
             notes = change()
         except engine.ThemeError as error:
             engine.write_look(before)
             raise Refused(f"{error}. Nothing was changed.") from error
-        after = look()
+        except OSError as error:               # half way: the disk is full
+            with suppress(OSError, engine.ThemeError):
+                put_back()
+            raise Refused(f"It could not be done: {error.strerror}. The look of before was put back.") from error
+    if pictures:
+        notes += engine.bring_wallpapers()
+    after = look()
 
     def undo() -> str:
-        """The look of before, whole."""
+        """The look of before, unless somebody has changed it since."""
         with engine.alone():
             same(look, after)
-            engine.write_look({**before, "wallpapers": wallpapers} if wallpapers else before)
             try:
-                engine.apply(before["theme"], before["palette"] or None, quiet=True)
+                put_back()
             except engine.ThemeError as error:     # that theme is gone
                 engine.write_look(after[0])
                 raise Refused(f"{error}. Nothing was touched.") from error
-            engine.write_look(before)          # what is of GNOME's Settings stays out of it
-            wear(wore)
         return "The look is as it was before."
     return Done(" ".join([text, "Open apps change when they open again.", *notes]), undo if before["theme"] else None)
 
@@ -176,7 +188,7 @@ def style(value: str) -> Plan:
         theme = engine.read_look()["theme"]
         if not theme:
             return by_do("theme", "style", value)
-        return dress(lambda: engine.apply(theme, mode=value, quiet=True), f"Now {value}.")
+        return dress(lambda: engine.apply(theme, mode=value, quiet=True), f"Now {value}.", True)
     return Plan(run, f"{t('set_style')}: {t(f'is_{value}')}")
 
 
@@ -207,7 +219,7 @@ def theme(value: str) -> Plan:
 
     def run(_choice: str) -> Done:
         """And which one is in use at the end."""
-        done = dress(lambda: engine.apply(theme_id, palette, mode, quiet=True), "Done.")
+        done = dress(lambda: engine.apply(theme_id, palette, mode, quiet=True), "Done.", True)
         now = engine.load(theme_id)
         return Done(f"Now {now.get('name', theme_id)} {engine.palette_name(now, engine.current()[1])}. {done.text}", done.undo)
     return Plan(run, f"{t('set_theme')}: {engine.load(theme_id).get('name', theme_id)}")
@@ -242,7 +254,7 @@ def wallpaper(value: str) -> Plan:
     dressed()
     path = "" if value == "theme" else picture(value)
 
-    return Plan(lambda _choice: dress(lambda: engine.pick(wallpaper_everywhere=path), "The wallpaper is changed."),
+    return Plan(lambda _choice: dress(lambda: engine.pick(wallpaper_everywhere=path), "The wallpaper is changed.", not path),
                 f"{t('set_wallpaper')}: {Path(path).name if path else t('is_theme')}")
 
 

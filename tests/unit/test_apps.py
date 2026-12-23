@@ -194,10 +194,10 @@ class TestWallhaven(unittest.TestCase):
                 mock.patch.dict(os.environ, KINOBU_NO_DOWNLOAD=""):
             (self.folder / "wallhaven-aaa111.png").touch()                 # a power cut
             Wall.gives["/full"] = (200, b"PNG", 3000)
-            self.assertEqual(len(theme.fetch_wallpapers({}, "dark")), 1)
+            self.assertEqual(len(theme.fetch_wallpapers(["aaa111"])), 1)
             self.assertEqual([one.stat().st_size for one in self.folder.iterdir()], [0])
             Wall.gives["/full"] = (200, b"PNG" * 1000)
-            self.assertEqual((theme.fetch_wallpapers({}, "dark"), theme.wallhaven_file("aaa111")), ([], str(self.folder / "wallhaven-aaa111.png")))
+            self.assertEqual((theme.fetch_wallpapers(["aaa111"]), theme.wallhaven_file("aaa111")), ([], str(self.folder / "wallhaven-aaa111.png")))
 
     def test_the_pictures(self):
         """What was looked at is not asked for again; what is no picture is not kept; a disk that is full is told."""
@@ -489,12 +489,12 @@ class TestCutWhileItIsPutOn(InAnotherHome):
             self.assertEqual(shell.active, cut)
 
     def test_the_next_one_knows(self):
-        """There is a mark while it is put on: it goes at the end."""
+        """There is a mark while it is put on: it goes at the end. What is finished is what was chosen, not the theme of before."""
         told, mark = [], Path(self.engine.APPLYING)
-        with mock.patch.object(self.engine, "hang_wallpapers", lambda _four, _quiet, cut: told.append((cut, mark.exists())) or []):
-            with mock.patch.object(self.engine, "write_look", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+        with mock.patch.object(self.engine, "hang_wallpapers", lambda _four, _left, _quiet, cut: told.append((cut, mark.exists())) or []):
+            with mock.patch.object(self.engine.Left, "save", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
                 self.engine.apply("nord")
-            self.assertTrue(mark.exists())
+            self.assertEqual((mark.exists(), self.engine.current()[0]), (True, "nord"))
             for _again in range(2):
                 self.engine.apply("nord")
         self.assertEqual((told, mark.exists()), ([(False, True), (True, True), (False, True)], False))
@@ -521,6 +521,152 @@ class TestCutWhileItIsPutOn(InAnotherHome):
             self.assertEqual(self.engine.coloured_folders("Papirus", "red"), "Papirus-kinobu-red")
             self.assertEqual([one.name for one in icons.iterdir()], ["Papirus-kinobu-red"])
             self.assertEqual(len(list((icons / "Papirus-kinobu-red/16x16/places").iterdir())), 3)
+
+
+class Place:
+    """Some settings of GNOME, in the way of Gio.Settings. A key that is not in them ends the program there."""
+
+    def __init__(self, path, usual, **now):
+        """`usual`: GNOME's own values."""
+        self.usual, self.has, self.written = usual, dict(now), []
+        self.props = types.SimpleNamespace(path=path, settings_schema=types.SimpleNamespace(has_key=usual.__contains__))
+
+    def get_string(self, key):
+        """What there is."""
+        return self.has.get(key, self.usual[key])
+
+    get_strv = get_string
+
+    def get_user_value(self, key):
+        """Only what somebody wrote."""
+        return self.has.get(key)
+
+    def get_default_value(self, key):
+        """GNOME's own."""
+        return types.SimpleNamespace(get_string=lambda: self.usual[key])
+
+    def set_string(self, key, value):
+        """It is written, and noted."""
+        assert key in self.usual
+        self.written.append(key)
+        self.has[key] = value
+
+    set_strv = set_string
+
+    def reset(self, key):
+        """Nobody's again."""
+        self.has.pop(key, None)
+
+
+class TestLeft(InAnotherHome):
+    """What Kinobu left in GNOME's settings, and what the person has put in them since."""
+
+    def put(self, place, value, again=True, picked=(), key="font"):
+        """A look put on: what the setting has then."""
+        left = self.engine.Left(self.engine.LEFT, again, picked)
+        left.put(place, key, value)
+        left.save()
+        return place.get_string(key)
+
+    def test_a_setting(self):
+        """Another value is theirs, until another theme comes or that very thing is picked."""
+        place = Place("/x/", {"font": "Sans", "theme": ""}, font="Mine")
+        self.assertEqual(self.put(place, "A"), "A")                      # a Kinobu that did not write it down: as it was
+        self.assertEqual(self.put(place, "B"), "B")
+        place.set_string("font", "Mine")
+        self.assertEqual([self.put(place, one) for one in ("C", None, "D")], ["Mine"] * 3)
+        self.assertEqual(self.put(place, "E", picked={"font"}), "E")
+        place.reset("font")                                              # GNOME's own is a choice too
+        self.assertEqual(self.put(place, "E"), "Sans")
+        self.assertEqual((self.put(place, "F", again=False), self.put(place, "G")), ("F", "G"))
+        self.assertEqual((self.put(place, None), place.has), ("Sans", {}))
+        place.set_string("theme", "Mine")                                # one that is new for Kinobu
+        self.assertEqual(self.put(place, "T", key="theme"), "Mine")
+
+    def test_a_list(self):
+        """The wallpapers, place by place: also one that had nothing to be put in it when the theme came."""
+        def each(there, values, again=True, picked=()):
+            """The list, as it is written."""
+            left = self.engine.Left(self.engine.LEFT, again, picked)
+            now = left.each("list", there, values)
+            left.save()
+            return now
+        self.assertEqual(each(["old"], ["a", "", ""], again=False), ["a", "", ""])
+        self.assertEqual(each(["a", "", "mine"], ["a", "b", ""]), ["a", "b", "mine"])
+        self.assertEqual(each(["a", "b", "mine"], ["c", "d", "e"]), ["c", "d", "mine"])
+        self.assertEqual(each(["mine", "d", "mine"], ["f", "g", "h"], picked={2}), ["mine", "g", "h"])
+        self.assertEqual(each(["mine", "g", "h"], ["i", "j", "k"], again=False), ["i", "j", "k"])
+        for broken in ("", "[]", '{"list": 3}'):
+            Path(self.engine.LEFT).write_text(broken)
+            self.assertEqual(each(["x"], ["y"]), ["y"])
+
+    def test_the_wallpapers(self):
+        """The extension is stopped only when one changes; the fifth workspace's is theirs; a version of it that keeps them in another way
+        is as if it were not there."""
+        pictures = [str(self.home / f"Pictures/{one}.png") for one in "abcd"]
+        for one in pictures:
+            Path(one).touch()
+        back, lock = (Place(f"/{one}/", dict.fromkeys(("picture-uri", "picture-uri-dark"), "ubuntu")) for one in ("back", "lock"))
+        each, stopped = Place("/each/", {"workspace-wallpapers": []}), []
+        self.engine.settings = lambda schema: back if schema.endswith("background") else lock
+        self.engine.extension_settings = lambda *_place: each
+
+        @contextlib.contextmanager
+        def paused(_uuid, _cut):
+            """What it is stopped for."""
+            stopped.append(1)
+            yield types.SimpleNamespace(paused=False)
+        self.engine.PausedExtension = paused
+
+        def hang(again=True, picked=()):
+            """Put on."""
+            left = self.engine.Left(self.engine.LEFT, again, picked)
+            self.engine.hang_wallpapers(pictures, left, True)
+            left.save()
+            return len(stopped)
+        self.assertEqual((hang(again=False), hang()), (1, 1))
+        there = each.get_strv("workspace-wallpapers")
+        self.assertEqual((len(there), there[0], there[4], back.get_string("picture-uri-dark"), lock.get_string("picture-uri")), (12, *[f"file://{pictures[0]}"] * 4))
+        back.set_string("picture-uri", there[2])                         # the extension's, on the third one
+        self.assertEqual(hang(), 1)
+        each.set_strv("workspace-wallpapers", [*there[:4], "file:///mine.png", *there[5:]])
+        pictures.reverse()
+        self.assertEqual((hang(), each.get_strv("workspace-wallpapers")[3:6]), (2, [f"file://{pictures[3]}", "file:///mine.png", f"file://{pictures[1]}"]))
+        back.set_string("picture-uri", "file:///mine.png")               # with the extension off
+        each.set_strv("workspace-wallpapers", each.get_strv("workspace-wallpapers")[:4])
+        hang()
+        self.assertEqual(back.get_string("picture-uri"), "file:///mine.png")
+        each.usual.clear()
+        self.engine.workspaces = lambda: 4
+        self.assertIsNone(self.engine.wallpapers_of_each())
+        self.assertEqual(self.engine.current_wallpapers()[:1], ["/mine.png"])
+        hang(again=False)
+        self.assertEqual(back.get_string("picture-uri"), f"file://{pictures[0]}")
+
+    def test_they_come_later(self):
+        """The colours do not wait for the pictures, nor does anybody else; a pick of something else asks for none; a theme put on meanwhile
+        is not given those of another one."""
+        os.environ["KINOBU_NO_DOWNLOAD"] = ""                             # nothing is asked for: the download is ours
+        asked, hung = [], []
+
+        def slow(missing):
+            """Wallhaven: while it answers, the look is in its place and free."""
+            asked.append((self.engine.current()[0], len(missing), self.engine.pick(icons="Yaru")))
+            if len(asked) == 2:
+                self.engine.apply("gruvbox")
+            for one in missing:
+                Path(self.engine.WALLPAPERS_DIR).mkdir(parents=True, exist_ok=True)
+                Path(self.engine.WALLPAPERS_DIR, f"wallhaven-{one}.jpg").write_text("x")
+            return ["said"]
+        self.engine.fetch_wallpapers = lambda missing: slow(missing) if missing else []
+        self.engine.hang_wallpapers = lambda four, *_more: hung.append(sum(map(bool, four))) or []
+        self.assertEqual(self.engine.apply("nord"), ["said"])
+        self.assertEqual((asked, hung), ([("nord", 4, [])], [0, 0, 4]))
+        self.engine.apply("macos", "dark")
+        self.assertEqual((asked[1][0], self.engine.current()[0], hung[3:]), ("macos", "gruvbox", [0, 0, 0, 0, 4]))
+        with self.engine.alone():
+            self.engine.apply("catppuccin")
+        self.assertEqual(len(asked), 3)                                   # who holds the look asks for them later
 
 
 class TestPicked(InAnotherHome):
