@@ -349,6 +349,58 @@ class TestApps(unittest.TestCase):
         self.assertFalse({"Claude", "Ollama", "commit"} & set(apps.HANDY_WORDS), "they would change ordinary words")
 
 
+class TestVirtualMachines(unittest.TestCase):
+    """virt-manager asks for the password, whoever its package puts in the group that lets one in without it."""
+
+    def setUp(self):
+        """A computer with virt-manager only."""
+        env = mock.patch.dict("os.environ", {"USER": "tester"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.w = World(chosen={"virtmanager"})
+        self.addCleanup(self.w.close)
+        self.files = [self.w.m.real(path) for path in apps.door_files(self.w.ctx)]
+
+    def group(self) -> None:
+        """What libvirt's package does with every administrator, when it is put and at each of its updates."""
+        self.w.m.write("/etc/group", self.w.m.real("/etc/group").read_text().replace("libvirt:x:130:\n", "libvirt:x:130:tester\n"))
+
+    def said(self, mode: str) -> str:
+        """What a run says."""
+        start = len(self.w.ctx.ui.out.getvalue())
+        run(self.w, mode)
+        return self.w.ctx.ui.out.getvalue()[start:]
+
+    def test_it_asks(self):
+        """Also of who is in the group; the door is open for all only once the rest is there, and what is read is read again."""
+        order = []
+        put = self.w.m.sys.files.put
+        with mock.patch.object(self.w.m.sys.files, "put", lambda path, *a, **k: order.append(str(path)) or put(path, *a, **k)):
+            self.assertIn("virt-manager asks for your password", self.said(INSTALL))
+        self.assertEqual([path for path in order if "libvirt" in path], list(apps.door_files(self.w.ctx)))
+        rule, service, socket = (path.read_text() for path in self.files)
+        self.assertIn("polkit.Result.AUTH_ADMIN_KEEP", rule)
+        self.assertIn("--config /run/kinobu-libvirt/libvirtd.conf", service)
+        self.assertEqual(("SocketMode=0666" in socket, "ConditionPathExists=/etc/systemd/system/libvirtd.service.d/kinobu.conf" in socket), (True, True))
+        self.assertIn((["systemctl", "restart", "libvirtd.socket"], True), self.w.proc.calls)
+        self.group()
+        for mode in (UPDATE, INSTALL):
+            calls = len(self.w.proc.calls)
+            self.assertIn("virt-manager asks for your password", self.said(mode))
+            self.assertNotIn((["systemctl", "restart", "libvirtd.socket"], True), self.w.proc.calls[calls:])
+        self.files[0].write_text("old")
+        run(self.w, UPDATE)
+        self.assertEqual(self.files[0].read_text(), rule)
+        self.assertEqual(self.w.ctx.ui.report.warnings, [])
+
+    def test_who_was_in_it(self):
+        """Before Kinobu, by their own hand: it is left as it is, and said. An update changes nobody's way."""
+        self.group()
+        self.assertIn('you were already in the group "libvirt"', self.said(INSTALL))
+        run(self.w, UPDATE)
+        self.assertEqual([path.exists() for path in self.files], [False] * 3)
+
+
 class TestCutHalfway(unittest.TestCase):
     """What a power cut left by halves is never taken for whole (AC4)."""
 

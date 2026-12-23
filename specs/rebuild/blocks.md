@@ -57,7 +57,7 @@ With x86-64-v3: `/etc/apt/apt.conf.d/99enable-amd64v3` = `APT::Architecture-Vari
 Steps in order: repositories of the chosen apps → apt update + full-upgrade → base packages +
 chosen apps of Ubuntu's (missing ones only; unavailable = warning) → each app of a maker's own repository (a step apart,
 optional: one that fails does not stop the rest) → virt-manager extras when chosen
-(libvirt group kept out unless it was there before; default network autostart) → snaps (with
+(it asks for the password; default network autostart) → snaps (with
 flags) → vendor .debs → Handy → Handy settings → GraalVM → purge unneeded (sssd kept when
 configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs it) → autoremove, clean → default browser.
 **Changes**:
@@ -70,6 +70,12 @@ configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs i
   would take out something that the person asked for, they are tried one by one, and the ones that cannot be are a warning. `whole` (a maker's app,
   face unlock): all or none. What no source has is a change and a warning, never "already installed". Ubuntu's `npm` is not asked for when there is
   another one (the Node.js of its maker, nvm).
+- **virt-manager asks for the password** (`door_step`, 2026-12-23; AC13). Ubuntu lets in whoever is in the group `libvirt`, without a password and with
+  root's power, and its package puts every administrator there at each of its updates; out of the group nobody is asked anything: it does not connect.
+  Kinobu took the person out of the group, so it did not work until an update of libvirt opened it whole. Now the group does not matter: a polkit rule that
+  goes before Ubuntu's asks for an administrator's password (GNOME's window; kept for five minutes), the daemon is told to ask polkit, with everything else
+  of `/etc/libvirt/libvirtd.conf` as it is, and its socket is open to all, but only while the file that makes the daemon ask is there. Three files of the
+  program's (`files/libvirt/`): they stay with it and go with it. Who was in the group before is left as they are; an update only renews the files that are there.
 - What is taken out (the purge, autoremove) is optional: a package that fails there does not stop a setup.
 - Repositories: each REPOS entry gets the pinned key fingerprint(s) (`apt.key_file`, AC11); the key that is there is looked at in the same way, so one
   left empty by a power cut, or of before its maker changed it, is brought again, in an update too (`apps.key.*`): a key that ended leaves its app

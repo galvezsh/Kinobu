@@ -11,7 +11,7 @@ from kinobu import APP_ID, NAME, VERSION, catalogue, ollama
 from kinobu.apps.theme import SETTINGS_KEYS
 from kinobu.blocks import ai, apt, branding, context, desktop, look, own, services, shell, shortcuts
 from kinobu.blocks import kinobu as kinobu_block
-from kinobu.blocks.apps import repo_source
+from kinobu.blocks.apps import door_files, repo_source
 from kinobu.blocks.common import render
 from kinobu.engine.step import Ctx
 from kinobu.errors import KinobuError
@@ -165,6 +165,8 @@ def system_files(ctx: Ctx, add: Adder) -> None:
         add_file(ctx, add, path)
     add_file(ctx, add, apt.V3_FILE, apt.V3_TEXT)
     add_file(ctx, add, services.UINPUT_RULE, services.RULE, "handy")
+    for path, text in door_files(ctx).items():
+        add_file(ctx, add, path, text, "virtmanager")
     if files.is_dir(own.extension_dir(ctx)):
         add("tree", own.extension_dir(ctx))
     for pack, _url, _sha, folders in look.PACKS:

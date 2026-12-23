@@ -1,0 +1,8 @@
+// @APP_NAME@: the virtual machines of the whole computer ask for an administrator's password, also of who is in the group
+// "libvirt": its package puts every administrator in it, at each of its updates, and who may use them can do anything as root.
+// It is read before Ubuntu's 60-libvirt.rules, which says yes to that group.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.libvirt.unix.manage") {
+        return polkit.Result.AUTH_ADMIN_KEEP;
+    }
+});

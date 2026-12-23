@@ -322,12 +322,13 @@ class World:
             return ({"enabled": 0, "not-found": 4}.get(state, 1), state + "\n")
         if "--global" in rest and args[0] == "disable":
             self.m.real(f"/etc/systemd/user/graphical-session.target.wants/{args[1]}").unlink()
-        for unit in args[1:]:
+        for unit in args[1:] if args[0] in ("enable", "disable", "mask", "unmask") else ():
             if args[0] == "mask":
                 self.masked[unit] = units.get(unit, "")
             if args[0] == "unmask":
                 units[unit] = self.masked.pop(unit, "")
-            units[unit] = {"enable": "enabled", "mask": "masked", "disable": "disabled"}.get(args[0], units.get(unit, ""))
+            if args[0] != "unmask":
+                units[unit] = {"enable": "enabled", "mask": "masked", "disable": "disabled"}[args[0]]
         return (0, "")
 
     def edit_group(self, group: str, user: str, add: bool) -> None:

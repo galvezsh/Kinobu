@@ -41,8 +41,9 @@ explicitly asks. GPUs inside containers also need the NVIDIA Container Toolkit.
 ## Virtual machines
 
 virt-manager with QEMU and KVM, when chosen at setup: `virsh -c qemu:///system list --all`, disks
-in `/var/lib/libvirt/images/`, NAT network `default`. @APP_NAME@ never adds the user to the
-`libvirt` group (close to root), so virt-manager asks for the password. Never pass host disks or
+in `/var/lib/libvirt/images/`, NAT network `default`. It asks for the password in GNOME's window, also of who is in the
+`libvirt` group (as good as root, and Ubuntu's package puts every administrator in it):
+`/etc/systemd/system/libvirtd.{service,socket}.d/kinobu.conf` and a polkit rule do it. Never pass host disks or
 devices (USB, GPU) to a VM without asking. If KVM is missing right after installing, log out and in.
 
 ## Languages and IDEs

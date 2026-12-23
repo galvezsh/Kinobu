@@ -5,7 +5,7 @@ import os
 import shutil
 import tarfile
 
-from kinobu import APP_ID, catalogue
+from kinobu import APP_ID, NAME, catalogue
 from kinobu.blocks.common import packages_step, render
 from kinobu.check import os_release
 from kinobu.engine.step import UPDATE, Block, Change, Ctx, Heading, Note, Step
@@ -138,18 +138,47 @@ def in_group(ctx: Ctx, group: str) -> bool:
     return f"{os.environ.get('USER', '')}:{group}" in ctx.sys.members()
 
 
+def door_files(ctx: Ctx) -> dict[str, str]:
+    """What makes the virtual machines ask for the password (files/libvirt/), by its path. The last one opens the door, once the
+    others are there: who takes them out begins by it."""
+    paths = {"50-kinobu-libvirt.rules": f"{ctx.paths.prefix}/share/polkit-1/rules.d/50-kinobu-libvirt.rules",
+             "service.conf": "/etc/systemd/system/libvirtd.service.d/kinobu.conf", "socket.conf": "/etc/systemd/system/libvirtd.socket.d/kinobu.conf"}
+    return {path: render(f"libvirt/{name}", APP_NAME=NAME) for name, path in paths.items()}
+
+
+def door_step() -> Step:
+    """virt-manager asks for the password. Ubuntu lets in who is in the group "libvirt", with no password though it is as good as
+    being root, and its package puts every administrator there at each of its updates: out of it, nobody could use it."""
+
+    def check(c: Ctx) -> Change | None:
+        """A file missing or different → a change."""
+        return None if all(c.sys.files.read_text(path) == text for path, text in door_files(c).items()) else Change("virt-manager asks for your password")
+
+    def apply(c: Ctx) -> None:
+        """Write them, and have them read; the machines that are on go on."""
+        for path, text in door_files(c).items():
+            c.sys.files.put(path, text)
+        c.sys.reload_units()
+        for argv in (["try-reload-or-restart", "polkit.service"], ["stop", "libvirtd.service"], ["restart", "libvirtd.socket"]):
+            c.sys.proc.run(["systemctl", *argv], root=True, live=False)
+
+    return Step("apps.libvirt-door", "virt-manager asks for your password", check, apply, optional=True, root=True, program="virtmanager",
+                failed="virt-manager could not be told to ask for your password", hint="it may work only after you restart the computer")
+
+
 def vm_steps(ctx: Ctx, was_in_libvirt: bool):
-    """virt-manager: kept out of the libvirt group (close to root) and the default network on."""
+    """virt-manager: it asks for the password, but for who had chosen another way before, and the default network on."""
     yield Heading("Virtual machines")
     if ctx.hw.kvm:
         yield Note("Hardware virtualisation is available")
-    else:
+    elif ctx.hw.vt_off:
         ctx.ui.warn("Virtual machines will be slow: turn on virtualisation (Intel VT-x or AMD-V) in the BIOS")
-    user = os.environ.get("USER", "")
-    yield Step("apps.libvirt-group", "You are kept out of the libvirt group",
-               lambda c: Change("virt-manager will ask for your password (you are kept out of the libvirt group)")
-               if not was_in_libvirt and in_group(c, "libvirt") else None,
-               lambda c: c.sys.proc.run(["gpasswd", "-d", user, "libvirt"], root=True, live=False), root=True)
+    else:
+        ctx.ui.warn("Virtual machines will be slow: this processor cannot help them")
+    if was_in_libvirt and not ctx.sys.files.is_file(list(door_files(ctx))[-1]):
+        yield Note('virt-manager does not ask for your password: you were already in the group "libvirt"')
+    else:
+        yield door_step()
 
     def network_on(c: Ctx) -> Change | None:
         """The default network starts with the computer (asked as root: not in a plan)."""
@@ -167,7 +196,7 @@ def vm_steps(ctx: Ctx, was_in_libvirt: bool):
 
     yield Step("apps.libvirt-network", "The virtual network starts with the computer", network_on, turn_on,
                optional=True, root=True, failed="The virtual network could not be turned on",
-               hint="virsh net-autostart default")
+               hint="sudo virsh -c qemu:///system net-autostart default")
 
 
 # --- snaps and vendor .debs ---
@@ -419,6 +448,9 @@ def update_steps(ctx: Ctx):
     if ctx.sys.files.glob("/opt/java", "graalvm-jdk-*"):
         yield Heading(f"Java (GraalVM JDK {GRAAL_VERSION})")
         yield graal_step()
+    if ctx.sys.files.is_file(list(door_files(ctx))[-1]):
+        yield Heading("Virtual machines")
+        yield door_step()
     yield Heading("Cleaning up")
     yield autoremove_step()
 
