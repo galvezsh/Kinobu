@@ -350,7 +350,10 @@
     "agent_input": "A background agent needs your answer",
     "plan": "Has a plan ready: look at it in the terminal",
     "still_running": "%s tasks are still running in the background",
-    "gate_wait": "Waiting for your answer in Gate…"
+    "gate_wait": "Waiting for your answer in Gate…",
+    "outside": "It asks to run it outside its sandbox, where it can change anything of yours:",
+    "more": "There is more below",
+    "unsaid": "It does not say what it wants to do: look at it in the terminal."
   },
   "seasons": {
     "intro": "Choose how your desktop looks. A theme changes everything at once: the colour of your apps, the icons, the cursor, the window buttons, the terminal and the wallpapers. Each theme has its palettes, dark or light: pick one with the round buttons. Apps that are open take it when you open them again.",

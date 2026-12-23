@@ -10,9 +10,9 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
-from kinobu.tools.notify import given
+from kinobu.tools.notify import given, seen
 
 CSS = """
 window.kinobu-approve { border: 2px solid var(--accent-bg-color); border-radius: 15px; }
@@ -21,7 +21,7 @@ window.kinobu-approve { border: 2px solid var(--accent-bg-color); border-radius:
 .kinobu-approve .kinobu-project { padding: 3px 12px; border-radius: 999px;
   background-color: color-mix(in srgb, var(--accent-bg-color) 15%, transparent); }
 .kinobu-approve .kinobu-card { padding: 12px 14px; border-left: 3px solid var(--accent-bg-color); }
-.kinobu-approve .kinobu-detail { font-size: 95%; opacity: 0.85; }
+.kinobu-approve .kinobu-detail, .kinobu-approve .kinobu-detail text { background: none; font-size: 95%; }
 .kinobu-approve button.kinobu-choice { font-weight: bold; padding: 8px 14px; }
 .kinobu-approve button.kinobu-terminal { background-color: var(--warning-bg-color); color: var(--warning-fg-color); }
 .kinobu-approve button.kinobu-allow { background-color: var(--success-bg-color); color: var(--success-fg-color); }
@@ -32,7 +32,7 @@ window.kinobu-approve { border: 2px solid var(--accent-bg-color); border-radius:
 def parse(argv=None):
     p, texts = argparse.ArgumentParser(prog="gate"), given()
     for name in ("agent", "project", "tool", "detail", "question", "allow", "deny", "terminal",
-                 "countdown", "title"):
+                 "countdown", "title", "more"):
         p.add_argument("--" + name, default=texts.get(name, ""))
     p.add_argument("--timeout", type=int, default=45)
     p.add_argument("--terminal-app", default="")   # the agent's terminal (app id), for "In terminal"
@@ -41,7 +41,36 @@ def parse(argv=None):
     args = p.parse_args(argv)
     if args.detail_file:                           # if it cannot be read, no window: a yes must be to the whole of it
         args.detail = Path(args.detail_file).read_text(encoding="utf-8")
+    for name in ("project", "tool", "detail"):     # what others write: what cannot be seen in it is seen here
+        setattr(args, name, seen(getattr(args, name)))
     return args
+
+
+def line(text, css, **kwargs):
+    """A text that never makes the window wider: it goes on below."""
+    return Gtk.Label(label=text, css_classes=css, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=1, hexpand=True, **kwargs)
+
+
+def whole(text, more):
+    """All of it, with its bar always in sight when it does not fit, and a line below until its end is reached."""
+    view = Gtk.TextView(editable=False, cursor_visible=False, accepts_tab=False, wrap_mode=Gtk.WrapMode.WORD_CHAR,
+                        css_classes=["monospace", "kinobu-detail"])
+    view.get_buffer().set_text(text)
+    scroll = Gtk.ScrolledWindow(child=view, propagate_natural_height=True, max_content_height=220, hscrollbar_policy=Gtk.PolicyType.NEVER)
+    below = Gtk.Label(label=f"↓ {more}", css_classes=["warning", "caption-heading"], visible=False)
+    place = scroll.get_vadjustment()
+
+    def look(*_):
+        if place.get_upper() > place.get_page_size() + 2 and scroll.get_overlay_scrolling():
+            GLib.idle_add(lambda: scroll.set_overlay_scrolling(False))       # not while its size is being given
+        below.set_visible(bool(more) and place.get_value() + place.get_page_size() < place.get_upper() - 2)
+
+    place.connect("changed", look)
+    place.connect("value-changed", look)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    box.append(scroll)
+    box.append(below)
+    return box
 
 
 # Terminals that are GApplications: activated over D-Bus (as Echo's notices do)
@@ -96,19 +125,14 @@ def build(app, args):
     if args.project:
         project = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER, css_classes=["kinobu-project"])
         project.append(Gtk.Image(icon_name="folder-symbolic"))
-        project.append(Gtk.Label(label=args.project))
+        project.append(Gtk.Label(label=args.project, ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=48))
         box.append(project)
 
     card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6,
                    css_classes=["card", "kinobu-card"])
-    card.append(Gtk.Label(label=args.tool or "Tool", xalign=0, css_classes=["heading"]))
+    card.append(line(args.tool or "Tool", ["heading"], xalign=0))
     if args.detail:
-        detail = Gtk.Label(label=args.detail, xalign=0, wrap=True, selectable=True,
-                           wrap_mode=2, css_classes=["monospace", "kinobu-detail"])
-        scroll = Gtk.ScrolledWindow(child=detail, propagate_natural_height=True,
-                                    max_content_height=180,
-                                    hscrollbar_policy=Gtk.PolicyType.NEVER)
-        card.append(scroll)
+        card.append(whole(args.detail, args.more))
     box.append(card)
 
     countdown = Gtk.Label(css_classes=["dim-label", "caption"], margin_top=4)
@@ -134,7 +158,8 @@ def build(app, args):
 
     # The window takes the keyboard from whatever the user was doing. Two guards so a key or a
     # click already on its way never answers: no button starts with the focus (Space and Enter
-    # do nothing until Tab chooses one), and nothing counts during the first moment on screen.
+    # do nothing until Tab chooses one), and nothing counts during the first moment on screen,
+    # that begins when it is drawn: with the computer busy, later than when it is asked for.
     ready = [False]
 
     def finish(answer, to_terminal=False):
@@ -164,7 +189,7 @@ def build(app, args):
     win.present()
     win.set_focus(None)
     GLib.idle_add(lambda: win.set_focus(None) and False)
-    GLib.timeout_add(800, lambda: ready.__setitem__(0, True) and False)
+    win.add_tick_callback(lambda *_: GLib.timeout_add(800, lambda: ready.__setitem__(0, True) and False) and GLib.SOURCE_REMOVE)
     return win
 
 

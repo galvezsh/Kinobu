@@ -26,7 +26,10 @@
     "agent_input": "Ein Agent im Hintergrund braucht deine Antwort",
     "plan": "Ein Plan ist fertig: sieh ihn dir im Terminal an",
     "still_running": "Im Hintergrund laufen noch %s Aufgaben",
-    "gate_wait": "Warte auf deine Antwort in Gate…"
+    "gate_wait": "Warte auf deine Antwort in Gate…",
+    "outside": "Es soll außerhalb des geschützten Bereichs laufen, wo alles von dir geändert werden kann:",
+    "more": "Weiter unten steht noch mehr",
+    "unsaid": "Es wird nicht gesagt, was gemacht werden soll: Sieh im Terminal nach."
   },
   "seasons": {
     "intro": "Wähle, wie dein Desktop aussieht. Ein Thema ändert alles auf einmal: die Farbe deiner Apps, die Symbole, den Mauszeiger, die Fensterknöpfe, das Terminal und die Hintergründe. Jedes Thema hat seine Paletten, dunkel oder hell: wähle eine mit den runden Knöpfen. Geöffnete Apps übernehmen es, wenn du sie wieder öffnest.",

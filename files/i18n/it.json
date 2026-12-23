@@ -26,7 +26,10 @@
     "agent_input": "Un agente in background aspetta la tua risposta",
     "plan": "Ha un piano pronto: guardalo nel terminale",
     "still_running": "Ci sono ancora %s attività in background",
-    "gate_wait": "In attesa della tua risposta in Gate…"
+    "gate_wait": "In attesa della tua risposta in Gate…",
+    "outside": "Chiede di eseguirlo fuori dal suo spazio protetto, dove può cambiare qualsiasi cosa tua:",
+    "more": "C'è altro più sotto",
+    "unsaid": "Non dice che cosa vuole fare: guardalo nel terminale."
   },
   "seasons": {
     "intro": "Scegli come appare il tuo desktop. Un tema cambia tutto in una volta: il colore delle tue app, le icone, il puntatore, i pulsanti delle finestre, il terminale e gli sfondi. Ogni tema ha le sue palette, scure o chiare: scegline una con i pulsanti rotondi. Le app aperte lo adottano quando le riapri.",

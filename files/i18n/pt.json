@@ -26,7 +26,10 @@
     "agent_input": "Um agente em segundo plano precisa da tua resposta",
     "plan": "Tem um plano pronto: vê-o no terminal",
     "still_running": "Ainda há %s tarefas em segundo plano",
-    "gate_wait": "À espera da tua resposta no Gate…"
+    "gate_wait": "À espera da tua resposta no Gate…",
+    "outside": "Pede para o executar fora do seu espaço protegido, onde pode mudar qualquer coisa sua:",
+    "more": "Há mais em baixo",
+    "unsaid": "Não diz o que quer fazer: veja no terminal."
   },
   "seasons": {
     "intro": "Escolhe o aspeto do teu ambiente de trabalho. Um tema muda tudo de uma vez: a cor das tuas aplicações, os ícones, o cursor, os botões das janelas, o terminal e os fundos. Cada tema tem as suas paletas, escuras ou claras: escolhe uma com os botões redondos. As aplicações abertas adotam-no quando as voltas a abrir.",

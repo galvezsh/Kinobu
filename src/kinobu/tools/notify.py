@@ -27,7 +27,9 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
+import unicodedata
 from pathlib import Path
 
 from kinobu.paths import ROOT, files_dir
@@ -44,6 +46,7 @@ ERRORS = {"authentication_failed": "err_auth", "oauth_org_not_allowed": "err_org
           "server_error": "err_server", "max_output_tokens": "err_long", "cloud_credential_error": "err_cloud"}
 ASKS = ("AskUserQuestion", "ExitPlanMode")     # they come as permissions, and "allow" alone does not answer them
 WAITING = {"elicitation_dialog": "form", "elicitation_url_dialog": "link", "agent_needs_input": "agent_input"}
+UNSEEN, BLANK = {"Cc", "Cf", "Cs", "Co", "Cn"}, "\u115f\u1160\u2800\u3164\uffa0"         # what is on no screen (`seen`)
 COMPACTED = ("The conversation was just compacted and details were lost. If this project has a CONTEXT.md, read it "
              "again now and bring it up to date with what was done before the compaction.")
 ALLOW = {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}}
@@ -83,6 +86,36 @@ def short(text: str, limit: int = 180) -> str:
     text = re.sub(r"[`*_#>]+", "", text)
     text = re.sub(r" +", " ", text).strip()
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def seen(text: str) -> str:
+    """A text as it is, and what cannot be seen in it written so that it is: one letter can turn a line round, or be nothing."""
+    return "".join(one if one in "\n\t " or not (one.isspace() or one in BLANK or unicodedata.category(one) in UNSEEN)
+                   else f"⟨U+{ord(one):04X}⟩" for one in text.replace("\r\n", "\n"))
+
+
+def asked(tool: str, given: object) -> str:
+    """The whole of what a yes lets the agent do, as it will be done; "" when it cannot be told, and Gate offers no yes then. A tool that
+    is not known here shows all that it is given: its own words for it ("description") may say another thing."""
+    match tool, given:
+        case "Bash", {"command": str(command), **rest}:
+            parts, quiet_ones = [command], ("description", "timeout", "run_in_background")
+        case "Read", {"file_path": str(path), **rest}:
+            parts, quiet_ones = [path], ("offset", "limit", "pages")
+        case "WebFetch", {"url": str(url), **rest}:
+            parts, quiet_ones = [url], ()
+        case "Write", {"file_path": str(path), "content": str(content), **rest}:
+            parts, quiet_ones = [path, content], ()
+        case "Edit", {"file_path": str(path), "old_string": str(old), "new_string": str(new), **rest}:
+            parts, quiet_ones = [path, "\n".join([*(f"- {line}" for line in old.split("\n")), *(f"+ {line}" for line in new.split("\n"))])], ()
+        case _, dict():
+            return json.dumps(given, ensure_ascii=False, indent=2)
+        case _:
+            return ""
+    if rest.pop("dangerouslyDisableSandbox", False):
+        parts.insert(0, t("outside"))
+    rest = {key: value for key, value in rest.items() if value and key not in quiet_ones}
+    return "\n\n".join([*parts, *([json.dumps(rest, ensure_ascii=False, indent=2)] if rest else [])])
 
 
 def field(data: dict, *paths: str) -> str:
@@ -220,7 +253,7 @@ def gate(argv: list[str], session: str, wait: int, **texts: str) -> str:
     """Gate's answer ("" for none). Claude Code tells a hook that the person said no in the terminal (SIGTERM),
     but not that they said yes: its session is looked at each second, and Gate goes when it no longer waits."""
     try:
-        window = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=private(**texts))
+        window = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=private(**texts))
     except OSError:
         return ""
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
@@ -331,6 +364,20 @@ class Notifier:
         chime("answer")
         self.notify("normal", f"💬 {self.title}", short(question or t("plan" if tool == "ExitPlanMode" else "idle")))
 
+    def ask(self, tool: str, what: str) -> str:
+        """Gate with the whole of it, in a file that only the person can read: a variable of the environment has a limit."""
+        number, path = tempfile.mkstemp(dir=marks(), suffix=".ask")
+        try:
+            with open(number, "w", encoding="utf-8", errors="backslashreplace") as file:
+                file.write(what or t("unsaid"))
+            wait = env_int("KINOBU_NOTIFY_WAIT", WAIT)
+            return gate([*app("gate"), f"--agent={self.name}", f"--timeout={wait}", f"--title={t('approval')}", f"--question={t('needs')}",
+                         f"--allow={t('allow') if what else ''}", f"--deny={t('deny')}", f"--terminal={t('terminal')}", f"--countdown={t('countdown')}",
+                         f"--more={t('more')}", f"--terminal-app={terminal_app()}", f"--detail-file={path}"],
+                        field(self.data, "session_id"), wait, project=self.project, tool=tool)
+        finally:
+            Path(path).unlink(missing_ok=True)
+
     def permission(self) -> dict | None:
         """Gate's answer (allow or deny) or None: the terminal decides."""
         tool = field(self.data, "tool_name") or "Tool"
@@ -341,17 +388,13 @@ class Notifier:
         # wait a moment first, so Gate only opens for the ones that need the user
         if self.data.get("permission_mode") == "auto":
             time.sleep(env_int("KINOBU_NOTIFY_AUTO_WAIT", 4))
-        detail = field(self.data, "tool_input.command", "tool_input.file_path", "tool_input.url",
-                       "tool_input.description")
         chime("permission")
         approvals = os.environ.get("KINOBU_NOTIFY_APPROVALS", APPROVALS)
         if approvals == "dialog" and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
-            wait = env_int("KINOBU_NOTIFY_WAIT", WAIT)
-            answer = gate([*app("gate"), "--agent", self.name, "--tool", tool, "--timeout", str(wait), "--title", t("approval"),
-                           "--question", t("needs"), "--allow", t("allow"), "--deny", t("deny"),
-                           "--terminal", t("terminal"), "--countdown", t("countdown"), "--terminal-app", terminal_app()],
-                          field(self.data, "session_id"), wait, project=self.project, detail=short(detail, 600))
+            answer = self.ask(tool, asked(tool, self.data.get("tool_input")))
             return ALLOW if answer == "allow" else DENY if answer == "deny" else None
+        detail = field(self.data, "tool_input.command", "tool_input.file_path", "tool_input.url",
+                       "tool_input.description")
         what = short(f"{tool}: {detail}" if detail else tool, 400)
         self.notify("critical", f"🔐 {self.project + ' · ' if self.project else ''}{t('needs')}", short(what))
         return None
@@ -378,8 +421,8 @@ def main(argv: list[str]) -> int:
                 print(json.dumps(answer))
         elif event in ("start", "done", "failed", "waiting"):
             getattr(notifier, event)()
-    except OSError:
-        pass
+    except Exception as problem:              # an agent never stops for a notice
+        print(f"kinobu-notify: {type(problem).__name__}: {problem}", file=sys.stderr)
     return 0
 
 

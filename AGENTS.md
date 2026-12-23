@@ -94,6 +94,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   checked by fingerprint (specs/facts.md lists them).
 - What an update must take out or convert has a step of its own in its block, deleted once every computer has passed it;
   `UPDATES_FROM` (`__init__.py`) then names the oldest version that can still update. No general migrations mechanism.
+- **What the person says yes to is what will be done, whole and letter by letter** (Gate's `notify.asked` and `seen`; Willow's cards): never a text made shorter or cleaner, nor the agent's own words for it.
 - **What opens a session or gives root never goes into `common-auth` without a gate of its own** (`files/face/`): Howdy's own profile would
   approve an agent's `sudo` because the person is sitting there. Only `pam-auth-update` writes `common-auth`, never Kinobu.
 - The author's camera is never read in a test: Iris is tried with a pretend one (the test VM's `v4l2loopback`).

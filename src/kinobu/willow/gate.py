@@ -7,7 +7,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from kinobu.tools.notify import private
+from kinobu.tools import notify
 from kinobu.willow import process
 from kinobu.willow.server import RUN, folder
 from kinobu.willow.settings import t
@@ -48,7 +48,7 @@ class Gate:
         """The window, with the list that is in the file `whole`."""
         answers = {"deny": "no", **({str(n): one for n, one in enumerate(choices, 1)} or {"allow": "yes"})}
         texts = {"agent": t("app"), "question": t("card_asks"), "detail-file": whole, "title": t("app"),
-                 "allow": t("card_yes"), "deny": t("card_no"), "countdown": t("card_countdown")}
+                 "allow": t("card_yes"), "deny": t("card_no"), "countdown": t("card_countdown"), "more": notify.t("more")}
         argv = [sys.executable, "-I", "-X", "utf8", str(RUN), "gate", f"--timeout={WAIT}",
                 *(f"--{name}={text}" for name, text in texts.items()), *(f"--choice={t(one)}" for one in choices)]      # "=": a text may begin with a dash
         with self.lock:
@@ -56,7 +56,7 @@ class Gate:
                 return "nobody"
             try:
                 window = self.window = process.start(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                                                     env=private(tool=question))
+                                                     env=notify.private(tool=question))
             except OSError:
                 return "nobody"
         try:

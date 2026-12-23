@@ -26,7 +26,10 @@
     "agent_input": "Un agent en arrière-plan attend ta réponse",
     "plan": "Un plan est prêt : regarde-le dans le terminal",
     "still_running": "%s tâches tournent encore en arrière-plan",
-    "gate_wait": "En attente de ta réponse dans Gate…"
+    "gate_wait": "En attente de ta réponse dans Gate…",
+    "outside": "Il demande à l'exécuter hors de son espace protégé, où il peut modifier tout ce qui est à vous :",
+    "more": "La suite est plus bas",
+    "unsaid": "Il ne dit pas ce qu'il veut faire : regardez dans le terminal."
   },
   "seasons": {
     "intro": "Choisis l'apparence de ton bureau. Un thème change tout à la fois : la couleur de tes applications, les icônes, le pointeur, les boutons des fenêtres, le terminal et les fonds d'écran. Chaque thème a ses palettes, sombres ou claires : choisis-en une avec les boutons ronds. Les applications ouvertes l'adoptent quand tu les rouvres.",

@@ -350,7 +350,10 @@
     "agent_input": "Un agente en segundo plano necesita tu respuesta",
     "plan": "Tiene un plan listo: míralo en la terminal",
     "still_running": "Quedan %s tareas en marcha en segundo plano",
-    "gate_wait": "Esperando tu respuesta en Gate…"
+    "gate_wait": "Esperando tu respuesta en Gate…",
+    "outside": "Pide ejecutarlo fuera de su espacio protegido, donde puede cambiar cualquier cosa tuya:",
+    "more": "Hay más abajo",
+    "unsaid": "No dice qué quiere hacer: míralo en la terminal."
   },
   "seasons": {
     "intro": "Elige cómo se ve tu escritorio. Un tema lo cambia todo a la vez: el color de tus aplicaciones, los iconos, el cursor, los botones de las ventanas, la terminal y los fondos. Cada tema tiene sus paletas, oscuras o claras: elige una con los botones redondos. Las aplicaciones abiertas lo aplican cuando las vuelves a abrir.",

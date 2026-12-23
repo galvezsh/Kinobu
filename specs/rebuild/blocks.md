@@ -183,6 +183,9 @@ in shortcuts.md from SHORTCUTS), links in `~/.claude/skills`, the read-only suba
 (managed block, the user's language), Concise output style unless chosen, `verbose` false, the
 hooks in `~/.claude/settings.json` (only entries running kinobu-notify replaced).
 **Change**: kinobu-notify is `tools/notify.py`; Gate is `apps/gate.py`.
+**A yes in Gate is to the whole of what will be done, and it is shown as it will be done** (`notify.asked`, 2026-12-23): Bash its command letter by letter, and first, in words, that it asks to leave its sandbox; Read its path, WebFetch its
+address, Write and Edit the path and what is written; any other tool all its input as JSON, never only its own words for it ("description"). What is on no screen (`notify.seen`: what turns a line round, what has no width, a loose carriage
+return, other blanks) is written as `⟨U+202E⟩`. It goes in a 0600 file. The box scrolls, with its bar in sight and "There is more below" until the end is reached. When an input cannot be told there is no "Allow". `short` is only for notices. The scene to look at it: `tests/desktop/scenes/gate.sh`.
 
 ## Finish — `finish_run` (core.sh)
 App grid (install only, when desktop ran), welcome tour once after the first install,
