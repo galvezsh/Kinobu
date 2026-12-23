@@ -28,11 +28,12 @@ Using 0.6.1, the author found that the capsule covers its own settings, floats o
 **Esc and closing**
 - AC1: While the capsule is on the screen, Esc is Willow's, whatever window has the keyboard. As today, it is not with a menu of Willow or of GNOME open, nor in GNOME's overview: there Esc closes those.
 - AC2: **One Esc closes it, always and in every moment.** What it was thinking, looking up or saying is left there, with no notice afterwards; what was half said or half typed is lost; a question that was up is a no. If it is changing something, that is finished and told in a notice.
-- AC3: **Delete erases, and only erases**: with words of the person in sight, being said, they go and it goes on listening. It is Willow's only while there are such words; in any other moment it is of the app in front. Typed, Delete is that of any text; at the end of it, where it would do nothing, it empties it.
+- AC3: **Delete erases, and only erases**: with words of the person in sight, being said, they go and it goes on listening. It is Willow's only while there are such words; in any other moment it is of the app in front. Typed, Delete is that of any text; at the end of it, where it would do nothing, it empties it. There are some two seconds for it from when the words are seen (the author, 2026-12-23: there was almost no time).
+  Only Delete, not Backspace: that one is of who types, in the capsule and in the window in front (the author, 2026-12-23).
 - AC4: A button does the same, there only while there is something to erase, in the place of the one to stop.
 - AC5: A noise in the room changes none of this: Esc closes.
 - AC6: A button with a cross, the last one of the bar, closes it. What was under way ends by itself and is told in a notice, as with Alt+F4 today (D29 of Willow).
-- AC7: **The person is always told**: the small line says in every moment that Esc closes, and that Delete erases when there is something to erase; typing too, under what is typed. What it says is true in each of them.
+- AC7: **The person is always told**: the small line says in every moment that Esc closes, and that Delete erases when there is something to erase; typing too, under what is typed. The first line of a talk says that one can click there and type (the author, 2026-12-23: nobody knew). What it says is true in each of them.
 - AC8: Held down, Esc closes the capsule and nothing more: the app in front gets none of its repetitions.
 
 **Its place**

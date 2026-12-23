@@ -17,6 +17,7 @@ from tests.unit.test_willow_talk import Base
 
 REAL = hear.transcribe
 VOICE, SILENCE = b"\x00\x20" * 480, b"\x00\x00" * 480
+END = [SILENCE] * 105                          # what ends a sentence, 2.9 s, and some more
 
 
 def frames(path):
@@ -56,14 +57,14 @@ class TestListener(unittest.TestCase):
 
     def test_a_sentence(self):
         """True from the first words until the window has them; nothing after a noise."""
-        came, talking, ear, _left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 40)
+        came, talking, ear, _left = self.hear([SILENCE] * 10 + [VOICE] * 20 + END)
         self.assertEqual((came, talking, ear.talking, ear.mode), ([7 + 20 + 17, True], True, False, "off"))
         came, talking, ear, _left = self.hear([SILENCE] * 10 + [VOICE] * 3 + [SILENCE] * 40)
         self.assertEqual((came, talking, ear.mode, self.ahead), ([], False, "on", []))
 
     def test_ahead(self):
         """From 0.24 s of silence it begins to be written, as long as the piece will be; not a pause: nothing of it is left."""
-        came, _talking, _ear, left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 40)
+        came, _talking, _ear, left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 10 + [VOICE] * 20 + END)
         self.assertEqual((came, self.ahead, left), ([7 + 50 + 17, True], [7 + 20 + 17, 7 + 50 + 17], 1))
         came, _talking, _ear, left = self.hear([SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 10, {38: lambda ear: ear.drop()})
         self.assertEqual((came, len(self.ahead), left), ([], 1, 0))
@@ -80,17 +81,34 @@ class TestListener(unittest.TestCase):
         bury.assert_called_once_with(ear.proc)
 
     def test_pieces(self):
-        """One at each pause of 0.5 s, with nothing lost between them; a shorter one cuts nothing, and a noise after
-        the last is not waited for."""
-        start, end = [SILENCE] * 10, [SILENCE] * 30
+        """One at each pause of 0.5 s, with 0.2 s before its voice, as the first; a shorter one cuts nothing, and a noise after the last
+        is not waited for."""
+        start, end = [SILENCE] * 10, END
         came, *_ = self.hear(start + [VOICE] * 20 + [SILENCE] * 25 + [VOICE] * 10 + end)
-        self.assertEqual(came, [44, (25 - 17) + 10 + 17, True])
+        self.assertEqual(came, [44, 7 + 10 + 17, True])
         came, *_ = self.hear(start + [VOICE] * 20 + [SILENCE] * 15 + [VOICE] * 10 + end)
         self.assertEqual(came, [7 + 20 + 15 + 10 + 17, True])
         came, *_ = self.hear(start + [VOICE] * 20 + [SILENCE] * 25 + [VOICE] * 2 + end)
         self.assertEqual(came, [44, True])
         came, *_ = self.hear(start + [VOICE] * 20 + [SILENCE] * 25 + [VOICE] * 4 + end)   # it may be a "no"
-        self.assertEqual(came, [44, 8 + 4 + 17, True])
+        self.assertEqual(came, [44, 7 + 4 + 17, True])
+
+    def test_time_to_go_on(self):
+        """After each pause there are 2.9 s to go on, or to erase it; a key of the keyboard now and then does not make them longer. A
+        noise has only the short silence."""
+        start = [SILENCE] * 10 + [VOICE] * 20
+        came, *_ = self.hear(start + [SILENCE] * 90 + [VOICE] * 10 + END)
+        self.assertEqual(came, [44, 7 + 10 + 17, True])
+        came, talking, ear, _left = self.hear(start + [SILENCE] * 96)
+        self.assertEqual((came, talking, ear.mode), ([44], True, "on"))
+        came, *_ = self.hear(start + [SILENCE] * 97)
+        self.assertEqual(came, [44, True])
+        came, *_ = self.hear(start + [SILENCE] * 25 + ([VOICE] * 2 + [SILENCE] * 7) * 8)
+        self.assertEqual(came, [44, True])
+        came, _talking, _ear, left = self.hear(start + [SILENCE] * 80 + [SILENCE] * 30, {90: hear.Listener.drop})
+        self.assertEqual((came, left), ([], 0))
+        _came, talking, *_ = self.hear([SILENCE] * 10 + [VOICE] * 3 + [SILENCE] * 30)
+        self.assertFalse(talking)
 
     def test_two_minutes(self):
         """Who never stops is answered at 2 minutes."""
@@ -109,8 +127,8 @@ class TestListener(unittest.TestCase):
 
     def test_dropped(self):
         """What was said up to there goes nowhere, its pieces neither, and it goes on listening."""
-        sounds = [SILENCE] * 10 + [VOICE] * 20 + [SILENCE] * 40 + [VOICE] * 20 + [SILENCE] * 40
-        for when, first in ((25, 44), (50, 44), (65, 41)):              # halfway through it; with a piece on its way; all of it on its way
+        sounds = [SILENCE] * 10 + [VOICE] * 20 + END + [VOICE] * 20 + END
+        for when, first in ((25, 44), (50, 44), (130, 41)):              # halfway through it; with a piece on its way; all of it on its way
             came, _talking, _ear, left = self.hear(sounds, {when: hear.Listener.drop})
             self.assertEqual((came, left), ([first, True], 1))
         with mock.patch.object(hear.GLib, "idle_add", lambda func, *args: func(*args)):
@@ -152,7 +170,7 @@ class TestListener(unittest.TestCase):
         came, *_ = self.hear([VOICE] * 12 + [SILENCE] * 10 + yes, opens)
         self.assertEqual(came, [])             # "yo creo que… sí", begun before
         came, *_ = self.hear([VOICE] * 12 + [SILENCE] * 31 + yes, opens)
-        self.assertEqual(len(came), 2)
+        self.assertEqual(len(came), 2)         # and its end is not waited for: it is a word
         for tail in (0, 4):
             came, *_ = self.hear([VOICE] * tail + [SILENCE] * 4 + yes, opens)
             self.assertEqual(len(came), 2)

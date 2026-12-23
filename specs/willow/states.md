@@ -7,7 +7,7 @@ Each key, one thing (the author, 2026-12-22): Esc closes, always, and Delete era
 | Moment | The key | Esc | Delete | What is said | Closing |
 |---|---|---|---|---|---|
 | Closed | Opens the capsule, listening | Is of the app in front | The same | | |
-| Listening | Sends what was said so far; with nothing said, nothing | Closes; what was half said is lost | Erases what was said, and goes on listening; with no words in sight, of the app in front | Sent after 0.9 s of silence, cut at 2 minutes | Closes; what was half said is dropped |
+| Listening | Sends what was said so far; with nothing said, nothing | Closes; what was half said is lost | Erases what was said, and goes on listening; with no words in sight, of the app in front | Sent after 2.9 s of silence, cut at 2 minutes | Closes; what was half said is dropped |
 | Waiting for the key: with `continuous` off, or while it is typed | Listens | Closes | Of the app in front | Not heard | Closes |
 | Writing down, or thinking | Stops the turn (`interrupt`) and listens | Stops the turn, and closes: nobody is told | Of the app in front | Not heard (deaf) | D29 |
 | A tool that looks (files, the web, the computer) | Stops it, and listens | The same | Of the app in front | Not heard | D29 |
@@ -29,6 +29,7 @@ Each key, one thing (the author, 2026-12-22): Esc closes, always, and Delete era
 
 - **With a card up** (T5c): the key while the question is being said does not cut it: it listens when it ends. With `continuous` off, the card waits for the key or a click. With the sound off or no voice, the question is only written, and it listens at once.
   The capsule clicked, or Tab, leaves the keyboard on the yes, and it is seen; a click or a key in its first 0.8 s answers nothing, as in Gate. A letter typed then takes the keyboard off the yes: "no" and Enter must not be a yes. While something said to it is being written down, a click goes first.
+- **The end of a sentence** (the author, 2026-12-23): 2.9 s of silence, with what was heard in sight for some two of them: speaking again goes on with it, Delete or the button erases it, the key sends it at once. A sound of less than 0.1 s, a key of the keyboard, does not make it longer. A noise and what is said to a card end at 0.9 s.
 - **Whether they began after the question**: if somebody was already speaking when the microphone opens, nothing is heard until 0.9 s of silence; sound of 0.15 s or less is the end of Willow's own voice.
 
 - **While it is being said** (T6): what is written so far takes the place of the last sentence and its answer; Delete, the mute, typing or the lock bring those back. Over a card the question stays. Of a long one, its end is seen while it is being said, and its beginning afterwards; the rest is scrolled.

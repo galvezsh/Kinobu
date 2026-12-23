@@ -200,11 +200,11 @@ def record(path: str, pcm: bytes) -> None:
 class Cutter:
     """Cuts what is heard, frame by frame, into sentences and these into pieces. It has no microphone, no files and no threads.
 
-    A sentence is speech that rises above the room's noise, and ends after a short silence, or when it is told to send it. Each pause of it
-    ends a piece, which goes ahead."""
+    A sentence is speech that rises above the room's noise, and ends after a silence, or when it is told to send it. Each pause of it ends a
+    piece, which goes ahead: the rest of the silence is for who reads it to go on, or to erase it."""
 
     FRAME = 480                                               # 30 ms
-    PAUSE, OVER, LONGEST = 17, 30, 4000                       # frames: 0.5 s, 0.9 s and 2 minutes
+    PAUSE, SHORT, OVER, LONGEST = 17, 30, 97, 4000            # frames: 0.5 s, 0.9 s, 2.9 s (Handy needs one of them) and 2 minutes
     EARLY = 8                                                 # 0.24 s: what may be a pause begins to be written down
     LEAST, MORE = 5, 3                                        # from its first sound to its last, or it is a noise;
                                                               # after the first piece, where it may be a short word
@@ -220,13 +220,15 @@ class Cutter:
         self.speech: list[bytes] | None = None                # the piece that is being said
         self.before: list[bytes] = []                         # 0.3 s before the voice
         self.voiced, self.quiet, self.lead = 0, 0, 0          # lead: the frames of the piece before its first sound
+        self.gap = False                                      # after a piece, and nobody has gone on yet
         self.length, self.pieces = 0, 0                       # of the sentence, with the pieces that went ahead
         self.opened, self.loud, self.still = False, 0, 0      # since its ears opened: what sounded, and the silence after it
 
     def hear(self, chunk: bytes, rms: float, after: bool = False, send: bool = False) -> Iterator[tuple[str, bytes]]:
         """One more frame, as loud as `rms`. What happens with it: "begins", somebody speaks; "goes on", it was not a pause; "early", what
         there is if this is one; "piece", what was said up to a pause; "ends", nothing more is said; "nothing", it was told to `send` and there
-        is nothing; "noise", it was not speech. `after`: what was already being said when its ears opened is not heard until its end."""
+        is nothing; "noise", it was not speech. `after`, for a card: what was already being said when its ears opened is not heard until its
+        end, and the answer, which is a word, ends after a short silence."""
         start = max(self.floor * 3.0, 350)
         if after and not self.opened:
             self.wait(rms > start)
@@ -242,22 +244,23 @@ class Cutter:
                 return
         elif self.more(chunk, rms >= start * 0.7):
             yield "goes on", b""
-        over = send or self.quiet >= self.OVER or self.length >= self.LONGEST
+        silence = self.OVER if self.pieces and not after else self.SHORT
+        over = send or self.quiet >= silence or self.length >= self.LONGEST
         enough = len(self.speech) - min(self.quiet, len(self.speech)) - self.lead >= (self.MORE if self.pieces else self.LEAST)
         if enough and self.quiet == self.EARLY and not over:
             # With the silence that it will have if it is a pause, so that it is written the same
             yield "early", b"".join((*self.speech, *(self.speech[-self.quiet:] * 3)[:self.PAUSE - self.quiet]))
         if enough and (over or self.quiet == self.PAUSE):
             yield "piece", b"".join(self.speech)
-            self.speech, self.lead, self.pieces = [], 0, self.pieces + 1
+            self.speech, self.lead, self.voiced, self.gap, self.pieces = [], 0, 0, True, self.pieces + 1
         if over:
             yield "ends" if self.pieces else "nothing" if send else "noise", b""
-            self.speech, self.before, self.voiced = None, [], 0
+            self.speech, self.before, self.voiced, self.gap = None, [], 0, False
 
     def wait(self, sounds: bool) -> None:
         """Until what was being said when its ears opened has ended."""
         self.loud, self.still = (self.loud + 1, 0) if sounds else (self.loud, self.still + 1)
-        self.opened = self.still >= (self.STILL if self.loud <= self.TAIL else self.OVER)
+        self.opened = self.still >= (self.STILL if self.loud <= self.TAIL else self.SHORT)
 
     def begin(self, chunk: bytes, rms: float, start: float) -> bool:
         """Whether somebody begins to speak. If not, the room's noise is learnt."""
@@ -275,9 +278,12 @@ class Cutter:
         """One more frame of a sentence. Whether they are speaking in it."""
         self.speech.append(chunk)
         self.length += 1
+        if self.gap:                                          # a key of the keyboard is not somebody who goes on
+            self.voiced = self.voiced + 1 if sounds else 0
+            self.speech = self.speech[-10:]                   # 0.3 s before the voice
+            sounds = self.voiced == self.MORE
+            self.gap, self.lead = not sounds, len(self.speech) - self.voiced
         self.quiet = 0 if sounds else self.quiet + 1
-        if self.quiet >= len(self.speech):                    # still nothing in this piece
-            self.lead = len(self.speech)
         return sounds
 
 

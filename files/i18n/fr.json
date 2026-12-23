@@ -478,7 +478,7 @@
     "looking": "Je regarde…",
     "doing": "Je le fais…",
     "asking": "J'attends ta réponse",
-    "sub_first": "Dis-moi ce qu'il te faut, ou Échap pour fermer",
+    "sub_first": "Parle, ou clique ici et écris. Échap pour fermer",
     "sub_talking": "Continue. Suppr pour l'effacer, Échap pour fermer",
     "sub_erased": "Effacé. Redis-le-moi, ou Échap pour fermer",
     "sub_typing": "Entrée pour l'envoyer, Suppr pour l'effacer, Échap pour fermer",
