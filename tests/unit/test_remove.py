@@ -1,5 +1,6 @@
 """`kinobu remove` on the simulated Ubuntu: the computer from before the install (specs/remove/)."""
 
+import contextlib
 import unittest
 from unittest import mock
 
@@ -266,7 +267,7 @@ class TestTheCommand(RemoveTest):
                       mock.patch.object(cli, "has_tty", lambda: True),
                       mock.patch.object(cli, "wait_enter", lambda ui, text: self.enter.pop(0)),
                       mock.patch.object(removal.cl, "checklist", self.checklist),
-                      mock.patch.object(cli, "Lock"),
+                      mock.patch.object(cli, "only_one", lambda *a, **k: contextlib.nullcontext()),
                       mock.patch.object(Runner, "start_log")):
             patch.start()
             self.addCleanup(patch.stop)

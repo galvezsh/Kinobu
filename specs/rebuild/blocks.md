@@ -34,7 +34,7 @@ agents) is offered, and every step marked `root` is skipped.
 Same checks and texts: regular user (not root), administrator rights (sudo/admin group; in a
 user mode: Kinobu installed instead), Ubuntu 26.04 (other Ubuntu = warning), amd64, a GNOME
 session (XDG_CURRENT_DESKTOP has GNOME and WAYLAND_DISPLAY or DISPLAY), free space ≥ 25 GB
-(not in user modes), internet (TCP 443/80 to Ubuntu's servers, 3 s each, any of four).
+(5 once Kinobu is there, for an update or a setup that was cut; not in user modes), internet (TCP 443/80 to Ubuntu's servers, 3 s each, any of four).
 Hardware facts: x86-64-v3 (`/lib64/ld-linux-x86-64.so.2 --help`), KVM (`/dev/kvm`, vmx/svm),
 discrete GPU (`lspci` + `NVIDIA|Radeon (RX|Pro)|Arc`), Secure Boot (`mokutil --sb-state`).
 **Change**: `plan` and `check` run it too; `plan` does not stop on a failed requirement (it

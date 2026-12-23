@@ -54,7 +54,7 @@ def versions(ctx: Ctx):
         yield Step("finish.system-version", f"The computer is at {NAME} {VERSION}",
                    lambda c: None if c.sys.files.read_text(c.paths.system_version).strip() == VERSION
                    else Change(f"The computer is now at {NAME} {VERSION}"),
-                   lambda c: c.sys.files.put(c.paths.system_version, VERSION + "\n"), root=True)
+                   lambda c: c.sys.files.put_lasting(c.paths.system_version, VERSION + "\n", 0o644, user=False), root=True)
     removed = ctx.paths.removed
     if ctx.sys.files.is_file(removed):
         yield Step("finish.back", f"{NAME} is back for your user",
@@ -63,7 +63,7 @@ def versions(ctx: Ctx):
     yield Step("finish.user-version", f"Your user is at {NAME} {VERSION}",
                lambda c: None if c.sys.files.read_text(c.paths.user_version).strip() == VERSION
                else Change(f"Your user is now at {NAME} {VERSION}"),
-               lambda c: c.sys.files.put_user(c.paths.user_version, VERSION + "\n"))
+               lambda c: c.sys.files.put_lasting(c.paths.user_version, VERSION + "\n", 0o644, user=True))
 
 
 def steps(ctx: Ctx):

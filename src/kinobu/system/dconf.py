@@ -143,9 +143,9 @@ class Dconf:
             if item.name == path or (path.endswith("/") and item.name.startswith(path)):
                 self.ledger.drop(item)
 
-    def dump(self, folder: str) -> str:
-        """A folder's keys in keyfile form."""
-        return self.proc.out(["dconf", "dump", folder])
+    def dump(self, folder: str, must: bool = False) -> str:
+        """A folder's keys in keyfile form; "" when dconf fails, which is an error only when it must not."""
+        return self.proc.run(["dconf", "dump", folder], capture=True, live=False, check=must).out
 
     def load(self, folder: str, text: str) -> None:
         """Load keyfile text into a folder, key by key."""

@@ -137,7 +137,11 @@ def maybe_switch(ui: Ui, system: System, paths: Paths, execv=os.execv, ask: Call
     top = fetch(ui, system, release)
     target = paths.versions / release.version
     system.proc.sudo_start()
-    system.files.install_tree(top, target)
+    from kinobu.blocks.kinobu import tree_hash
+    from kinobu.engine.runner import Lock
+    with Lock(paths.lock):                           # one that is there already may be running in another window
+        if tree_hash(system.files.p(target)) != tree_hash(top):
+            system.files.install_tree(top, target)
     ui.ok(f"{NAME} {release.version} checked and unpacked; it carries on with the update")
     launcher = str(target / "kinobu")
     system.files.cleanup()

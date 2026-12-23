@@ -218,7 +218,7 @@ class FakeDconf(Dconf):
         for key in [k for k in self.db if k == path or (path.endswith("/") and k.startswith(path))]:
             del self.db[key]
 
-    def dump(self, folder: str) -> str:
+    def dump(self, folder: str, must: bool = False) -> str:
         """Keyfile text of a folder."""
         groups: dict[str, list[str]] = {}
         for key, value in sorted(self.db.items()):

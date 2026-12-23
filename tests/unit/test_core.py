@@ -5,13 +5,17 @@ import errno
 import io
 import os
 import shutil
+import signal
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from kinobu import catalogue, cli, menus
-from kinobu.engine.runner import Lock, Runner
+from kinobu.engine.runner import Lock, Runner, only_one
 from kinobu.engine.step import UPDATE, USER, Block, Change, Heading, Note, Step
 from kinobu.errors import (
     E_COMMAND,
@@ -30,7 +34,7 @@ from kinobu.system.dconf import Dconf
 from kinobu.system.proc import Result
 from kinobu.ui import checklist as cl
 from kinobu.ui.term import Ui
-from tests.unit.fake import Machine
+from tests.unit.fake import ROOT, Machine
 
 
 class TestCli(unittest.TestCase):
@@ -69,10 +73,6 @@ class TestCli(unittest.TestCase):
         self.assertIn("run kinobu install", out.getvalue())
         self.assertNotIn("Traceback", out.getvalue())
 
-    def test_again_command_per_mode(self):
-        """The error screen names the command of the mode that failed (F8)."""
-        self.assertEqual(cli.again_command(UPDATE), "kinobu update")
-        self.assertEqual(cli.again_command(USER), "kinobu user")
     def test_never_a_traceback(self):
         """What nobody thought of is said plainly and kept in a log, also with the disk full; a pipe that closes is not an error to
         be told."""
@@ -164,6 +164,10 @@ class TestCli(unittest.TestCase):
                 self.assertNotRegex(line, r'[\[(]"(python3?|/usr/bin/python3)", "-', f"{path}:{number}")
                 self.assertNotRegex(line, r"exec python", f"{path}:{number}")
 
+    def test_again_command_per_mode(self):
+        """The error screen names the command of the mode that failed (F8)."""
+        self.assertEqual(cli.again_command(UPDATE), "kinobu update")
+        self.assertEqual(cli.again_command(USER), "kinobu user")
 
     def test_version_tuple(self):
         """Versions compare as numbers."""
@@ -283,6 +287,66 @@ class TestEngine(unittest.TestCase):
             second.acquire()
         self.assertEqual(e.exception.code, E_LOCK)
 
+    def test_a_lock_of_another_person(self):
+        """The kernel lets nobody open somebody else's file in a folder of everybody's with O_CREAT: it is asked without it. And a
+        link there is not followed."""
+        path, real = self.m.root / "lock", os.open
+        path.touch()
+
+        def kernel(name, flags, *mode):
+            """fs.protected_regular = 2, and this file is another person's."""
+            if flags & os.O_CREAT:
+                raise PermissionError(errno.EACCES, "Permission denied")
+            return real(name, flags, *mode)
+
+        with mock.patch("kinobu.engine.runner.os.open", kernel), Lock(path) as lock:
+            self.assertIsNotNone(lock.fd)
+        self.assertIsNone(lock.fd)
+        theirs = self.m.root / "theirs"
+        theirs.write_text("theirs")
+        theirs.chmod(0o600)
+        path.unlink()
+        path.symlink_to(theirs)
+        with self.assertRaises(KinobuError) as e:
+            Lock(path).acquire()
+        self.assertEqual(e.exception.code, E_LOCK)
+        self.assertEqual(theirs.stat().st_mode & 0o777, 0o600)
+
+    def test_a_person_and_the_computer(self):
+        """A run for the whole computer writes the person's part too: theirs cannot go at the same time, another person's can."""
+        paths = mock.Mock(user_lock=self.m.root / "user", lock=self.m.root / "all")
+        other = mock.Mock(user_lock=self.m.root / "another", lock=self.m.root / "all")
+        with only_one(paths, everybody=True):
+            for who, everybody in ((paths, False), (paths, True), (other, True)):
+                with self.assertRaises(KinobuError) as e, only_one(who, everybody):
+                    pass
+                self.assertEqual(e.exception.code, E_LOCK)
+            with only_one(other, everybody=False):
+                pass
+        with only_one(paths, everybody=True), only_one(other, everybody=False):
+            pass
+
+    def test_a_block_that_breaks_between_steps(self):
+        """While a block looks at the computer to say its steps: one of Kinobu's errors, and the rest in the log."""
+        def steps(_ctx):
+            yield Heading("h")
+            raise ValueError("odd")
+        self.m.sys.ui.log_path = self.m.root / "log"
+        with self.assertRaises(KinobuError) as e:
+            Runner(self.m.ctx, [Block("test", "Test", "a test block", steps)]).run()
+        self.assertIn("ValueError: odd", e.exception.message)
+        self.assertIn("Traceback", self.m.sys.ui.log_path.read_text())
+
+    def test_every_failure_of_a_step(self):
+        """An error that nobody thought of, in a step: a warning in an optional one, one of Kinobu's in the rest."""
+        def odd(_ctx):
+            raise ValueError("odd")
+        Runner(self.m.ctx, [block_of(self.step(apply=odd, optional=True, failed="x could not be set", hint="later"))]).run()
+        self.assertEqual(self.m.sys.ui.report.warnings, ["x could not be set: t.x: ValueError: odd (later)"])
+        with self.assertRaises(KinobuError) as e:
+            Runner(self.m.ctx, [block_of(self.step(apply=odd))]).run()
+        self.assertIn("ValueError: odd", e.exception.message)
+
 
 class TestSettingsBackup(unittest.TestCase):
     """The copy of GNOME's settings every run starts with."""
@@ -291,14 +355,23 @@ class TestSettingsBackup(unittest.TestCase):
         """After many runs the first copy is still there, as it was, with the last ten."""
         m = Machine()
         self.addCleanup(m.close)
-        with tempfile.TemporaryDirectory() as folder:
-            paths = mock.Mock(state=Path(folder))
-            m.sys.proc.which = lambda _name: "/usr/bin/dconf"
-            for run in range(1, 26):
-                m.sys.dconf.dump = lambda _path, run=run: f"run {run}"
-                cli.backup_settings(m.sys, paths, f"202612{run:02}-120000")
-            kept = sorted(Path(folder).glob("dconf-*.ini"))
-            self.assertEqual([f.read_text() for f in kept], ["run 1", *(f"run {n}" for n in range(16, 26))])
+        m.sys.proc.which = lambda _name: "/usr/bin/dconf"
+        for run in range(1, 26):
+            m.sys.dconf.dump = lambda _path, must, run=run: f"run {run}"
+            cli.backup_settings(m.sys, m.paths, f"202612{run:02}-120000")
+        kept = sorted(m.real(m.paths.state).iterdir())
+        self.assertEqual([f.read_text() for f in kept], ["run 1", *(f"run {n}" for n in range(16, 26))])
+        self.assertEqual({f.stat().st_mode & 0o777 for f in kept}, {0o600})
+
+    def test_one_that_fails(self):
+        """An empty copy would say that nothing was set before Kinobu: there is none, and it is said."""
+        m = Machine()
+        self.addCleanup(m.close)
+        m.sys.proc.which = lambda _name: "/usr/bin/dconf"
+        m.sys.dconf.dump = mock.Mock(side_effect=KinobuError(E_COMMAND, "dconf failed (exit code 1)"))
+        self.assertIsNone(cli.backup_settings(m.sys, m.paths, "20261201-120000"))
+        self.assertIn("could not be saved", m.sys.ui.report.warnings[0])
+        self.assertEqual(m.sys.files.listdir(m.paths.state), [])
 
 
 class TestFiles(unittest.TestCase):
@@ -516,6 +589,16 @@ class TestMenus(unittest.TestCase):
         self.assertIn("face", menus.choose_software(self.m.sys.ui, self.m.ctx, has_tty=lambda: False))
         self.m.sys.apt.pkgs["howdy"] = "3.0.2"
         self.assertIsNone(line())
+
+    def test_a_terminal_that_is_not_there_any_more(self):
+        """Its window was closed while a question waited: the same as Q, never a question asked for ever."""
+        ours, theirs = os.openpty()
+        os.close(ours)
+        real = os.open
+        with mock.patch.object(cl.os, "open", lambda path, flags: theirs if path == "/dev/tty" else real(path, flags)):
+            self.assertEqual(cl.read_key(), "q")
+        with mock.patch.object(cl.os, "open", side_effect=OSError):
+            self.assertEqual(cl.read_key(), "q")
 
     def test_checklist_keys(self):
         """The checklist itself: arrows, space, all, enter."""

@@ -9,7 +9,8 @@ from pathlib import Path
 from unittest import mock
 
 from kinobu import selfupdate
-from kinobu.errors import E_CHECKSUM, E_SIGNATURE, E_UPDATE, KinobuError
+from kinobu.engine.runner import Lock
+from kinobu.errors import E_CHECKSUM, E_LOCK, E_SIGNATURE, E_UPDATE, KinobuError
 from kinobu.paths import ROOT
 from tests.unit.fake import Machine
 from tests.unit.world import tar_bytes
@@ -47,6 +48,10 @@ class TestSelfUpdate(unittest.TestCase):
         net.text[BASE + "SHA256SUMS"] = f"{sha}  kinobu-{NEW}.tar.gz\n"
         net.data[BASE + f"kinobu-{NEW}.tar.gz"] = self.data
         self.execs = []
+        self.lock = Lock(self.m.root / "run.lock")
+        patcher = mock.patch("kinobu.engine.runner.Lock", lambda _path: Lock(self.m.root / "run.lock"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def switch(self, ask=None):
         """Run maybe_switch, recording the exec instead of doing it."""
@@ -62,6 +67,26 @@ class TestSelfUpdate(unittest.TestCase):
         self.assertTrue((self.installed() / "src/kinobu/__init__.py").is_file())
         self.assertEqual(self.execs[0][1][-2:], ["update", "--continued"])
         self.assertTrue(self.execs[0][1][1].endswith(f"versions/{NEW}/kinobu"))
+
+    def test_one_that_is_there_already(self):
+        """Another window may be running from it, waiting for an answer: the same one is not put there again; one left halfway is."""
+        self.switch()
+        there = self.installed().stat().st_ino
+        self.switch()
+        self.assertEqual(self.installed().stat().st_ino, there)
+        (self.installed() / "kinobu").unlink()
+        self.switch()
+        self.assertTrue((self.installed() / "kinobu").is_file())
+        self.assertEqual(len(self.execs), 3)
+
+    def test_two_at_once(self):
+        """While another run has the computer, nothing of it changes."""
+        self.lock.acquire()
+        self.addCleanup(self.lock.release)
+        with self.assertRaises(KinobuError) as e:
+            self.switch()
+        self.assertEqual(e.exception.code, E_LOCK)
+        self.assertFalse(self.installed().exists())
 
     def test_the_one_the_person_went_back_from(self):
         """It comes only with a yes; a newer one than that comes without a question (specs/rollback/ AC7)."""

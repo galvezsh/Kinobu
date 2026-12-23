@@ -1,6 +1,7 @@
 """`kinobu rollback`: the older version sets the computer up its way and what only the newer one had added goes
 (specs/rollback/)."""
 
+import contextlib
 import unittest
 from unittest import mock
 
@@ -115,7 +116,7 @@ class TestSwitching(unittest.TestCase):
         self.files.link(f"versions/{NEW}", self.paths.current)
         self.runs_from(NEW)
         self.execv = mock.Mock(side_effect=Handed)
-        for patch in (mock.patch.object(cli, "requirements", lambda *a, **k: []), mock.patch.object(cli, "Lock"),
+        for patch in (mock.patch.object(cli, "requirements", lambda *a, **k: []), mock.patch.object(cli, "only_one", lambda *a, **k: contextlib.nullcontext()),
                       mock.patch.object(cli, "has_tty", lambda: True), mock.patch.object(rollback.os, "execv", self.execv)):
             patch.start()
             self.addCleanup(patch.stop)
@@ -186,10 +187,10 @@ class TestSwitching(unittest.TestCase):
 
                 def limited(real, count=count, done=done):
                     """The power goes out after some writes."""
-                    def call(*args):
+                    def call(*args, **more):
                         if next(count) >= done:
                             raise KeyboardInterrupt
-                        return real(*args)
+                        return real(*args, **more)
                     return call
 
                 with mock.patch.object(self.files, "put", limited(self.files.put)), \

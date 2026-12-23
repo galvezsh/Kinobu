@@ -11,6 +11,7 @@ from kinobu.system import System
 from kinobu.ui.term import Ui
 
 MIN_FREE_GB = 25                                   # free space the full setup needs on /
+LATER_FREE_GB = 5                                  # what an update needs, or a setup that was cut and goes on: the rest is there
 DISCRETE_GPU = re.compile(r"NVIDIA|Radeon (RX|Pro)|\[Arc [AB][0-9]")   # dedicated cards (integrated Arc is not)
 SERVERS = (("archive.ubuntu.com", 443), ("security.ubuntu.com", 443),
            ("connectivity-check.ubuntu.com", 80), ("archive.ubuntu.com", 80))
@@ -134,14 +135,14 @@ def requirements(ui: Ui, sys: System, paths: Paths, user_mode: bool, is_online=o
 
     if light:
         return fails
-    free = free_gb(sys)
+    free, needed = free_gb(sys), LATER_FREE_GB if sys.files.exists(paths.current) else MIN_FREE_GB
     if user_mode:
         ui.line_ok("Free disk space", f"{free} GB free")
-    elif free >= MIN_FREE_GB:
-        ui.line_ok("Free disk space", f"{free} GB free, {MIN_FREE_GB} GB needed")
+    elif free >= needed:
+        ui.line_ok("Free disk space", f"{free} GB free, {needed} GB needed")
     else:
-        ui.line_fail("Free disk space", f"{free} GB free, {MIN_FREE_GB} GB needed")
-        fails.append(f"Free at least {MIN_FREE_GB} GB on the system disk.")
+        ui.line_fail("Free disk space", f"{free} GB free, {needed} GB needed")
+        fails.append(f"Free at least {needed} GB on the system disk.")
 
     if is_online():
         ui.line_ok("Internet connection")

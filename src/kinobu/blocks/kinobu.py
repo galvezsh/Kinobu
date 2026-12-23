@@ -3,6 +3,7 @@ the login entry that sets up each user)."""
 
 import hashlib
 import shutil
+from pathlib import Path
 
 from kinobu import NAME, VERSION
 from kinobu.blocks.common import packages_step, render, system_file
@@ -27,16 +28,16 @@ STAMP = ".kinobu-stamp"
 KEEP_VERSIONS = 2
 
 
-def tree_hash() -> str:
-    """A fingerprint of the running code and files (detects any change in a checkout)."""
+def tree_hash(root: Path = ROOT) -> str:
+    """A fingerprint of a version's code and files: the running one, to see any change in a checkout, or another."""
     digest = hashlib.sha256()
     for name in COPIED:
-        base = ROOT / name
+        base = root / name
         items = [base] if base.is_file() else sorted(p for p in base.rglob("*") if p.is_file())
         for item in items:
             if "__pycache__" in item.parts:
                 continue
-            digest.update(str(item.relative_to(ROOT)).encode())
+            digest.update(str(item.relative_to(root)).encode())
             digest.update(item.read_bytes())
     return digest.hexdigest()
 

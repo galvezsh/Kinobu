@@ -19,10 +19,16 @@ def linked(system: System, paths: Paths) -> str:
     return system.files.read_link(paths.current).rpartition("/")[2]
 
 
+def set_up(system: System, paths: Paths) -> str:
+    """The version that last set this computer up: what its file says or, when a power cut left that empty, the link."""
+    said = system.files.read_text(paths.system_version).strip()
+    return said if as_tuple(said) else linked(system, paths) or said
+
+
 def active(system: System, paths: Paths) -> str:
     """The version this computer is at. An update or a way back that was cut leaves the link and the version's
     file different: it is the newer of both."""
-    return max(linked(system, paths), system.files.read_text(paths.system_version).strip(), key=as_tuple)
+    return max(linked(system, paths), set_up(system, paths), key=as_tuple)
 
 
 def runs_active(system: System, paths: Paths) -> bool:
@@ -85,6 +91,6 @@ def switch(system: System, paths: Paths, now: str, to: str, execv=os.execv) -> N
     system.proc.sudo_start()
     system.files.put(paths.skipped, f"{now}\n{UNFINISHED}\n")
     system.files.link(f"versions/{to}", paths.current)
-    system.files.put(paths.system_version, to + "\n")
+    system.files.put_lasting(paths.system_version, to + "\n", 0o644, user=False)
     system.files.cleanup()
     execv("/bin/sh", ["sh", str(paths.versions / to / "kinobu"), "update", "--restore"])

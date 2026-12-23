@@ -118,15 +118,18 @@ in user modes with one note.
 
 ## 5. The run (runner.py) — order, as 0.3.3's run_plan
 1. Parse args → mode. `help`/`version` print and exit. Every other command but `check` stops here (E-TOO-OLD) when
-   `SYSTEM_DIR/version` is older than `UPDATES_FROM` or cannot be read as a version. One of Kinobu's own errors
-   before step 6 is one plain line and exit code 1.
+   `SYSTEM_DIR/version` is older than `UPDATES_FROM` or cannot be read as a version (left empty by a power cut, the version is the one `current` points
+   at; it is written with `put_lasting`). One of Kinobu's own errors before step 6 is one plain line and exit code 1; one that nobody thought of too, never a
+   traceback: the details go to a log. The window of the terminal closed, or the session ended (SIGHUP, SIGTERM), is a Ctrl+C: what was done is in the list.
 2. Banner, system check (`check_system`, blocks.md "Check"): failures listed, exit 1.
 3. Self-update (only `update`, AC15): may switch version and re-exec the new one.
 4. Menus (install, first `user`): software checklist (as 0.3.3's choose_software). `plan` takes
    the preselected software without asking.
 5. Confirmation screen: the blocks with their descriptions, the mode's note, Enter / Q.
-6. Lock (AC5): `fcntl.flock` on `/run/lock/kinobu.lock` (system runs) or
-   `~/.local/state/kinobu/run.lock` (user runs); held until exit.
+6. Lock (AC5): `fcntl.flock` on `~/.local/state/kinobu/run.lock`, always, and in a system run on `/run/lock/kinobu.lock` too, because it also writes
+   the person's part (`runner.only_one`); held until exit. The second is in a folder of everybody's: it is opened without `O_CREAT` when it is there, or the
+   kernel refuses another person's (`fs.protected_regular`), and never through a link. The self-update holds it while it puts a new version in its folder.
+   While it runs the computer does not go to sleep by itself (`gnome-session-inhibit --inhibit suspend`, which ends with Kinobu); the screen locks as always.
 7. Log + temp dir; downgrade guard against `SYSTEM_DIR/version` (F7); sudo session when
    system writes; dconf backup (the first for good, and the last 10); bootstrap (`curl ca-certificates gnupg` when missing; jq is no longer needed); Kinobu itself.
    `remove` (../remove/plan.md) has its own steps 2 to 5: a check without disk space or internet, which programs go, and

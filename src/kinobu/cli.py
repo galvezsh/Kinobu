@@ -1,16 +1,20 @@
 """The command line: one command decides what to do (no command shows the help)."""
 
+import contextlib
 import os
+import signal
 import sys as _sys
+import threading
 import time
+import traceback
 from datetime import datetime
 
-from kinobu import LAST_0_4, NAME, REPOSITORY, UPDATES_FROM, VERSION
+from kinobu import APP_ID, LAST_0_4, NAME, REPOSITORY, UPDATES_FROM, VERSION
 from kinobu import paths as paths_mod
 from kinobu.check import probe, requirements, show_hardware, verdict
-from kinobu.engine.runner import Lock, Runner
+from kinobu.engine.runner import Runner, only_one
 from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, RESTORE, UPDATE, USER, USER_UPDATE, Ctx
-from kinobu.errors import E_DOWNGRADE, E_NOT_INSTALLED, E_TOO_OLD, E_TTY, E_USAGE, KinobuError
+from kinobu.errors import E_DOWNGRADE, E_FILE, E_NOT_INSTALLED, E_TOO_OLD, E_TTY, E_USAGE, KinobuError
 from kinobu.paths import Paths
 from kinobu.system import System
 from kinobu.ui import term
@@ -91,8 +95,7 @@ def wait_enter(ui: Ui, text: str) -> bool:
     if not has_tty():
         return True
     from kinobu.ui.checklist import read_key
-    ui.out.write(f"  {ui.c.bold}{text}{ui.c.reset} ")
-    ui.out.flush()
+    ui.put(f"  {ui.c.bold}{text}{ui.c.reset} ")
     while True:
         key = read_key()
         if key in ("\r", "\n"):
@@ -145,7 +148,8 @@ def check_not_too_old(system: System, paths: Paths) -> None:
     """Stop on a computer whose Kinobu is older than this version can update (none at all is fine)."""
     if not system.files.is_file(paths.system_version):
         return
-    text = system.files.read_text(paths.system_version).strip()
+    from kinobu.rollback import set_up
+    text = set_up(system, paths)
     if version_tuple(text) >= version_tuple(UPDATES_FROM):
         return
     found = text if version_tuple(text) else "of an unknown version"
@@ -159,26 +163,31 @@ def backup_settings(system: System, paths: Paths, run_id: str):
     """Save every GNOME setting before anything changes; the backup's path. The last ten are kept, and the
     first one for good: it is the desktop as it was before Kinobu."""
     backup = copy_settings(system, paths, f"dconf-{run_id}")
-    old = sorted(paths.state.glob("dconf-*.ini"))
-    for extra in old[1:-KEEP_BACKUPS]:
-        extra.unlink(missing_ok=True)
+    for extra in system.files.glob(paths.state, "dconf-*.ini")[1:-KEEP_BACKUPS]:
+        system.files.remove_user(extra)
     return backup
 
 
 def copy_settings(system: System, paths: Paths, name: str):
-    """Every GNOME setting in a file of the state folder; its path, None without dconf."""
+    """Every GNOME setting in a file of the state folder, only for the person; its path, None without dconf or when it
+    fails: an empty copy would say that nothing was set."""
     if system.proc.which("dconf") is None:
         return None
-    paths.state.mkdir(parents=True, exist_ok=True)
+    try:
+        settings = system.dconf.dump("/", must=True)
+    except KinobuError as e:
+        system.ui.warn(f"Your GNOME settings could not be saved first: {e.message}")
+        return None
     backup = paths.state / f"{name}.ini"
-    backup.write_text(system.dconf.dump("/"), encoding="utf-8")
+    system.files.put_lasting(backup, settings, 0o600, user=True)
     system.ui.ok("Your GNOME settings were saved first")
     return backup
 
 
-def again_command(mode: str) -> str:
-    """The command to run again after a failure, for the mode that failed (F8)."""
-    return {INSTALL: "kinobu install", UPDATE: "kinobu update", USER: "kinobu user",
+def again_command(mode: str, there: bool = True) -> str:
+    """The command to run again after a failure, for the mode that failed (F8); from the downloaded folder while the computer
+    does not have it yet."""
+    return ("" if there else "./") + {INSTALL: "kinobu install", UPDATE: "kinobu update", USER: "kinobu user",
             USER_UPDATE: "kinobu user", REMOVE: "kinobu remove", REMOVE_USER: "kinobu remove user", RESTORE: "kinobu rollback"}.get(mode, "kinobu install")
 
 
@@ -188,30 +197,53 @@ def stopped(ui: Ui, error: KinobuError, code: int) -> int:
     return code
 
 
+def end_well() -> None:
+    """The window of the terminal is closed, or the session ends: the same as Ctrl+C, so that what was done is written down."""
+    def stop(*_signal: object) -> None:
+        """Only once: what is left to write must not be cut too."""
+        for one in (signal.SIGHUP, signal.SIGTERM):
+            signal.signal(one, signal.SIG_IGN)
+        raise KeyboardInterrupt
+
+    if threading.current_thread() is threading.main_thread():
+        for one in (signal.SIGHUP, signal.SIGTERM):
+            signal.signal(one, stop)
+
+
+def surprised(ui: Ui, paths: Paths, error: Exception) -> int:
+    """An error that nobody thought of: what it says on screen and the rest in a log; the exit code."""
+    details = traceback.format_exc()
+    if ui.log_path is None:
+        with contextlib.suppress(OSError):
+            paths.state.mkdir(parents=True, exist_ok=True)
+            ui.log_path = paths.state / f"{datetime.now():%Y%m%d-%H%M%S}.log"
+    with contextlib.suppress(OSError):                  # a full disk must not hide what happened
+        ui.log(details)
+    return stopped(ui, KinobuError(E_FILE, f"Something happened that {NAME} did not expect: {type(error).__name__}: {error}",
+                                   f"the details are in {term.tilde(ui.log_path, paths.home)}" if ui.log_path else ""), EXIT_ERROR)
+
+
 def main(argv: list[str]) -> int:
     """Run one command; the exit code."""
     paths = Paths.from_env()
     ui = Ui()
     system = System(ui)
     try:
+        end_well()
         command, extra = parse(argv)
-    except KinobuError as e:
-        return stopped(ui, e, EXIT_USAGE)
-    make_ui(system, paths)
-    if command == "help":
-        ui.write(usage(ui))
-        return EXIT_OK
-    if command == "version":
-        ui.write(f"{NAME} {VERSION}")
-        return EXIT_OK
-    try:
+        make_ui(system, paths)
+        if command in ("help", "version"):
+            ui.write(usage(ui) if command == "help" else f"{NAME} {VERSION}")
+            return EXIT_OK
         return run_command(command, extra, ui, system, paths)
     except KinobuError as e:
-        return stopped(ui, e, EXIT_ERROR)
+        return stopped(ui, e, EXIT_USAGE if e.code == E_USAGE else EXIT_ERROR)
     except KeyboardInterrupt:
         ui.write(f"\r\033[K\n  {ui.c.warn}Stopped.{ui.c.reset} Run the same command again to finish: "
                  "it only does what is missing.\n")
         return EXIT_INTERRUPTED
+    except Exception as e:  # noqa: BLE001 - the top of the program: never a traceback on the person's screen
+        return surprised(ui, paths, e)
     finally:
         system.proc.sudo_stop()
         system.files.cleanup()
@@ -356,12 +388,8 @@ def go_back(ui: Ui, system: System, paths: Paths) -> int:
         raise KinobuError(E_TTY, "This needs a terminal to ask for your confirmation.")
     if not wait_enter(ui, "Press Enter to go back, or Q to stay."):
         return cancelled(ui)
-    lock = Lock(paths.lock)
-    lock.acquire()
-    try:
-        rollback.switch(system, paths, now, to)           # execs the older version; the lock's file closes with it
-    finally:
-        lock.release()
+    with only_one(paths, everybody=True):
+        rollback.switch(system, paths, now, to)           # execs the older version; the locks' files close with it
     return EXIT_OK
 
 
@@ -397,23 +425,40 @@ def plan(ui: Ui, ctx: Ctx, blocks) -> int:
     return EXIT_OK
 
 
+def stay_awake(system: System) -> None:
+    """The computer does not go to sleep by itself while this runs: an install takes half an hour with nobody at the keyboard,
+    and after a sleep the password would have to be asked again. The screen turns off and locks as always."""
+    system.proc.spawn(["gnome-session-inhibit", "--app-id", APP_ID, "--reason", f"{NAME} is working", "--inhibit", "suspend",
+                       "tail", "--pid", str(os.getpid()), "-f", "/dev/null"])
+
+
+def not_older(system: System, paths: Paths) -> None:
+    """Stop when the computer has a newer Kinobu than this copy."""
+    from kinobu import rollback
+    previous = rollback.set_up(system, paths)
+    if version_tuple(VERSION) < version_tuple(previous):
+        cut = rollback.skipped(system, paths) == previous
+        raise KinobuError(E_DOWNGRADE, f"This copy of {NAME} is {VERSION}, but this computer has {previous}.",
+                          ("kinobu rollback finishes going back, " if cut else "") + "kinobu update brings the latest one")
+
+
 def apply(ui: Ui, ctx: Ctx, blocks) -> int:
-    """The real run: lock, log, downgrade guard, sudo, settings backup, the blocks, the summary."""
+    """The real run, one at a time."""
+    with only_one(ctx.paths, everybody=ctx.sys.system_writes):
+        return run(ui, ctx, blocks)
+
+
+def run(ui: Ui, ctx: Ctx, blocks) -> int:
+    """Log, downgrade guard, sudo, settings backup, the blocks, the summary."""
     system, paths = ctx.sys, ctx.paths
-    lock = Lock(paths.lock if system.system_writes else paths.user_lock)
-    lock.acquire()
     runner = Runner(ctx, blocks)
     log = runner.start_log()
     start = time.monotonic()
     backup = None
     try:
-        previous = system.files.read_text(paths.system_version).strip()
-        if previous and version_tuple(VERSION) < version_tuple(previous):
-            from kinobu import rollback
-            cut = rollback.skipped(system, paths) == previous
-            raise KinobuError(E_DOWNGRADE, f"This copy of {NAME} is {VERSION}, but this computer has {previous}.",
-                              ("kinobu rollback finishes going back, " if cut else "") + "kinobu update brings the latest one")
+        not_older(system, paths)
         ui.step("Getting ready")
+        stay_awake(system)
         if system.system_writes:
             system.proc.sudo_start()
         from kinobu.adopt import open_list
@@ -425,10 +470,9 @@ def apply(ui: Ui, ctx: Ctx, blocks) -> int:
     except KinobuError as e:
         from kinobu import rollback
         back = rollback.way_back(system, paths) if ctx.mode == UPDATE else ""
-        ui.failure(e.message, e.hint, runner.current_block, paths.home, again_command(ctx.mode), back)
+        ui.failure(e.message, e.hint, runner.current_block, paths.home,
+                   again_command(ctx.mode, system.files.exists(paths.command(APP_ID))), back)
         return EXIT_ERROR
-    finally:
-        lock.release()
     ui.log(f"Finished in {time.monotonic() - start:.0f} s, {runner.changed} change(s)")
     ui.summary(log, backup, paths.home)
     return EXIT_OK
