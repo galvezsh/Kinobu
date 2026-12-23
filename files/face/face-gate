@@ -1,12 +1,12 @@
 #!/bin/sh
-# Asked by PAM before the camera (kinobu-face): yes only on the lock screen, where the user's desktop session is
-# already open. At the login, or with anything unexpected, no: the password is asked for as always.
-[ "$PAM_SERVICE" = gdm-password ] && [ -n "$PAM_USER" ] || exit 1
-for session in $(loginctl show-user "$PAM_USER" -p Sessions --value 2>/dev/null); do
-    class=$(loginctl show-session "$session" -p Class --value 2>/dev/null)
-    type=$(loginctl show-session "$session" -p Type --value 2>/dev/null)
-    if [ "$class" = user ]; then
-        case $type in wayland | x11) exit 0 ;; esac
-    fi
+# Asked by PAM before the camera (kinobu-face): yes only to open again the locked session of somebody who is at this computer, and with
+# an infrared camera. At the login, for a remote desktop or with anything unexpected, no: the password is asked for as always.
+[ "$PAM_SERVICE" = gdm-password ] && [ -n "$PAM_USER" ] && [ -z "$PAM_RHOST" ] || exit 1
+for session in $(loginctl show-user -p Sessions --value -- "$PAM_USER" 2>/dev/null); do
+    said=$(loginctl show-session -p Class -p Type -p State -p Remote -p LockedHint -- "$session" 2>/dev/null | sort | tr '\n' ' ')
+    case $said in
+    "Class=user LockedHint=yes Remote=no State="[ao]*" Type=wayland " | "Class=user LockedHint=yes Remote=no State="[ao]*" Type=x11 ")
+        exec /usr/bin/python3 -I -S /usr/lib/kinobu-face/camera.py ;;
+    esac
 done
 exit 1

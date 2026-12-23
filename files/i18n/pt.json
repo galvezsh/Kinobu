@@ -623,6 +623,7 @@
     "done_add": "Pronto: o seu rosto abre o ecrã de bloqueio. Experimente com Super+L.",
     "done_check": "É você: abriria.",
     "done_clear": "O seu rosto foi apagado.",
+    "why_added": "O seu rosto está adicionado, mas não o vi ao experimentar. Experimente com Super+L.",
     "why_dark": "A imagem está demasiado escura. Aproxime-se; se continuar igual, a luz infravermelha desta câmara não funciona no Linux.",
     "why_noface": "Não vi o seu rosto: olhe de frente para a câmara.",
     "why_several": "Vejo mais do que uma pessoa: uma de cada vez.",
@@ -634,7 +635,8 @@
     "lock_dark": "Está demasiado escuro para o ver: aproxime-se ou escreva a sua palavra-passe",
     "lock_error": "O desbloqueio com o rosto falhou, escreva a sua palavra-passe. Erro ",
     "lock_hello": "Olá, {}",
-    "lock_looking": "À procura do seu rosto"
+    "policy_what": "Mudar o rosto que abre o ecrã de bloqueio",
+    "policy_why": "É precisa a sua palavra-passe para mudar o rosto que abre o ecrã de bloqueio"
   },
   "text": {
     "hint": "Marca o texto que queres copiar · Esc para sair",

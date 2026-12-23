@@ -40,17 +40,17 @@ def setting(ctx: Ctx, name: str) -> str:
     return ""
 
 
-def camera_set(ctx: Ctx) -> bool:
-    """True when Howdy's settings name a camera that is there."""
-    camera = setting(ctx, "device_path")
-    return camera not in ("", "none") and ctx.sys.files.exists(camera)
-
-
 def camera_check(ctx: Ctx) -> Change | None:
     """There is an infrared camera and Howdy does not know it."""
-    if not ctx.sys.apt.installed(PACKAGE) or camera_set(ctx) or not ctx.sys.infrared():
+    if not ctx.sys.apt.installed(PACKAGE) or ctx.sys.howdys_camera() or not ctx.sys.infrared():
         return None
     return Change("It uses the infrared camera of this computer")
+
+
+def howdy_set(ctx: Ctx, name: str, value: str) -> None:
+    """One of Howdy's settings. It writes the file where it is: one left empty by a power cut would never have settings again."""
+    ctx.sys.proc.run(["howdy", "set", name, value], root=True)
+    ctx.sys.files.on_disk(CONFIG)
 
 
 def steps(ctx: Ctx):
@@ -70,12 +70,12 @@ def steps(ctx: Ctx):
                program="face", done="Face unlock installed: it does nothing until a face is added" if ctx.mode == INSTALL else
                "Face unlock renewed, with the faces it had")
     yield Step("face.camera", "Its camera is set", camera_check,
-               lambda c: c.sys.proc.run(["howdy", "set", "device_path", c.sys.infrared()], root=True), optional=True,
+               lambda c: howdy_set(c, "device_path", c.sys.infrared()), optional=True,
                root=True, failed="Face unlock's camera could not be set", hint="Iris looks for it again", program="face")
     # APT keeps the settings of an installed one: Howdy's own value in them is renewed here, another is the user's
     yield Step("face.darkness", "It works in a dark room",
                lambda c: Change("It works in a darker room") if setting(c, "dark_threshold") == "60" else None,
-               lambda c: c.sys.proc.run(["howdy", "set", "dark_threshold", DARKNESS], root=True), optional=True, root=True,
+               lambda c: howdy_set(c, "dark_threshold", DARKNESS), optional=True, root=True,
                failed="Face unlock could not be set for a dark room", program="face")
     launcher = ctx.paths.command("kinobu-launch")
     yield system_file("face.iris", str(ctx.paths.applications / "os.kinobu.Iris.desktop"),

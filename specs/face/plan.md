@@ -16,6 +16,7 @@ Part of [spec.md](spec.md). All of "The package" and "Who asks" was tried in the
 ## The camera (`infrared`)
 For each `/sys/class/video4linux/video*`: open `/dev/<name>`, `VIDIOC_QUERYCAP` (its `device_caps` must have `V4L2_CAP_VIDEO_CAPTURE`, bit 0) and `VIDIOC_ENUM_FMT` until it fails. It is infrared when it has formats and **all** are greyscale: `GREY`, `Y8I `, `Y10 `, `Y10B`, `Y12 `, `Y16 `. The result is
 its link in `/dev/v4l/by-path` (the first by name; `video2` may be another tomorrow). Standard library only (`fcntl`, `struct`). No frame is read: the camera's light does not go on. `FakeSystem` gives `""` unless the test says otherwise.
+**What Howdy keeps is a port**, and tomorrow a common webcam, which a photo on a phone could deceive, may be in it: `configured()` gives the camera of `config.ini` only when what is there *now* is an infrared one. The block, `kinobu-face` and the gate ask it, not only whether the path exists.
 
 ## The package (`face.py`)
 ```python
@@ -32,10 +33,11 @@ def build(ctx, folder) -> Path    # the .deb; everything in `folder`, as the use
 2. The four downloads through `system.net` (30 MB), each with its SHA-256.
 3. `dpkg-deb -R howdy.deb pkg`. Out: `DEBIAN/{preinst,postinst,prerm}`, `usr/share/pam-configs/howdy`, `etc/howdy/dlib-data/install.sh` (also from `DEBIAN/conffiles`).
 4. `python3 -m pip install --no-deps --no-index --no-build-isolation --no-cache-dir --break-system-packages --target site ./dlib-19.24.9` (two and a half minutes with 4 cores). `site/dlib` and `site/_dlib_pybind11*.so` go to `pkg/lib/security/howdy/`: `compare.py` and `cli.py` find them there, and Ubuntu's Python stays clean.
-5. The two models, uncompressed, in `pkg/etc/howdy/dlib-data/`. `pkg/usr/lib/kinobu-face/gate`, `pkg/usr/share/pam-configs/kinobu-face`, the policy in `pkg/usr/share/polkit-1/actions/`. `pkg/etc/howdy/models/`, mode 711.
+5. The two models, uncompressed, in `pkg/etc/howdy/dlib-data/`. `pkg/usr/lib/kinobu-face/gate` and `camera.py` (a copy of `system/camera.py`), `pkg/usr/share/pam-configs/kinobu-face`, the policy, with the texts of `files/i18n`, in `pkg/usr/share/polkit-1/actions/`.
+   At the top of Howdy's `compare.py`, `LIMITS`: a camera that opens and gives no picture (some after a suspend) holds a password that was typed 4 s and not 20 (OpenCV waits two times), and anything that hangs, 12. `pkg/etc/howdy/models/`, mode 711.
 6. `config.ini`: `timeout = 3`, `suppress_unknown = true`, `dark_threshold = 80` (step `face.darkness` for one installed before: APT keeps its file); the rest as it comes (`workaround = off`: with `native` the password box may hang).
 7. `DEBIAN/control`: `Package: kinobu-face`, the version, `Provides`, `Conflicts` and `Replaces: howdy`, `Depends: libc6, libevdev2, libgcc-s1, libinireader0, libpam0g, libpam-modules, libpam-runtime, libstdc++6, python3 (>= 3.14), python3 (<< 3.15), python3-numpy, python3-opencv` (the limits from the Python that built it). `md5sums` again.
-8. `postinst`: `pam-auth-update --package --enable kinobu-face`. `prerm`, on `remove`: `pam-auth-update --package --remove kinobu-face`. `postrm`, on `purge`: `rm -rf /etc/howdy`.
+8. `postinst`: `pam-auth-update --package`, with `--enable kinobu-face` only when it is not in `/var/lib/pam/seen`: who turned it off keeps it off with a new version.  `prerm`, on `remove`: `pam-auth-update --package --remove kinobu-face`. `postrm`, on `purge`: `rm -rf /etc/howdy`.
 9. `chmod -R go-w`, `dpkg-deb --root-owner-group -b`, and `apt-get install -y -o Dpkg::Options::=--force-confold ./kinobu-face.deb`.
 
 The block's steps: `face.packages`; `face.package` (`check`: the installed version is `version()`; in `UPDATE`, nothing when it is not installed); `face.camera` (`device_path` of `/etc/howdy/config.ini` is `none` or its file is missing, and there is a camera → `howdy set device_path <infrared()>`); the app's launcher and icon.
@@ -52,12 +54,15 @@ Auth:
 	[success=ignore default=1]	pam_exec.so quiet /usr/lib/kinobu-face/gate
 	[success=end default=ignore]	/lib/security/howdy/pam_howdy.so
 ```
-`gate` (sh) says yes only when `PAM_USER` has a session of class `user` and type `wayland` or `x11` (`loginctl show-user -p Sessions`, `show-session -p Class -p Type`): that is the lock screen, not the login. Any other answer, or a missing file, goes on to the password.
+`gate` (sh) says yes only when `PAM_USER` has a session of class `user`, `wayland` or `x11`, that is **locked** (`LockedHint`, which GNOME Shell tells logind), of this computer (`Remote=no`) and not closing: that is the lock screen, not the login; with
+no `PAM_RHOST`, which GDM sets for a remote login (GNOME's "Remote Login": the person may be sitting in front while another comes in by the network); and when the camera is an infrared one now (`camera.py`, 13 ms). Any other answer, or a missing file, goes on to the password.
+The eleven situations and a few more are in `test_face.py`, `TestGate`.
 
 ## `kinobu-face` (root, with `pkexec`)
 - The action `os.kinobu.face`: `allow_active` = `auth_self_keep`, the rest `no`; `exec.path` = the command. It only acts on the user of `PKEXEC_UID`, refuses to run without it, and sets `umask 077`.
 - `add`: first `device_path`, as the step `face.camera` (a camera bought later, or plugged into another port); then `howdy -U <user> add -y <date>`, then `check`. `check`: `/usr/bin/python3 /lib/security/howdy/compare.py <user>`. `clear`: `howdy -U <user> clear -y`.
-- It prints one word: `ok`, `dark` (13, or `add` saying so), `noface` (11, or `add` without a face), `several` (`add` with more than one person), `nocamera` (no camera in the settings nor found), `busy` (14 with the camera there: it gives no picture), `none` (10), `error`. What Howdy says goes to the journal.
+- After each of Howdy's programs, `sync`: it writes its settings and the faces where they are, and a power cut would leave them empty.
+- It prints one word: `ok`, `added` (it is added, but it was not seen when it was tried: whoever adds it again keeps the same look twice), `dark` (13, or `add` saying so), `noface` (11, or `add` without a face), `several` (`add` with more than one person), `nocamera` (no camera in the settings nor found), `busy` (14 with the camera there: it gives no picture), `none` (10), `error`. What Howdy says goes to the journal.
 
 ## Iris
 - One `Adw.ApplicationWindow`, 460 wide. Is there a face: `/etc/howdy/models/<user>.dat` exists (the folder lets one ask for a name, not list nor read).

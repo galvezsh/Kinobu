@@ -623,6 +623,7 @@
     "done_add": "C'est fait : votre visage ouvre l'écran de verrouillage. Essayez avec Super+L.",
     "done_check": "C'est bien vous : il s'ouvrirait.",
     "done_clear": "Votre visage est supprimé.",
+    "why_added": "Votre visage est ajouté, mais je ne l'ai pas vu en l'essayant. Essayez avec Super+L.",
     "why_dark": "L'image est trop sombre. Approchez-vous ; si rien ne change, la lumière infrarouge de cette caméra ne fonctionne pas sous Linux.",
     "why_noface": "Je n'ai pas vu votre visage : regardez la caméra bien en face.",
     "why_several": "Je vois plus d'une personne : une seule à la fois.",
@@ -634,7 +635,8 @@
     "lock_dark": "Trop sombre pour vous voir : approchez-vous ou saisissez votre mot de passe",
     "lock_error": "Le déverrouillage par le visage a échoué, saisissez votre mot de passe. Erreur ",
     "lock_hello": "Bonjour, {}",
-    "lock_looking": "Recherche de votre visage"
+    "policy_what": "Changer le visage qui ouvre l'écran de verrouillage",
+    "policy_why": "Il faut votre mot de passe pour changer le visage qui ouvre l'écran de verrouillage"
   },
   "text": {
     "hint": "Sélectionne le texte à copier · Échap pour quitter",

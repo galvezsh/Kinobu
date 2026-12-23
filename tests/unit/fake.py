@@ -271,6 +271,11 @@ class FakeSystem(System):
         """The camera the test says."""
         return self.camera
 
+    def howdys_camera(self) -> str:
+        """The one in Howdy's settings, when it is that one."""
+        said = f"device_path = {self.camera}\n" in self.files.read_text("/etc/howdy/config.ini")
+        return self.camera if self.camera and said and self.files.exists(self.camera) else ""
+
     def output(self) -> str:
         """Everything printed so far."""
         return self.ui.out.getvalue()

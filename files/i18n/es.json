@@ -623,6 +623,7 @@
     "done_add": "Listo: tu cara abre la pantalla de bloqueo. Pruébalo con Super+L.",
     "done_check": "Eres tú: se abriría.",
     "done_clear": "Tu cara está borrada.",
+    "why_added": "Tu cara está añadida, pero no la he visto al probarla. Pruébala con Super+L.",
     "why_dark": "La imagen es demasiado oscura. Acércate; si sigue igual, la luz infrarroja de esta cámara no funciona en Linux.",
     "why_noface": "No he visto tu cara: mira de frente a la cámara.",
     "why_several": "Veo a más de una persona: prueba a solas.",
@@ -634,7 +635,8 @@
     "lock_dark": "Está muy oscuro para verte: acércate o escribe tu contraseña",
     "lock_error": "El desbloqueo con la cara ha fallado, escribe tu contraseña. Error ",
     "lock_hello": "Hola, {}",
-    "lock_looking": "Buscando tu cara"
+    "policy_what": "Cambiar la cara que abre la pantalla de bloqueo",
+    "policy_why": "Hace falta tu contraseña para cambiar la cara que abre la pantalla de bloqueo"
   },
   "text": {
     "hint": "Marca el texto que quieres copiar · Esc para salir",

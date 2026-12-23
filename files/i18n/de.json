@@ -623,6 +623,7 @@
     "done_add": "Fertig: Dein Gesicht entsperrt den Bildschirm. Probiere es mit Super+L.",
     "done_check": "Du bist es: Es würde entsperren.",
     "done_clear": "Dein Gesicht ist gelöscht.",
+    "why_added": "Dein Gesicht ist hinzugefügt, aber beim Ausprobieren habe ich es nicht gesehen. Probiere es mit Super+L.",
     "why_dark": "Das Bild ist zu dunkel. Komm näher; wenn es so bleibt, funktioniert das Infrarotlicht dieser Kamera unter Linux nicht.",
     "why_noface": "Ich habe dein Gesicht nicht gesehen: Schau direkt in die Kamera.",
     "why_several": "Ich sehe mehr als eine Person: Versuche es allein.",
@@ -634,7 +635,8 @@
     "lock_dark": "Zu dunkel, um dich zu sehen: Komm näher oder gib dein Passwort ein",
     "lock_error": "Das Entsperren mit dem Gesicht ist fehlgeschlagen, gib dein Passwort ein. Fehler ",
     "lock_hello": "Hallo, {}",
-    "lock_looking": "Dein Gesicht wird gesucht"
+    "policy_what": "Das Gesicht ändern, das den Bildschirm entsperrt",
+    "policy_why": "Dein Passwort wird gebraucht, um das Gesicht zu ändern, das den Bildschirm entsperrt"
   },
   "text": {
     "hint": "Markiere den Text, den du kopieren möchtest · Esc zum Beenden",

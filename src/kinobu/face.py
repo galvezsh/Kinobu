@@ -12,15 +12,18 @@ import struct
 import sys
 import tarfile
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from kinobu import REPOSITORY
 from kinobu.blocks.common import render
 from kinobu.engine.step import Ctx
 from kinobu.errors import E_FILE, KinobuError
 from kinobu.paths import PYTHON, files_dir
+from kinobu.system import camera
+from kinobu.system.camera import NO_PICTURE
 
 PACKAGE = "kinobu-face"
-REVISION = 3                                 # raise it with any change in files/face, in build() or in the pins
+REVISION = 4                                 # raise it with any change in files/face, in build() or in the pins
 HOWDY_VERSION, DLIB = "3.0.2", "dlib-19.24.9"
 HOWDY_URL = ("https://github.com/boltgolt/howdy/releases/download/v3.0.2/howdy_3.0.2_amd64.deb",
              "6c48fea3e231bb2a397169fe817a13295ac515e56e51a6df341cfdd4f1822d47")
@@ -41,8 +44,9 @@ DARKNESS = "80"
 SETTINGS = {"timeout": "3", "suppress_unknown": "true", "dark_threshold": DARKNESS}
 # What Howdy says on the lock screen, and its text among Iris's (files/i18n)
 MESSAGES = {"Failure, timeout reached": "lock_unknown", "Face detection image too dark": "lock_dark",
-            "Unknown error: ": "lock_error", "Identified face as {}": "lock_hello",
-            "Attempting facial authentication": "lock_looking"}
+            "Unknown error: ": "lock_error", "Identified face as {}": "lock_hello"}
+# At the top of the program of Howdy's that the lock screen waits for: a password typed meanwhile waits too
+LIMITS = f"import os, signal\nos.environ.update({NO_PICTURE})\nsignal.alarm(12)\n"
 CONFIG, HOWDY = "etc/howdy/config.ini", "usr/lib/security/howdy"
 
 
@@ -73,6 +77,7 @@ def build(ctx: Ctx, folder: Path) -> Path:
     if (pkg / "lib").is_dir():                    # where Ubuntu has it: /lib is a link to usr/lib
         shutil.copytree(pkg / "lib", pkg / "usr/lib", dirs_exist_ok=True)
         shutil.rmtree(pkg / "lib")
+    write(pkg / HOWDY / "compare.py", LIMITS + (pkg / HOWDY / "compare.py").read_text(encoding="utf-8"))
     add_dlib(ctx, folder, source, pkg)
     for name in MODEL_FILES:
         write(pkg / "etc/howdy/dlib-data" / name, bz2.decompress((folder / f"{name}.bz2").read_bytes()))
@@ -102,10 +107,13 @@ def add_dlib(ctx: Ctx, folder: Path, source: Path, pkg: Path) -> None:
 def add_kinobus(ctx: Ctx, pkg: Path) -> None:
     """Who may ask the camera, the permission to change a face, the settings and the package's own papers."""
     major, minor = python_series().split(".")
+    texts = {path.stem: json.loads(path.read_text(encoding="utf-8"))["iris"] for path in sorted((files_dir() / "i18n").glob("*.json"))}
     write(pkg / "usr/lib/kinobu-face/gate", render("face/face-gate"))
+    write(pkg / "usr/lib/kinobu-face/camera.py", Path(camera.__file__).read_text(encoding="utf-8"))
     write(pkg / "usr/share/pam-configs/kinobu-face", render("face/pam-config"))
     write(pkg / "usr/share/polkit-1/actions/os.kinobu.face.policy",
-          render("face/os.kinobu.face.policy", COMMAND=ctx.paths.command(PACKAGE)))
+          render("face/os.kinobu.face.policy", COMMAND=ctx.paths.command(PACKAGE), DESCRIPTION=in_languages("description", texts, "policy_what"),
+                 MESSAGE=in_languages("message", texts, "policy_why")))
     config = (pkg / CONFIG).read_text(encoding="utf-8")
     for key, value in SETTINGS.items():
         config, found = re.subn(rf"^{key} = .*$", f"{key} = {value}", config, flags=re.M)
@@ -113,16 +121,20 @@ def add_kinobus(ctx: Ctx, pkg: Path) -> None:
             raise KinobuError(E_FILE, f"Howdy's settings have no {key}")
     write(pkg / CONFIG, config)
     (pkg / "etc/howdy/models").mkdir(exist_ok=True)
-    for path in sorted((files_dir() / "i18n").glob("*.json")):
-        texts = json.loads(path.read_text(encoding="utf-8"))["iris"]
-        write(pkg / f"usr/share/locale/{path.stem}/LC_MESSAGES/howdy.mo",
-              catalogue_file({said: texts[key] for said, key in MESSAGES.items()}))
+    for language, of in texts.items():
+        write(pkg / f"usr/share/locale/{language}/LC_MESSAGES/howdy.mo", catalogue_file({said: of[key] for said, key in MESSAGES.items()}))
     size = sum(p.stat().st_size for p in pkg.rglob("*") if p.is_file()) // 1024
     write(pkg / "DEBIAN/control", render("face/control", VERSION=version(), REPOSITORY=REPOSITORY, SIZE=size,
                                          PYTHON=python_series(), NEXT_PYTHON=f"{major}.{int(minor) + 1}"))
     write(pkg / "DEBIAN/conffiles", f"/{CONFIG}\n")
     for script in ("postinst", "prerm", "postrm"):
         write(pkg / "DEBIAN" / script, render(f"face/{script}"))
+
+
+def in_languages(tag: str, texts: dict[str, dict[str, str]], key: str) -> str:
+    """One text of the window that asks for the password, in every language: English is the one without a name."""
+    names = {"en": "", **{language: f' xml:lang="{language}"' for language in texts if language != "en"}}
+    return "\n".join(f"    <{tag}{name}>{escape(texts[language][key])}</{tag}>" for language, name in names.items())
 
 
 def catalogue_file(texts: dict[str, str]) -> bytes:

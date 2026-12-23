@@ -35,6 +35,10 @@ class System:
         """The path of the infrared camera, "" without one."""
         return camera.infrared()
 
+    def howdys_camera(self) -> str:
+        """The one that face unlock was told to use, "" when it is gone or is another kind now."""
+        return camera.configured()
+
     @property
     def system_writes(self) -> bool:
         """False in user runs: system files are someone else's job."""

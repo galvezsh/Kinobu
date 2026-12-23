@@ -1,14 +1,19 @@
 """The infrared camera, like the ones made for Windows Hello: the one whose pictures are only grey. It is asked
-what it can do and no picture is read, so its light does not go on."""
+what it can do and no picture is read, so its light does not go on. The package `kinobu-face` has a copy of this file: run
+alone it says, with its exit code, whether the camera that Howdy was told to use is one (files/face/face-gate)."""
 
 import errno
 import fcntl
 import os
 import struct
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
 SYSFS, DEV, BY_PATH = Path("/sys/class/video4linux"), Path("/dev"), Path("/dev/v4l/by-path")
+HOWDY_CONFIG = Path("/etc/howdy/config.ini")
+# A camera that opens and gives no picture, as after some suspends: OpenCV waits two times, and 10 seconds each if it is not told
+NO_PICTURE = {"OPENCV_VIDEOIO_V4L_SELECT_TIMEOUT": "2"}
 VIDIOC_QUERYCAP, VIDIOC_ENUM_FMT = 0x80685600, 0xC0405602
 CAPABILITY_SIZE, DEVICE_CAPS = 104, 88              # struct v4l2_capability and where its device_caps is
 FORMAT_SIZE, PIXEL_FORMAT = 64, 44                  # struct v4l2_fmtdesc and where its pixelformat is
@@ -55,3 +60,18 @@ def infrared() -> str:
         if link.resolve().name in names:
             return str(link)
     return ""
+
+
+def configured(config: Path = HOWDY_CONFIG) -> str:
+    """The camera that Howdy was told to use; "" when it is not there or is not an infrared one. What it was told is a port, and a
+    common webcam, which a photo could deceive, may be in it now."""
+    try:
+        lines = config.read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError):
+        return ""
+    paths = [value.strip() for key, _, value in (line.partition("=") for line in lines) if key.strip() == "device_path"]
+    return paths[0] if paths and paths[0].startswith("/") and is_infrared(Path(paths[0])) else ""
+
+
+if __name__ == "__main__":
+    sys.exit(0 if configured() else 1)

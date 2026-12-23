@@ -4,10 +4,8 @@
 <policyconfig>
   <vendor>Kinobu</vendor>
   <action id="os.kinobu.face">
-    <description>Change the face that opens the lock screen</description>
-    <description xml:lang="es">Cambiar la cara que abre la pantalla de bloqueo</description>
-    <message>Your password is needed to change the face that opens the lock screen</message>
-    <message xml:lang="es">Hace falta tu contraseña para cambiar la cara que abre la pantalla de bloqueo</message>
+@DESCRIPTION@
+@MESSAGE@
     <icon_name>os.kinobu.Iris</icon_name>
     <defaults>
       <allow_any>no</allow_any>

@@ -16,11 +16,11 @@ import time
 from pathlib import Path
 
 from kinobu.paths import PYTHON
-from kinobu.system.camera import infrared
+from kinobu.system.camera import NO_PICTURE, configured, infrared
 
 HOWDY, COMPARE = "/usr/bin/howdy", "/lib/security/howdy/compare.py"
-CONFIG, MODELS = Path("/etc/howdy/config.ini"), Path("/etc/howdy/models")
-WORDS = ("ok", "dark", "noface", "several", "nocamera", "busy", "none", "error")
+MODELS = Path("/etc/howdy/models")
+WORDS = ("ok", "added", "dark", "noface", "several", "nocamera", "busy", "none", "error")
 CODES = {0: "ok", 10: "none", 11: "noface", 13: "dark"}                 # how compare.py ends
 SAID = {"too dark": "dark", "only black frames": "dark", "No face": "noface", "Multiple faces": "several"}
 USAGE = "Usage: pkexec kinobu-face add|check|clear"
@@ -29,25 +29,17 @@ USAGE = "Usage: pkexec kinobu-face add|check|clear"
 def howdy(*argv: str) -> tuple[int, str]:
     """One of Howdy's programs: its code and what it said, in English."""
     done = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=60, stdin=subprocess.DEVNULL,
-                          env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8"})
+                          env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8", **NO_PICTURE})
+    os.sync()                                       # it writes the settings and the faces where they are: a power cut would leave them empty
     said = done.stdout + done.stderr
     if done.returncode:
         syslog.syslog(syslog.LOG_WARNING, f"{Path(argv[0]).name} ended with {done.returncode}: {said[-1500:]}")
     return done.returncode, said
 
 
-def camera() -> str:
-    """The camera in Howdy's settings, "" when it is not there."""
-    for line in CONFIG.read_text(encoding="utf-8").splitlines():
-        key, _, value = line.partition("=")
-        if key.strip() == "device_path":
-            return value.strip() if value.strip() != "none" and os.path.exists(value.strip()) else ""
-    return ""
-
-
 def set_camera() -> bool:
     """True when Howdy has a camera: one bought later, or plugged into another port, is looked for here."""
-    if camera():
+    if configured():
         return True
     found = infrared()
     return bool(found) and howdy(HOWDY, "set", "device_path", found)[0] == 0
@@ -57,7 +49,7 @@ def check(user: str) -> str:
     """The word for what the camera sees now."""
     code, said = howdy(PYTHON, COMPARE, user)
     if code == 14:                                  # no camera, or one that gives no picture
-        return "busy" if camera() else "nocamera"
+        return "busy" if configured() else "nocamera"
     return CODES.get(code) or reason(said)
 
 
@@ -68,8 +60,10 @@ def add(user: str) -> str:
     os.umask(0o077)                                 # only root reads the faces
     code, said = howdy(HOWDY, "-U", user, "add", "-y", time.strftime("%Y-%m-%d %H:%M"))
     if code == 14:
-        return "busy" if camera() else "nocamera"
-    return reason(said) if code else check(user)
+        return "busy" if configured() else "nocamera"
+    if code:
+        return reason(said)
+    return "ok" if check(user) == "ok" else "added"             # it is added all the same: who tried again would keep the same look twice
 
 
 def clear(user: str) -> str:

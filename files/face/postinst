@@ -1,5 +1,10 @@
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
-    pam-auth-update --package --enable kinobu-face
+    # Turned on the first time only: who turned it off in pam-auth-update does not want it back with a new version
+    if grep -qx kinobu-face /var/lib/pam/seen 2>/dev/null; then
+        pam-auth-update --package
+    else
+        pam-auth-update --package --enable kinobu-face
+    fi
 fi

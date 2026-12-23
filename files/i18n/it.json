@@ -623,6 +623,7 @@
     "done_add": "Fatto: il tuo volto apre la schermata di blocco. Provalo con Super+L.",
     "done_check": "Sei tu: si aprirebbe.",
     "done_clear": "Il tuo volto è stato eliminato.",
+    "why_added": "Il tuo volto è stato aggiunto, ma non l'ho visto quando l'ho provato. Provalo con Super+L.",
     "why_dark": "L'immagine è troppo scura. Avvicinati; se non cambia, la luce a infrarossi di questa fotocamera non funziona in Linux.",
     "why_noface": "Non ho visto il tuo volto: guarda dritto nella fotocamera.",
     "why_several": "Vedo più di una persona: una alla volta.",
@@ -634,7 +635,8 @@
     "lock_dark": "È troppo buio per vederti: avvicinati o scrivi la tua password",
     "lock_error": "Lo sblocco con il volto non è riuscito, scrivi la tua password. Errore ",
     "lock_hello": "Ciao, {}",
-    "lock_looking": "Cerco il tuo volto"
+    "policy_what": "Cambiare il volto che apre la schermata di blocco",
+    "policy_why": "Serve la tua password per cambiare il volto che apre la schermata di blocco"
   },
   "text": {
     "hint": "Seleziona il testo da copiare · Esc per uscire",

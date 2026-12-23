@@ -623,6 +623,7 @@
     "done_add": "Done: your face opens the lock screen. Try it with Super+L.",
     "done_check": "It is you: it would open.",
     "done_clear": "Your face is deleted.",
+    "why_added": "Your face is added, but I did not see it when I tried it. Try it with Super+L.",
     "why_dark": "The picture is too dark. Come closer, or the infrared light of this camera does not work in Linux.",
     "why_noface": "I did not see your face: look straight at the camera.",
     "why_several": "I see more than one person: try it on your own.",
@@ -634,7 +635,8 @@
     "lock_dark": "Too dark to see your face: come closer or type your password",
     "lock_error": "Face unlock failed, type your password. Error ",
     "lock_hello": "Hello, {}",
-    "lock_looking": "Looking for your face"
+    "policy_what": "Change the face that opens the lock screen",
+    "policy_why": "Your password is needed to change the face that opens the lock screen"
   },
   "text": {
     "hint": "Mark the text you want to copy · Esc to leave",
