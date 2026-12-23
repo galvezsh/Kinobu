@@ -60,8 +60,11 @@ def theirs_in(c: Ctx, folder: str) -> bool:
     """True when the person put something of theirs in Oh My Bash (its custom/ is for that) or next to the terminal's font."""
     if folder == str(c.paths.home / FONT_FOLDER):
         return any(not NERD_FONT_FILES.search(name) for name in c.sys.files.listdir(folder) if not name.startswith("."))
-    return folder == str(c.paths.home / ".oh-my-bash") and bool(c.sys.proc.out(
-        ["git", "-C", folder, "status", "--porcelain", "--ignored", "--", ".", ":!cache", ":!log"], env=GIT_ALONE).strip())
+    if folder != str(c.paths.home / ".oh-my-bash"):
+        return False
+    said = c.sys.proc.run(["git", "-C", folder, "status", "--porcelain", "--ignored", "--", ".", ":!cache", ":!log"], env=GIT_ALONE,
+                          capture=True, check=False, live=False)
+    return not said.ok or bool(said.out.strip())            # when git cannot say it, it may be so
 
 
 def omb_step() -> Step:

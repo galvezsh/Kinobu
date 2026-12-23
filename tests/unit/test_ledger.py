@@ -4,6 +4,7 @@ import io
 import json
 import os
 import signal
+import threading
 import time
 import unittest
 from datetime import date
@@ -159,11 +160,20 @@ class TestLists(unittest.TestCase):
 
         self.ledger.record("apt", "code", user=False)
         self.ledger.record("tool", "claude", user=True)
-        with mock.patch.object(self.m.sys.files, "put_lasting", slow), self.assertRaises(KeyboardInterrupt):
-            self.ledger.save()
-            time.sleep(1)
-        self.assertEqual(written, [str(self.m.paths.system_list), str(self.m.paths.user_list)])
-        self.assertEqual({i.name for i in self.opened().items()}, {"code", "claude"})
+        done = threading.Event()
+        self.addCleanup(done.set)
+        for another in (False, True):                  # the thread that keeps sudo awake may take it
+            if another:
+                threading.Thread(target=done.wait, daemon=True).start()
+                self.ledger.record("apt", "vlc", user=False)
+                self.ledger.record("tool", "uv", user=True)
+                written.clear()
+            with mock.patch.object(self.m.sys.files, "put_lasting", slow), self.assertRaises(KeyboardInterrupt):
+                self.ledger.save()
+                time.sleep(1)
+            self.assertEqual(written, [str(self.m.paths.system_list), str(self.m.paths.user_list)])
+        self.assertEqual({i.name for i in self.opened().items()}, {"code", "claude", "vlc", "uv"})
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
 
     def test_prune_and_forget(self):
         """What is gone leaves the list; a forgotten list is deleted and written no more."""

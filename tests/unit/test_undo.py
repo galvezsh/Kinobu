@@ -81,10 +81,10 @@ class TestFiles(UndoTest):
     def test_theirs_in_a_folder_of_kinobus(self):
         """Oh My Bash with something of the person's in its custom/, or a font of theirs next to the terminal's: it stays whole."""
         bash, font = f"{HOME}/.oh-my-bash", f"{HOME}/{shell.FONT_FOLDER}"
-        for theirs in (False, True):
+        for theirs, said, code in ((False, "", 0), (True, "!! custom/aliases/mine.aliases.sh\n", 0), (True, "", 128)):
             self.m.write(f"{bash}/oh-my-bash.sh", "x")
             self.m.write(f"{font}/UbuntuSansMonoNerdFontMono-Bold.ttf", "x")
-            self.m.sys.proc.on("git", "-C", bash, "status", out="!! custom/aliases/mine.aliases.sh\n" if theirs else "")
+            self.m.sys.proc.on("git", "-C", bash, "status", out=said, code=code)           # 128: git cannot say it
             if theirs:
                 self.m.write(f"{font}/Mine.ttf", "x")
             for path in (bash, font):

@@ -4,6 +4,7 @@ import contextlib
 import gc
 import io
 import os
+import shutil
 import signal
 import tempfile
 import threading
@@ -14,6 +15,8 @@ from pathlib import Path
 from unittest import mock
 
 from kinobu.errors import E_COMMAND, E_SUDO, KinobuError
+from kinobu.selfupdate import contents
+from kinobu.system.files import Files, sha256_of
 from kinobu.system.proc import Proc
 from kinobu.ui.term import Ui
 
@@ -154,6 +157,48 @@ class TestProc(unittest.TestCase):
         self.assertIn("Ending what is halfway", self.ui.out.getvalue())
         self.assertLess(self.stop("trap '' TERM INT; sleep 6", 0.2, 1.5), 4)
         gc.collect()
+
+    def test_what_waits_in_a_folder_of_theirs(self):
+        """While the password is typed, a program of the person's can change what root is about to install for something else: root
+        does not read there, so a link takes it nowhere, and what it wrote is a folder of its own."""
+        self.sudo('shift; exec "$@"')
+        files, home = Files(self.proc, root=self.folder / "root"), self.folder / "home"
+        source, same, private = home / "waits", home / "same", home / "private"
+        for folder in (source, same, private):
+            (folder / "sub").mkdir(parents=True)
+            (folder / "sub/x").write_text("x")
+            (folder / "sub/x").chmod(0o4711)
+            (folder / "link").symlink_to("sub/x")
+        target, whole = files.p("/usr/share/thing"), contents(source)
+        with mock.patch.object(Files, "writable", return_value=False), mock.patch.object(Files, "on_disk"):
+            files.install_tree(source, "/usr/share/thing")
+            self.assertEqual((contents(target), (target / "sub/x").stat().st_mode & 0o7777), (whole, 0o755))
+            shutil.rmtree(source)
+            source.symlink_to(same)
+            files.install_tree(source, "/usr/share/thing")
+            self.assertEqual((contents(target), target.is_symlink(), target.samefile(same)), (whole, False, False))
+            private.chmod(0)                                               # one that they cannot read: root could
+            self.addCleanup(private.chmod, 0o700)
+            source.unlink()
+            source.symlink_to(private)
+            with self.assertRaises(KinobuError):
+                files.install_tree(source, "/usr/share/other")
+            self.assertEqual((private.stat().st_mode & 0o777, files.listdir("/usr/share")), (0, ["thing"]))
+            with self.assertRaises(OSError):
+                files.hand_over(private / "sub/x", "/var/cache/x.deb", "0" * 64)
+            self.assertFalse(files.exists("/var/cache/x.deb"))
+            files.hand_over(same / "sub/x", "/var/cache/x.deb", sha256_of(same / "sub/x"))
+            self.assertEqual(files.read_text("/var/cache/x.deb"), "x")
+        os.mkfifo(same / "sub/pipe")
+        self.assertEqual(set(contents(same)) - set(whole), {"sub/pipe"})
+
+    def test_fed_by_another(self):
+        """Either of the two that fails is a failure."""
+        self.proc.feed(["echo", "a"], ["sh", "-c", f"cat > {self.folder}/out"])
+        self.assertEqual((self.folder / "out").read_text(), "a\n")
+        for source, argv in ((["sh", "-c", "echo a; exit 2"], ["cat"]), (["yes"], ["false"])):
+            with self.assertRaises(KinobuError):
+                self.proc.feed(source, argv)
 
     def test_env_and_folder(self):
         """More in the environment, not instead of it, and another folder."""

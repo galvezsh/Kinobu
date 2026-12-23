@@ -7,6 +7,7 @@ import threading
 from collections.abc import Iterable, Sequence
 from contextlib import nullcontext, suppress
 from dataclasses import dataclass
+from typing import IO
 
 from kinobu.errors import E_COMMAND, E_SUDO, KinobuError
 from kinobu.ui.term import Ui
@@ -35,17 +36,17 @@ class Proc:
         self._keepalive: threading.Event | None = None
 
     def run(self, argv: Sequence[str], *, root: bool = False, live: bool = True, check: bool = True,
-            capture: bool = False, input: str | None = None, env: dict[str, str] | None = None,
+            capture: bool = False, input: str | None = None, stdin: IO[bytes] | None = None, env: dict[str, str] | None = None,
             cwd: str | None = None, timeout: float | None = None) -> Result:
-        """Run argv (with `sudo -n` when root); output to the log, or captured; raise on failure."""
+        """Run argv (with `sudo -n` when root); its input is a text or an open file; output to the log, or captured; raise on failure."""
         args = (["sudo", "-n", *argv] if root else list(argv))
         self.ui.log("$ " + " ".join(args))
         full_env = None if env is None else {**os.environ, **env}
-        stdin = subprocess.PIPE if input is not None else subprocess.DEVNULL
+        given = subprocess.PIPE if input is not None else stdin or subprocess.DEVNULL
         log = None if capture else self._log_file()
         out = subprocess.PIPE if capture else log if log is not None else subprocess.DEVNULL
         try:
-            with subprocess.Popen(args, stdin=stdin, stdout=out, stderr=subprocess.PIPE if capture else subprocess.STDOUT,
+            with subprocess.Popen(args, stdin=given, stdout=out, stderr=subprocess.PIPE if capture else subprocess.STDOUT,
                                   env=full_env, cwd=cwd, encoding="utf-8", errors="surrogateescape") as p:
                 try:
                     with self.ui.live(self.ui.last_log_line) if live and not capture else nullcontext():
@@ -75,6 +76,18 @@ class Proc:
             raise KinobuError(E_COMMAND, f"{os.path.basename(args[2] if root else args[0])} failed "
                               f"(exit code {result.code})", "the log has its output")
         return result
+
+    def feed(self, source: Sequence[str], argv: Sequence[str], *, root: bool = False) -> None:
+        """Run argv with what another command of the person's own writes as its input: root gets what they can read, and does not
+        go to look for it."""
+        self.ui.log("$ " + " ".join(source) + " |")
+        with subprocess.Popen(list(source), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as feeder:
+            try:
+                self.run(argv, root=root, live=False, stdin=feeder.stdout)
+            finally:
+                feeder.stdout.close()                       # when argv ended before, it ends too
+        if feeder.returncode:
+            raise KinobuError(E_COMMAND, f"{source[0]} failed (exit code {feeder.returncode})", "something changed those files meanwhile")
 
     def _end(self, p: subprocess.Popen) -> None:
         """Ctrl+C, or the window closed: the command got it too, and root's end what they have in hands first (APT, a package

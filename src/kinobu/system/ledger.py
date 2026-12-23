@@ -80,15 +80,25 @@ def belongs(item: Item, part: str) -> bool:
 @contextmanager
 def uncut() -> Iterator[None]:
     """While the list is written, a Ctrl+C or the end of the session waits: the second one of an impatient hand would lose
-    what was done. The commands that write it do not get it either."""
+    what was done. They are only noted, because another thread may take what this one does not, and also held, for the commands
+    that write it."""
     if threading.current_thread() is not threading.main_thread():
         yield
         return
-    before = signal.pthread_sigmask(signal.SIG_BLOCK, (signal.SIGINT, signal.SIGHUP, signal.SIGTERM))
+    came: list[int] = []
+    handlers: dict[int, object] = {}
+    held = signal.pthread_sigmask(signal.SIG_BLOCK, (signal.SIGINT, signal.SIGHUP, signal.SIGTERM))
     try:
+        for number in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT):
+            if signal.getsignal(number) not in (signal.SIG_IGN, None):
+                handlers[number] = signal.signal(number, lambda number, _frame: came.append(number))
         yield
     finally:
-        signal.pthread_sigmask(signal.SIG_SETMASK, before)
+        signal.pthread_sigmask(signal.SIG_SETMASK, held)
+        for number, handler in handlers.items():
+            signal.signal(number, handler)
+        if came:
+            signal.raise_signal(came[0])
 
 
 def merge(entry: dict, before: list, after: list) -> None:

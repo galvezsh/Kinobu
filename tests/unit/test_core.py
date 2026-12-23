@@ -520,10 +520,11 @@ class TestFiles(unittest.TestCase):
             self.f.install_tree(src, "/usr/local/share/kinobu/versions/1")
             self.f.link("versions/2", "/usr/local/share/kinobu/current")
         commands = [call.args[1] for call in sudo.call_args_list]
-        copy = next(c for c in commands if c[0] == "cp")
-        self.assertNotIn("-a", copy)
-        self.assertIn("--preserve=mode,timestamps", copy)
+        reads, writes = [(argv, root) for argv, root in self.m.sys.proc.calls if argv[0] == "tar"]
+        self.assertEqual((reads[1], str(src) in reads[0]), (False, True))
+        self.assertEqual((writes[1], "--no-same-owner" in writes[0], str(src) in writes[0]), (True, True, False))
         self.assertTrue(any(c[0] == "ln" for c in commands))
+        self.assertFalse(any(str(src) in argv for argv in commands))                    # root is never told to look there
 
     def test_a_tree_is_on_the_disk_before_its_place(self):
         """A power cut after the swap would leave its files empty: the disk has them first."""

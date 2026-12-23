@@ -21,9 +21,13 @@ OWN_KINDS = (("/themes/", "theme"), ("/wallpapers/", "picture"), ("/sounds/", "s
 
 
 def own_files(ctx: Ctx) -> tuple[str, ...]:
-    """The person's own themes, wallpapers and sounds inside Kinobu's folders."""
-    said = ctx.sys.proc.run([PYTHON, "-I", "-X", "utf8", str(ROOT / "src/kinobu/run.py"), "theme", OWN], capture=True, live=False)
-    return tuple(line for line in said.out.split("\n") if line.startswith("/"))       # without an answer it stops: they would go, unsaid
+    """The person's own themes, wallpapers and sounds inside Kinobu's folders. When it cannot be known which ones are theirs, all
+    that there are: they would go without a word."""
+    said = ctx.sys.proc.run([PYTHON, "-I", "-X", "utf8", str(ROOT / "src/kinobu/run.py"), "theme", OWN], capture=True, live=False, check=False)
+    if said.ok:
+        return tuple(line for line in said.out.split("\n") if line.startswith("/"))
+    folders = (ctx.paths.config / "themes", ctx.paths.user_data / "wallpapers", ctx.paths.user_data / "sounds")
+    return tuple(str(folder / name) for folder in folders for name in ctx.sys.files.listdir(folder))
 
 
 def make_room(ctx: Ctx) -> None:

@@ -42,7 +42,7 @@ class FakeProc(Proc):
         self.rules = [*(rule for rule in self.rules if rule[0] != prefix), (prefix, code, out, effect)]
 
     def run(self, argv, *, root=False, live=True, check=True, capture=False, input=None, env=None,
-            cwd=None, timeout=None) -> Result:
+            cwd=None, timeout=None, stdin=None) -> Result:
         """Record argv and answer it; unknown commands succeed silently."""
         argv = list(argv)
         self.calls.append((argv, root))
@@ -67,6 +67,11 @@ class FakeProc(Proc):
     def which(self, name: str):
         """Commands the test declared installed."""
         return f"/usr/bin/{name}" if name in self.commands else None
+
+    def feed(self, source, argv, *, root=False) -> None:
+        """Record both."""
+        self.calls.append((list(source), False))
+        self.run(argv, root=root)
 
     def spawn(self, argv, env=None) -> None:
         """Record a background start."""

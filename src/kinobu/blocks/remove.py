@@ -299,7 +299,7 @@ def own_system(ctx: Ctx) -> list[str]:
     list) and its folder, which it runs from and is the last."""
     paths = ctx.paths
     commands = {paths.command(name) for name in TOOLS} | {
-        path for path in (Path(i.name) for i in ctx.sys.ledger.items("file")) if path.parent == paths.bin}
+        path for path in (Path(i.name) for i in ctx.sys.ledger.lists[SYSTEM].values() if i.kind == "file") if path.parent == paths.bin}
     return [str(p) for p in (paths.prefix / "lib" / APP_ID, *sorted(commands), paths.system_dir) if ctx.sys.files.exists(p)]
 
 

@@ -277,7 +277,8 @@ class Files:
             real.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, real)
         else:
-            self._sys(path, ["install", "-D", "-m", "644", str(source), str(real)])
+            with open(source, "rb") as file:              # opened by us: root would follow a link to what only it can read
+                self._sys(path, ["install", "-D", "-m", "644", "/dev/stdin", str(real)], stdin=file)
         if sha256_of(real) != sha256.lower():
             self.remove(path)
             raise KinobuError(E_CHECKSUM, f"{source.name} is not the one that was checked any more: it was not used")
@@ -345,8 +346,8 @@ class Files:
     def install_tree(self, source: Path, path: str | Path) -> None:
         """Copy a folder into place whole: next to it first, then swapped in (readable by everyone) once the disk has
         it, or a power cut would leave its files empty. The old one is only moved until then: deleting it takes longer than a
-        name, and a cut there would leave none. In a system folder the copy is root's: the source is often the user's own, and
-        root runs some of it."""
+        name, and a cut there would leave none. In a system folder the copy is root's, that runs some of it; the source is often the
+        user's own, and root does not read there: a link that waits for it would have it copy, or open to all, what only it can see."""
         if not self.system_writes:
             return
         real = self.p(path)
@@ -356,8 +357,14 @@ class Files:
                 self._copy_tree(source, real, new, old)
                 return
             self._sys(path, ["rm", "-rf", str(new), str(old)])
-            self._sys(path, ["mkdir", "-p", str(real.parent)])
-            self._sys(path, ["cp", "-dR", "--preserve=mode,timestamps", str(source), str(new)])
+            self._sys(path, ["mkdir", "-p", str(new)])
+            try:
+                self.proc.feed(["tar", "-C", str(source), "-cf", "-", "."],
+                               ["tar", "-C", str(new), "-xf", "-", "--no-same-owner", "--no-same-permissions"], root=True)
+            except KinobuError:
+                with suppress(KinobuError):
+                    self._sys(path, ["rm", "-rf", str(new)])
+                raise
             self._sys(path, ["chmod", "-R", "u=rwX,go=rX", str(new)])
             self.on_disk(new)
             if self.exists(path):

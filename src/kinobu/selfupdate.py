@@ -92,13 +92,15 @@ def check_signature(system: System, release: Release, sums: str) -> None:
 
 
 def contents(top: Path) -> dict[str, str]:
-    """Every file under a folder with its checksum, and every link with where it goes."""
+    """Every file under a folder with its checksum, every link with where it goes, and anything odd."""
     found = {}
     for path in top.rglob("*"):
         if path.is_symlink():
             found[str(path.relative_to(top))] = f"-> {path.readlink()}"
         elif path.is_file():
             found[str(path.relative_to(top))] = sha256_of(path)
+        elif not path.is_dir():
+            found[str(path.relative_to(top))] = "neither a file nor a folder"
     return found
 
 

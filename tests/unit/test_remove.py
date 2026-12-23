@@ -346,17 +346,18 @@ class TestTheCommand(RemoveTest):
         self.assertIn("What you asked Willow to remember", self.sys.output())
 
     def test_their_own_themes_cannot_be_asked(self):
-        """They would all go without a word: it stops before anything changes. A name with an odd character is one name."""
-        answer, before, odd = self.w.proc.handler, state_of(self.w), f"{HOME}/.local/share/kinobu/wallpapers/a\u2028/b.jpg"
-        self.w.proc.handler = lambda argv: (1, "") if argv[-2:] == ["theme", removal.OWN] else answer(argv)
-        with self.assertRaises(KinobuError):
-            self.command("remove")
-        self.assertEqual((state_of(self.w), self.asked), (before, []))
-        self.w.proc.handler, self.w.own = answer, [odd]
-        self.enter = [True, False]
+        """They would go without a word: all that there are stay, as when they are theirs. A name with an odd character is one name."""
+        answer, folder = self.w.proc.handler, f"{HOME}/.local/share/kinobu/wallpapers"
+        self.w.own, self.enter = [f"{folder}/a\u2028/b.jpg"], [True, False]
         self.command("remove")
-        self.assertEqual(self.w.ctx.sys.ui.report.warnings, [])
         self.assertEqual(self.asked[-1].desc, "1 picture")
+        for name in ("mine.jpg", "factory.jpg"):
+            self.w.m.write(f"{folder}/{name}", "x")
+        self.w.proc.handler = lambda argv: (1, "") if argv[-2:] == ["theme", removal.OWN] else answer(argv)
+        self.enter = [True, True]
+        self.assertEqual(self.command("remove"), 0)
+        self.assertEqual(self.asked[-1].desc, "2 pictures")
+        self.assertEqual(self.files.listdir(folder), ["factory.jpg", "mine.jpg"])
 
     def test_leaving_it(self):
         """Q at any point: nothing has changed; no terminal: it says so."""

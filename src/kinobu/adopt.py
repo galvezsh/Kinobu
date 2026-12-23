@@ -57,7 +57,20 @@ def gone(ctx: Ctx) -> Callable[[Item], bool]:
     """A check for Ledger.prune: True for what is no longer on the computer. What cannot be known now (snapd that is starting
     again, a session without systemd) stays in the list."""
     files, sys = ctx.sys.files, ctx.sys
-    packages, snaps, groups = functools.cache(sys.apt.all_there), functools.cache(sys.all_snaps), sys.members()
+    groups = sys.members()
+
+    @functools.cache
+    def known(ask: Callable[[], set[str]]) -> set[str] | None:
+        """What a program says that there is, asked once; None when it cannot say it."""
+        try:
+            return ask()
+        except KinobuError:
+            return None
+
+    def without(ask: Callable[[], set[str]], name: str) -> bool:
+        """True when it says what there is, and this is not there."""
+        there = known(ask)
+        return there is not None and name not in there
 
     def sure(item: Item) -> bool:
         """True when it is known to be gone."""
@@ -77,11 +90,11 @@ def gone(ctx: Ctx) -> Callable[[Item], bool]:
             case "block":
                 return data.get("begin", "") not in files.read_text(name)
             case "apt" | "driver":
-                return name not in packages()
+                return without(sys.apt.all_there, name)
             case "gone":
-                return name in packages()
+                return name in (known(sys.apt.all_there) or ())
             case "snap":
-                return name not in snaps()
+                return without(sys.all_snaps, name)
             case "tool":
                 return not ai.has(ctx, name)
             case "extension":
