@@ -288,6 +288,12 @@ class Gnome:
         self.values.pop(key, None)
 
 
+def drawn(path):
+    """A small picture there."""
+    GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 40, 30).savev(str(path), "jpeg", [], [])
+    return path
+
+
 class TestLook(Base):
     """Theme, style, wallpaper, icons and font: the engine of Seasons, which here only writes its file."""
 
@@ -372,16 +378,21 @@ class TestLook(Base):
         for file in (photo, photo.with_suffix(".txt"), self.home / ".secret.jpg"):
             file.touch()
         (photo.parent / "link.jpg").symlink_to(self.home / ".secret.jpg")
+        self.assertIn("cannot be read", self.refused("setting", name="wallpaper", value=str(photo)))     # GNOME would show nothing
+        drawn(photo)
         self.assertEqual(self.change("wallpaper", str(photo))["wallpapers"], [str(photo)] * 4)
+        odd = drawn(photo.parent / 'a"b\\c.jpg')
+        self.assertEqual(self.change("wallpaper", str(odd))["wallpapers"], [str(odd)] * 4)     # and what is written can be read
+        self.refused("setting", name="wallpaper", value=str(drawn(photo.parent / "\udcff.jpg")))
+        with mock.patch.object(settings_tools.documents, "HEAVIEST", 1000):
+            self.assertIn("too much time or memory", self.refused("setting", name="wallpaper", value=str(photo)))
         for path in ("sea.jpg", str(photo.with_suffix(".txt")), str(self.home / ".secret.jpg"), str(photo.parent / "link.jpg"),
                      "/etc/passwd", str(photo.parent), str(photo.parent / "none.jpg")):
             self.refused("setting", name="wallpaper", value=path)
 
     def test_wallpaper_of_gnome_settings(self):
         """The one that was on the screen comes back, though it was not chosen in Seasons."""
-        photo, other = self.home / "sea.jpg", self.home / "hill.jpg"
-        photo.touch()
-        other.touch()
+        photo, other = drawn(self.home / "sea.jpg"), drawn(self.home / "hill.jpg")
         self.walls[0] = str(other)
         for name, value in (("wallpaper", str(photo)), ("theme", "nord")):
             self.call("setting", name=name, value=value)
@@ -518,6 +529,18 @@ class TestOpen(Base):
         default.get_commandline = lambda: "/usr/bin/papers %U"
         self.call("open", what="~/factura.pdf")
         self.assertEqual(len(self.went), 1)
+
+    def test_more_than_seen(self):
+        """A page, that the browser obeys, a disk or something to install: it asks, whatever its name says."""
+        for name, inside in (("informe.html", "<html>"), ("informe", "<!DOCTYPE html><html><script>1</script></html>"), ("a.XHTML", "<html/>"),
+                             ("a.mhtml", "x"), ("ubuntu.iso", "x"), ("app.snap", "x"), ("app.deb", "x")):
+            (self.home / name).write_text(inside)
+            plan = self.plan("open", what=f"~/{name}")
+            self.assertEqual((plan.level, plan.say, plan.lines), (ASK, computer.t("ask_open").format(name=name), (str(self.home / name),)), name)
+        for name in ("a.txt", "a.svg", "a.md"):
+            (self.home / name).write_text("x <html>")
+            self.assertEqual(self.plan("open", what=f"~/{name}").level, DO, name)
+        self.assertEqual(self.went, [])
 
     def test_files(self):
         """One of the person's that does not run, and nothing that is never read, not by a link either."""

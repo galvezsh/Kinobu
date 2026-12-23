@@ -421,6 +421,9 @@ def office(path: Path, most: int, seconds: float = SECONDS) -> Document:
 
 
 # --- Any file --------------------------------------------------------------------------------------------
+KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|^PuTTY-User-Key-File|^\s*PrivateKey\s*=", re.MULTILINE)      # SSH's, PGP's, PuTTY's, WireGuard's
+
+
 def plain_text(path: Path, most: int) -> Document:
     """Text as it is, whatever its letters were written in. `Refused` if it is not text."""
     with path.open("rb") as file:
@@ -435,6 +438,8 @@ def plain_text(path: Path, most: int) -> Document:
         except UnicodeDecodeError as error:    # cut in the middle of a letter, or of an old Windows
             cut = len(raw) == most * 4 + 4 and error.start > len(raw) - 4
             text = raw.decode(errors="ignore") if cut else raw.decode("cp1252", errors="replace")
+    if KEY.search(text):                       # whatever it is called
+        raise Refused("That file has a private key in it, so it is never read. Nothing was done.")
     return Document(text[:most], len(text) > most)
 
 

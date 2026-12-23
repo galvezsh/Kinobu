@@ -194,6 +194,15 @@ class TestLook(unittest.TestCase):
         self.assertEqual((look["theme"], look["icons"]), ("nord", "Papirus"))
         self.assertEqual([data[k] for k in ("future", "many", "number", "on")], ['a "b"', ["x", "y"], 3, True])
 
+    def test_any_sign(self):
+        """A picture may be called anything: what is written can always be read again."""
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(theme, "LOOK_FILE", f"{folder}/look.toml"):
+            for sign in (*map(chr, range(1, 256)), "\u2028", "\u202e", "\ufeff", "\U0010ffff"):
+                path = f"/home/ana/a{sign}b.jpg"
+                theme.write_look({**theme.read_look(), "theme": "nord", "wallpapers": [path]})
+                self.assertEqual((theme.read_look()["wallpapers"], theme.read_look()["theme"]), ([path], "nord"), ascii(sign))
+        self.assertEqual(tomllib.loads(theme.set_top_key('name = "x"\n[palettes.a]\n', "name", 'a\x7f"\\\n'))["name"], 'a\x7f"\\\n')
+
 
 class TestPackLinks(unittest.TestCase):
     """The icon and cursor packs linked into the home folder."""

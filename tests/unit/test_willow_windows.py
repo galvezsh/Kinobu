@@ -358,12 +358,15 @@ class TestText(Base):
         """And undone, unless the person copied something else."""
         self.call("copy", text="nuevo")
         self.assertEqual(self.gnome.clip, "nuevo")
+        self.assertEqual(self.desk.deeds[-1].detail, "nuevo")      # it is seen: it may end in a terminal
         self.call("undo")
         self.assertEqual(self.gnome.clip, "before")
         self.call("copy", text="nuevo")
         self.gnome.clip = "suyo"
         self.assertIn("copied since", self.call("undo"))
         self.assertEqual(self.gnome.clip, "suyo")
+        self.call("copy", text="ls" + " " * 900 + "\n" * 50 + "; echo " + "x" * 300)
+        self.assertEqual(self.desk.deeds[-1].detail, "ls ; echo " + "x" * 190 + "… (+110)")
 
 
 if __name__ == "__main__":

@@ -30,6 +30,8 @@ LONGEST = 6000                                 # characters of one answer about 
 RUNS = (".desktop", ".appimage", ".run", ".exe", ".msi", ".bat", ".cmd", ".com", ".lnk", ".jar", ".jnlp", ".flatpakref")
 PROGRAMS = ("application/x-desktop", "application/x-executable", "application/x-sharedlib", "application/x-pie-executable",
             "application/x-msdownload", "application/x-ms-dos-executable", "application/vnd.microsoft.portable-executable")
+PAGES = ("text/html", "application/xhtml+xml", "application/xml", "text/xml", "application/x-mimearchive")      # the browser does what they say
+GIVEN = (".iso", ".img", ".snap", ".deb", ".rpm", ".flatpak", ".xpi")       # to who mounts what is in them, or installs it
 RUNNERS = ("wine", "java", "mono", "bottles", "lutris", "playonlinux")      # apps that "open" a file by running it
 NO_MENU = {"trail": "keys", "sprout": "welcome"}
 DEFAULTS = {"browser": "x-scheme-handler/https", "webbrowser": "x-scheme-handler/https", "mail": "x-scheme-handler/mailto"}
@@ -53,9 +55,8 @@ def address(desk: "Desk", what: str) -> Plan:
                 level=ASK if asks else None, voice_yes=False if desk.private else None, what=named)
 
 
-def runs(path: Path) -> bool:
+def runs(path: Path, info: Gio.FileInfo) -> bool:
     """True for a file that opening would start, and not show."""
-    info = Gio.File.new_for_path(str(path)).query_info("standard::content-type,access::can-execute", 0, None)
     kind = info.get_content_type() or ""
     if path.suffix.lower() in RUNS or kind in PROGRAMS:
         return True
@@ -66,16 +67,20 @@ def runs(path: Path) -> bool:
 
 
 def place(what: str) -> Plan:
-    """A file or a folder of the person's."""
-    path = reachable(what)
-    if not path.is_dir() and runs(path):
-        raise Refused("That file is a program. Nothing was done: the person can open it by hand.")
+    """A file or a folder of the person's. One that does more than show what it has asks first."""
+    path, asks = reachable(what), False
+    if not path.is_dir():
+        info = Gio.File.new_for_path(str(path)).query_info("standard::content-type,access::can-execute", 0, None)
+        if runs(path, info):
+            raise Refused("That file is a program. Nothing was done: the person can open it by hand.")
+        asks = info.get_content_type() in PAGES or path.suffix.lower() in GIVEN
 
     def run(_choice: str) -> Done:
         """With the app of its kind."""
         launch(path.as_uri())
         return Done("It is open.")
-    return Plan(run, f"{t('did_open')}: {path.name}", (str(path),))
+    named = f"{t('did_open')}: {path.name}"
+    return Plan(run, t("ask_open").format(name=path.name) if asks else named, (str(path),), level=ASK if asks else None, what=named)
 
 
 def find_app(what: str) -> Gio.AppInfo:

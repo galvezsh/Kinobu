@@ -411,8 +411,9 @@ def theme_slug(name):
     return out
 
 
-def toml_string(text):
-    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+def toml_string(value):
+    """A text, or several, as TOML has them: JSON's way is valid in it but for one sign."""
+    return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")
 
 
 def set_top_key(text, key, value):
@@ -1161,14 +1162,13 @@ def newer_keys():
     except (OSError, tomllib.TOMLDecodeError):
         return []
     known = {*LOOK_KEYS, *SOUND_KEYS.values(), "wallpapers", "panels"}
-    return [f"{key} = {json.dumps(value, ensure_ascii=False)}" for key, value in data.items()
+    return [f"{key} = {toml_string(value)}" for key, value in data.items()
             if key not in known and re.fullmatch(r"[A-Za-z0-9_-]+", key)
             and (isinstance(value, (str, bool, int)) or (isinstance(value, list) and all(isinstance(v, str) for v in value)))]
 
 
 def write_look(look):
-    def q(value):   # a TOML basic string (JSON's escapes are valid TOML)
-        return json.dumps(value, ensure_ascii=False)
+    q = toml_string
     lines = [LOOK_HEADER]
     notes = {"interface_font": "   # e.g. \"Inter 11\"", "monospace_font": "   # editors and code",
              "palette": "   # one of the theme's palettes (kinobu-theme list)"}

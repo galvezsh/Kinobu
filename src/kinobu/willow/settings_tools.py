@@ -15,6 +15,7 @@ from kinobu.apps import ripple_settings as ripple
 from kinobu.apps import theme as engine
 from kinobu.apps.i18n import texts
 from kinobu.tools import do
+from kinobu.willow import documents
 from kinobu.willow.files import forbidden, reachable
 from kinobu.willow.settings import LANG, t
 from kinobu.willow.tools import ASK, DO, Done, Plan, Refused, Tool, from_outside, plain, takes
@@ -218,11 +219,14 @@ def picture(value: str) -> str:
     """A picture that may be a wallpaper: one of the person's, or of those that come with the system."""
     try:
         path = Path(value).resolve() if value.startswith(f"{BACKGROUNDS}/") else reachable(value)
-        good = path.is_file() and path.suffix.lower() in PICTURES and (BACKGROUNDS in path.parents or not forbidden(path))
+        ours = BACKGROUNDS in path.parents
+        good = path.is_file() and path.suffix.lower() in PICTURES and (ours or not forbidden(path)) and bool(str(path).encode())
     except (OSError, RuntimeError, ValueError):
         good = False
     if not good:
         raise Refused("There is no such picture. Nothing was done.")
+    if not ours:
+        documents.picture(path)                # GNOME would open it whole at each login: one that is broken, or enormous, no
     return str(path)
 
 

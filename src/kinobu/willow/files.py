@@ -7,7 +7,7 @@ import subprocess
 import time
 import unicodedata
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from fnmatch import fnmatch
@@ -24,7 +24,8 @@ if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
 
 DISKS = ("/media", "/run/media", "/mnt")
-SECRETS = ("*.env", "*.pem", "*.key", "*.p12", "*.pfx", "*.kdbx", "id_rsa*", "id_ed25519*")
+SECRETS = ("*.env", "*.pem", "*.key", "*.p12", "*.pfx", "*.kdb", "*.kdbx", "*.ppk", "*.ovpn", "*.jks", "*.keystore",
+           "id_rsa*", "id_ed25519*", "id_ecdsa*", "id_dsa*")
 FOLDERS = {"desktop": "DESKTOP", "documents": "DOCUMENTS", "downloads": "DOWNLOAD", "music": "MUSIC", "pictures": "PICTURES",
            "public": "PUBLIC_SHARE", "templates": "TEMPLATES", "videos": "VIDEOS"}
 PROFILES = "common"                            # in snap/*/: where browsers keep theirs
@@ -199,13 +200,16 @@ def day(text: str, after: int = 0) -> float | None:
         raise Refused("The days are written as 2026-10-31.") from error
 
 
-def search(top: Path, words: list[str], kind: str, since: float | None, until: float | None) -> tuple[list[Found], bool]:
+def search(top: Path, words: list[str], kind: str, since: float | None, until: float | None,
+           stopped: Callable[[], bool] = lambda: False) -> tuple[list[Found], bool]:
     """The files that fit, the best first: with all the words, between the name and what is inside, or, if none has them all,
     with most of them. And whether there was time for everything."""
-    inside = {word: indexed(word) for word in words}
+    inside = {word: set() if stopped() else indexed(word) for word in words}
     end = time.monotonic() + LOOKED
     all_of_them, seen = [], set()
     for one in walk(top, bool(words), end):
+        if stopped():
+            break
         if one.path in seen or not is_kind(one.path.name, one.folder, kind) or one.folder and not words and not kind \
                 or since is not None and one.when < since or until is not None and one.when >= until:
             continue
@@ -223,7 +227,7 @@ def search(top: Path, words: list[str], kind: str, since: float | None, until: f
         end = time.monotonic() + INSIDE
         for one in sorted((one for one in all_of_them if one.path.suffix.lower() in documents.OFFICE and len(one.words) < len(words)),
                           key=lambda one: -one.when):
-            if time.monotonic() > end:
+            if stopped() or time.monotonic() > end:
                 break
             try:
                 text = bare(documents.office(one.path, 200_000, end - time.monotonic()).text)
@@ -256,7 +260,7 @@ def files_find(desk: "Desk", words: str = "", kind: str = "", folder: str = "", 
 
     def run(_choice: str) -> Done:
         """Looks, and gives each one a short name, by folders."""
-        found, whole = search(top, asked, kind, first, last)
+        found, whole = search(top, asked, kind, first, last, desk.mine.cancelled.is_set)
         part = "" if whole else "\n(There was no time to look at every folder: with a folder, all of it is looked at.)"
         if not found:
             return Done("There is none." + part, private=True)

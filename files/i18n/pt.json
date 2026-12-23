@@ -459,6 +459,7 @@
     "ask_screen": "Vejo o teu ecrã?",
     "ask_agent": "Entrego isto a {agent}?",
     "ask_web": "Procuro isto na internet?",
+    "ask_open": "Abro «{name}»?",
     "ask_page": "Abro esta página, de {site}?",
     "ask_mail": "Abro o {app} com este e-mail? O texto chega à página ao abrir.",
     "screen_words": "ecrã tela captura vês ver vê olha olhar janela",

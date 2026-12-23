@@ -97,11 +97,27 @@ class Base(unittest.TestCase):
         return [line.split(" · ")[1] for line in self.call("files_find", **args).splitlines() if line.startswith("f") and " · " in line]
 
 
+class TestStopped(Base):
+    """A search that the person stops."""
+
+    def test_stopped(self):
+        """It looks no further: not in GNOME's index, nor through the folders, nor inside the documents."""
+        self.put("a.docx")
+        asked, stop = [], threading.Event()
+        self.patch(files, "indexed", lambda word: asked.append(word) or stop.set() or set())
+        self.patch(files.documents, "office", lambda *_: self.fail("opened"))
+        self.desk.mine.cancelled = stop
+        walked = mock.Mock(wraps=files.walk)
+        self.patch(files, "walk", walked)
+        self.desk.tools["files_find"].prepare(self.desk, words="uno dos tres").run("")
+        self.assertEqual((asked, walked.call_count), (["uno"], 1))
+
+
 class TestForbidden(Base):
     """What is never read (AC14)."""
 
     HIDDEN = (".ssh/id_rsa", ".config/autostart/x.desktop", "proyecto/.env", "proyecto/prod.env", "claves/server.pem", "claves/a.KEY", "b.p12", "c.pfx",
-              "todo.kdbx", "id_rsa", "id_rsa.pub", "id_ed25519", "snap/firefox/common/perfil/logins.json", "Docs/.oculto/nota.txt", "a.env/dentro.txt")
+              "todo.kdbx", "id_rsa", "id_rsa.pub", "id_ed25519", "id_ecdsa_sk", "Casa.ppk", "casa.ovpn", "snap/firefox/common/perfil/logins.json", "Docs/.oculto/nota.txt", "a.env/dentro.txt")
 
     def test_each(self):
         """Neither found, nor read, nor opened, by its path or by a link to it."""
@@ -413,6 +429,19 @@ class TestRead(Base):
             self.assertNotIn(name, str(start.call_args.args))  # nor is it to be read in the list of processes
         self.assertEqual(documents.picture(self.home / "b.svg")[:2], b"\xff\xd8")
         self.assertEqual(documents.memory(2 ** 30), 0)
+
+    def test_private_keys(self):
+        """One is known by what it says too, wherever it is in the file; what only talks of keys is read."""
+        self.put("x")
+        begin = "-----BEGIN {} KEY-----\nabc"
+        for text in (begin.format("OPENSSH PRIVATE"), "mis notas\n\n" + begin.format("PRIVATE"), "-----BEGIN PGP PRIVATE KEY BLOCK-----", "PuTTY-User-Key-File-3: ssh",
+                     "[Interface]\nPrivateKey = abc=", '{"private_key": "-----BEGIN PRIVATE KEY-----\\nabc"}'):
+            self.put("notas.txt", text)
+            self.assertIn("never read", self.read("notas.txt"))
+        (self.home / "windows.txt").write_text(begin.format("RSA PRIVATE"), encoding="utf-16")
+        self.assertIn("never read", self.read("windows.txt"))
+        self.put("notas.txt", begin.format("PUBLIC") + "\nla PrivateKey = se guarda\nPRIVATE KEY")
+        self.assertIn("se guarda", self.read("notas.txt"))
 
     def test_why_not(self):
         """What is broken is said with our words, never with the file's, which would come out of its marks."""

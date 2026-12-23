@@ -459,6 +459,7 @@
     "ask_screen": "Deinen Bildschirm ansehen?",
     "ask_agent": "Das an {agent} übergeben?",
     "ask_web": "Das im Internet suchen?",
+    "ask_open": "„{name}“ öffnen?",
     "ask_page": "Diese Seite von {site} öffnen?",
     "ask_mail": "{app} mit dieser E-Mail öffnen? Der Text kommt beim Öffnen auf die Seite.",
     "screen_words": "bildschirm bildschirmfoto siehst sehen sieh schau schauen ansehen fenster",

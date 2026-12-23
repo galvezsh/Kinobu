@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
 
 MOST = 20_000                                  # characters of what is selected or copied
+GLIMPSE = 200                                  # and those of what was copied that its card shows
 SOON = 2.0                                     # seconds for a window to come in front
 GOES = 3.0                                     # and for one to close, if it asks nothing
 ONE_UNDO = 60                                  # seconds that Ctrl+Z is surely of what Willow wrote
@@ -210,7 +211,8 @@ def copy(desk: "Desk", text: str) -> Plan:
         with reaching(desk) as door:
             kept = into_clipboard(door, text)
         return Done("It is copied: the person pastes it with Ctrl+V.", giving(desk, text, kept))
-    return Plan(run, t("did_copy"), (text,))
+    line = " ".join(text.split())
+    return Plan(run, t("did_copy"), (text,), detail=f"{line[:GLIMPSE]}… (+{len(line) - GLIMPSE})" if len(line) > GLIMPSE else line)
 
 
 def write(desk: "Desk", text: str, where: str = "selected") -> Plan:

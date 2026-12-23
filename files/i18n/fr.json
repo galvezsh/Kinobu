@@ -459,6 +459,7 @@
     "ask_screen": "Regarder votre écran ?",
     "ask_agent": "Confier ceci à {agent} ?",
     "ask_web": "Chercher ceci sur Internet ?",
+    "ask_open": "J'ouvre « {name} » ?",
     "ask_page": "Ouvrir cette page, de {site} ?",
     "ask_mail": "Ouvrir {app} avec cet e-mail ? Le texte arrive sur sa page à l'ouverture.",
     "screen_words": "écran capture vois voir voyez regarde regarder regardez fenêtre",

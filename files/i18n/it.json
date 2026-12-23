@@ -459,6 +459,7 @@
     "ask_screen": "Guardo il tuo schermo?",
     "ask_agent": "Affido questo a {agent}?",
     "ask_web": "Cerco questo su internet?",
+    "ask_open": "Apro «{name}»?",
     "ask_page": "Apro questa pagina, di {site}?",
     "ask_mail": "Apro {app} con questa e-mail? Il testo arriva alla sua pagina all'apertura.",
     "screen_words": "schermo schermata vedi vedere guarda guardare finestra",
