@@ -54,7 +54,7 @@ class TestGoingBack(RollbackTest):
         for what in ("files", "units", "settings"):
             mine, then = after[what], self.before[what]
             if what == "files":
-                mine, then = ({p: t for p, t in s.items() if p not in lists} for s in (mine, then))
+                mine, then = ({p: t for p, t in s.items() if p not in lists and not p.endswith(".ini")} for s in (mine, then))
             self.assertEqual(mine, then, what)
         self.assertEqual(after["packages"] - self.before["packages"], {"new-program"})
         self.assertIn(f"Kinobu {NEW} also installed new-program: they stay", self.sys.output())

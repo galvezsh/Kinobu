@@ -5,6 +5,7 @@ import json
 import random
 import re
 import tarfile
+from pathlib import Path
 
 from kinobu import NAME, VERSION
 from kinobu.blocks.apps import JAVA_DIR
@@ -55,6 +56,14 @@ def clone_omb(c: Ctx) -> None:
         c.sys.proc.run(["git", "clone", "--depth", "1", OMB_URL, str(new)], env=GIT_ALONE)
 
 
+def theirs_in(c: Ctx, folder: str) -> bool:
+    """True when the person put something of theirs in Oh My Bash (its custom/ is for that) or next to the terminal's font."""
+    if folder == str(c.paths.home / FONT_FOLDER):
+        return any(not NERD_FONT_FILES.search(name) for name in c.sys.files.listdir(folder) if not name.startswith("."))
+    return folder == str(c.paths.home / ".oh-my-bash") and bool(c.sys.proc.out(
+        ["git", "-C", folder, "status", "--porcelain", "--ignored", "--", ".", ":!cache", ":!log"], env=GIT_ALONE).strip())
+
+
 def omb_step() -> Step:
     """Oh My Bash, cloned (its installer would replace ~/.bashrc)."""
     return Step("shell.omb", "Oh My Bash already installed (updates itself)",
@@ -85,6 +94,13 @@ def install_font(c: Ctx) -> None:
 
 
 # --- ~/.bashrc and fastfetch ---
+def javas(c: Ctx) -> list[Path]:
+    """The folders of the Javas Kinobu put on the computer, the newest one last."""
+    parent = Path(JAVA_DIR).parent
+    found = [f for f in c.sys.files.glob(parent, "graalvm-jdk-*") if re.fullmatch(r"[a-z-]+[\d.+_]+", f.name) and c.sys.files.is_dir(f)]
+    return sorted(found, key=lambda f: [int(n) for n in re.findall(r"\d+", f.name)])
+
+
 def bashrc_block() -> str:
     """Kinobu's block of ~/.bashrc (files/shell/bashrc.sh)."""
     aliases = "".join(f"alias {k}='{v}'\n" for k, v in SHELL_ALIASES.items())
@@ -162,14 +178,13 @@ def ptyxis_steps(ctx: Ctx, full: bool):
     yield Step("shell.ptyxis", f"{NERD_FONT_FAMILY} {TERMINAL_FONT_SIZE}, one new window each time",
                lambda c: Change(f"{NERD_FONT_FAMILY} {TERMINAL_FONT_SIZE} (the colours come from the theme)")
                if differs(c) else None,
-               lambda c: [c.sys.dconf.write(k, wanted[k]) for k in differs(c)])
+               lambda c: c.sys.dconf.write_all({k: wanted[k] for k in differs(c)}))
     if full:
         # The palette belongs to a profile: Ptyxis creates the default one on first start
         def make_profile(c: Ctx) -> None:
             """A default profile Kinobu's theme engine can colour."""
             uuid = "".join(random.choice("0123456789abcdef") for _ in range(32))
-            c.sys.dconf.write(f"{PTYXIS}/profile-uuids", f"['{uuid}']")
-            c.sys.dconf.write(f"{PTYXIS}/default-profile-uuid", f"'{uuid}'")
+            c.sys.dconf.write_all({f"{PTYXIS}/profile-uuids": f"['{uuid}']", f"{PTYXIS}/default-profile-uuid": f"'{uuid}'"})
 
         yield Step("shell.ptyxis-profile", "Ptyxis has its default profile",
                    lambda c: None if c.sys.dconf.read(f"{PTYXIS}/default-profile-uuid").strip("'")

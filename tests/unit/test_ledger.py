@@ -2,11 +2,14 @@
 
 import io
 import json
+import os
+import signal
+import time
 import unittest
 from datetime import date
 from unittest import mock
 
-from kinobu import VERSION, adopt, blocks, cli
+from kinobu import VERSION, adopt, blocks, cli, undo
 from kinobu.blocks import apps, desktop, remove, services
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import Block, Change, Step
@@ -100,6 +103,67 @@ class TestLists(unittest.TestCase):
         ledger.record("apt", "code", user=False)
         ledger.save()
         self.assertEqual(json.loads(self.m.real(self.m.paths.system_list).read_text())["items"][0], raw)
+
+    def test_each_list_holds_its_own(self):
+        """A line of the whole computer in a person's list, which any program of theirs can write, is not there; nor one of a
+        person in the computer's, nor one whose data is not what it should be."""
+        def there(part: str, kind: str, name: str, **data) -> bool:
+            """Is a line written in that list read?"""
+            path = self.m.paths.user_list if part == "user" else self.m.paths.system_list
+            self.m.write(str(path), json.dumps({"format": 1, "items": [{"kind": kind, "name": name, "version": "9.0.0", **data}]}))
+            found = self.opened(writing=False).find(kind, name) is not None
+            self.m.real(path).unlink()
+            return found
+
+        for kind, name, data in (("unit", "system:debug-shell.service", {}), ("unit", "global:x.service", {}), ("unit", "root=/tmp:x.service", {}),
+                                 ("unit", "--root=/tmp:x.service", {}), ("group", "tester:sudo", {}), ("tool", "ollama", {}), ("apt", "sudo", {}),
+                                 ("snap", "x", {}), ("gone", "x", {}), ("driver", "x", {}), ("unit", "user:--x", {}), ("file", "/x", {"version": None}),
+                                 ("file", "/x", {"made": 3}), ("block", "/x", {"begin": "a"}), ("setting", "/org/x", {"added": "all"})):
+            self.assertFalse(there("user", kind, name, **data), (kind, name, data))
+        for kind, name, data in (("unit", "user:x.service", {}), ("setting", "/org/x", {}), ("block", "/x", {"begin": "a", "end": "b"}),
+                                 ("json", "/x", {}), ("extension", "x@y", {}), ("choice", "browser", {}), ("tool", "claude", {}), ("group", "tester", {})):
+            self.assertFalse(there("system", kind, name, **data), (kind, name))
+            self.assertTrue(kind == "group" or there("user", kind, name, **data), (kind, name))
+        for kind, name in (("unit", "system:x.service"), ("unit", "global:x.service"), ("group", "tester:adm"), ("tool", "ollama"), ("apt", "x"),
+                           ("file", "/x"), ("moon", "x")):
+            self.assertTrue(there("system", kind, name), (kind, name))
+        self.assertTrue(there("user", "moon", "x"))
+
+    def test_a_run_that_is_on(self):
+        """While it works the lists say so on the disk, for the next one to know if it was cut; also the ones with nothing yet."""
+        self.ledger.begin("20260101-100000")
+        again = self.opened(writing=False)
+        self.assertEqual((again.cut, again.items()), ({"system": "20260101-100000", "user": "20260101-100000"}, []))
+        self.ledger.record("apt", "code", user=False)
+        self.ledger.end()
+        again = self.opened(writing=False)
+        self.assertEqual((again.cut, [i.name for i in again.items()]), ({}, ["code"]))
+        old = json.loads(self.m.real(self.m.paths.system_list).read_text())
+        self.assertEqual(set(old), {"format", "items"})                                   # as every version before wrote it
+        self.ledger.begin("20260101-110000")
+        with mock.patch.object(self.m.sys.files, "put_lasting", side_effect=OSError(28, "full")):
+            self.ledger.end()                                                             # it only means that the next one looks
+        self.assertEqual(set(self.opened(writing=False).cut), {"system", "user"})
+
+    def test_a_save_is_not_cut(self):
+        """Ctrl+C twice, or the end of the session after it: the list is written whole, and then it stops."""
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
+        real, written = self.m.sys.files.put_lasting, []
+
+        def slow(path, *args, **kwargs):
+            """The hand is there while it is written."""
+            os.kill(os.getpid(), signal.SIGINT)
+            time.sleep(0.05)
+            real(path, *args, **kwargs)
+            written.append(str(path))
+
+        self.ledger.record("apt", "code", user=False)
+        self.ledger.record("tool", "claude", user=True)
+        with mock.patch.object(self.m.sys.files, "put_lasting", slow), self.assertRaises(KeyboardInterrupt):
+            self.ledger.save()
+            time.sleep(1)
+        self.assertEqual(written, [str(self.m.paths.system_list), str(self.m.paths.user_list)])
+        self.assertEqual({i.name for i in self.opened().items()}, {"code", "claude"})
 
     def test_prune_and_forget(self):
         """What is gone leaves the list; a forgotten list is deleted and written no more."""
@@ -289,9 +353,25 @@ class TestEverythingIsWrittenDown(unittest.TestCase):
     def test_packages_that_go_together(self):
         """The packages that went with the one taken out are written down too."""
         apt = self.w.ctx.sys.apt
-        with mock.patch.object(apt, "get", lambda *args: [apt.pkgs.pop(p) for p in ("cloud-init", "yelp")]):
+        apt.needs["cloud-init"], apt.pkgs["yelp"], apt.automatic = {"yelp"}, "1", {"yelp"}
+        real, before = apt.get, []
+
+        def get(*args, **kwargs):
+            """What the list on the disk says when APT starts: a power cut there would lose it."""
+            on_disk = Ledger(self.w.ctx.sys.files)
+            on_disk.open(self.w.ctx.paths, "0.5.0", writing=False)
+            before.append({i.name for i in on_disk.items("gone")})
+            return real(*args, **kwargs)
+
+        with mock.patch.object(apt, "get", get):
             apt.remove(["cloud-init"], purge=True)
-        self.assertEqual(self.names("gone"), {"cloud-init", "yelp"})
+        self.assertEqual((before, self.names("gone")), ([{"cloud-init", "yelp"}], {"cloud-init", "yelp"}))
+        apt.pkgs.update({"cloud-init": "1", "yelp": "1"})
+        for item in self.ledger.items("gone"):
+            self.ledger.drop(item)
+        with mock.patch.object(apt, "get", side_effect=KinobuError(E_APT, "cut")), self.assertRaises(KinobuError):
+            apt.remove(["cloud-init"], purge=True)
+        self.assertEqual(self.names("gone"), set())                                      # it did not go after all
 
     def test_what_was_there_stays(self):
         """A file or a link Kinobu writes over is marked; a JSON file of the user's only names Kinobu's keys."""
@@ -343,6 +423,58 @@ class TestRebuilt(TestEverythingIsWrittenDown):
         packages = self.names("apt")
         self.assertLessEqual({"code", "geary", "handy", "gimp"}, packages)
         self.assertFalse({"curl", "gnome-calculator", "cloud-init", "nvidia-driver-595"} & packages)
+
+    def test_kinobus_files_are_not_from_before(self):
+        """What a list made again has is Kinobu's, also when a later update writes it anew and finds it there; in the lists
+        that an earlier version spoiled that way too."""
+        self.install()
+        path = str(self.paths.applications / "os.kinobu.Themes.desktop")
+        self.rebuild()
+        self.w.ctx.sys.files.put(path, "another version")
+        item = self.ledger.find("file", path)
+        self.assertEqual((item.data["there"], undo.stays(self.w.ctx, item)), (False, ""))
+        item.data["there"] = True
+        self.assertEqual(undo.stays(self.w.ctx, item), "")
+        item.date = "2026-01-01"
+        self.assertEqual(undo.stays(self.w.ctx, item), undo.OLDER)
+
+    def test_after_a_run_that_was_cut(self):
+        """The power went out before the last things were written down: they are found, against the copy of the settings that
+        the run made; what is not Kinobu's stays out, and a program that was there before too."""
+        self.install()
+        files, dconf, clock = self.w.ctx.sys.files, self.w.ctx.sys.dconf, "/org/gnome/desktop/interface/clock-format"
+        lost = [("file", str(self.paths.applications / "os.kinobu.Echo.desktop")), ("setting", clock), ("block", "/home/tester/.bashrc"),
+                ("json", "/home/tester/.claude/settings.json"), ("setting", "/org/gnome/desktop/interface/color-scheme")]
+        whole = {key: item for lines in self.ledger.lists.values() for key, item in lines.items()}
+        copy = dconf.dump("/").replace("clock-format='24h'", "clock-format='12h'")
+        self.w.m.write(f"{self.paths.state}/dconf-20260102-100000.ini", copy)
+        self.ledger.begin("20260102-100000")
+        for key in lost:
+            self.ledger.drop(whole[key])
+        shared = whole["setting", "/org/gnome/shell/enabled-extensions"].data["added"]
+        shared.remove("blur-my-shell@aunetx")
+        self.ledger.save()
+        dconf.db["/org/gnome/desktop/interface/color-scheme"] = "'prefer-dark'"
+        self.assertEqual(adopt.open_list(self.w.ctx, writing=True), set())
+        now = {key: item for lines in self.ledger.lists.values() for key, item in lines.items()}
+        self.assertEqual(set(now), set(whole))
+        self.assertEqual((now["setting", clock].data["was"], now["setting", clock].data["now"]), ("'12h'", "'24h'"))
+        self.assertEqual(now["json", lost[3][1]].data["keys"], whole[lost[3]].data["keys"])
+        self.assertNotIn(("apt", "gimp"), now)                                # there before, and asked for
+        self.assertIn(("tree", "/home/tester/.oh-my-bash"), now)
+        self.assertEqual(self.ledger.cut, {"system": "20260102-100000", "user": "20260102-100000"})
+        self.ledger.end()
+        self.assertEqual(Ledger(files).open(self.paths, VERSION, writing=False), set())
+
+    def test_what_cannot_be_known_stays(self):
+        """snapd that starts again, a session without systemd, dpkg that is broken: it is not that everything is gone."""
+        self.install()
+        sys, first = self.w.ctx.sys, [i.to_json() for i in self.ledger.items()]
+        silent = {"side_effect": KinobuError(E_APT, "it does not answer")}
+        with mock.patch.object(sys, "all_snaps", **silent), mock.patch.object(sys, "unit_state", **silent), \
+                mock.patch.object(sys.apt, "all_there", **silent), mock.patch.object(sys, "choice", lambda what: "" if what == "browser" else "/home/tester/.local"):
+            adopt.open_list(self.w.ctx, writing=True)
+        self.assertEqual([i.to_json() for i in self.ledger.items()], first)
 
     def test_lost_in_a_first_install(self):
         """The power went out in a first install and the list is empty: what was done before is found again, though no

@@ -12,7 +12,7 @@ import shutil
 import tempfile
 import time
 from collections.abc import Callable, Iterable, Iterator
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager, nullcontext, suppress
 from pathlib import Path
 
 from kinobu import APP_ID
@@ -203,10 +203,10 @@ class Files:
 
     @contextmanager
     def noted(self, kind: str, path: str | Path, user: bool) -> Iterator[None]:
-        """Around a command that makes a file or a folder by itself: it is written down when it ends well."""
+        """Around a command that makes a file or a folder by itself: it is written down before it starts (Ledger.announced)."""
         before = self._before(path)
-        yield
-        self._note(kind, path, before, user)
+        with nullcontext() if before is None else self.ledger.announced(kind, [str(path)], user=user, arrived=self.exists, **before):
+            yield
 
     @contextmanager
     def beside(self, path: str | Path) -> Iterator[Path]:
@@ -269,11 +269,15 @@ class Files:
         new = f"{path}.new"
         (self.put_user if user else self.put)(new, data, mode=mode)
         self._flush(self.p(new))
-        if user or self.writable(path):
-            os.replace(self.p(new), self.p(path))
-        else:
-            self._sys(path, ["mv", "-f", str(self.p(new)), str(self.p(path))])
+        self.set_aside(new, path, user=user)
         self._flush(self.p(path).parent)
+
+    def set_aside(self, path: str | Path, new: str | Path, *, user: bool) -> None:
+        """Give a file another name, whatever is in it."""
+        if user or self.writable(path):
+            os.replace(self.p(path), self.p(new))
+        else:
+            self._sys(path, ["mv", "-f", str(self.p(path)), str(self.p(new))])
 
     def _flush(self, real: Path) -> None:
         """A file or a folder, on the disk now."""
@@ -326,27 +330,12 @@ class Files:
         root runs some of it."""
         if not self.system_writes:
             return
-        before = self._before(path)
         real = self.p(path)
         new, old = real.with_name(real.name + ".new"), real.with_name(real.name + ".old")
-        if self.writable(Path(path).parent):
-            shutil.rmtree(new, ignore_errors=True)
-            shutil.copytree(source, new, symlinks=True)
-            for folder, _dirs, files in os.walk(new):
-                os.chmod(folder, 0o755)
-                for name in files:
-                    file = Path(folder) / name
-                    if not file.is_symlink():
-                        os.chmod(file, 0o755 if os.access(file, os.X_OK) else 0o644)
-            self.on_disk(new)
-            if real.is_symlink() or real.is_file():
-                real.unlink()
-            elif real.exists():
-                shutil.rmtree(old, ignore_errors=True)
-                os.replace(real, old)
-            os.replace(new, real)
-            shutil.rmtree(old, ignore_errors=True)
-        else:
+        with self.noted("tree", path, user=False):
+            if self.writable(Path(path).parent):
+                self._copy_tree(source, real, new, old)
+                return
             self._sys(path, ["rm", "-rf", str(new), str(old)])
             self._sys(path, ["mkdir", "-p", str(real.parent)])
             self._sys(path, ["cp", "-dR", "--preserve=mode,timestamps", str(source), str(new)])
@@ -356,7 +345,25 @@ class Files:
                 self._sys(path, ["mv", "-T", str(real), str(old)])
             self._sys(path, ["mv", "-T", str(new), str(real)])
             self._sys(path, ["rm", "-rf", str(old)])
-        self._note("tree", path, before, user=False)
+
+    def _copy_tree(self, source: Path, real: Path, new: Path, old: Path) -> None:
+        """install_tree where nobody's permission is needed (a PREFIX of the user's)."""
+        shutil.rmtree(new, ignore_errors=True)
+        shutil.copytree(source, new, symlinks=True)
+        for folder, _dirs, files in os.walk(new):
+            os.chmod(folder, 0o755)
+            for name in files:
+                file = Path(folder) / name
+                if not file.is_symlink():
+                    os.chmod(file, 0o755 if os.access(file, os.X_OK) else 0o644)
+        self.on_disk(new)
+        if real.is_symlink() or real.is_file():
+            real.unlink()
+        elif real.exists():
+            shutil.rmtree(old, ignore_errors=True)
+            os.replace(real, old)
+        os.replace(new, real)
+        shutil.rmtree(old, ignore_errors=True)
 
     def link(self, target: str, path: str | Path) -> bool:
         """Point a system link at target (swapped in whole); True when it changed."""
@@ -485,12 +492,15 @@ class Files:
         lines = lines_of(self.theirs(path))
         return sum(line.rstrip("\r\n") == begin for line in lines) > len(marked(lines, begin, end))
 
-    def prune_made(self, path: str | Path, made: str) -> None:
-        """Remove the folders above a path that were made for it, up to `made`, while they are empty."""
+    def prune_made(self, path: str | Path, made: str, *, user: bool) -> None:
+        """Remove the folders above a path that were made for it, up to `made`, while they are empty; for something of the
+        person's, only the ones that they could remove themselves."""
         folder = Path(path).parent
-        while made and folder.is_relative_to(made) and self.is_dir(folder) and not self.listdir(folder):
+        while made and folder.is_relative_to(made) and self.is_dir(folder) and not self.is_link(folder) and not self.listdir(folder):
             if self.writable(folder.parent):
                 self.p(folder).rmdir()
+            elif user:
+                return
             else:
                 self._sys(folder, ["rmdir", str(self.p(folder))])
             folder = folder.parent

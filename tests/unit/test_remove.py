@@ -1,14 +1,14 @@
 """`kinobu remove` on the simulated Ubuntu: the computer from before the install (specs/remove/)."""
 
 import contextlib
+import itertools
 import unittest
 from unittest import mock
 
 from kinobu import blocks, check, cli, removal
-from kinobu.adopt import open_list
 from kinobu.blocks import desktop, remove
 from kinobu.engine.runner import Runner
-from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, Block
+from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, USER, USER_UPDATE, Block
 from kinobu.errors import KinobuError
 from kinobu.willow import memory
 from tests.unit.fake import HOME
@@ -21,6 +21,7 @@ UBUNTU = {"/usr/local", "/usr/local/bin", "/usr/local/lib", "/usr/local/share", 
           "/etc/systemd/user/graphical-session.target.wants",
           *(f"{HOME}/{f}" for f in (".config", ".local/bin", ".local/state", ".local/state/kinobu"))}    # a real one has them
 STATE = f"{HOME}/.local/state/kinobu/"
+RUNS = itertools.count(1)
 
 
 def state_of(world: World) -> dict:
@@ -43,12 +44,11 @@ def run(world: World, mode: str, chosen: set[str] | None = None) -> Runner:
     ctx.mode = mode
     if chosen is not None:
         ctx.chosen = set(chosen)
-    ctx.sys.files.system_writes = mode != REMOVE_USER
-    open_list(ctx, writing=True)
+    ctx.sys.files.system_writes = mode not in (REMOVE_USER, USER, USER_UPDATE)
     chain = blocks.for_mode(mode)
     ctx.blocks = tuple(b.name for b in chain)
     runner = Runner(ctx, chain)
-    runner.run()
+    cli.work(ctx, runner, f"20260101-{next(RUNS):06d}")
     return runner
 
 

@@ -1,6 +1,6 @@
 """GNOME settings through dconf paths (the same values gsettings shows), and GVariant helpers."""
 
-import re
+import ast
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -25,19 +25,35 @@ Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
 """
 
 
+def parsed(text: str) -> object:
+    """What a GVariant's text says, None when it is not a text or a list of them (GLib writes them as Python does)."""
+    try:
+        return ast.literal_eval(text.removeprefix("@as "))
+    except (ValueError, SyntaxError):
+        return None
+
+
 def from_gvariant(text: str) -> list[str]:
     """Items of a GVariant string array: "['a', 'b']" -> ["a", "b"]."""
-    return re.findall(r"'([^']*)'", text or "")
+    items = parsed(text)
+    return [item for item in items if isinstance(item, str)] if isinstance(items, list) else []
 
 
 def to_gvariant(items: list[str]) -> str:
     """A GVariant string array from items: ["a", "b"] -> "['a', 'b']"."""
-    return "[" + ", ".join(f"'{item}'" for item in items) + "]"
+    return "[" + ", ".join(map(gv_string, items)) + "]"
 
 
 def gv_string(text: str) -> str:
-    """A GVariant string literal."""
-    return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    """A GVariant string as GLib writes it: between double quotes when there is a single one in it."""
+    quote = '"' if "'" in text else "'"
+    return quote + "".join(f"\\{c}" if c in (quote, "\\") else c if c.isprintable() else f"\\U{ord(c):08x}" for c in text) + quote
+
+
+def gv_text(value: str) -> str:
+    """The text of a GVariant string, "" when it is not one."""
+    text = parsed(value)
+    return text if isinstance(text, str) else ""
 
 
 def ini_values(text: str) -> dict[str, str]:
@@ -61,6 +77,7 @@ class Dconf:
         self.proc = proc
         self.ledger = ledger
         self.waiting: dict[str, str | None] | None = None        # what together() will write: None in it is a reset
+        self.before: dict[str, str] = {}                         # what the keys that it writes were
 
     def read(self, key: str) -> str:
         """A key's value as dconf prints it, "" when unset."""
@@ -76,18 +93,25 @@ class Dconf:
     @contextmanager
     def together(self) -> Iterator[None]:
         """What is written and reset in here reaches GNOME as one change, at the end: dozens, one after the other, can
-        stop GNOME Shell for ever (specs/facts.md). For what is not written down: a value is read as it was given."""
-        self.waiting = {}
+        stop GNOME Shell for ever (specs/facts.md). It is written down then; until then a value is read as it was given."""
+        if self.waiting is not None:
+            yield                                # inside another one, which writes it all
+            return
+        self.waiting, self.before = {}, {}
         try:
             yield
         finally:
             changes, self.waiting = self.waiting, None
             if changes:
                 self._change(changes)
+            for path in [path for path, value in changes.items() if value is None]:
+                self._forget(path)
+            for key, before in self.before.items():
+                self._note(key, before)
 
     def _change(self, changes: dict[str, str | None]) -> None:
         """All of them as one; one by one where that cannot be."""
-        text = ", ".join(f"'{path}': " + ("nothing" if value is None else f"<{value}>") for path, value in changes.items())
+        text = ", ".join(f"{gv_string(path)}: " + ("nothing" if value is None else f"<{value}>") for path, value in changes.items())
         if not self.proc.run([PYTHON, "-I", "-c", CHANGE], input="{" + text + "}", live=False, check=False).ok:
             for path, value in changes.items():
                 self._unset(path) if value is None else self._set(path, value)
@@ -99,6 +123,8 @@ class Dconf:
             return
         for old in [key for key in self.waiting if key == path or (path.endswith("/") and key.startswith(path))]:
             del self.waiting[old]
+            if value is None:
+                self.before.pop(old, None)
         self.waiting[path] = value
 
     def theirs(self, key: str) -> bool:
@@ -112,8 +138,17 @@ class Dconf:
         if before == value:
             return False
         self._put(key, value)
-        self._note(key, before)
+        if self.waiting is None:
+            self._note(key, before)
+        elif not self.ledger.silent:
+            self.before.setdefault(key, before)
         return True
+
+    def write_all(self, values: dict[str, str]) -> None:
+        """Set these keys as one change (together)."""
+        with self.together():
+            for key, value in values.items():
+                self.write(key, value)
 
     def _set(self, key: str, value: str) -> None:
         """Write a key."""
@@ -139,6 +174,11 @@ class Dconf:
     def reset(self, path: str) -> None:
         """Remove a key, or a whole folder when path ends with /."""
         self._put(path, None)
+        if self.waiting is None:
+            self._forget(path)
+
+    def _forget(self, path: str) -> None:
+        """What was reset leaves the list."""
         for item in self.ledger.items("setting"):
             if item.name == path or (path.endswith("/") and item.name.startswith(path)):
                 self.ledger.drop(item)
@@ -146,11 +186,6 @@ class Dconf:
     def dump(self, folder: str, must: bool = False) -> str:
         """A folder's keys in keyfile form; "" when dconf fails, which is an error only when it must not."""
         return self.proc.run(["dconf", "dump", folder], capture=True, live=False, check=must).out
-
-    def load(self, folder: str, text: str) -> None:
-        """Load keyfile text into a folder, key by key."""
-        for key, value in ini_values(text).items():
-            self.write(folder.rstrip("/") + key, value)
 
     def available(self) -> bool:
         """True when a session bus is there (dconf writes would fail without it)."""

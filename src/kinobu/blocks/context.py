@@ -101,13 +101,10 @@ def adm_step() -> Step:
     user = getpass.getuser()
 
     def check(c: Ctx) -> Change | None:
-        """Not in adm → a change."""
-        for line in c.sys.files.read_text("/etc/group").splitlines():
-            field = line.split(":")
-            if field[0] == "adm":
-                return None if len(field) > 3 and user in field[3].split(",") else \
-                    Change("Added you to the adm group, so it can read the system logs")
-        return None
+        """Not in adm, when there is one → a change."""
+        there = any(line.startswith("adm:") for line in c.sys.files.read_text("/etc/group").splitlines())
+        return Change("Added you to the adm group, so it can read the system logs") \
+            if there and f"{user}:adm" not in c.sys.members() else None
 
     def apply(c: Ctx) -> None:
         """Join it; it counts from the next login."""
@@ -141,25 +138,28 @@ def hooks(c: Ctx) -> dict:
     }
 
 
-def is_ours(hook: dict) -> bool:
+def is_ours(hook: object) -> bool:
     """A hook that runs kinobu-notify."""
-    return "kinobu-notify" in str(hook.get("command", ""))
+    return isinstance(hook, dict) and "kinobu-notify" in str(hook.get("command", ""))
+
+
+def without_ours(group: object) -> object:
+    """A group of hooks without Kinobu's; None when there was nothing else in it."""
+    hooks = group.get("hooks") if isinstance(group, dict) else None
+    left = [h for h in hooks if not is_ours(h)] if isinstance(hooks, list) else hooks
+    return group if left == hooks else {**group, "hooks": left} if left else None
 
 
 def with_hooks(data: dict, ours: dict) -> dict:
-    """Claude Code's settings with Kinobu's hooks replaced and every other tool's kept."""
-    merged: dict[str, list] = {}
-    for event, groups in (data.get("hooks") or {}).items():
-        kept = []
-        for group in groups if isinstance(groups, list) else []:
-            inner = [h for h in group.get("hooks", []) if not is_ours(h)]
-            if inner:
-                kept.append({**group, "hooks": inner})
+    """Claude Code's settings with Kinobu's hooks replaced and every other one kept; without "hooks" when none is left."""
+    merged, theirs = {}, data.get("hooks")
+    for event, groups in theirs.items() if isinstance(theirs, dict) else ():
+        kept = [left for group in (groups if isinstance(groups, list) else []) if (left := without_ours(group)) is not None]
         if kept:
             merged[event] = kept
     for event, group in ours.items():
         merged[event] = merged.get(event, []) + [group]
-    return {**data, "hooks": merged}
+    return {**data, "hooks": merged} if merged else {key: value for key, value in data.items() if key != "hooks"}
 
 
 def style_chosen(c: Ctx) -> bool:

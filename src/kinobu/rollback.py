@@ -89,7 +89,7 @@ def switch(system: System, paths: Paths, now: str, to: str, execv=os.execv) -> N
     """Make the older version the active one and let it carry on. In this order, a cut at any point is finished
     by running `kinobu rollback` again."""
     system.proc.sudo_start()
-    system.files.put(paths.skipped, f"{now}\n{UNFINISHED}\n")
+    system.files.put_lasting(paths.skipped, f"{now}\n{UNFINISHED}\n", 0o644, user=False)
     system.files.link(f"versions/{to}", paths.current)
     system.files.put_lasting(paths.system_version, to + "\n", 0o644, user=False)
     system.files.cleanup()

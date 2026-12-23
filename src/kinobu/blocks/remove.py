@@ -7,6 +7,7 @@ from pathlib import Path
 
 from kinobu import APP_ID, NAME, REPOSITORY, VERSION, catalogue
 from kinobu.blocks import desktop
+from kinobu.blocks.kinobu import TOOLS
 from kinobu.blocks.own import SCROLL_UNIT
 from kinobu.blocks.services import UINPUT_RULE
 from kinobu.engine.step import REMOVE, Block, Change, Ctx, Step
@@ -36,13 +37,15 @@ def things(ctx: Ctx, part: str, kinds: Iterable[str], which: Callable[[Item], bo
 
 
 def put_back(ctx: Ctx, items: list[Item]) -> None:
-    """Undo these, but the ones that must stay: the end of the run says why."""
+    """Undo these, but the ones that must stay: the end of the run says why. They leave the list once GNOME has its settings,
+    which it gets all at the end: a run that is cut before does them again."""
+    with ctx.sys.dconf.together():
+        for item in items:
+            if why := stays(ctx, item):
+                note_stays(ctx, item, why)
+            else:
+                undo(ctx, item)
     for item in items:
-        why = stays(ctx, item)
-        if why:
-            note_stays(ctx, item, why)
-        else:
-            undo(ctx, item)
         ctx.sys.ledger.drop(item)
 
 
@@ -70,8 +73,7 @@ def part_step(id: str, title: str, pick: Callable[[Ctx], list[Item]], *, root: b
 
     def apply(ctx: Ctx) -> None:
         """Each one, and what must follow."""
-        with ctx.sys.dconf.together():
-            put_back(ctx, pick(ctx))
+        put_back(ctx, pick(ctx))
         if after:
             after(ctx)
 
@@ -119,7 +121,7 @@ def remove_scroll(ctx: Ctx) -> None:
     """Ripple's scroll speed: the file that loads its library."""
     path = ctx.paths.home / SCROLL_UNIT
     ctx.sys.files.remove_user(path)
-    ctx.sys.files.prune_made(path, str(path.parent))
+    ctx.sys.files.prune_made(path, str(path.parent), user=True)
     ctx.sys.reload_units("user")
 
 
@@ -205,7 +207,8 @@ def computer_steps(ctx: Ctx):
                lambda c: tool(c, "login-screen", "--remove", root=True), root=True)
     yield Step("remove.boot", "Ubuntu's start-up screen",
                lambda c: Change("Ubuntu's start-up screen is back") if files.exists(SPLASH) else None,
-               remove_boot, root=True)
+               remove_boot, root=True, optional=True, failed="The start-up image could not be rebuilt",
+               hint="Ubuntu's start-up screen comes back with the next update of its kernel")
     yield part_step("remove.system-units", "Ubuntu's services as they were", lambda c: things(c, SYSTEM, ["unit"]),
                     root=True)
     yield part_step("remove.groups", "The groups as they were", lambda c: things(c, SYSTEM, ["group"]), root=True)
@@ -283,7 +286,7 @@ def remove_own_user(ctx: Ctx) -> None:
     of its own."""
     ctx.sys.ledger.forget(USER)
     for path in leftovers(ctx):
-        if path.parent == ctx.paths.state and path.name.startswith("dconf-"):
+        if path.parent == ctx.paths.state and path.match("dconf-*.ini"):
             ctx.sys.files.p(path).rename(ctx.sys.files.p(path.with_name(f"old-{path.name}")))
         else:
             ctx.sys.files.remove_user(path)
@@ -292,17 +295,19 @@ def remove_own_user(ctx: Ctx) -> None:
 
 
 def own_system(ctx: Ctx) -> list[str]:
-    """What is left of Kinobu for every user; the folder it runs from is the last."""
+    """What is left of Kinobu for every user: its library, its commands (the ones of an older version too, which are in the
+    list) and its folder, which it runs from and is the last."""
     paths = ctx.paths
-    commands = [paths.bin / name for name in ctx.sys.files.listdir(paths.bin)
-                if name == APP_ID or name.startswith(f"{APP_ID}-")]
-    return [str(p) for p in (paths.prefix / "lib" / APP_ID, *commands, paths.system_dir) if ctx.sys.files.exists(p)]
+    commands = {paths.command(name) for name in TOOLS} | {
+        path for path in (Path(i.name) for i in ctx.sys.ledger.items("file")) if path.parent == paths.bin}
+    return [str(p) for p in (paths.prefix / "lib" / APP_ID, *sorted(commands), paths.system_dir) if ctx.sys.files.exists(p)]
 
 
 def remove_own_system(ctx: Ctx) -> None:
-    """Its library, its commands and its folder."""
+    """All of it, and the list before its folder."""
+    paths = own_system(ctx)
     ctx.sys.ledger.forget(SYSTEM)
-    for path in own_system(ctx):
+    for path in paths:
         ctx.sys.files.remove(path)
 
 

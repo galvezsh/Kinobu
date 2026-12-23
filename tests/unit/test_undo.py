@@ -2,9 +2,10 @@
 
 import json
 import unittest
+from unittest import mock
 
 from kinobu import undo
-from kinobu.blocks import desktop, own
+from kinobu.blocks import desktop, own, shell
 from kinobu.engine.step import REMOVE, REMOVE_USER
 from kinobu.errors import KinobuError
 from kinobu.system.ledger import Item
@@ -77,6 +78,32 @@ class TestFiles(UndoTest):
         self.assertEqual(self.back(), [undo.OLDER])
         self.assertEqual(self.files.listdir("/opt/java"), ["old"])
 
+    def test_theirs_in_a_folder_of_kinobus(self):
+        """Oh My Bash with something of the person's in its custom/, or a font of theirs next to the terminal's: it stays whole."""
+        bash, font = f"{HOME}/.oh-my-bash", f"{HOME}/{shell.FONT_FOLDER}"
+        for theirs in (False, True):
+            self.m.write(f"{bash}/oh-my-bash.sh", "x")
+            self.m.write(f"{font}/UbuntuSansMonoNerdFontMono-Bold.ttf", "x")
+            self.m.sys.proc.on("git", "-C", bash, "status", out="!! custom/aliases/mine.aliases.sh\n" if theirs else "")
+            if theirs:
+                self.m.write(f"{font}/Mine.ttf", "x")
+            for path in (bash, font):
+                self.ledger.record("tree", path, user=True, there=False, made="")
+            self.assertEqual(self.back(), [undo.THEIRS] * 2 if theirs else [])
+            self.assertEqual([self.files.exists(path) for path in (bash, font)], [theirs] * 2)
+
+    def test_folders_made_for_it(self):
+        """A person's thing takes no folder that they could not remove themselves, nor follows a link of theirs."""
+        for path in ("/srv/roots/inside", f"{HOME}/.x"):
+            self.m.real(path).mkdir(parents=True)
+        self.m.real(f"{HOME}/.x/way").symlink_to(self.m.real("/srv/roots/inside"))
+        with mock.patch.object(self.files, "writable", return_value=False), mock.patch.object(self.files, "_sys") as sudo:
+            self.files.prune_made(f"{HOME}/.x/way/file", f"{HOME}/.x", user=True)
+            self.files.prune_made("/srv/roots/inside/file", "/srv/roots/inside", user=True)
+            sudo.assert_not_called()
+            self.files.prune_made("/srv/roots/inside/file", "/srv/roots/inside", user=False)
+            sudo.assert_called_once()
+
     def test_block(self):
         """~/.bashrc is byte for byte the one from before, with what the person wrote after the block."""
         path, before = f"{HOME}/.bashrc", "alias a=b\n\n\nexport X=1\n"
@@ -104,11 +131,16 @@ class TestFiles(UndoTest):
             self.back()
             self.assertEqual("export JAVA_HOME=/opt/java/graalvm-jdk-25\n" in self.files.read_text(path), stays)
             self.assertNotIn("kinobu", self.files.read_text(path))
+        self.m.ctx.chosen = set()
+        for name in ("25.0.9", "25.0.10", "25.0.11.new", "25.0.10.old"):
+            self.m.write(f"/opt/java/graalvm-jdk-{name}/bin/java", "")
+        self.assertIn("JAVA_HOME=/opt/java/graalvm-jdk-25.0.10\n", undo.java_lines(self.m.ctx))
 
     def test_json(self):
         """Kinobu's keys go or come back, names with dots too; the person's and what they changed stay."""
         path = f"{HOME}/.claude/settings.json"
         before = {"model": "x", "terminal.integrated.fontFamily": "Mono", "hooks": {"Stop": [{"mine": 1}]}}
+        ours = {"hooks": [{"type": "command", "command": "/usr/local/bin/kinobu-notify claude stop"}]}
         self.m.write(path, json.dumps(before))
 
         def change(data: dict) -> dict:
@@ -116,8 +148,8 @@ class TestFiles(UndoTest):
             data["terminal.integrated.fontFamily"] = "Kinobu"
             data["statusLine"] = {"type": "command"}
             data["theme"] = "kinobu"
-            data["hooks"]["Stop"].append({"kinobu": 1})
-            data["hooks"]["Start"] = [{"kinobu": 1}]
+            data["hooks"]["Stop"].append(ours)
+            data["hooks"]["Start"] = [ours]
             return data
 
         self.files.edit_json(path, change)
@@ -126,6 +158,19 @@ class TestFiles(UndoTest):
         self.m.write(path, json.dumps(now))
         self.assertEqual(self.back(), [])
         self.assertEqual(json.loads(self.files.read_text(path)), {**before, "theme": "mine"})
+
+    def test_hooks(self):
+        """Kinobu's go wherever the person has them now, and with what they changed in them: one that stays would call a command
+        that is gone at each message. Theirs stay, also in a group of Kinobu's."""
+        path, theirs = f"{HOME}/.claude/settings.json", {"type": "command", "command": "~/bin/mine"}
+        ours = {"type": "command", "command": "/usr/local/bin/kinobu-notify claude start", "timeout": 5}
+        self.files.edit_json(path, lambda d: {"hooks": {"Stop": [{"hooks": [ours]}], "Start": [{"matcher": "x", "hooks": [ours]}]}})
+        for now, left in (({"Stop": [{"hooks": [{**ours, "timeout": 60}]}]}, {}),
+                          ({"Stop": [{"hooks": [ours, theirs]}], "End": [{"hooks": [ours]}]}, {"hooks": {"Stop": [{"hooks": [theirs]}]}}),
+                          ({"Stop": [{"hooks": []}, "odd"], "End": "odd"}, {"hooks": {"Stop": [{"hooks": []}, "odd"]}}), (["odd"], {})):
+            self.m.write(path, json.dumps({"hooks": now, "model": "x"}))
+            undo.undo(self.m.ctx, self.ledger.items("json")[0])
+            self.assertEqual(json.loads(self.files.read_text(path)), {**left, "model": "x"})
 
     def test_json_made_by_kinobu(self):
         """A file that was not there goes; one with comments now is left, with what to do."""
@@ -142,12 +187,14 @@ class TestFiles(UndoTest):
         self.m.write(f"{HOME}/.config/mine", "x")
         for name in ("/", "/usr", "/etc/passwd/..", "/etc/passwd", "/usr/local/bin", "/usr/lib/x/y", "/home/other/x"):
             self.ledger.lists["system"] = {("tree", name): Item("tree", name, "", "")}
+            self.assertEqual(undo.stays(self.m.ctx, self.ledger.items()[0]), undo.ELSEWHERE, name)
             with self.assertRaises(KinobuError, msg=name):
                 undo.undo(self.m.ctx, self.ledger.items()[0])
         self.ledger.lists["system"] = {}
         for kind, name in (("tree", HOME), ("tree", "/home/other/x"), ("tree", f"{HOME}/../other/x"), ("file", "/etc/apt/x"),
                            ("tree", f"{HOME}/a/../.."), ("file", f"{HOME}/.config"), ("block", "/etc/apt/x")):
             self.ledger.lists["user"] = {(kind, name): Item(kind, name, "", "", data={"begin": BEGIN, "end": END})}
+            self.assertEqual(undo.stays(self.m.ctx, self.ledger.items()[0]), undo.ELSEWHERE, name)
             with self.assertRaises(KinobuError, msg=name):
                 undo.undo(self.m.ctx, self.ledger.items()[0])
         self.assertTrue(self.files.exists(f"{HOME}/.config/mine"))

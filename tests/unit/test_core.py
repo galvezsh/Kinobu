@@ -3,6 +3,7 @@
 import contextlib
 import errno
 import io
+import json
 import os
 import shutil
 import signal
@@ -16,7 +17,7 @@ from unittest import mock
 
 from kinobu import catalogue, cli, menus
 from kinobu.engine.runner import Lock, Runner, only_one
-from kinobu.engine.step import UPDATE, USER, Block, Change, Heading, Note, Step
+from kinobu.engine.step import INSTALL, REMOVE, UPDATE, USER, Block, Change, Heading, Note, Step
 from kinobu.errors import (
     E_COMMAND,
     E_DOWNGRADE,
@@ -30,7 +31,7 @@ from kinobu.errors import (
 from kinobu.paths import PYTHON
 from kinobu.system import camera
 from kinobu.system.apt import Apt
-from kinobu.system.dconf import Dconf
+from kinobu.system.dconf import Dconf, from_gvariant, gv_string, gv_text, to_gvariant
 from kinobu.system.proc import Result
 from kinobu.ui import checklist as cl
 from kinobu.ui.term import Ui
@@ -103,6 +104,7 @@ class TestCli(unittest.TestCase):
                 self.addCleanup(m.close)
                 for number in (signal.SIGHUP, signal.SIGTERM):
                     self.addCleanup(signal.signal, number, signal.getsignal(number))
+                    signal.signal(number, signal.SIG_DFL)
                 m.sys.ledger.open(m.paths, "1.0", writing=True)
 
                 def apply(ctx, one=one):
@@ -118,6 +120,42 @@ class TestCli(unittest.TestCase):
                 os.kill(os.getpid(), signal.SIGHUP)                 # a second one does not cut what is left to do
                 self.assertIn("/home/tester/ours", m.real(m.paths.user_list).read_text())
                 self.assertFalse(m.real("/home/tester/never").exists())
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)                # nohup kinobu update: it goes on without a window
+        cli.end_well()
+        self.assertEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+
+    def test_the_lists_know_that_it_runs(self):
+        """From the start to an end of its own; what is cut leaves the mark, and a removal does not need it."""
+        m, seen = Machine(), []
+        self.addCleanup(m.close)
+        m.sys.proc.which = lambda _name: "/usr/bin/x"
+        for scope in ((), ("--user",), ("--global",)):
+            m.sys.proc.on("systemctl", *scope, "is-enabled", code=4, out="not-found\n")
+
+        def work(apply, mode=INSTALL) -> str:
+            """A run with one step, and what the person's list says afterwards."""
+            m.ctx.mode = mode
+            with contextlib.suppress(KeyboardInterrupt, KinobuError):
+                cli.work(m.ctx, Runner(m.ctx, [block_of(Step("t.x", "x", lambda ctx: Change("x"), apply, always=True))]), "20260101-100000")
+            path = m.real(m.paths.user_list)
+            return json.loads(path.read_text()).get("running", "") if path.exists() else ""
+
+        def look(ctx) -> None:
+            """The list, while the step works."""
+            path = m.real(m.paths.user_list)
+            seen.append(json.loads(path.read_text()).get("running", "") if path.exists() else "")
+
+        def fails(ctx) -> None:
+            raise KinobuError(E_COMMAND, "no")
+
+        def cut(ctx) -> None:
+            raise KeyboardInterrupt
+
+        self.assertEqual((work(look), seen), ("", ["20260101-100000"]))
+        self.assertEqual(work(fails), "")
+        self.assertEqual(work(cut), "20260101-100000")
+        self.assertEqual((work(look), seen), ("", ["20260101-100000"] * 2))
+        self.assertEqual((work(look, REMOVE), seen[2:]), ("", [""]))
 
     def test_the_whole_run(self):
         """What happens around the blocks: the computer stays awake, a failure says how to go on, with the command that there is."""
@@ -348,6 +386,19 @@ class TestEngine(unittest.TestCase):
         self.assertIn("ValueError: odd", e.exception.message)
 
 
+    def test_stopped_with_a_full_disk(self):
+        """Ctrl+C in an optional step while the list cannot be written either: it stops, it is not a warning and on."""
+        def stop(_ctx):
+            raise KeyboardInterrupt
+        full = mock.patch.object(self.m.sys.ledger, "save", side_effect=OSError(errno.ENOSPC, "full"))
+        steps = block_of(self.step(apply=stop, optional=True), self.step(id="t.y"))
+        with full, self.assertRaises(KeyboardInterrupt):
+            Runner(self.m.ctx, [steps]).run()
+        with full, self.assertRaises(KinobuError) as e:
+            Runner(self.m.ctx, [block_of(self.step())]).run()
+        self.assertEqual(e.exception.message, "The disk is full")
+
+
 class TestSettingsBackup(unittest.TestCase):
     """The copy of GNOME's settings every run starts with."""
 
@@ -372,6 +423,10 @@ class TestSettingsBackup(unittest.TestCase):
         self.assertIsNone(cli.backup_settings(m.sys, m.paths, "20261201-120000"))
         self.assertIn("could not be saved", m.sys.ui.report.warnings[0])
         self.assertEqual(m.sys.files.listdir(m.paths.state), [])
+        m.sys.dconf.dump = lambda _path, must: "all"
+        with mock.patch.object(m.sys.files, "put_lasting", side_effect=OSError(errno.ENOSPC, "No space left on device")):
+            self.assertIsNone(cli.copy_settings(m.sys, m.paths, "removed-20261201-120000"))
+        self.assertIn("No space left", m.sys.ui.report.warnings[1])
 
 
 class TestFiles(unittest.TestCase):
@@ -524,6 +579,37 @@ class TestSettings(unittest.TestCase):
         with self.dconf.together():
             pass
         self.assertEqual(len(self.ran), 1)
+
+    def test_what_is_written_down_together(self):
+        """Once GNOME has it, with the value as dconf says it; what was reset leaves the list then, and one that failed does not."""
+        db, ledger = self.m.sys.dconf, self.m.sys.ledger
+        ledger.open(self.m.paths, "1.0", writing=True)
+        db.db = {"/a/one": "1", "/a/two": "1"}
+        db.write("/a/gone", "5")
+        real = db._change
+
+        def spaces(changes) -> None:
+            """GLib writes its own way what it was given."""
+            self.assertEqual([i.name for i in ledger.items()], ["/a/gone"])
+            real({path: value and value.replace(",", ", ") for path, value in changes.items()})
+
+        with mock.patch.object(db, "_change", spaces), db.together():
+            db.write_all({"/a/one": "[1,2]", "/a/new": "7", "/a/x/y": "1"})
+            db.reset("/a/gone")
+            db.reset("/a/x/")
+        self.assertEqual({i.name: (i.data["was"], i.data["now"]) for i in ledger.items()}, {"/a/one": ("1", "[1, 2]"), "/a/new": (None, "7")})
+        with mock.patch.object(db, "_change", side_effect=KinobuError(E_COMMAND, "no")), self.assertRaises(KinobuError), db.together():
+            db.reset("/a/one")
+        self.assertIsNotNone(ledger.find("setting", "/a/one"))
+
+    def test_texts(self):
+        """As GLib writes them, also with quotes: an app that Steam puts there may have one in its name."""
+        for items, text in ((["a", "b"], "['a', 'b']"), (["Baldur's Gate.desktop", "x"], '["Baldur\'s Gate.desktop", \'x\']'),
+                            (['say "hi"'], "['say \"hi\"']"), (["it's \"both\""], '["it\'s \\"both\\""]'), (["back\\slash", "ñ"], "['back\\\\slash', 'ñ']")):
+            self.assertEqual((to_gvariant(items), from_gvariant(text)), (text, items))
+        self.assertEqual([from_gvariant(text) for text in ("", "@as []", "[]", "'x'", "3", "[(1, 'x')]", "['open")], [[]] * 7)
+        self.assertEqual([gv_text(text) for text in ("'x'", '"it\'s"', "", "3", "['a']")], ["x", "it's", "", "", ""])
+        self.assertEqual(gv_text(gv_string("tab\there")), "tab\there")
 
     def test_together_one_by_one(self):
         """Where it cannot be done as one, each with its command, in order; also what a failure in the middle left waiting."""

@@ -9,14 +9,17 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from kinobu import APP_ID, NAME
-from kinobu.blocks import desktop, own
+from kinobu.blocks import context, desktop, own, shell
 from kinobu.engine.step import REMOVE_USER, Ctx
 from kinobu.errors import E_FILE, KinobuError
-from kinobu.system.dconf import SHARED, from_gvariant, to_gvariant
+from kinobu.system.dconf import SHARED, from_gvariant, gv_text, to_gvariant
 from kinobu.system.files import json_text
 from kinobu.system.ledger import USER, Item
 
-CHANGED, OLDER = "you changed it", "it was there before Kinobu"
+CHANGED, OLDER, THEIRS = "you changed it", "it was there before Kinobu", "there is something of yours in it"
+ELSEWHERE = f"{NAME} writes nothing there: its list is wrong"
+PATHS = ("file", "tree", "link", "block", "json")
+HOOKS = "hooks."                                 # the keys of an agent's settings that are its hooks
 CUSTOM_KEYS = f"/custom-keybindings/{APP_ID}-"
 SETTINGS_FOLDER = f"{desktop.FOLDERS}/Settings/"
 PICTURES = "/picture-uri"
@@ -39,15 +42,17 @@ def ordered(items: Iterable[Item]) -> list[Item]:
 def stays(ctx: Ctx, item: Item) -> str:
     """Why this thing must be left as it is, "" when it can go (or there is nothing left to do)."""
     files, name, data = ctx.sys.files, item.name, item.data
+    if item.kind in PATHS and not in_place(ctx, item):
+        return ELSEWHERE
     match item.kind:
         case "file":
             raw = files.read_bytes(name)
-            if raw is not None and data.get("there"):
+            if raw is not None and older(item):
                 return OLDER
             in_home = ctx.sys.ledger.part(item) == USER
             return CHANGED if raw is not None and in_home and hashlib.sha256(raw).hexdigest() != data.get("sha256") else ""
         case "tree":
-            return OLDER if data.get("there") and files.exists(name) else ""
+            return OLDER if older(item) and files.exists(name) else THEIRS if shell.theirs_in(ctx, name) else ""
         case "link":
             return CHANGED if files.exists(name) and files.read_link(name) != data.get("target") else ""
         case "block" | "json" if files.exists(name) and files.read_bytes(name) is None:
@@ -68,6 +73,12 @@ def stays(ctx: Ctx, item: Item) -> str:
         case "choice":
             return CHANGED if ctx.sys.choice(name) not in (data.get("now"), data.get("was")) else ""
     return ""
+
+
+def older(item: Item) -> bool:
+    """True when a file or a folder was there before Kinobu. One of a list that was rebuilt (it has no date) is Kinobu's: what
+    its first update found there was Kinobu's too."""
+    return bool(item.data.get("there") and item.date)
 
 
 def setting_stays(ctx: Ctx, item: Item) -> str:
@@ -104,16 +115,20 @@ def undo(ctx: Ctx, item: Item) -> None:
             PUT_BACK[item.kind](ctx, item)
 
 
-def checked(ctx: Ctx, item: Item) -> str:
-    """The path of an item, only when it is in a place Kinobu writes to: a damaged list must never delete
-    anything else."""
+def in_place(ctx: Ctx, item: Item) -> bool:
+    """True when a path is in a place Kinobu writes to: a damaged list must never delete anything else."""
     path, home = Path(item.name), ctx.paths.home
     roots = [home] if ctx.sys.ledger.part(item) == USER else [
         ctx.paths.prefix, Path("/etc"), Path("/opt/java"), Path("/usr/share/keyrings")]
     depth = max((len(path.relative_to(root).parts) for root in roots if path.is_relative_to(root)), default=0)
-    if item.name != os.path.normpath(item.name) or len(path.parts) < 4 or depth < 1 \
-            or (path.is_relative_to(ctx.paths.prefix) and depth < 2) \
-            or (item.kind != "tree" and ctx.sys.files.is_dir(path) and not ctx.sys.files.is_link(path)):
+    return item.name == os.path.normpath(item.name) and len(path.parts) >= 4 and depth >= 1 \
+        and not (path.is_relative_to(ctx.paths.prefix) and depth < 2) \
+        and not (item.kind != "tree" and ctx.sys.files.is_dir(path) and not ctx.sys.files.is_link(path))
+
+
+def checked(ctx: Ctx, item: Item) -> str:
+    """The path of an item, looked at once more where it goes; stays() has left the wrong ones out already."""
+    if not in_place(ctx, item):
         raise KinobuError(E_FILE, f"The list of what Kinobu installed names {item.name}, which is not Kinobu's",
                           "nothing there was touched")
     return item.name
@@ -121,9 +136,9 @@ def checked(ctx: Ctx, item: Item) -> str:
 
 def remove_path(ctx: Ctx, item: Item) -> None:
     """A file, a folder or a link goes, with the folders that were made for it and are empty now."""
-    path, files = checked(ctx, item), ctx.sys.files
-    (files.remove_user if ctx.sys.ledger.part(item) == USER else files.remove)(path)
-    files.prune_made(path, item.data.get("made", ""))
+    path, files, theirs = checked(ctx, item), ctx.sys.files, ctx.sys.ledger.part(item) == USER
+    (files.remove_user if theirs else files.remove)(path)
+    files.prune_made(path, item.data.get("made", ""), user=theirs)
 
 
 def undo_block(ctx: Ctx, item: Item) -> None:
@@ -137,7 +152,7 @@ def undo_block(ctx: Ctx, item: Item) -> None:
 
 def java_lines(ctx: Ctx) -> str:
     """The lines ~/.bashrc needs for a Java of Kinobu's that stays, "" without one."""
-    folders = [f for f in ctx.sys.files.glob("/opt/java", "graalvm-jdk-*") if ctx.sys.files.is_dir(f)]
+    folders = shell.javas(ctx)
     if not folders or ("java" in ctx.chosen and ctx.mode != REMOVE_USER):
         return ""
     return f'# Java (GraalVM)\nexport JAVA_HOME={folders[-1]}\nexport PATH="$JAVA_HOME/bin:$PATH"'
@@ -155,12 +170,17 @@ def finish_file(ctx: Ctx, item: Item, text: str, gone: bool) -> None:
 
 
 def undo_json(ctx: Ctx, item: Item) -> None:
-    """Kinobu's keys leave a JSON file, or go back to what they were; what the person changed stays."""
+    """Kinobu's keys leave a JSON file, or go back to what they were; what the person changed stays. Its hooks are known by
+    what they run, wherever the person has them now: one left behind would call a command that is gone."""
     data = read_object(ctx, checked(ctx, item))
     if data is None:
         return
-    for name, entry in item.data.get("keys", {}).items():
-        restore_key(data, name, entry)
+    keys = item.data.get("keys", {})
+    for name, entry in keys.items():
+        if not name.startswith(HOOKS):
+            restore_key(data, name, entry)
+    if any(name.startswith(HOOKS) for name in keys):
+        data = context.with_hooks(data, {})
     finish_file(ctx, item, json_text(data, ctx.sys.files.read_text(item.name)), gone=not data)
 
 
@@ -244,7 +264,7 @@ def own_picture(ctx: Ctx, key: str) -> bool:
     """True for a wallpaper of the person's own: outside Kinobu's folders, or one that stays."""
     if PICTURES not in key:
         return False
-    path = unquote(ctx.sys.dconf.read(key).strip("'").removeprefix("file://"))
+    path = unquote(gv_text(ctx.sys.dconf.read(key)).removeprefix("file://"))
     if not path:
         return False
     kinobus = any(Path(path).is_relative_to(f) for f in (ctx.paths.user_data, ctx.paths.system_dir))

@@ -110,9 +110,9 @@ def extension_step(uuid: str) -> Step:
             raise KinobuError(E_DOWNLOAD, f"no release for GNOME {major}")
         archive = c.sys.files.temp_file(f"{uuid}.zip")
         c.sys.net.download(f"https://extensions.gnome.org{url}", archive)
-        c.sys.proc.run(["gnome-extensions", "install", "--force", str(c.sys.files.p(archive))], live=False)
-        c.sys.files.on_disk(extension_folder(c, uuid))
-        c.sys.ledger.record("extension", uuid, user=True)
+        with c.sys.ledger.announced("extension", [uuid], user=True, arrived=lambda _: c.sys.files.exists(extension_folder(c, uuid))):
+            c.sys.proc.run(["gnome-extensions", "install", "--force", str(c.sys.files.p(archive))], live=False)
+            c.sys.files.on_disk(extension_folder(c, uuid))
         c.ui.report.need_reboot("new GNOME extensions (logging out is enough)")
 
     return Step(f"desktop.ext.{uuid}", uuid, lambda c: None if c.sys.files.size(extension_folder(c, uuid) / "metadata.json") else
@@ -149,8 +149,7 @@ def extensions_step() -> Step:
 
     def apply(c: Ctx) -> None:
         """Write the ones that are not as wanted."""
-        for key, value in differs(c).items():
-            c.sys.dconf.write(key, "@as []" if value == "[]" else value)
+        c.sys.dconf.write_all({key: "@as []" if value == "[]" else value for key, value in differs(c).items()})
 
     return Step("desktop.extensions", "Extensions enabled", check, apply)
 
@@ -202,8 +201,7 @@ def settings_step() -> Step:
         """Write them; say when no city was found."""
         if "locations=" not in text(c):
             c.ui.info("No city found for your time zone: choose one in the Weather app")
-        for key, value in differs(c).items():
-            c.sys.dconf.write(key, value)
+        c.sys.dconf.write_all(differs(c))
 
     return Step("desktop.settings", "Clock, weather, workspaces and power already set", check, apply, always=True)
 
@@ -284,7 +282,7 @@ def app_grid(ctx: Ctx):
     yield Step("desktop.app-grid", f"Folders {' '.join(f[0] for f in APP_FOLDERS)} first",
                lambda c: Change(f"Folders {' '.join(f[0] for f in APP_FOLDERS)} first; the apps after them, where "
                                 "GNOME puts them") if any(c.sys.dconf.read(k) != v for k, v in grid_values(c).items())
-               else None, lambda c: [c.sys.dconf.write(k, v) for k, v in grid_values(c).items()], always=True)
+               else None, lambda c: c.sys.dconf.write_all(grid_values(c)), always=True)
 
 
 def keys(ctx: Ctx) -> list[str]:

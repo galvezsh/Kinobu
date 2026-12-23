@@ -1,11 +1,15 @@
 """The commands: what they say, how they end, what they are given. They are real here (sh, cat, a made-up sudo) and harmless."""
 
 import contextlib
+import gc
 import io
 import os
+import signal
 import tempfile
+import threading
 import time
 import unittest
+import warnings
 from pathlib import Path
 from unittest import mock
 
@@ -111,6 +115,45 @@ class TestProc(unittest.TestCase):
         with self.assertRaises(KinobuError) as e:
             self.proc.run(["/usr/bin/apt-get", "update"], root=True)
         self.assertIn("apt-get failed (exit code 4)", e.exception.message)
+
+    def test_a_question_that_fails(self):
+        """It is not that there is nothing; the exit codes that are an answer are said."""
+        self.assertEqual(self.proc.ask(["echo", "a"]), "a\n")
+        self.assertEqual(self.proc.ask(["sh", "-c", "echo none; exit 4"], fine=(0, 4)), "none\n")
+        with self.assertRaises(KinobuError) as e:
+            self.proc.ask(["sh", "-c", "exit 4"])
+        self.assertEqual(e.exception.message, "sh could not say what there is")
+
+    def stop(self, script: str, *after: float, capture: bool = False) -> float:
+        """Run it and press Ctrl+C after so many seconds, once or more; the time until it is over."""
+        def press() -> None:
+            """The terminal sends it to the command too; here only to Kinobu, as when the session ends."""
+            for wait in after:
+                time.sleep(wait)
+                os.kill(os.getpid(), signal.SIGINT)
+
+        hand, start = threading.Thread(target=press), time.monotonic()
+        hand.start()
+        with self.assertRaises(KeyboardInterrupt):
+            self.proc.run(["sh", "-c", script], capture=capture)
+        took = time.monotonic() - start
+        hand.join()
+        return took
+
+    def test_stopped(self):
+        """A command ends what it has in hands before anybody says that all has stopped; a second Ctrl+C leaves it."""
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
+        warnings.simplefilter("ignore", ResourceWarning)           # the one that is left is still there
+        self.addCleanup(warnings.resetwarnings)
+        done = self.folder / "done"
+        for capture in (False, True):
+            self.assertLess(self.stop("sleep 20", 0.2, capture=capture), 3)
+            self.stop(f"trap '' TERM INT; sleep 1.6; touch {done}", 0.2, capture=capture)
+            self.assertTrue(done.exists())
+            done.unlink()
+        self.assertIn("Ending what is halfway", self.ui.out.getvalue())
+        self.assertLess(self.stop("trap '' TERM INT; sleep 6", 0.2, 1.5), 4)
+        gc.collect()
 
     def test_env_and_folder(self):
         """More in the environment, not instead of it, and another folder."""

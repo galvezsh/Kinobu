@@ -80,7 +80,7 @@ class World:
         self.masked: dict[str, str] = {}     # what a unit was before it was masked
         self.proc = self.m.sys.proc
         self.proc.handler = self.handle
-        self.proc.commands.update({"npm", "git"})
+        self.proc.commands.update({"npm", "git", "dconf", "snap"})
         self.m.sys.apt.deb_names.update({"chrome": "google-chrome-stable", "lmstudio": "lm-studio"})
         self.fixtures()
 
@@ -279,8 +279,8 @@ class World:
         if "--global" in rest and args[0] == "enable":
             self.m.write(f"/etc/systemd/user/graphical-session.target.wants/{args[1]}", "")
         if args[0] == "is-enabled":
-            state = units.get(args[1], "")
-            return (0 if state == "enabled" else 1, state + "\n")
+            state = units.get(args[1], "") or "not-found"
+            return ({"enabled": 0, "not-found": 4}.get(state, 1), state + "\n")
         if "--global" in rest and args[0] == "disable":
             self.m.real(f"/etc/systemd/user/graphical-session.target.wants/{args[1]}").unlink()
         for unit in args[1:]:

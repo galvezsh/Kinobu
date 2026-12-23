@@ -173,13 +173,12 @@ def copy_settings(system: System, paths: Paths, name: str):
     fails: an empty copy would say that nothing was set."""
     if system.proc.which("dconf") is None:
         return None
-    try:
-        settings = system.dconf.dump("/", must=True)
-    except KinobuError as e:
-        system.ui.warn(f"Your GNOME settings could not be saved first: {e.message}")
-        return None
     backup = paths.state / f"{name}.ini"
-    system.files.put_lasting(backup, settings, 0o600, user=True)
+    try:
+        system.files.put_lasting(backup, system.dconf.dump("/", must=True), 0o600, user=True)
+    except (KinobuError, OSError) as e:
+        system.ui.warn(f"Your GNOME settings could not be saved first: {e.message if isinstance(e, KinobuError) else e}")
+        return None
     system.ui.ok("Your GNOME settings were saved first")
     return backup
 
@@ -207,7 +206,8 @@ def end_well() -> None:
 
     if threading.current_thread() is threading.main_thread():
         for one in (signal.SIGHUP, signal.SIGTERM):
-            signal.signal(one, stop)
+            if signal.getsignal(one) != signal.SIG_IGN:         # with nohup it is to go on
+                signal.signal(one, stop)
 
 
 def surprised(ui: Ui, paths: Paths, error: Exception) -> int:
@@ -449,24 +449,18 @@ def apply(ui: Ui, ctx: Ctx, blocks) -> int:
 
 
 def run(ui: Ui, ctx: Ctx, blocks) -> int:
-    """Log, downgrade guard, sudo, settings backup, the blocks, the summary."""
+    """Log, downgrade guard, sudo, the work and the summary."""
     system, paths = ctx.sys, ctx.paths
     runner = Runner(ctx, blocks)
     log = runner.start_log()
     start = time.monotonic()
-    backup = None
     try:
         not_older(system, paths)
         ui.step("Getting ready")
         stay_awake(system)
         if system.system_writes:
             system.proc.sudo_start()
-        from kinobu.adopt import open_list
-        run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
-        backup = (copy_settings(system, paths, f"removed-{run_id}") if ctx.mode in (REMOVE, REMOVE_USER)
-                  else backup_settings(system, paths, run_id))
-        open_list(ctx, writing=True)
-        runner.run()
+        backup = work(ctx, runner, datetime.now().strftime("%Y%m%d-%H%M%S"))
     except KinobuError as e:
         from kinobu import rollback
         back = rollback.way_back(system, paths) if ctx.mode == UPDATE else ""
@@ -476,6 +470,27 @@ def run(ui: Ui, ctx: Ctx, blocks) -> int:
     ui.log(f"Finished in {time.monotonic() - start:.0f} s, {runner.changed} change(s)")
     ui.summary(log, backup, paths.home)
     return EXIT_OK
+
+
+def work(ctx: Ctx, runner: Runner, run_id: str):
+    """The copy of the settings (its path is returned), the lists and the blocks. The lists say on the disk that this run is
+    at work; when it is cut they are left so, and the next one completes them (adopt.py)."""
+    from kinobu.adopt import open_list
+    system, paths, removing = ctx.sys, ctx.paths, ctx.mode in (REMOVE, REMOVE_USER)
+    if removing:
+        from kinobu.removal import make_room
+        make_room(ctx)
+    backup = copy_settings(system, paths, f"removed-{run_id}") if removing else backup_settings(system, paths, run_id)
+    open_list(ctx, writing=True)
+    if not removing:                                     # a removal brings nothing that the lists may not know
+        system.ledger.begin(run_id)
+    try:
+        runner.run()
+    except KinobuError:
+        system.ledger.end()
+        raise
+    system.ledger.end()
+    return backup
 
 
 if __name__ == "__main__":

@@ -4,8 +4,8 @@ import os
 import shutil
 import subprocess
 import threading
-from collections.abc import Sequence
-from contextlib import nullcontext
+from collections.abc import Iterable, Sequence
+from contextlib import nullcontext, suppress
 from dataclasses import dataclass
 
 from kinobu.errors import E_COMMAND, E_SUDO, KinobuError
@@ -50,8 +50,11 @@ class Proc:
                 try:
                     with self.ui.live(self.ui.last_log_line) if live and not capture else nullcontext():
                         said, wrong = p.communicate(input=input, timeout=timeout)
-                except subprocess.TimeoutExpired:          # Ctrl+C reaches it by itself: apt ends what it has in hands
+                except subprocess.TimeoutExpired:
                     p.kill()
+                    raise
+                except KeyboardInterrupt:
+                    self._end(p)
                     raise
                 if wrong and wrong.strip():
                     self.ui.log(wrong.rstrip("\n"))
@@ -73,9 +76,32 @@ class Proc:
                               f"(exit code {result.code})", "the log has its output")
         return result
 
+    def _end(self, p: subprocess.Popen) -> None:
+        """Ctrl+C, or the window closed: the command got it too, and root's end what they have in hands first (APT, a package
+        halfway). Nobody goes before it has ended, or what it did would not be known; with a second Ctrl+C, yes."""
+        for pipe in filter(None, (p.stdin, p.stdout, p.stderr)):
+            with suppress(OSError):
+                pipe.close()
+        with suppress(PermissionError):
+            p.terminate()                        # root's cannot be told from here
+        with suppress(subprocess.TimeoutExpired, KeyboardInterrupt):
+            p.wait(1)
+            return
+        self.ui.info("Ending what is halfway… (Ctrl+C again leaves it as it is)")
+        with suppress(KeyboardInterrupt):
+            p.wait()
+
     def out(self, argv: Sequence[str], **kwargs) -> str:
         """The output of a read-only command, "" when it fails or is missing."""
         return self.run(argv, capture=True, check=False, live=False, **kwargs).out
+
+    def ask(self, argv: Sequence[str], fine: Iterable[int] = (0,), **kwargs) -> str:
+        """The output of a command that says what there is; an error when it cannot say it, which is not that there is
+        nothing. `fine`: the exit codes of an answer."""
+        said = self.run(argv, capture=True, check=False, live=False, **kwargs)
+        if said.code not in fine:
+            raise KinobuError(E_COMMAND, f"{argv[0]} could not say what there is", "the log says why")
+        return said.out
 
     def ok(self, argv: Sequence[str], **kwargs) -> bool:
         """True when a quiet command succeeds (output to the log)."""

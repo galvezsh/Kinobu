@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from kinobu import catalogue
+from kinobu.errors import E_COMMAND, KinobuError
 from kinobu.system import camera
 from kinobu.system.apt import Apt
 from kinobu.system.dconf import Dconf
@@ -42,22 +43,19 @@ class System:
     # --- snaps ---
     def snap_installed(self, name: str) -> bool:
         """True when a snap is installed."""
-        return self.proc.ok(["snap", "list", name])
+        return name in self.all_snaps()
 
     def all_snaps(self) -> set[str]:
         """Every installed snap."""
-        return {line.split()[0] for line in self.proc.out(["snap", "list"]).splitlines()[1:] if line.strip()}
+        if self.proc.which("snap") is None:
+            return set()
+        return {line.split()[0] for line in self.proc.ask(["snap", "list"]).splitlines()[1:] if line.strip()}
 
     def snap_install(self, name: str, *flags: str) -> None:
-        """Install a snap; written down before it starts, taken off when it did not get installed."""
-        new = not self.snap_installed(name)
-        item = self.ledger.record("snap", name, user=False, program=catalogue.program_of(name)) if new else None
-        self.ledger.save()
-        try:
+        """Install a snap."""
+        new = [] if self.snap_installed(name) else [name]
+        with self.ledger.announced("snap", new, user=False, arrived=self.snap_installed, program=catalogue.program_of):
             self.proc.run(["snap", "install", name, *flags], root=True)
-        finally:
-            if item is not None and not self.snap_installed(name):
-                self.ledger.drop(item)
 
     def snap_refresh(self) -> None:
         """Update every snap."""
@@ -68,7 +66,9 @@ class System:
         """`systemctl is-enabled` of a unit of the system, of the user or of every user ("global"): "enabled",
         "masked"… and "" when there is none."""
         argv = ["systemctl", *([] if scope == "system" else [f"--{scope}"]), "is-enabled", unit]
-        state = self.proc.out(argv).strip()
+        state = self.proc.ask(argv, fine=range(5)).strip()
+        if not state:
+            raise KinobuError(E_COMMAND, f"systemd could not say how {unit} is", "the log says why")
         return "" if state == "not-found" else state
 
     def unit(self, action: str, name: str, scope: str = "system", now: bool = False) -> None:
@@ -89,8 +89,13 @@ class System:
     # --- the user's groups and choices ---
     def join_group(self, user: str, group: str) -> None:
         """Add a user to a group (it counts from the next login)."""
-        self.proc.run(["usermod", "-aG", group, user], root=True, live=False)
-        self.ledger.record("group", f"{user}:{group}", user=False)
+        with self.ledger.announced("group", [f"{user}:{group}"], user=False, arrived=lambda name: name in self.members()):
+            self.proc.run(["usermod", "-aG", group, user], root=True, live=False)
+
+    def members(self) -> set[str]:
+        """Who was put in each group, as "user:group"."""
+        lines = [line.split(":") for line in self.files.read_text("/etc/group").splitlines() if line.count(":") == 3]
+        return {f"{user}:{line[0]}" for line in lines for user in line[3].split(",") if user}
 
     def leave_group(self, user: str, group: str) -> None:
         """Take a user out of a group."""

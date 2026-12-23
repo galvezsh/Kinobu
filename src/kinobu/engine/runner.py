@@ -130,6 +130,12 @@ class Runner:
         else:
             self.step(item)
 
+    def settle(self) -> None:
+        """What a step did is in the list, and its temporary files go."""
+        self.ctx.sys.ledger.program = ""
+        self.ctx.sys.ledger.save()
+        self.ctx.sys.files.cleanup()
+
     def step(self, step: Step) -> None:
         """check → (plan line | apply → check again); optional steps turn failures into warnings."""
         ctx, ui = self.ctx, self.ctx.ui
@@ -151,10 +157,11 @@ class Runner:
             ctx.sys.ledger.program = step.program
             try:
                 step.apply(ctx)
-            finally:                                  # cut or failed: what was done is in the list
-                ctx.sys.ledger.program = ""
-                ctx.sys.ledger.save()
-                ctx.sys.files.cleanup()
+            except BaseException:                     # cut or failed, which is what must be told, not that the disk is full too
+                with contextlib.suppress(OSError, KinobuError):
+                    self.settle()
+                raise
+            self.settle()
             self.changed += 1
             self.applied.append((step.id, step.always))
             if not step.always:

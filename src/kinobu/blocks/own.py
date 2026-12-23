@@ -90,8 +90,8 @@ def touchpad_step(ctx: Ctx) -> Step:
         """The speed first: the gestures' file says that all of it is done."""
         files, speed = c.sys.files, config / "scroll-speed"
         if c.hw.touchpad and files.is_file(library) and not files.exists(speed):
-            files.put_user(speed, f"{SCROLL_SPEED}\n")
             files.put_user(c.paths.home / SCROLL_UNIT, scroll_unit(library))
+            files.put_user(speed, f"{SCROLL_SPEED}\n")
             c.sys.reload_units("user")
         files.put_user(config / "ripple.json", json.dumps({"gestures": GESTURES}, indent=2) + "\n")
 

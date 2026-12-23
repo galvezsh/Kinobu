@@ -11,10 +11,17 @@ from kinobu.undo import PUT_BACK, ordered
 
 def newer(ctx: Ctx) -> list[Item]:
     """What a newer Kinobu did and this version does not know of, in the lists this run writes (after going back
-    from it). Programs stay, and a kind of thing this version cannot undo stays in the list."""
-    parts = (SYSTEM, USER) if ctx.sys.system_writes else (USER,)
-    return ordered(item for part in parts for item in ctx.sys.ledger.lists[part].values()
-                   if item.kind in PUT_BACK and item.kind != "tool" and as_tuple(item.version) > as_tuple(VERSION))
+    from it). Programs stay with what is theirs, and a kind of thing this version cannot undo stays in the list. What this
+    version wants too was only written down first by the newer one."""
+    from kinobu.adopt import found
+
+    items = []
+    for part in (SYSTEM, USER) if ctx.sys.system_writes else (USER,):
+        those = {key: item for key, item in ctx.sys.ledger.lists[part].items()
+                 if item.kind in PUT_BACK and (not item.program or item.kind == "extension") and as_tuple(item.version) > as_tuple(VERSION)}
+        wanted = found(ctx, part) if those else {}
+        items += [item for key, item in those.items() if key not in wanted]
+    return ordered(items)
 
 
 def going_back(ctx: Ctx):
@@ -44,7 +51,7 @@ def skipped_steps(ctx: Ctx):
     if unfinished(ctx):
         yield Step("finish.restored", f"Back at {NAME} {VERSION}",
                    lambda c: Change(f"Back at {NAME} {VERSION}") if unfinished(c) else None,
-                   lambda c: c.sys.files.put(c.paths.skipped, skipped(c.sys, c.paths) + "\n"),
+                   lambda c: c.sys.files.put_lasting(c.paths.skipped, skipped(c.sys, c.paths) + "\n", 0o644, user=False),
                    root=True)
 
 

@@ -122,27 +122,15 @@ class Apt:
             self.get("install", *args)
 
     def install(self, names: list[str], deb: Path | None = None, lean: bool = False) -> None:
-        """Install packages, or the one of a .deb file (lean: without what they recommend). The new ones are written down before APT starts (a run
-        cut halfway must know them) and taken off when they are not there after all."""
+        """Install packages, or the one of a .deb file (lean: without what they recommend)."""
         new = [name for name in names if not self.installed(name)]
-        for name in new:
-            self.ledger.record("apt", name, user=False, program=catalogue.program_of(name) or self.ledger.program)
-        self.ledger.save()
-        try:
+        with self.ledger.announced("apt", new, user=False, arrived=self.there, program=catalogue.program_of):
             self.get_packages(*(["--no-install-recommends"] if lean else []), *([str(deb)] if deb else names))
-        finally:
-            for name in new:
-                item = self.ledger.find("apt", name)
-                if item is not None and not self.there(name):
-                    self.ledger.drop(item)
 
     def simulate(self, *args: str) -> set[str]:
-        """The packages an apt-get action would take out (nothing is done, no password). An error when APT cannot say: it is not
-        that nothing would go."""
-        said = self.proc.run(["apt-get", "-s", *args], capture=True, check=False, live=False, env={"LC_ALL": "C"})
-        if not said.ok:
-            raise KinobuError(E_APT, "APT could not say what would go", "the log says why")
-        return {line.split()[1] for line in said.out.splitlines() if line.startswith(("Remv ", "Purg "))}
+        """The packages an apt-get action would take out (nothing is done, no password)."""
+        said = self.proc.ask(["apt-get", "-s", *args], env={"LC_ALL": "C"})
+        return {line.split()[1] for line in said.splitlines() if line.startswith(("Remv ", "Purg "))}
 
     def beyond(self, names: list[str]) -> set[str]:
         """What purging these packages would also take and nobody asked for: packages the person installed, and
@@ -170,15 +158,14 @@ class Apt:
         go = [*go, *halfway]
         if not go:
             return stayed
-        before = self.all_there()
-        self.take_out("purge" if purge else "remove", *go)
-        items = {item.name: item for item in self.ledger.items("apt")}
-        lost = before - self.all_there()
-        for name in sorted(lost):
-            if name in items:
-                self.ledger.drop(items[name])
-            elif not set(go) <= set(items):
-                self.ledger.record("gone", name, user=False)
+        action, ours = "purge" if purge else "remove", {item.name: item for item in self.ledger.items("apt")}
+        going = {name for name in self.simulate(action, *go) if self.there(name)}
+        theirs = [] if set(go) <= set(ours) else sorted(going - set(ours))
+        with self.ledger.announced("gone", theirs, user=False, arrived=lambda name: not self.there(name)):
+            self.take_out(action, *go)
+        for name in going & set(ours):
+            if not self.there(name):
+                self.ledger.drop(ours[name])
         return stayed
 
     def autoremove(self) -> None:
@@ -239,7 +226,7 @@ class Apt:
 
     def states(self, package: str) -> set[str]:
         """What dpkg says of a package, in each architecture it is in: "installed", "unpacked", "config-files"…"""
-        return set(self.proc.out(["dpkg-query", "-W", "-f=${db:Status-Status}\\n", package]).split())
+        return set(self.proc.ask(["dpkg-query", "-W", "-f=${db:Status-Status}\\n", package], fine=(0, 1)).split())
 
     def installed(self, package: str) -> bool:
         """True when a package is installed, whole."""
@@ -250,14 +237,14 @@ class Apt:
         return bool(self.states(package) - OUT)
 
     def all_there(self) -> set[str]:
-        """Every package on the computer, the ones left halfway too; none when dpkg does not answer."""
-        out = self.proc.out(["dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n"])
+        """Every package on the computer, the ones left halfway too."""
+        out = self.proc.ask(["dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n"])
         return {name for name, _, state in (line.partition(" ") for line in out.splitlines()) if state not in OUT}
 
     def manual(self) -> set[str]:
         """The packages someone asked for (APT marks as automatic the ones Ubuntu's installer and the
         dependencies brought)."""
-        return set(self.proc.out(["apt-mark", "showmanual"]).split())
+        return set(self.proc.ask(["apt-mark", "showmanual"]).split())
 
     def version(self, package: str) -> str:
         """The installed version of a package, "" when it is not installed."""

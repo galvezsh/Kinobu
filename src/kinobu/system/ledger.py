@@ -2,13 +2,16 @@
 and readable by everyone, and one for each user. The rest of system/ writes it down as it works."""
 
 import json
+import signal
+import threading
 from collections.abc import Callable, Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from kinobu.errors import KinobuError
 from kinobu.paths import Paths
 
 if TYPE_CHECKING:
@@ -17,6 +20,16 @@ if TYPE_CHECKING:
 FORMAT = 1
 SYSTEM, USER = "system", "user"
 FIRST_TIME = ("was", "there", "made", "created", "unset")     # what was before Kinobu: only the first record says it
+# What each list may hold. Any program of the person's can write in theirs, and a run with administrator rights does
+# what the lists say: nothing in it that is of the whole computer counts
+KINDS = {
+    SYSTEM: {"file", "tree", "link", "apt", "snap", "driver", "gone", "group", "tool", "unit"},
+    USER: {"file", "tree", "link", "block", "json", "setting", "extension", "choice", "tool", "unit"},
+}
+SCOPES = {SYSTEM: ("system", "global"), USER: ("user",)}      # of the units in each
+FOR_ALL = ("ollama",)                                         # the tools that are for the whole computer
+SHAPES = {**dict.fromkeys(("version", "date", "program", "made", "sha256", "target", "begin", "end"), str),
+          **dict.fromkeys(("sure", "there", "created", "unset", "look"), bool), "keys": dict, "added": list, "taken": list}
 
 
 @dataclass
@@ -44,6 +57,40 @@ class Item:
         return cls(raw["kind"], raw["name"], **known, data=data)
 
 
+def belongs(item: Item, part: str) -> bool:
+    """True for what a list may hold; a kind that this version does not know is a newer one's, and it is kept."""
+    if item.kind not in KINDS[SYSTEM] | KINDS[USER]:
+        return True
+    if item.kind not in KINDS[part] or any(not isinstance(value, SHAPES.get(key, object))
+                                           for key, value in item.to_json().items()):
+        return False
+    match item.kind:
+        case "unit":
+            scope, _, unit = item.name.partition(":")
+            return scope in SCOPES[part] and bool(unit) and not unit.startswith("-")
+        case "tool":
+            return (item.name in FOR_ALL) == (part == SYSTEM)
+        case "block":
+            return bool(item.data.get("begin") and item.data.get("end"))
+        case "group":
+            return ":" in item.name.strip("-:")
+    return True
+
+
+@contextmanager
+def uncut() -> Iterator[None]:
+    """While the list is written, a Ctrl+C or the end of the session waits: the second one of an impatient hand would lose
+    what was done. The commands that write it do not get it either."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    before = signal.pthread_sigmask(signal.SIG_BLOCK, (signal.SIGINT, signal.SIGHUP, signal.SIGTERM))
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, before)
+
+
 def merge(entry: dict, before: list, after: list) -> None:
     """Note in entry["added"] and entry["taken"] what a write to a list shared with the user did: only
     Kinobu's own additions and removals, whatever the user changed between two writes."""
@@ -63,8 +110,8 @@ def once(items: Iterable) -> list:
     return out
 
 
-def parse(text: str) -> list[Item] | None:
-    """The items of a list's text, None when it is not one this version can read."""
+def parse(text: str) -> tuple[list[Item], str] | None:
+    """The items of a list's text and the run that is writing it (Ledger.begin), None when this version cannot read it."""
     try:
         data = json.loads(text)
     except ValueError:
@@ -74,7 +121,7 @@ def parse(text: str) -> list[Item] | None:
     if not all(isinstance(i, dict) and isinstance(i.get("kind"), str) and isinstance(i.get("name"), str)
                for i in data["items"]):
         return None
-    return [Item.from_json(i) for i in data["items"]]
+    return [Item.from_json(i) for i in data["items"]], str(data.get("running", ""))
 
 
 class Ledger:
@@ -89,31 +136,49 @@ class Ledger:
         self.writing = False
         self.lists: dict[str, dict[tuple[str, str], Item]] = {SYSTEM: {}, USER: {}}
         self.saved: dict[str, str | None] = {SYSTEM: None, USER: None}     # the text of each file
-        self.broken: dict[str, str] = {}                                   # a file that could not be read
+        self.broken: set[str] = set()                                      # a file that could not be read
+        self.running = ""                                                  # this run, while it works
+        self.cut: dict[str, str] = {}                                      # a run that did not end, by the part it was writing
         self.forgotten: set[str] = set()
         self.silent = False
 
     def open(self, paths: Paths, version: str, writing: bool) -> set[str]:
         """Read both lists; the parts ("system", "user") whose list is missing or cannot be read."""
-        self.paths, self.version, self.writing = paths, version, writing
+        self.paths, self.version, self.writing, self.running = paths, version, writing, ""
         self.forgotten.clear()
+        self.broken.clear()
+        self.cut.clear()
         missing = set()
         for part in (SYSTEM, USER):
             self.lists[part], self.saved[part] = {}, None
-            self.broken.pop(part, None)
             path = self.file(part)
             if not self.files.is_file(path):
                 missing.add(part)
                 continue
             text = self.files.read_text(path)
-            items = parse(text)
-            if items is None:
+            found = parse(text)
+            if found is None:
                 missing.add(part)
-                self.broken[part] = text
+                self.broken.add(part)
                 continue
-            self.lists[part] = {(i.kind, i.name): i for i in items}
+            items, running = found
+            self.lists[part] = {(i.kind, i.name): i for i in items if belongs(i, part)}
             self.saved[part] = text
+            if running:
+                self.cut[part] = running
         return missing
+
+    def begin(self, run: str) -> None:
+        """A run starts: the lists say so on the disk until end(). One that dies in between (a power cut) may have done
+        something that is in no list, and the next one looks for it (adopt.py)."""
+        self.running = run
+        self.save()
+
+    def end(self) -> None:
+        """The run ended by itself, well or not: what it did is in the lists. If that cannot be written, the next one looks."""
+        self.running = ""
+        with suppress(OSError, KinobuError):
+            self.save()
 
     def file(self, part: str) -> Path:
         """Where a part's list is."""
@@ -152,6 +217,20 @@ class Ledger:
         """The list an item is in."""
         return USER if (item.kind, item.name) in self.lists[USER] else SYSTEM
 
+    @contextmanager
+    def announced(self, kind: str, names: Iterable[str], *, user: bool, arrived: Callable[[str], bool],
+                  program: Callable[[str], str] = lambda name: "", **data) -> Iterator[None]:
+        """Around a command that brings these: they are written down, on the disk, before it starts, because a run cut
+        halfway must know them; the ones that are not there after all go."""
+        new = [self.record(kind, name, user=user, program=program(name), **data) for name in names]
+        self.save()
+        try:
+            yield
+        finally:
+            for item in new:
+                if item is not None and not arrived(item.name):
+                    self.drop(item)
+
     def find(self, kind: str, name: str) -> Item | None:
         """An item of either list."""
         return self.lists[SYSTEM].get((kind, name)) or self.lists[USER].get((kind, name))
@@ -182,20 +261,22 @@ class Ledger:
     def text(self, part: str) -> str:
         """A part's list as it is written: one item per line."""
         lines = ",\n  ".join(json.dumps(i.to_json(), ensure_ascii=False) for i in self.lists[part].values())
-        return f'{{"format": {FORMAT}, "items": [{chr(10) + "  " + lines + chr(10) if lines else ""}]}}\n'
+        running = f'"running": {json.dumps(self.running)}, ' if self.running else ""
+        return f'{{"format": {FORMAT}, {running}"items": [{chr(10) + "  " + lines + chr(10) if lines else ""}]}}\n'
 
     def save(self) -> None:
         """Write what changed (the computer's list only in runs that write the system). A list that could
         not be read is kept next to the new one."""
         if self.paths is None or not self.writing:
             return
-        for part in (SYSTEM, USER):
-            text = self.text(part)
-            empty = not self.lists[part] and self.saved[part] is None and part not in self.broken
-            if part in self.forgotten or empty or text == self.saved[part] or (part == SYSTEM and not self.files.system_writes):
-                continue
-            mode = 0o644 if part == SYSTEM else 0o600
-            if part in self.broken:
-                self.files.put_lasting(f"{self.file(part)}.broken", self.broken.pop(part), mode, user=part == USER)
-            self.files.put_lasting(self.file(part), text, mode, user=part == USER)
-            self.saved[part] = text
+        with uncut():
+            for part in (SYSTEM, USER):
+                text = self.text(part)
+                empty = not self.lists[part] and self.saved[part] is None and part not in self.broken and not self.running
+                if part in self.forgotten or empty or text == self.saved[part] or (part == SYSTEM and not self.files.system_writes):
+                    continue
+                if part in self.broken:
+                    self.files.set_aside(self.file(part), f"{self.file(part)}.broken", user=part == USER)
+                    self.broken.discard(part)
+                self.files.put_lasting(self.file(part), text, 0o644 if part == SYSTEM else 0o600, user=part == USER)
+                self.saved[part] = text

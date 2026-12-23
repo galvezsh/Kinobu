@@ -96,7 +96,6 @@ def use(if_needed: bool) -> int:
         shutil.rmtree(new, ignore_errors=True)
         say(str(error))
         return 1
-    (new / "built-from").write_text(stamp())
     for path in (new, *new.iterdir()):
         path.chmod(0o755 if path.is_dir() else 0o644)
     shutil.rmtree(TARGET, ignore_errors=True)
@@ -107,6 +106,7 @@ def use(if_needed: bool) -> int:
     if subprocess.run(["update-initramfs", "-u"], check=False).returncode:
         say("The start-up image could not be rebuilt: the boot splash changes after the next kernel update")
         return 1
+    built.write_text(stamp())                          # the last thing: a run that is cut does it all again
     say("Kinobu's boot splash is ready: you see it the next time the computer starts.")
     return 0
 
@@ -118,10 +118,12 @@ def remove() -> int:
         return 1
     if f"Alternative: {FILE}" in alternatives("--query", NAME).stdout.splitlines():
         alternatives("--remove", NAME, str(FILE))
-    shutil.rmtree(TARGET, ignore_errors=True)
-    subprocess.run(["update-initramfs", "-u"], check=False)
-    say("Back to Ubuntu's boot splash.")
-    return 0
+    say("Rebuilding the start-up image (about a minute)…")
+    failed = subprocess.run(["update-initramfs", "-u"], check=False).returncode
+    shutil.rmtree(TARGET, ignore_errors=True)          # the last thing: a run that is cut finds it and does it all again
+    say("The start-up image could not be rebuilt: it changes after the next kernel update" if failed else
+        "Back to Ubuntu's boot splash.")
+    return 1 if failed else 0
 
 
 def main(argv: list[str]) -> int:

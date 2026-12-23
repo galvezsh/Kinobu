@@ -192,3 +192,14 @@ Without any item: `Kinobu has not installed anything on this computer.` With the
 
 ## Versions and docs
 Python 3.12 and later, standard library. `dpkg-query`, `apt-mark`, `dconf`, `snap` as in Ubuntu 26.04: facts.md, "Taking Kinobu out" (2026-12-12).
+
+## Since 0.6.5 (2026-12-23, the whole review)
+- **Each list holds only what is its own** (`KINDS`, `SCOPES`, `belongs` in `system/ledger.py`): the person's never says anything of the whole computer, and a line
+  whose data is not of its type is not read. A kind that this version does not know is a newer one's and is kept. A path where Kinobu writes nothing is left alone, and said.
+- **Written before it is done** (`announced`, `noted`), and taken out if it is not there after all.
+- **`"running": "<run>"`** in the file while a run works (`Ledger.begin`, `end`). A run that dies leaves it, and the next one looks for what is not in the list
+  (`adopt.complete`), its settings against the copy that the cut run made (`dconf-<run>.ini`). Versions before 0.6.5 ignore the key and write the file without it.
+- **A list made again from the computer has no dates**: what it says was "there" before is Kinobu's (`undo.older`).
+- **What cannot be known stays in the list**: snapd, systemd or dpkg that do not answer do not mean that everything is gone.
+- Tried: an install of the pretend computer cut after each of its 1,337 changes, by a power cut and by Ctrl+C, done again and removed. What is left of a cut: an
+  empty folder now and then, and the state a service had before said as unknown.

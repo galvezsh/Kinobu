@@ -1,6 +1,7 @@
 """The list of what Kinobu installed (system/ledger.py) kept true: rebuilt from the computer when it is
 missing (a computer that comes from 0.4.0, a deleted file), and without what is no longer there."""
 
+import functools
 import hashlib
 import json
 from collections.abc import Callable
@@ -13,23 +14,37 @@ from kinobu.blocks import kinobu as kinobu_block
 from kinobu.blocks.apps import repo_source
 from kinobu.blocks.common import render
 from kinobu.engine.step import Ctx
+from kinobu.errors import KinobuError
 from kinobu.system.dconf import SHARED, from_gvariant, ini_values
-from kinobu.system.ledger import SYSTEM, USER, Item
+from kinobu.system.ledger import SYSTEM, Item, once
 
 Adder = Callable[..., None]
 
 
 def open_list(ctx: Ctx, writing: bool) -> set[str]:
-    """Read both lists, rebuild the missing ones of what Kinobu had already set up (the parts rebuilt are
-    returned) and take off what is gone. A fresh computer starts with empty ones; one whose list cannot be read is not
-    fresh, though its first install was cut before it set a version down."""
-    missing = ctx.sys.ledger.open(ctx.paths, VERSION, writing)
-    rebuilt = {part for part in missing if part in ctx.sys.ledger.broken or ctx.sys.files.is_file(version_file(ctx, part))}
+    """Read both lists, rebuild the missing ones of what Kinobu had already set up (the parts rebuilt are returned),
+    complete the ones that a run cut halfway was writing, and take off what is gone. A fresh computer starts with empty
+    ones; one whose list cannot be read is not fresh, though its first install was cut before it set a version down."""
+    ledger = ctx.sys.ledger
+    missing = ledger.open(ctx.paths, VERSION, writing)
+    rebuilt = {part for part in missing if part in ledger.broken or ctx.sys.files.is_file(version_file(ctx, part))}
     for part in sorted(rebuilt):
-        adopt(ctx, part)
-    ctx.sys.ledger.prune(gone(ctx))
-    ctx.sys.ledger.save()
+        ledger.lists[part].update(found(ctx, part))
+    for part, run in ledger.cut.items():
+        complete(ledger.lists[part], found(ctx, part, run))
+    ledger.prune(gone(ctx))
+    ledger.save()
     return rebuilt
+
+
+def complete(there: dict[tuple[str, str], Item], more: dict[tuple[str, str], Item]) -> None:
+    """Add what a list does not have. What it has is truer than what can be seen now, but for what a run that was cut put
+    in a list shared with the user."""
+    for key, item in more.items():
+        old = there.setdefault(key, item)
+        for name in ("added", "taken") if old is not item else ():
+            if name in old.data and name in item.data:
+                old.data[name] = once([*old.data[name], *item.data[name]])
 
 
 def version_file(ctx: Ctx, part: str) -> Path:
@@ -39,11 +54,17 @@ def version_file(ctx: Ctx, part: str) -> Path:
 
 # --- what is no longer there ---
 def gone(ctx: Ctx) -> Callable[[Item], bool]:
-    """A check for Ledger.prune: True for what is no longer on the computer."""
+    """A check for Ledger.prune: True for what is no longer on the computer. What cannot be known now (snapd that is starting
+    again, a session without systemd) stays in the list."""
     files, sys = ctx.sys.files, ctx.sys
-    packages, snaps = sys.apt.all_there(), sys.all_snaps() if sys.ledger.items("snap") else set()
-    groups = {f"{user}:{line.split(':')[0]}" for line in files.read_text("/etc/group").splitlines()
-              if line.count(":") == 3 for user in line.split(":")[3].split(",")}
+    packages, snaps, groups = functools.cache(sys.apt.all_there), functools.cache(sys.all_snaps), sys.members()
+
+    def sure(item: Item) -> bool:
+        """True when it is known to be gone."""
+        try:
+            return check(item)
+        except KinobuError:
+            return False
 
     def check(item: Item) -> bool:
         """By its kind; a kind this version does not know is never gone."""
@@ -56,11 +77,11 @@ def gone(ctx: Ctx) -> Callable[[Item], bool]:
             case "block":
                 return data.get("begin", "") not in files.read_text(name)
             case "apt" | "driver":
-                return name not in packages
+                return name not in packages()
             case "gone":
-                return name in packages
+                return name in packages()
             case "snap":
-                return name not in snaps
+                return name not in snaps()
             case "tool":
                 return not ai.has(ctx, name)
             case "extension":
@@ -71,35 +92,40 @@ def gone(ctx: Ctx) -> Callable[[Item], bool]:
             case "group":
                 return name not in groups
             case "choice":
-                return sys.choice(name) != data.get("now")
+                now = sys.choice(name)
+                return now != data.get("now") and bool(now or name != "browser")       # there is always one
         return False
 
-    return check
+    return sure
 
 
 # --- rebuilding it ---
-def adopt(ctx: Ctx, part: str) -> None:
-    """Rebuild a part of the list from what is on the computer. What is Kinobu's by its name or its content
-    is sure; a program may have been there before, so it is not."""
-    version = ctx.sys.files.read_text(version_file(ctx, part)).strip()
-    ledger = ctx.sys.ledger
+def found(ctx: Ctx, part: str, cut: str = "") -> dict[tuple[str, str], Item]:
+    """What there is of Kinobu's on the computer. What is Kinobu's by its name or its content is sure; a program may have
+    been there before, so it is not. After a run that was cut (its name): only what it may have done without writing it
+    down, which is never a program, and the settings against the copy of them that it made as it started."""
+    version = ctx.sys.files.read_text(version_file(ctx, part)).strip() or VERSION
+    out: dict[tuple[str, str], Item] = {}
 
     def add(kind: str, name: object, sure: bool = True, program: str = "", **data) -> None:
         """One more thing found, with the version that was installed and no date."""
-        if ledger.find(kind, str(name)) is None:
-            item = ledger.record(kind, str(name), user=part == USER, program=program, **data)
-            if item is not None:
-                item.version, item.date, item.sure = version, "", sure
+        if kind in ("file", "tree", "link"):
+            data = {"there": False, "made": "", **data}
+        out[(kind, str(name))] = Item(kind, str(name), version, "", sure, program, data)
 
     if part == SYSTEM:
         system_files(ctx, add)
         system_units(ctx, add)
-        system_programs(ctx, add)
+        if not cut:
+            system_programs(ctx, add)
     else:
         user_files(ctx, add)
         user_json(ctx, add)
-        user_programs(ctx, add)
-        user_settings(ctx, add)
+        user_choices(ctx, add)
+        user_settings(ctx, add, cut)
+        if not cut:
+            user_programs(ctx, add)
+    return out
 
 
 def add_file(ctx: Ctx, add: Adder, path: object, content: str | bytes | None = None, program: str = "") -> None:
@@ -136,7 +162,7 @@ def system_files(ctx: Ctx, add: Adder) -> None:
         if files.read_text(source) == text:
             add_file(ctx, add, source, program=repo.software)
             add_file(ctx, add, repo.keyring, program=repo.software)
-    for folder in files.glob("/opt/java", "graalvm-jdk-*"):
+    for folder in shell.javas(ctx):
         add("tree", folder, program="java")
 
 
@@ -186,15 +212,12 @@ def user_files(ctx: Ctx, add: Adder) -> None:
             add_file(ctx, add, home / subagent)
         add_block(ctx, add, home / note, context.BEGIN, context.END)
     add_block(ctx, add, home / ".bashrc", shell.BEGIN, shell.END)
-    for folder in (home / ".oh-my-bash", home / shell.FONT_FOLDER):
-        if files.is_dir(folder):
-            add("tree", folder)
 
 
 def add_block(ctx: Ctx, add: Adder, path: Path, begin: str, end: str) -> None:
-    """A file with Kinobu's marked block."""
+    """A file with Kinobu's marked block; one with nothing else goes with it."""
     if begin in ctx.sys.files.read_text(path):
-        add("block", path, begin=begin, end=end, created=False)
+        add("block", path, begin=begin, end=end, created=True)
 
 
 def user_json(ctx: Ctx, add: Adder) -> None:
@@ -207,13 +230,13 @@ def user_json(ctx: Ctx, add: Adder) -> None:
             if ours:
                 keys[f"hooks.{event}"] = {"added": ours, "taken": []}
         for key, value in (("verbose", False), ("outputStyle", "Concise")):
-            if data.get(key) == value:
+            if keys and data.get(key) == value:                 # they come with the hooks: alone, they are the person's
                 keys[key] = {"was": None, "now": value}
         if keys:
-            add("json", ctx.paths.home / settings, created=False, keys=keys)
+            add("json", ctx.paths.home / settings, created=True, keys=keys)
     key, path = shell.VSCODE_FONT_KEY, ctx.paths.home / shell.VSCODE_SETTINGS
     if read_json(ctx, path).get(key) == shell.NERD_FONT_FAMILY:
-        add("json", path, created=False, keys={key: {"was": None, "now": shell.NERD_FONT_FAMILY}})
+        add("json", path, created=True, keys={key: {"was": None, "now": shell.NERD_FONT_FAMILY}})
 
 
 def read_json(ctx: Ctx, path: Path) -> dict:
@@ -226,13 +249,20 @@ def read_json(ctx: Ctx, path: Path) -> dict:
 
 
 def user_programs(ctx: Ctx, add: Adder) -> None:
-    """The tools and extensions that may have been there before, Handy's typing and the user's choices."""
+    """The tools and extensions that may have been there before, Oh My Bash and the terminal's font."""
     for tool in (*catalogue.AGENT_TOOLS, "uv"):
         if ai.has(ctx, tool):
             add("tool", tool, sure=False, program=tool)
     for uuid in desktop.EGO_EXTENSIONS:
         if ctx.sys.files.is_dir(desktop.extension_folder(ctx, uuid)):
             add("extension", uuid, sure=False, program="extensions")
+    for folder in (ctx.paths.home / ".oh-my-bash", ctx.paths.home / shell.FONT_FOLDER):
+        if ctx.sys.files.is_dir(folder):
+            add("tree", folder)
+
+
+def user_choices(ctx: Ctx, add: Adder) -> None:
+    """Handy's typing, the default browser and npm's folder."""
     if ctx.sys.unit_state("ydotool.service", "user") == "enabled":
         add("unit", "user:ydotool.service", program="handy", was="disabled", now="enabled")
     browser = ctx.sys.choice("browser")
@@ -243,10 +273,11 @@ def user_programs(ctx: Ctx, add: Adder) -> None:
         add("choice", "npm-prefix", program="devbase", was="", now=str(ctx.paths.home / ".local"))
 
 
-def first_settings(ctx: Ctx) -> dict[str, str]:
-    """GNOME's settings as they were before Kinobu: its first copy of them, which is never deleted."""
-    copies = ctx.sys.files.glob(ctx.paths.state, "dconf-*.ini")
-    return ini_values(ctx.sys.files.read_text(copies[0])) if copies else {}
+def settings_before(ctx: Ctx, run: str = "") -> dict[str, str] | None:
+    """GNOME's settings as they were before Kinobu (its first copy of them, which is never deleted) or before a run;
+    None without that copy."""
+    copies = ctx.sys.files.glob(ctx.paths.state, f"dconf-{run or '*'}.ini")
+    return ini_values(ctx.sys.files.read_text(copies[0])) if copies else None
 
 
 def kinobus(key: str, item: str) -> bool:
@@ -259,9 +290,13 @@ def kinobus(key: str, item: str) -> bool:
     return item in [folder[0] for folder in desktop.APP_FOLDERS]
 
 
-def user_settings(ctx: Ctx, add: Adder) -> None:
-    """The GNOME settings Kinobu writes that are not as they were in its first copy of them."""
-    before, read = first_settings(ctx), ctx.sys.dconf.read
+def user_settings(ctx: Ctx, add: Adder, cut: str) -> None:
+    """The GNOME settings Kinobu writes that are not as they were before it, or before the run that was cut."""
+    before, read = settings_before(ctx, cut), ctx.sys.dconf.read
+    if before is None:
+        if cut:
+            return
+        before = {}
     for key in [key for block in (desktop, shell, own, shortcuts) for key in block.keys(ctx)]:
         was, now = before.get(key, ""), read(key)
         if key in SHARED:

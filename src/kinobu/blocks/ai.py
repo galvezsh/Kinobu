@@ -5,6 +5,7 @@ import os
 from kinobu import catalogue
 from kinobu.blocks.apps import deb_step
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
+from kinobu.system.ledger import FOR_ALL
 
 # Official installers, run as the user: (software id, command it installs, installer URL, shell)
 INSTALLERS = (
@@ -39,14 +40,9 @@ def run_installer(ctx: Ctx, url: str, shell: str) -> None:
 
 
 def install_tool(ctx: Ctx, command: str, url: str, shell: str) -> None:
-    """A new tool from its official installer: written down before it starts, taken off when it fails."""
-    item = ctx.sys.ledger.record("tool", command, user=command != "ollama")     # Ollama is for the whole computer
-    ctx.sys.ledger.save()
-    try:
+    """A new tool from its official installer."""
+    with ctx.sys.ledger.announced("tool", [command], user=command not in FOR_ALL, arrived=lambda name: has(ctx, name) is not None):
         run_installer(ctx, url, shell)
-    finally:
-        if item is not None and not has(ctx, command):
-            ctx.sys.ledger.drop(item)
 
 
 def installer_step(software_id: str, command: str, url: str, shell: str) -> Step:

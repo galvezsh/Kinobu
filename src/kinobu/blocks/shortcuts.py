@@ -6,7 +6,7 @@ import os
 from kinobu import APP_ID
 from kinobu.blocks.common import render, system_file, user_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
-from kinobu.system.dconf import from_gvariant, gv_string, to_gvariant
+from kinobu.system.dconf import from_gvariant, gv_string, gv_text, to_gvariant
 
 MEDIA = "/org/gnome/settings-daemon/plugins/media-keys"
 # (group, accelerators, action, target). The first accelerator is the main one. target: "launch:<what>"
@@ -199,7 +199,7 @@ def taken(ctx: Ctx) -> list[tuple[str, list[str], list[str]]]:
             path = folder + section + key
             if path in targets or f"/custom-keybindings/{APP_ID}-" in path:
                 continue
-            items = [value.strip().strip("'")] if key == "binding" else from_gvariant(value)
+            items = [gv_text(value)] if key == "binding" else from_gvariant(value)
             lost = [i for i in items if i and accel_id(i) in owned]
             if lost:
                 found.append((path, [i for i in items if i not in lost], lost))
@@ -215,7 +215,7 @@ def free_keys(c: Ctx) -> None:
     """Kinobu's keys win: other bindings lose them (the user's own custom shortcuts with a warning)."""
     for path, kept, lost in taken(c):
         if path.endswith("/binding"):
-            name = c.sys.dconf.read(path[: -len("binding")] + "name").strip("'") or path
+            name = gv_text(c.sys.dconf.read(path[: -len("binding")] + "name")) or path
             c.sys.dconf.write(path, "''")
             c.ui.warn(f'Your shortcut "{name}" used {pretty(lost[0])}, now Kinobu\'s "{owner(lost[0])}": give it '
                       "other keys in Settings > Keyboard")
@@ -226,13 +226,13 @@ def free_keys(c: Ctx) -> None:
 
 def apply_shortcuts(c: Ctx) -> None:
     """Write the table, drop Kinobu's old custom shortcuts beyond it, free the keys."""
-    for key, value in missing(c).items():
-        c.sys.dconf.write(key, value)
-    n = sum(1 for s in SHORTCUTS if s[3].startswith("launch:"))
-    while c.sys.dconf.read(custom_path(n) + "binding"):
-        c.sys.dconf.reset(custom_path(n))
-        n += 1
-    free_keys(c)
+    with c.sys.dconf.together():
+        c.sys.dconf.write_all(missing(c))
+        n = sum(1 for s in SHORTCUTS if s[3].startswith("launch:"))
+        while c.sys.dconf.read(custom_path(n) + "binding"):
+            c.sys.dconf.reset(custom_path(n))
+            n += 1
+        free_keys(c)
 
 
 def cheat_sheet() -> str:

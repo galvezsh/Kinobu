@@ -3,7 +3,7 @@
 import textwrap
 from pathlib import Path
 
-from kinobu import NAME, catalogue
+from kinobu import APP_ID, NAME, catalogue
 from kinobu.blocks.remove import ASKED, leftovers
 from kinobu.engine.step import REMOVE, Ctx
 from kinobu.errors import E_NOT_INSTALLED, KinobuError
@@ -15,14 +15,22 @@ from kinobu.ui.term import Ui, plural
 OWN = "own"
 TITLE = f"What goes with {NAME}"
 TEXT = "Tick what you want to take out. What is not ticked stays, and Ubuntu keeps it up to date."
-DESC = {"claude": "your conversations and your account stay", "ollama": "with its models"}
+DESC = {"claude": "your conversations and your account stay", "ollama": "with its models",
+        "uv": "with the Pythons and the tools that you installed with it"}
 OWN_KINDS = (("/themes/", "theme"), ("/wallpapers/", "picture"), ("/sounds/", "sound"))
 
 
 def own_files(ctx: Ctx) -> tuple[str, ...]:
     """The person's own themes, wallpapers and sounds inside Kinobu's folders."""
-    out = ctx.sys.proc.out([PYTHON, "-I", "-X", "utf8", str(ROOT / "src/kinobu/run.py"), "theme", OWN])
-    return tuple(line for line in out.splitlines() if line.startswith("/"))
+    said = ctx.sys.proc.run([PYTHON, "-I", "-X", "utf8", str(ROOT / "src/kinobu/run.py"), "theme", OWN], capture=True, live=False)
+    return tuple(line for line in said.out.split("\n") if line.startswith("/"))       # without an answer it stops: they would go, unsaid
+
+
+def make_room(ctx: Ctx) -> None:
+    """First of all, what goes in any case and weighs: Willow's voices and what was downloaded. A removal is what somebody
+    with a full disk would run, and a full one does not take the settings either."""
+    for folder in (ctx.paths.home / ".cache" / APP_ID, ctx.paths.user_data / "voice"):
+        ctx.sys.files.remove_user(folder)
 
 
 def check_there(ctx: Ctx) -> None:

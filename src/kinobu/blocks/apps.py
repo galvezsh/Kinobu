@@ -60,9 +60,10 @@ def repo_step(repo: catalogue.Repo) -> Step:
 
     def apply(ctx: Ctx) -> None:
         """Download and check the key, then write it and the source."""
-        key = ctx.sys.apt.key_file(repo.key_url, repo.fingerprints)
-        ctx.sys.files.put(repo.keyring, ctx.sys.apt.key_bytes(key, repo.keyring))
-        ctx.sys.files.put(*repo_source(ctx, repo))
+        key, files, (path, text) = ctx.sys.apt.key_file(repo.key_url, repo.fingerprints), ctx.sys.files, repo_source(ctx, repo)
+        with files.noted("file", repo.keyring, user=False), files.noted("file", path, user=False):
+            files.put(repo.keyring, ctx.sys.apt.key_bytes(key, repo.keyring))
+            files.put(path, text)
 
     return Step(f"apps.repo.{repo.software}", repo.name, check, apply, optional=True, root=True,
                 program=repo.software, failed=f"The source of {repo.name} could not be added",
@@ -97,13 +98,8 @@ def vendor_step(repo: catalogue.Repo) -> Step:
 
 # --- virtual machines ---
 def in_group(ctx: Ctx, group: str) -> bool:
-    """True when the user is listed in a group (/etc/group)."""
-    user = os.environ.get("USER", "")
-    for line in ctx.sys.files.read_text("/etc/group").splitlines():
-        field = line.split(":")
-        if field[0] == group and len(field) > 3:
-            return user in field[3].split(",")
-    return False
+    """True when the user was put in a group."""
+    return f"{os.environ.get('USER', '')}:{group}" in ctx.sys.members()
 
 
 def vm_steps(ctx: Ctx, was_in_libvirt: bool):

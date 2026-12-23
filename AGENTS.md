@@ -81,7 +81,9 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   only in the runner and at the top of each app or tool.
 - **Everything that changes the computer goes through `ctx.sys`, which writes it down** (`installed.json`,
   specs/installed/): never a bare `apt-get`, `snap`, `systemctl`, `usermod` or `dconf` from a block. A new kind of
-  change needs its kind in the list and its lines in `adopt.py`; a setting a block writes goes in its `keys()`.
+  change needs its kind in the list (and in `KINDS`, which list may hold it) and its lines in `adopt.py`; a setting a block writes goes in its `keys()`.
+  It is written down **before** the command starts (`ledger.announced`, `files.noted`): a run that is cut must know it.
+- **A question that fails is not "nothing"**: what is there is asked with `proc.ask`, which stops when the command cannot say it.
 - **What Kinobu adds must be able to go**: a new kind of change brings its `stays` and `undo` (`undo.py`) and passes
   `test_remove.py`, which installs, removes and compares the whole computer. A list is never trusted with a path: `undo.checked`.
 - **A version must be able to read what the next one writes** (`kinobu rollback`): in configuration files and in the list, new
