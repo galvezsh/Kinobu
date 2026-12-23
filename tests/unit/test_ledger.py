@@ -272,7 +272,7 @@ class TestEverythingIsWrittenDown(unittest.TestCase):
         reasons = (
             home + apps.HANDY_STORE,                        # Handy's own settings
             "/var/lib/AccountsService/icons/tester",        # the account picture
-            *(home + f".local/bin/{n}" for n in self.names("tool")),       # what a vendor's installer leaves
+            *(home + path for n in self.names("tool") for path in undo.TOOL_PATHS.get(n, ())),        # what a vendor's installer leaves
             *(f"/usr/local/bin/{n}" for n in self.names("tool")),
             remove.GDM_SETTINGS, f"{remove.SPLASH}/kinobu.plymouth",       # what --remove of its tools takes out
             home + ".npmrc" if "npm-prefix" in self.names("choice") else "",

@@ -1,7 +1,6 @@
 """Block "voice": Willow, the voice assistant (its launcher and icon, Kokoro, the Piper voices of the
 desktop language, its Python packages through uv)."""
 
-import json
 import os
 
 from kinobu.blocks.common import packages_step, render, system_file
@@ -82,12 +81,8 @@ def config_step() -> Step:
 
     def check(c: Ctx) -> Change | None:
         """Missing, or without an engine → a change."""
-        text = c.sys.files.read_text(voice_config(c))
-        try:
-            data = json.loads(text) if text.strip() else {}
-        except json.JSONDecodeError:
-            return None
-        return None if data and config_change(data) == data else Change("Willow speaks with Kokoro")
+        data = c.sys.files.read_object(voice_config(c))
+        return None if data is None or data and config_change(data) == data else Change("Willow speaks with Kokoro")
 
     return Step("voice.config", "Willow's settings are kept", check,
                 lambda c: c.sys.files.edit_json(voice_config(c), config_change))

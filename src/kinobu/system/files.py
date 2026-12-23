@@ -179,6 +179,15 @@ class Files:
                               f"look at whose it is: ls -ld {path}")
         return self.read_text(path)
 
+    def read_object(self, path: str | Path) -> dict | None:
+        """What a JSON file has ({} when it is missing or empty), None when it is not plain JSON (it has comments) or not an
+        object: `edit_json` leaves that one alone."""
+        try:
+            data = json.loads(self.read_text(path).strip() or "{}")
+        except json.JSONDecodeError:
+            return None
+        return data if isinstance(data, dict) else None
+
     def read_bytes(self, path: str | Path) -> bytes | None:
         """A file's bytes, None when it cannot be read."""
         try:

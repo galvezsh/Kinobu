@@ -1,10 +1,16 @@
 # Managed by @APP_NAME@: changes inside this block are overwritten
 
-# Environment
-export JAVA_HOME=@JAVA_DIR@
-for dir in "$HOME/.local/bin" "$JAVA_HOME/bin"; do
-    case ":$PATH:" in *":$dir:"*) ;; *) [[ -d $dir ]] && PATH="$dir:$PATH" ;; esac
+# Environment. Java: the one of now, or the one of before while that one is not there
+kinobu_path() { case ":$PATH:" in *":$1:"*) ;; *) [[ -d $1 ]] && PATH="$1:$PATH" ;; esac; }
+kinobu_path "$HOME/.local/bin"
+for dir in @JAVA_DIR@ /opt/java/graalvm-jdk-*; do
+    if [[ -x $dir/bin/java ]]; then
+        export JAVA_HOME=$dir
+        kinobu_path "$dir/bin"
+        break
+    fi
 done
+unset -f kinobu_path
 unset dir
 export PATH
 

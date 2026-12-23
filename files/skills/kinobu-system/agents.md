@@ -52,7 +52,7 @@ notify-send --app-name="Claude Code" --icon=utilities-terminal "✅ <project fol
 
 - Ollama: `ollama.service`, API on `127.0.0.1:11434`; change its settings with
   `sudo systemctl edit ollama` (a `[Service]` header), then restart it. `kinobu update` renews it, from its release on GitHub with its
-  checksum: its own `install.sh` is not needed, and with an NVIDIA card it may bring a driver that is not Ubuntu's. LM Studio updates itself.
+  checksum: its own `install.sh` is not needed, and with an NVIDIA card it may bring a driver that is not Ubuntu's. LM Studio is updated by hand, with the `.deb` of its page (lmstudio.ai).
 - MCP servers run with `npx -y <package>` (Node.js) or `uvx <package>` (uv).
 
 ## Willow, the voice assistant

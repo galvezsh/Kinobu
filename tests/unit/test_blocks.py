@@ -519,6 +519,21 @@ class TestTerminal(unittest.TestCase):
             self.assertNotIn("not found", errors, gone)
         self.assertNotIn("not found", self.ask([])[1])
 
+    def test_which_java(self):
+        """The one of now; the one of before when that one could not be downloaded; and none that is not there."""
+        with tempfile.TemporaryDirectory() as folder:
+            block = shell.bashrc_block().replace("/opt/java", folder)
+            known = 'source /dev/stdin <<<"$BLOCK"; echo "${JAVA_HOME:-none}"; type -P java || echo "no java"; declare -F kinobu_path'
+            for version in ("", "24.0.1", apps.GRAAL_VERSION):
+                there = Path(folder, f"graalvm-jdk-{version}")
+                if version:
+                    (there / "bin").mkdir(parents=True)
+                    (there / "bin/java").write_text("#!/bin/sh\n")
+                    (there / "bin/java").chmod(0o755)
+                done = subprocess.run(["/bin/bash", "--norc", "-c", known], capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL,
+                                      env={"HOME": "/nowhere", "PATH": "/nowhere/bin", "LC_ALL": "C", "BLOCK": block})
+                self.assertEqual(done.stdout.split("\n")[:-1], [str(there), f"{there}/bin/java"] if version else ["none", "no java"], done.stderr)
+
     def test_an_update_brings_them(self):
         """The step is in an install and in an update."""
         w = World(chosen=set())
@@ -647,6 +662,43 @@ class TestShortcuts(unittest.TestCase):
         self.assertEqual(db[base + "custom1/binding"], "'<Super>F9'")
         self.assertIn(f"{base}custom1/", db[shortcuts.MEDIA + "/custom-keybindings"])
         self.assertTrue(any('"Notes"' in x for x in w.ctx.ui.report.warnings))
+
+
+class TestTheirs(unittest.TestCase):
+    """What the person has in another way is left as it is, and no step stops at it."""
+
+    def test_settings_that_are_no_object(self):
+        """Plain JSON, but a list or a word: nothing is written over them."""
+        files = (".config/Code/User/settings.json", ".claude/settings.json", ".config/kinobu/voice.json", ".local/share/com.pais.handy/settings_store.json")
+        for text in ("[1]", '"x"', "null", "{} // mine"):
+            w = World()
+            self.addCleanup(w.close)
+            for path in files:
+                w.m.write(f"/home/tester/{path}", text)
+            run(w)
+            self.assertEqual([w.m.real(f"/home/tester/{path}").read_text() for path in files], [text] * 4)
+
+    def test_a_tunnel(self):
+        """OpenVPN goes on with one of theirs; with none, it is turned off."""
+        for there, state in (("/etc/openvpn/work.conf", "enabled"), ("/etc/openvpn/client/README", "disabled")):
+            w = World(chosen=set())
+            self.addCleanup(w.close)
+            w.m.write(there, "x")
+            run(w)
+            self.assertEqual(w.units["openvpn.service"], state)
+
+    def test_a_uv_of_another_kind(self):
+        """Without what its installer leaves it refuses to update itself: it is not asked to, with no warning."""
+        for receipt in (True, False):
+            w = World(chosen=set())
+            self.addCleanup(w.close)
+            run(w)
+            if not receipt:
+                w.m.real("/home/tester/.config/uv/uv-receipt.json").unlink()
+            w.proc.calls.clear()
+            run(w, UPDATE)
+            self.assertEqual(any(argv[-2:] == ["self", "update"] for argv, _ in w.proc.calls), receipt)
+            self.assertEqual("left as it is" in w.m.sys.output(), not receipt)
 
 
 class TestContext(unittest.TestCase):

@@ -9,6 +9,7 @@ from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
 CLAUDE_URL = "https://claude.ai/install.sh"       # official installers, run as the user
 LMSTUDIO = "lm-studio https://lmstudio.ai/download/latest/linux/x64?format=deb"   # package, URL
 UV_URL = "https://astral.sh/uv/install.sh"
+UV_RECEIPT = ".config/uv/uv-receipt.json"       # what its installer leaves: without it, uv refuses to update itself
 
 
 def local_path(ctx: Ctx) -> None:
@@ -141,7 +142,7 @@ def steps(ctx: Ctx):
     if ctx.sys.system_writes and "lmstudio" in ctx.chosen:
         yield Heading("LM Studio")
         package, url = LMSTUDIO.split(" ", 1)
-        yield deb_step("lmstudio", f"{package} {url}")
+        yield deb_step("lmstudio", f"{package} {url}", updates="")
     yield Heading("uv (Python tools for your agents)")
     yield Step("ai.uv", "Already installed", lambda c: None if has(c, "uv") else Change("Installed"),
                lambda c: install_tool(c, "uv", UV_URL, "sh"), optional=True, program="uv",
@@ -163,12 +164,14 @@ def update_steps(ctx: Ctx):
         yield ollama_update() if ctx.sys.files.exists(ollama.PROGRAM) else Note("It was put here in another way, and it is left as it is")
     if studio:
         yield Heading("LM Studio")
-        yield Note("It updates itself")
+        yield Note("It is updated by hand: lmstudio.ai has the newest one")
     if not (claude or theirs or studio):
         yield Heading("AI tools")
         yield Note("None installed")
     yield Heading("uv (Python tools for your agents)")
-    if has(ctx, "uv"):
+    if has(ctx, "uv") and not ctx.sys.files.exists(ctx.paths.home / UV_RECEIPT):
+        yield Note("It was put here in another way, and it is left as it is")
+    elif has(ctx, "uv"):
         yield Step("ai.update.uv", "Up to date", lambda c: Change("Up to date"),
                    lambda c: c.sys.proc.run([has(c, "uv") or "uv", "self", "update"]), always=True, optional=True,
                    failed="uv could not be updated")

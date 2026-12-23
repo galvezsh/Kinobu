@@ -1,7 +1,6 @@
 """Block "apps": vendor repositories, the system upgrade, the base packages and the chosen apps,
 snaps and vendor .debs, Handy, the GraalVM JDK, cleanup and the default browser."""
 
-import json
 import os
 import shutil
 import tarfile
@@ -20,6 +19,7 @@ APT_PURGE_UNUSED = ["sssd", "networkd-dispatcher", "cloud-init", "cloud-init-bas
 
 # Java: GraalVM JDK (Oracle tarball, not in APT). Oracle publishes no checksum for this build:
 # its SHA-256 was taken from the download on 2026-12-11 (specs/facts.md) and is checked every time.
+# Another version is put beside the one before, which stays: a project of the person's may name it by its folder.
 GRAAL_VERSION = "25.0.5"
 GRAAL_URL = f"https://gds.oracle.com/download/graal/25/archive/graalvm-jdk-{GRAAL_VERSION}_linux-x64_bin.tar.gz"
 GRAAL_SHA256 = "2ae8b03dfcb0a5bbcb55ffd122e8ffee24e3afce04bccc82932789acd005d1e1"
@@ -181,8 +181,8 @@ def snap_step(software_id: str, spec: str) -> Step:
                 hint="the Snap Store may be busy: run it again later")
 
 
-def deb_step(software_id: str, spec: str) -> Step:
-    """A vendor .deb that adds its own repository (apt keeps it updated); its package name checked."""
+def deb_step(software_id: str, spec: str, updates: str = " (it keeps itself updated with the system)") -> Step:
+    """A vendor's .deb, its package's name checked; `updates`: how it is updated (most add their own repository to APT)."""
     package, url = spec.split()
     name = catalogue.name(software_id)
 
@@ -196,8 +196,7 @@ def deb_step(software_id: str, spec: str) -> Step:
         c.sys.apt.install_file(package, real, sha)
 
     return Step(f"apps.deb.{software_id}", f"{name} already installed",
-                lambda c: None if c.sys.apt.installed(package) else Change(f"{name} installed (it keeps itself "
-                                                                           "updated with the system)"),
+                lambda c: None if c.sys.apt.installed(package) else Change(f"{name} installed{updates}"),
                 apply, optional=True, root=True, program=software_id,
                 failed=f"{name} could not be installed", hint=f"{name} can be installed later from its website")
 
@@ -272,12 +271,8 @@ def handy_settings_step() -> Step:
         """Kinobu's settings missing → a change."""
         if not c.sys.apt.installed("handy"):
             return None
-        text = c.sys.files.read_text(path(c))
-        try:
-            data = json.loads(text) if text.strip() else {}
-        except json.JSONDecodeError:
-            return None
-        return None if handy_change(data) == data else Change(
+        data = c.sys.files.read_object(path(c))
+        return None if data is None or handy_change(data) == data else Change(
             f"Handy set up: types what you say, starts hidden with the computer, language {handy_language()}")
 
     def apply(c: Ctx) -> None:

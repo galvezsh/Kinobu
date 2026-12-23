@@ -165,13 +165,7 @@ def with_hooks(data: dict, ours: dict) -> dict:
 
 def style_chosen(c: Ctx) -> bool:
     """True when the user chose an output style in either of Claude Code's settings files."""
-    for name in ("settings.json", "settings.local.json"):
-        try:
-            if json.loads(c.sys.files.read_text(c.paths.home / ".claude" / name) or "{}").get("outputStyle"):
-                return True
-        except (json.JSONDecodeError, AttributeError):
-            continue
-    return False
+    return any((c.sys.files.read_object(c.paths.home / ".claude" / name) or {}).get("outputStyle") for name in ("settings.json", "settings.local.json"))
 
 
 def settings_change(c: Ctx, data: dict) -> dict:
@@ -187,10 +181,8 @@ def settings_step(path: str) -> Step:
 
     def check(c: Ctx) -> Change | None:
         """Anything of Kinobu's missing → a change."""
-        text = c.sys.files.read_text(path)
-        try:
-            data = json.loads(text) if text.strip() else {}
-        except json.JSONDecodeError:
+        data = c.sys.files.read_object(path)
+        if data is None:
             c.ui.warn(f"{path.replace(str(c.paths.home), '~')} is not plain JSON: Kinobu's hooks were not added")
             return None
         return None if settings_change(c, data) == data else Change(

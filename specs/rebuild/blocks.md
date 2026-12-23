@@ -85,7 +85,7 @@ configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs i
   by Kinobu (pinned key) without the loose `.deb` (check facts.md: the package's cron job may
   add a duplicate source). Prefer the second if no duplicate appears.
 - LM Studio `.deb`: the vendor publishes no checksum (re-check at porting time): check the
-  package name with `dpkg-deb -f` (one that cannot be read is not installed).
+  package name with `dpkg-deb -f` (one that cannot be read is not installed). It adds no repository: nothing updates it, and Kinobu says so.
 - GraalVM: downloaded to `~/.cache/kinobu/`, where a download that was cut goes on in the next run; the archive goes once it is unpacked. `GRAAL_SHA256` comes from Oracle's `<url>.sha256` file, fetched and compared (and the
   value pinned in the code once read; facts.md).
 - After the upgrade: `apt.reboot_required()` → `need_reboot("system updates (new kernel)")`.
@@ -112,7 +112,7 @@ resuming (`fetch`); a model that is there with another size than its own (`SIZES
 `ubuntu-drivers devices` says, for each device, every version that would do and the one it recommends: there is something to install only when a device with a
 recommended one has none of them (`list` gives up to ten for one card, and `install` puts one). Then `ubuntu-drivers install`, reboot, MOK note with Secure
 Boot. Optional: a driver that fails does not stop a setup. Services: the uinput udev rule, ydotool user service + retry drop-in, openvpn.service
-disabled. ModemManager is left as Ubuntu has it.
+disabled, but where somebody has a tunnel in `/etc/openvpn/*.conf`. ModemManager is left as Ubuntu has it.
 
 ## shell (was "user") — `configure_user`, `update_user_files` (user.sh)
 Oh My Bash cloned (never its installer; without the person's settings of git, which could send it to another address, and with no question that nobody

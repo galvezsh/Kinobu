@@ -46,9 +46,9 @@ def steps(ctx: Ctx):
                lambda c: c.sys.unit("enable", "ydotool.service", scope="user", now=True), optional=True, program="handy",
                failed="ydotool could not be turned on", hint="it starts after a reboot")
     yield Heading("OpenVPN system service")
-    # Only starts tunnels from /etc/openvpn; NetworkManager VPNs do not need it
-    yield Step("services.openvpn", "Not active",
-               lambda c: Change("Disabled") if c.sys.unit_state("openvpn.service") == "enabled" else None,
+    # Only starts tunnels from /etc/openvpn, and somebody may have one there; NetworkManager's VPNs do not need it
+    yield Step("services.openvpn", "Not active, or with a tunnel of yours in /etc/openvpn",
+               lambda c: Change("Disabled") if c.sys.unit_state("openvpn.service") == "enabled" and not c.sys.files.glob("/etc/openvpn", "*.conf") else None,
                lambda c: c.sys.unit("disable", "openvpn.service", now=True), root=True)
 
 

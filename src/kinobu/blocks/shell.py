@@ -204,12 +204,8 @@ def vscode_step() -> Step:
 
     def check(c: Ctx) -> Change | None:
         """The key missing from plain JSON → a change."""
-        text = c.sys.files.read_text(path(c))
-        try:
-            data = json.loads(text) if text.strip() else {}
-        except json.JSONDecodeError:
-            return None
-        return None if isinstance(data, dict) and key in data else Change("Set in settings.json")
+        data = c.sys.files.read_object(path(c))
+        return None if data is None or key in data else Change("Set in settings.json")
 
     return Step("shell.vscode-font", "Nothing to change", check,
                 lambda c: c.sys.files.edit_json(path(c), lambda d: {key: NERD_FONT_FAMILY, **d}))

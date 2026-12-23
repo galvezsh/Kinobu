@@ -221,6 +221,9 @@ class World:
             name = next(n for h, n in INSTALLERS.items() if h in url)
             self.home(".local/bin").mkdir(parents=True, exist_ok=True)
             self.home(".local/bin", name).write_text("#!/bin/sh\n")
+            if name == "uv":
+                self.home(".config/uv").mkdir(parents=True, exist_ok=True)
+                self.home(".config/uv/uv-receipt.json").write_text("{}")
             return (0, "")
         if cmd == "dpkg-deb":
             return self.dpkg_deb(rest)

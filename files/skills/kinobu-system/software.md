@@ -23,8 +23,8 @@ sudo snap refresh
 ```
 
 Security updates install themselves. After a kernel or driver update, `/run/reboot-required`
-exists: reboot. Handy and LM Studio are `.deb` files from their vendors, outside APT: LM Studio
-updates itself, @APP_NAME@'s update installs Handy's new releases.
+exists: reboot. Handy and LM Studio are `.deb` files from their vendors, outside APT: @APP_NAME@'s update
+installs Handy's new releases; LM Studio's, by hand, from its page (lmstudio.ai).
 
 ## Docker
 

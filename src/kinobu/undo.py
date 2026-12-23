@@ -2,14 +2,13 @@
 and `kinobu rollback`: stays() says why one must be left as it is, undo() puts it back."""
 
 import hashlib
-import json
 import os
 from collections.abc import Iterable
 from pathlib import Path
 from urllib.parse import unquote
 
 from kinobu import APP_ID, NAME, ollama
-from kinobu.blocks import context, desktop, own, shell
+from kinobu.blocks import ai, context, desktop, own, shell
 from kinobu.engine.step import REMOVE_USER, Ctx
 from kinobu.errors import E_FILE, KinobuError
 from kinobu.system.dconf import SHARED, from_gvariant, gv_text, to_gvariant
@@ -26,7 +25,7 @@ PICTURES = "/picture-uri"
 # What a vendor's installer leaves, in the user's folder (each vendor's own instructions: specs/facts.md)
 TOOL_PATHS = {
     "claude": (".local/bin/claude", ".local/share/claude"),
-    "uv": (".local/bin/uv", ".local/bin/uvx", ".local/share/uv", ".cache/uv", ".config/uv/uv-receipt.json"),
+    "uv": (".local/bin/uv", ".local/bin/uvx", ".local/share/uv", ".cache/uv", ai.UV_RECEIPT),
 }
 OLLAMA_PATHS = (ollama.UNIT, f"{ollama.UNIT}.d", ollama.PROGRAM, ollama.LIBRARY, ollama.NEW, ollama.OLD, ollama.KEEPS)
 
@@ -61,7 +60,7 @@ def stays(ctx: Ctx, item: Item) -> str:
                 if files.open_block(name, data["begin"], data["end"]) else ""
         case "json":
             by_hand = ", ".join(data.get("keys", {}))
-            return f"it has comments: take out {by_hand} by hand" if read_object(ctx, name) is None else ""
+            return f"it has comments: take out {by_hand} by hand" if ctx.sys.files.read_object(name) is None else ""
         case "setting":
             return setting_stays(ctx, item)
         case "unit":
@@ -94,15 +93,6 @@ def in_settings_folder(ctx: Ctx, key: str) -> bool:
     """True inside the app grid's Settings folder when Kinobu added it."""
     children = ctx.sys.ledger.find("setting", desktop.CHILDREN)
     return key.startswith(SETTINGS_FOLDER) and children is not None and "Settings" in children.data.get("added", [])
-
-
-def read_object(ctx: Ctx, path: str) -> dict | None:
-    """A JSON object from a file ({} when it is missing or empty), None when it is not plain JSON."""
-    try:
-        data = json.loads(ctx.sys.files.read_text(path).strip() or "{}")
-    except json.JSONDecodeError:
-        return None
-    return data if isinstance(data, dict) else None
 
 
 # --- putting it back ---
@@ -171,7 +161,7 @@ def finish_file(ctx: Ctx, item: Item, text: str, gone: bool) -> None:
 def undo_json(ctx: Ctx, item: Item) -> None:
     """Kinobu's keys leave a JSON file, or go back to what they were; what the person changed stays. Its hooks are known by
     what they run, wherever the person has them now: one left behind would call a command that is gone."""
-    data = read_object(ctx, checked(ctx, item))
+    data = ctx.sys.files.read_object(checked(ctx, item))
     if data is None:
         return
     keys = item.data.get("keys", {})
@@ -323,8 +313,9 @@ def undo_tool(ctx: Ctx, item: Item) -> None:
         for argv in (["userdel", "ollama"], ["groupdel", "ollama"]):
             ctx.sys.proc.run(argv, root=True, check=False, live=False)
         return
-    for path in TOOL_PATHS.get(item.name, ()):
-        files.remove_user(ctx.paths.home / path)
+    for path in (ctx.paths.home / path for path in TOOL_PATHS.get(item.name, ())):
+        files.remove_user(path)
+        files.prune_made(path, str(path.parent) if path.parent.name == item.name else "", user=True)      # ~/.config/uv
 
 
 PUT_BACK = {"file": remove_path, "tree": remove_path, "link": remove_path, "block": undo_block, "json": undo_json,
