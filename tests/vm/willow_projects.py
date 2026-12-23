@@ -40,7 +40,7 @@ def main() -> int:
     def call(**inputs: object) -> list[str]:
         """What the model would be told, and what `claude` was started with."""
         log.write_text("")
-        said = desk.call("agent_open", inputs, threading.Event())
+        said = desk.answer("agent_open", inputs, threading.Event()).text
         if "is open" in said:
             soon(lambda: log.read_text().count("\n") >= (2 if inputs.get("go_on") and not (shop / "talked").exists() else 1), 10)
         return [said, *log.read_text().splitlines()]

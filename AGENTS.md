@@ -58,6 +58,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo, Iris), the theme engine and the reader of the screen's text (`screen_text.py`: no window) |
 | `src/kinobu/willow/` | Willow without its windows (the talk, `talk.py`, that decides, and its parts; settings, prompt, Claude Code, hearing, speaking; its tools, the desk that decides which ask first, and the MCP server that brings the calls): no GTK, tested alone |
 | `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash`, `kinobu-face` |
+| `src/kinobu/unseen.py` | The signs of a text that nobody sees, or that turn it round: written as their number (`written`), or out (`without`) |
 | `src/kinobu/run.py` | What the `$PREFIX/bin` wrappers run: `run.py <tool or app> ARGS` |
 | `src/kinobu/selfupdate.py` | `kinobu update`: the latest GitHub release, checked, unpacked, handed the run |
 | `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels, Ripple's gestures, Echo's notices about the computer, the blur behind Desktop Cube kept in place, a quicker lock and unlock, the marking of the screen's text (`marker.js`), Willow's capsule in its place and its door to GNOME, with the windows and the text), installed for every user |
@@ -95,7 +96,8 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   checked by fingerprint (specs/facts.md lists them).
 - What an update must take out or convert has a step of its own in its block, deleted once every computer has passed it;
   `UPDATES_FROM` (`__init__.py`) then names the oldest version that can still update. No general migrations mechanism.
-- **What the person says yes to is what will be done, whole and letter by letter** (Gate's `notify.asked` and `seen`; Willow's cards): never a text made shorter or cleaner, nor the agent's own words for it.
+- **What the person says yes to is what will be done, whole and letter by letter** (Gate's `notify.asked`; Willow's cards): never a text made shorter, nor the agent's own words for it.
+  What nobody would see in it (`unseen.py`, one list for all) is written so that it is in Gate, and taken out of all that goes in or out of Willow.
 - **What opens a session or gives root never goes into `common-auth` without a gate of its own** (`files/face/`): Howdy's own profile would
   approve an agent's `sudo` because the person is sitting there. Only `pam-auth-update` writes `common-auth`, never Kinobu.
 - The author's camera is never read in a test: Iris is tried with a pretend one (the test VM's `v4l2loopback`).

@@ -158,7 +158,7 @@ desk = Desk(None, (*settings_tools.TOOLS, *tools.TOOLS))
 def call(tool, /, **args):
     """One call, on its own thread."""
     said = []
-    thread = threading.Thread(target=lambda: said.append(desk.call(tool, args, threading.Event())))
+    thread = threading.Thread(target=lambda: said.append(desk.answer(tool, args, threading.Event()).text))
     thread.start()
     thread.join()
     return said[0]

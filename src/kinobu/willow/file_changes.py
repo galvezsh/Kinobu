@@ -336,12 +336,11 @@ def files_change(desk: "Desk", do: str, paths: list[str], to: str = "") -> Plan:
         steps = [Step(path, place, named.name if named else path.name, identity(path)) for path, place in places.items()]
     except OSError as error:
         raise Refused(f"One of them cannot be looked at: {why(error)}. Nothing was done.") from error
-    lines = [t("files_new_folder").format(name=clean(str(new)))] if new else []
+    lines: list[str | tuple[str, ...]] = [t("files_new_folder").format(name=clean(str(new)))] if new else []
     for path, place in places.items():
         inside = unread(path) if path.is_dir() else 0
-        lines.append("\t".join(filter(None, (
-            clean(path.name) + (f" → {clean(place.name)}" if place and place.name != path.name else ""),
-            clean(str(path.parent)), t("files_unread").format(count=inside) if inside else ""))))
+        lines.append((clean(path.name) + (f" → {clean(place.name)}" if place and place.name != path.name else ""),
+                      clean(str(path.parent)), t("files_unread").format(count=inside) if inside else ""))
     one = len(steps) == 1
     words = {"name": clean(found[0].name)[:80], "count": len(steps), "to": clean(where)[:80]}
     return Plan(lambda _choice: carry_out(desk, steps, new), t(f"ask_{key}_one" if one else f"ask_{key}_many").format(**words), tuple(lines),

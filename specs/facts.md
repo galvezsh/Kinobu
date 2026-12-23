@@ -325,6 +325,13 @@ Tried in the test VM (GNOME Shell 50.1, `gnome-shell-ubuntu-extensions`), with a
 - **What is plugged in, without root** (2026-12-22): `/sys/class/drm/card*-*/{status,modes}` (the first mode is the one preferred), `lsusb` (no serial number without `-v`), `/sys/class/video4linux/*/name`, `lsblk -d -e 7`. `bluetoothctl show` never ends if there is no Bluetooth: `--timeout 1`, which it always uses up. A printer found by itself has the end of its network address in its name.
 - `virsh send-key --holdtime` returns at once, and QEMU keeps the next key as long again after it lets it go: a trial of a key held down waits twice its time. A `Gtk.Popover` opened by code, without a click, leaves the pointer taken in that process.
 
+## Signs that are drawn as nothing (2026-12-23)
+All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubuntu Sans and its Mono, Adwaita Sans, Noto Sans, DejaVu Sans, Cantarell): those that leave no ink, and are not the square of a sign that the font has not.
+- **Nothing**: controls (but the tab and the end of a line), U+00AD, U+034F, U+061C, U+115F, U+1160, U+17B4–5, U+180B–180F, U+200B–200F, U+202A–202E, U+2060–206F, U+3164, U+FE00–FE0F, U+FEFF, U+FFA0, U+FFF0–FFFC (the last one, only with DejaVu), U+1BCA0–3, U+1D159, U+1D173–17A, U+E0000–E0FFF. U+2800 (Braille with no dots) is a blank. The categories of Unicode do not tell them: some of theirs (`Lo`, `So`, `Mn`) are of letters.
+- **By their font**: private signs (U+E000–F8FF, planes 15 and 16) are an icon in one, a square in another, and U+EC03 is nothing in all six.
+- **Of a use that is seen**: U+200D and U+FE0F inside an emoji ("👩‍💻"), U+200C and U+200D between letters of Persian or Hindi, the tags after 🏴 in three flags (England's, Scotland's, Wales's).
+- A language model reads them all: 128 signs of the tags (U+E0000 on) are ASCII one by one.
+
 ## Reading mail through GNOME's accounts (2026-12-22, read, not tried)
 - GNOME Online Accounts 3.58, introspected: a Google account has the interfaces `Mail` (`ImapSupported`, `ImapHost`, `ImapUserName`, `ImapUseSsl`, `ImapUseTls`) and `OAuth2Based` (`GetAccessToken() → token, seconds`). No token was asked for and no mail was read.
 - [Gmail's IMAP extensions](https://developers.google.com/workspace/gmail/imap/imap-extensions): `X-GM-EXT-1` in `CAPABILITY`; `UID SEARCH X-GM-RAW "…"` is the search of its web page; `X-GM-MSGID`, `X-GM-THRID`. The folders are known by their attribute in `LIST` (`\All`, `\Junk`, `\Trash`, `\Drafts`). It does not say how a quote is written inside `X-GM-RAW`.

@@ -29,7 +29,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import unicodedata
 from pathlib import Path
 
 from kinobu.paths import ROOT, files_dir, runtime
@@ -46,7 +45,6 @@ ERRORS = {"authentication_failed": "err_auth", "oauth_org_not_allowed": "err_org
           "server_error": "err_server", "max_output_tokens": "err_long", "cloud_credential_error": "err_cloud"}
 ASKS = ("AskUserQuestion", "ExitPlanMode")     # they come as permissions, and "allow" alone does not answer them
 WAITING = {"elicitation_dialog": "form", "elicitation_url_dialog": "link", "agent_needs_input": "agent_input"}
-UNSEEN, BLANK = {"Cc", "Cf", "Cs", "Co", "Cn"}, "\u115f\u1160\u2800\u3164\uffa0"         # what is on no screen (`seen`)
 COMPACTED = ("The conversation was just compacted and details were lost. If this project has a CONTEXT.md, read it "
              "again now and bring it up to date with what was done before the compaction.")
 ALLOW = {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}}
@@ -86,12 +84,6 @@ def short(text: str, limit: int = 180) -> str:
     text = re.sub(r"[`*_#>]+", "", text)
     text = re.sub(r" +", " ", text).strip()
     return text if len(text) <= limit else text[: limit - 1] + "…"
-
-
-def seen(text: str) -> str:
-    """A text as it is, and what cannot be seen in it written so that it is: one letter can turn a line round, or be nothing."""
-    return "".join(one if one in "\n\t " or not (one.isspace() or one in BLANK or unicodedata.category(one) in UNSEEN)
-                   else f"⟨U+{ord(one):04X}⟩" for one in text.replace("\r\n", "\n"))
 
 
 def asked(tool: str, given: object) -> str:

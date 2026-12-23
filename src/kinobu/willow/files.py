@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Gio, GLib
 
+from kinobu import unseen
 from kinobu.willow import documents
 from kinobu.willow.tools import LOOK, Done, Plan, Refused, Tool, from_outside, plain, takes
 
@@ -235,8 +236,8 @@ def weight(size: int) -> str:
 
 
 def clean(name: str) -> str:
-    """A name in one line, whatever it has."""
-    return re.sub(r"[\x00-\x1f\x7f\u2028\u2029]", "�", name.encode(errors="replace").decode())
+    """A name in one line, with a mark for each sign of it that is not seen, or that turns it round."""
+    return unseen.without(re.sub(r"[\t\n\r\u2028\u2029]", "�", name.encode(errors="replace").decode()), "�")
 
 
 def files_find(desk: "Desk", words: str = "", kind: str = "", folder: str = "", since: str = "", until: str = "") -> Plan:

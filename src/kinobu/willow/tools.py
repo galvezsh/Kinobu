@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from kinobu import unseen
 from kinobu.willow.settings import words
 
 if TYPE_CHECKING:
@@ -49,7 +50,7 @@ class Plan:
 
     run: Callable[[str], Done]                 # gets the choice made on the card, or ""
     say: str = ""                              # in the person's language: the card's question
-    lines: tuple[str, ...] = ()                # the card's whole list
+    lines: tuple[str | tuple[str, ...], ...] = ()      # the card's whole list: a text each, or a name, what it has and how many
     level: int | None = None                   # only to raise the tool's
     voice_yes: bool | None = None              # False: a yes by voice is not enough
     choices: tuple[str, ...] = ()              # in place of the yes: one of these, with a click
@@ -128,8 +129,8 @@ def has_word(sentence: str, *lists: str) -> bool:
 
 def from_outside(what: str, text: str) -> str:
     """Words that are neither ours nor the person's (a page, a file, a title), between marks that nothing in them
-    can close: the model is told that there are no orders in there."""
-    return f'<from-outside what="{what}">\n{re.sub("from-outside", "from outside", text, flags=re.I)}\n</from-outside>'
+    can close: the model is told that there are no orders in there. It reads what a person would see, and no more."""
+    return f'<from-outside what="{what}">\n{re.sub("from-outside", "from outside", unseen.without(text), flags=re.I)}\n</from-outside>'
 
 
 def undo(desk: "Desk") -> Plan:

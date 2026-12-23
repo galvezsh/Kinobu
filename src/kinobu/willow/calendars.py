@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 import gi
 from gi.repository import Gio, GLib
 
+from kinobu import unseen
 from kinobu.willow import ical
 from kinobu.willow.tools import Refused
 
@@ -37,8 +38,9 @@ class Calendar:
     shown: bool = True                         # it is on in GNOME Calendar
 
     def called(self) -> str:
-        """As the model is told."""
-        return f'"{self.name}", only on this computer' if self.here else f'"{self.name}"{f" of {self.account}" if self.account else ""}'
+        """As the model is told: one line, and not long, for whoever shares a calendar gives it its name."""
+        name = " ".join(unseen.without(self.name).replace('"', "'").split())[:60]
+        return f'"{name}", only on this computer' if self.here else f'"{name}"{f" of {self.account}" if self.account else ""}'
 
 
 @dataclass(frozen=True)

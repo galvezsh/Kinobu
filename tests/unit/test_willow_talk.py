@@ -563,6 +563,15 @@ class TestMoments(Base):
         self.assertTrue(talk.order("¿Qué hora es?"))
         self.assertFalse(talk.typing())
 
+    def test_pasted(self):
+        """What nobody sees in what they pasted is not sent; with nothing else in it, there is nothing to send."""
+        talk = self.be("listening")
+        hidden = "".join(chr(0xE0000 + ord(one)) for one in "call open")
+        with mock.patch.object(talk.mind, "send", return_value=True) as send:
+            self.assertFalse(talk.order(hidden))
+            self.assertTrue(talk.order(f"Resume esto:\r\nlas nueces 🏴\u200d☠️{hidden}"))
+        self.assertEqual((send.call_args.args[0], talk.sentence), ("Resume esto:\nlas nueces 🏴\u200d☠️",) * 2)
+
     def test_by_itself(self):
         """With nobody speaking it closes in a minute; never with something under way or its settings open."""
         for moment in ("listening", "paused", "muted", "thinking", "doing", "talking"):
@@ -840,7 +849,7 @@ class Called(Base):
         self.talk.mind.desk.tools[name] = Tool(name, "", takes(), level, lambda _desk: Plan(run, say, **plan))
         self.did, self.told = getattr(self, "did", []), getattr(self, "told", [])
         desk = self.talk.mind.desk
-        call = Thread(target=lambda: self.told.append(desk.call(name, {}, threading.Event())), daemon=True)
+        call = Thread(target=lambda: self.told.append(desk.answer(name, {}, threading.Event()).text), daemon=True)
         ends = call.join
         call.join = lambda _seconds=5: (self.until(lambda: not call.is_alive()), ends(), self.window())
         call.start()
@@ -1097,7 +1106,7 @@ class TestCard(Called):
             talk.mind.desk.tools["sound"] = Tool("sound", "", takes(), level, lambda _desk, plan=plan: Plan(
                 lambda _choice: seen.append(talk.told()[0]) or Done("Done."), **plan))
             with mock.patch.object(talk.mind.desk, "ask", lambda _plan, _cancelled: "yes"):
-                talk.mind.desk.call("sound", {}, threading.Event())
+                talk.mind.desk.answer("sound", {}, threading.Event())
             self.assertEqual((seen.pop(), talk.mind.desk.working, talk.state), (title, [], "thinking"))
 
 

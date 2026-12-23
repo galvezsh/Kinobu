@@ -383,6 +383,7 @@
     "files_unread": "et {count} que je ne lis pas",
     "what_note": "Note : « {title} »",
     "small_words": "le la les l un une des de du d à au aux en et ou que qu est sont suis es était mon ma mes me m moi ton ta tes te t toi son sa ses se s il elle je tu nous notre utilisateur personne",
+    "not_words": "ne n pas jamais rien aucun aucune sans ni",
     "remember_words": "souviens rappelle retiens retenir mémorise note garde oublie oublies oublier efface",
     "ask_remember": "Je retiens ceci désormais ?",
     "ask_forget": "J'oublie ceci ?",

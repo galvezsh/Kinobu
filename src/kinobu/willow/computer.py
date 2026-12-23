@@ -18,7 +18,7 @@ from kinobu.willow.documents import picture
 from kinobu.willow.files import launch, own_folder, reachable
 from kinobu.willow.settings import t, words
 from kinobu.willow.tools import ASK, DO, LOOK, Done, Plan, Refused, Tool, from_outside, has_word, plain, takes
-from kinobu.willow.web import said, site
+from kinobu.willow.web import LONGEST_QUESTION, TOO_LONG, plainly, said, site
 
 if TYPE_CHECKING:
     from kinobu.willow.desk import Desk
@@ -39,15 +39,17 @@ UPDATER = "update-manager.desktop"             # Ubuntu's own: the person presse
 def address(desk: "Desk", what: str) -> Plan:
     """A page. An address can carry words out: once the talk has read something, one that the person did not say
     asks first, and for a click if what was read is the person's own."""
-    host = site(what)
+    host, whole = site(what), plainly(what)
     asks = (desk.private or desk.outside) and not said(desk.sentence, what)
+    if asks and len(whole) > LONGEST_QUESTION:
+        raise Refused(TOO_LONG)
 
     def run(_choice: str) -> Done:
         """In the person's browser."""
-        launch(what)
+        launch(whole)
         return Done("It is open in the browser.")
     named = f"{t('did_open')}: {host}"
-    return Plan(run, t("ask_page").format(site=host) if asks else named, (what,),
+    return Plan(run, t("ask_page").format(site=host) if asks else named, (whole,),
                 level=ASK if asks else None, voice_yes=False if desk.private else None, what=named)
 
 

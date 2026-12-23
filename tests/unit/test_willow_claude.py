@@ -171,7 +171,7 @@ class TestAutomatic(Base):
         """The model calls think_more, through the desk: what it is told."""
         desk = Desk(lambda *_: "nobody", mind.TOOLS)
         desk.think, desk.sentence = talk.think, sentence
-        return desk.call("think_more", {"why": "x", **inputs}, threading.Event())
+        return desk.answer("think_more", {"why": "x", **inputs}, threading.Event()).text
 
     def up(self, talk, sentence="¿Qué me conviene más?", **inputs):
         """An order in which it calls think_more: what it is told."""
@@ -617,12 +617,14 @@ class TestGate(unittest.TestCase):
 
     def test_a_long_list(self):
         """Each thing is in it, in a line of its own, however many they are."""
-        lines = tuple(f"{'foto' * 60} {number}.jpg\tde\t{number}" for number in range(3000))
-        plan = Plan(lambda _choice: Done("x"), "¿Los muevo?", (*lines, "una\ny otra", "rara \udcff"), ASK)
+        lines = tuple((f"{'foto' * 60} {number}.jpg", "de", str(number)) for number in range(3000))
+        plan = Plan(lambda _choice: Done("x"), "¿Los muevo?", (*lines, ("una\ny otra",), "rara \udcff"), ASK)
         self.assertEqual(self.ask("print('allow')", plan), "yes")
         got = self.list[3:].split("\n")
         self.assertEqual(len(got), 3002)
         self.assertEqual((got[2999], got[3000]), (f"{'foto' * 60} 2999.jpg  de  2999", "una y otra"))
+        self.ask("print('allow')", Plan(lambda _choice: Done("x"), "¿Lo escribo?", ("Hola:\n\n  Adiós.",), ASK))
+        self.assertEqual(self.list[3:], "Hola:\n\n  Adiós.")       # a text, as it will be written
 
     def test_gone(self):
         """It is asked elsewhere, or by nobody any more: the window goes at once, with no answer. Willow ends: nobody's."""

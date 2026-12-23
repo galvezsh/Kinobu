@@ -383,6 +383,7 @@
     "files_unread": "e {count} que não leio",
     "what_note": "Nota: «{title}»",
     "small_words": "o a os as um uma uns umas de do da dos das em no na nos nas com e ou que é são sou és era está estão meu minha meus minhas me mim teu tua teus tuas te seu sua seus suas se lhe nosso nossa utilizador usuário pessoa",
+    "not_words": "não nunca jamais nada ninguém nenhum nenhuma sem nem",
     "remember_words": "lembra lembre lembrar recorda memoriza anota aponta guarda esquece esqueças esquecer apaga",
     "ask_remember": "Lembro-me disto a partir de agora?",
     "ask_forget": "Esqueço isto?",

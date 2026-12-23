@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
+from kinobu import unseen
 from kinobu.willow import settings
 from kinobu.willow.shell import Door
 from kinobu.willow.tools import ADMIN, ASK, DO, Done, Plan, Refused, Tool, misfit, plain
@@ -87,6 +88,18 @@ class Work:
     level: int                                 # the tool's own: from DO on, it is not stopped halfway
     say: str                                   # what it is, if it is not a question
     cancelled: threading.Event
+
+
+def clean(given: object) -> object:
+    """What a tool is given, as it would be seen: what nobody sees would be done, sent or kept without being on its card."""
+    if isinstance(given, list):
+        return [clean(one) for one in given]
+    return unseen.without(given) if isinstance(given, str) else given
+
+
+def shown(text: str | tuple[str, ...]) -> str | tuple[str, ...]:
+    """What a card says, with a mark where a name of the computer's has something that is not seen."""
+    return unseen.without(text, "�") if isinstance(text, str) else tuple(unseen.without(one, "�") for one in text)
 
 
 def both(*undos: Callable[[], str]) -> Callable[[], str]:
@@ -190,7 +203,7 @@ class Turns:
 
 
 class Desk:
-    """The tools of one talk. `call` comes from any thread, and waits as long as its card does."""
+    """The tools of one talk. `answer` comes from any thread, and waits as long as its card does."""
 
     def __init__(self, ask: Ask, tools: tuple[Tool, ...]):
         """`ask` is the card of whoever has the windows."""
@@ -230,10 +243,6 @@ class Desk:
         """The tools, as the model sees them."""
         return [tool.listed() for tool in self.tools.values()]
 
-    def call(self, name: str, args: object, cancelled: threading.Event) -> str:
-        """`answer`, only its words."""
-        return self.answer(name, args, cancelled).text
-
     def answer(self, name: str, args: object, cancelled: threading.Event) -> Done:
         """Does it, asking first when its level says so, and gives back what to tell the model."""
         orders = self.orders
@@ -242,6 +251,7 @@ class Desk:
             return Done("There is no such tool.")
         if wrong := misfit(tool.inputs, args):
             return Done(f"{wrong} Nothing was done.")
+        args = {name: clean(value) for name, value in args.items()}
         try:
             plan = self.prepare(tool, args)
             if plan.level < ASK:
@@ -267,7 +277,8 @@ class Desk:
         voice = tool.voice_yes and plan.voice_yes is not False and not plan.choices and level < ADMIN
         if level >= ASK and not plan.say:
             raise ValueError(f"{tool.name}: a card with no question")
-        return replace(plan, level=level, voice_yes=voice)
+        return replace(plan, level=level, voice_yes=voice, say=shown(plan.say), what=shown(plan.what), detail=shown(plan.detail),
+                       lines=tuple(map(shown, plan.lines)))
 
     def asked(self, tool: Tool, plan: Plan, cancelled: threading.Event) -> Done:
         """The card, and the thing only after its yes."""

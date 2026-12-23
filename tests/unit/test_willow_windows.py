@@ -131,7 +131,7 @@ class Base(unittest.TestCase):
 
     def call(self, tool, /, **args):
         """What the model would be told."""
-        return self.desk.call(tool, args, threading.Event())
+        return self.desk.answer(tool, args, threading.Event()).text
 
     def nothing(self, said, words):
         """It says that, and the computer is as it was."""

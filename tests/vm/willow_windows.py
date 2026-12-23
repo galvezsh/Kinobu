@@ -34,7 +34,7 @@ def main() -> int:
 
     def call(tool: str, /, **inputs: str) -> str:
         """What the model would be told."""
-        return desk.call(tool, inputs, threading.Event())
+        return desk.answer(tool, inputs, threading.Event()).text
 
     def window(words: str) -> dict:
         """One, by its app or its title."""

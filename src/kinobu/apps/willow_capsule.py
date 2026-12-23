@@ -18,6 +18,7 @@ from kinobu.apps.willow_orb import Sphere  # noqa: E402
 from kinobu.willow import states  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 from kinobu.willow.speak import URL  # noqa: E402
+from kinobu.willow.web import free, plainly  # noqa: E402
 
 if TYPE_CHECKING:
     from kinobu.willow.desk import Deed
@@ -58,12 +59,15 @@ window.kinobu-capsule { border-radius: 26px; }
 
 
 def linked(text: str) -> str:
-    """Pango markup of a text with its web addresses as links."""
+    """Pango markup of a text with its web addresses as links: those that Willow could open itself, for what is seen is where they go."""
     parts, last = [], 0
     for m in URL.finditer(text):
-        href = m.group(0) if m.group(0).lower().startswith("http") else "https://" + m.group(0)
+        whole = m.group(0) if m.group(0).lower().startswith("http") else "https://" + m.group(0)
+        if not free(whole):
+            continue
+        href = plainly(whole)
         parts += [GLib.markup_escape_text(text[last:m.start()]),
-                  f'<a href="{GLib.markup_escape_text(href)}">{GLib.markup_escape_text(m.group(0))}</a>']
+                  f'<a href="{GLib.markup_escape_text(href)}">{GLib.markup_escape_text(m.group(0) if href == whole else href)}</a>']
         last = m.end()
     return "".join(parts + [GLib.markup_escape_text(text[last:])])
 

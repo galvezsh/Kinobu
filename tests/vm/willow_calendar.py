@@ -24,7 +24,7 @@ failed = 0
 
 def call(tool: str, /, **args: object) -> str:
     """What the model would be told."""
-    return desk.call(tool, args, threading.Event())
+    return desk.answer(tool, args, threading.Event()).text
 
 
 def ok(what: str, good: object, said: str = "") -> None:

@@ -78,7 +78,7 @@ class TestMail(unittest.TestCase):
 
     def call(self, **inputs):
         """The tool, and what it says."""
-        return self.desk.call("mail_new", {"subject": "El martes", "text": "Hola", **inputs}, threading.Event())
+        return self.desk.answer("mail_new", {"subject": "El martes", "text": "Hola", **inputs}, threading.Event()).text
 
     def opened(self):
         """What the app was asked for: its address and its fields. The last one."""

@@ -21,8 +21,9 @@ from kinobu.willow.claude import Model  # noqa: E402
 from kinobu.willow.settings import DEFAULTS, EFFORTS, t  # noqa: E402
 from kinobu.willow.talk import with_esc  # noqa: E402
 
-PHOTOS = ("2026-10\tIMG_2041.jpg, IMG_2042.jpg, IMG_2050.jpg…\t19 fotos", "2026-11\tIMG_2107.jpg, captura-mapa.png…\t22 fotos",
-          "2026-12\tIMG_2188.jpg, IMG_2190.jpg…\t7 fotos")
+PHOTOS = (("2026-10", "IMG_2041.jpg, IMG_2042.jpg, IMG_2050.jpg…", "19 fotos"), ("2026-11", "IMG_2107.jpg, captura-mapa.png…", "22 fotos"),
+          ("2026-12", "IMG_2188.jpg, IMG_2190.jpg…", "7 fotos"))
+TEXT = "Hola, Ana:\n\nMañana no puedo ir.\tLo siento.\n\nConcepto\tImporte\tFecha\nLuz\t61,40 €\t1 de octubre\n" + "\n" * 12 + "Un abrazo,\nLuis"
 LONG = " ".join(["Ubuntu 26.04 trae GNOME 50, y con él las ventanas se mueven mejor entre pantallas."] * 9) + " https://ubuntu.com/desktop"
 ASKED = ("Tengo que preparar una reunión con el equipo el jueves por la mañana, y antes de eso quiero repasar los gastos del mes, hablar con Marta de "
          "lo del presupuesto y dejar enviada la propuesta al cliente de Sevilla. ¿Cómo me organizo el miércoles para que me dé tiempo a todo?")
@@ -38,6 +39,8 @@ SCENES = {
     "page": ("asking", "Busca esa empresa de la factura", "¿Busco esto en internet?",
              lambda: willow_cards.Question("Buscar en internet", ("qué opinan los clientes de Suministros Eléctricos del Sur de la subida de la "
                                            "tarifa nocturna de octubre", "https://ejemplo.com/" + "0123456789abcdef" * 8), "Sí", print, False, False)),
+    "text": ("asking", "Escríbelo aquí", "¿Lo escribo en Editor de texto?",
+             lambda: willow_cards.Question("Escribir en Editor de texto", (TEXT,), "Sí", print)),
     "undone": ("listening", "Baja el brillo a la mitad", "Hecho, al cincuenta por ciento.",
                lambda: willow_cards.result("Brillo: 50 %", t("undone"), None)),
     "muted": ("muted", "Baja el brillo a la mitad", "Hecho, al cincuenta por ciento.", None),

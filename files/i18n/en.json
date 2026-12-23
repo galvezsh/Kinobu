@@ -192,6 +192,7 @@
     "files_unread": "and {count} that I do not read",
     "what_note": "Note: “{title}”",
     "small_words": "the a an of to in on at and or that is are am was be my me i you your his her their they he she it its our we us s user person",
+    "not_words": "no not never none nobody nothing neither nor without cannot t dont cant",
     "remember_words": "remember memorize memorise note keep save forget erase delete",
     "ask_remember": "Remember this from now on?",
     "ask_forget": "Forget this?",

@@ -16,13 +16,12 @@ from kinobu.willow.tools import Plan
 WAIT = 120                                     # seconds from when it is in sight, there or here; then, nobody answered
 
 
-def listed(lines: tuple[str, ...]) -> str:
-    """A file with the whole list, one per line, that only the person can read: a command line has a limit, and
-    everybody on the computer sees it."""
+def listed(lines: tuple[str | tuple[str, ...], ...]) -> str:
+    """A file with the whole list, one per line (a text has its own), that only the person can read: a command line has a limit,
+    and everybody on the computer sees it."""
     number, path = tempfile.mkstemp(dir=folder(), prefix=mine(), suffix=".list")      # 0600
     with open(number, "w", encoding="utf-8", errors="replace") as file:
-        # a name with a line break would pass for two
-        file.write("\n".join("  ".join(" ".join(part.splitlines()) for part in one.split("\t")) for one in lines))
+        file.write("\n".join(one if isinstance(one, str) else "  ".join(" ".join(part.splitlines()) for part in one) for one in lines))
     return path
 
 

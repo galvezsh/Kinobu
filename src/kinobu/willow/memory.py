@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import GLib
 
+from kinobu import unseen
 from kinobu.willow.files import launch
 from kinobu.willow.settings import t, words, write_whole
 from kinobu.willow.tools import ASK, DO, Done, Plan, Refused, Tool, has_word, plain, takes
@@ -18,6 +19,7 @@ if TYPE_CHECKING:
 PLACE = Path(GLib.get_user_config_dir()) / "kinobu" / "willow-memory.md"
 MOST = 100                                     # lines; more would be read on every talk for nothing
 LONGEST = 300                                  # characters of one
+THAT = ("that", "que", "qu", "dass", "che")    # after it comes what is to be remembered
 MARK = re.compile(r"\s*[-*•]\s+")              # what a line of a list begins with
 
 
@@ -37,10 +39,10 @@ def said(line: str) -> str:
 def lines() -> list[str]:
     """What it remembers, for the model."""
     try:
-        kept = [said(line).encode(errors="surrogateescape").decode(errors="replace")[:LONGEST] for line in read() if said(line)]
+        kept = [unseen.without(said(line).encode(errors="surrogateescape").decode(errors="replace"))[:LONGEST] for line in read()]
     except OSError:
         return []
-    return kept[:MOST]
+    return [line for line in kept if line][:MOST]
 
 
 def write(text: list[str]) -> None:
@@ -57,12 +59,27 @@ def show() -> None:
 
 
 def theirs(desk: "Desk", text: str) -> bool:
-    """True if it is the person who asks for it, in their words: their sentence says so, and every word was in their last two,
-    but those that say nothing by themselves ("is", "my"). What a page or a file wants is never so, nor a "no" of the model's."""
-    small = {plain(word) for some in words("small_words", desk.language) for word in some.split()}
-    heard = {plain(word) for sentence in desk.heard[-2:] for word in re.findall(r"\w+", sentence)}
-    wanted = {plain(word) for word in re.findall(r"\w+", text)} - small
-    return has_word(desk.sentence, *words("remember_words", desk.language)) and wanted <= heard
+    """True if it is the person who asks for it, in their words: their sentence says so, and every word was in it, or in their last two,
+    in that order, but those that say nothing by themselves ("is", "my"). What a page or a file wants is never so, nor a "no" of the
+    model's, nor one that it left out."""
+    small, no, asks = ({plain(word) for some in words(name, desk.language) for word in some.split()} for name in ("small_words", "not_words", "remember_words"))
+    if not has_word(desk.sentence, *words("remember_words", desk.language)):
+        return False
+    wanted = [plain(word) for word in re.findall(r"\w+", text)]
+    for sentences in (desk.heard[-1:], desk.heard[-2:]):
+        heard = [plain(word) for sentence in sentences for word in re.findall(r"\w+", sentence)]
+        first = last = -1
+        for word in wanted:
+            if word not in small:
+                if word not in heard[last + 1:]:
+                    break
+                last = heard.index(word, last + 1)
+                first = last if first < 0 else first
+        else:                                  # what they said of it, from its beginning
+            while first > 0 and heard[first - 1] not in {*THAT, *asks}:
+                first -= 1
+            return no.isdisjoint(set(heard[max(first, 0):last + 1]) - set(wanted))
+    return False
 
 
 def changed(why: OSError) -> Refused:
@@ -146,8 +163,7 @@ def plan(desk: "Desk", what: str, text: str, run: Callable[[str], Done]) -> Plan
 
 def remember(desk: "Desk", do: str, text: str) -> Plan:
     """Keeps a line, or takes one out."""
-    text = re.sub(r"[\x00-\x1f\x7f]", "", " ".join(text.split()))
-    text = MARK.sub("", text, count=1).lstrip("# ")
+    text = MARK.sub("", " ".join(text.split()), count=1).lstrip("# ")
     if not text or len(text) > LONGEST:
         raise Refused(f"What is kept is one short sentence, {LONGEST} characters at most. Nothing was done.")
     try:

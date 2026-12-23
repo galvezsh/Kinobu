@@ -8,6 +8,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
+from kinobu.apps.scrolled import scrolled  # noqa: E402
+from kinobu.tools import notify  # noqa: E402
 from kinobu.willow.settings import t  # noqa: E402
 
 READY = 800                                    # ms before a button of a question answers
@@ -35,10 +37,9 @@ def result(title: str, detail: str, undo: Callable[[], object] | None, day: tupl
     return card
 
 
-def line(text: str) -> Gtk.Widget:
-    """One line of a list. Its parts come between tabs: the name, what it has, how many."""
-    name, _tab, rest = text.partition("\t")
-    what, _tab, many = rest.partition("\t")
+def line(one: str | tuple[str, ...]) -> Gtk.Widget:
+    """One line of a list: a text, whole, or its parts, that are a name, what it has and how many."""
+    name, what, many = (*((one,) if isinstance(one, str) else one), "", "")[:3]
     row = Gtk.Box(spacing=10, css_classes=["kinobu-line"])
     row.append(Gtk.Image(icon_name="folder-symbolic" if what else "text-x-generic-symbolic", css_classes=["accent"]))
     label = Gtk.Label(label=name, xalign=0, hexpand=not what, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR)
@@ -55,7 +56,7 @@ def line(text: str) -> Gtk.Widget:
 class Question(Gtk.Box):
     """What is about to be done, whole, and its yes and no."""
 
-    def __init__(self, title: str, lines: tuple[str, ...], yes: str, answer: Callable[[str], object], undone: bool = True,
+    def __init__(self, title: str, lines: tuple[str | tuple[str, ...], ...], yes: str, answer: Callable[[str], object], undone: bool = True,
                  by_voice: bool = True, choices: tuple[str, ...] = ()):
         """`undone`: it can be put back. `choices`: a button each, in place of the yes."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=14)
@@ -72,8 +73,8 @@ class Question(Gtk.Box):
             rows.append(line(one))
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card"], overflow=Gtk.Overflow.HIDDEN)
         card.append(top)
-        card.append(Gtk.ScrolledWindow(child=rows, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
-                                       max_content_height=LONGEST, visible=bool(lines)))
+        if lines:
+            card.append(scrolled(rows, LONGEST, notify.t("more")))
         buttons = Gtk.Box(spacing=10)
         if choices:
             yeses = [Gtk.Button(label=t(choice)) for choice in choices]

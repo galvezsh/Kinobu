@@ -24,7 +24,7 @@ def main() -> int:
 
     def call(tool: str, /, **inputs: object) -> str:
         """What the model would be told."""
-        return desk.call(tool, inputs, threading.Event())
+        return desk.answer(tool, inputs, threading.Event()).text
 
     def tree() -> dict:
         """All that there is in both, the trash aside."""

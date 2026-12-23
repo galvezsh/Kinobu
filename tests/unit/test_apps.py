@@ -469,6 +469,16 @@ class TestWillow(unittest.TestCase):
         self.assertEqual(willow_capsule.linked("Ver https://a.b/c?x=1&y=2. <b>"),
                          'Ver <a href="https://a.b/c?x=1&amp;y=2">https://a.b/c?x=1&amp;y=2</a>. &lt;b&gt;')
 
+    def test_links_that_lie(self):
+        """What would go to another place than the one that is read, or into the person's own network, is only text."""
+        from kinobu.apps import willow_capsule
+        for text in ("https://bank.example@evil.example/a", "http://example.org/a", "https://192.168.1.1/reboot", "https://router.lan/", "https://example.org:8443/a",
+                     "https://example.org/\u202egpj.exe", "https://weiße.example/", "https://example.org%2eevil.example/"):
+            self.assertEqual(willow_capsule.linked(f"Ver {text} y ya"), f"Ver {text} y ya")
+        self.assertEqual(willow_capsule.linked("www.example.org & http://x.org/"), '<a href="https://www.example.org">www.example.org</a> &amp; http://x.org/')
+        there = "https://xn--exmple-4nf.org/a"
+        self.assertEqual(willow_capsule.linked("https://ex\u0430mple.org/a"), f'<a href="{there}">{there}</a>')
+
 
 class TestWillowPage(unittest.TestCase):
     """What its page of Settings works out by itself (the page is looked at with tests/desktop/scenes/willow.sh)."""

@@ -12,7 +12,9 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
-from kinobu.tools.notify import given, seen
+from kinobu.apps.scrolled import scrolled
+from kinobu.tools.notify import given
+from kinobu.unseen import written
 
 CSS = """
 window.kinobu-approve { border: 2px solid var(--accent-bg-color); border-radius: 15px; }
@@ -42,7 +44,7 @@ def parse(argv=None):
     if args.detail_file:                           # if it cannot be read, no window: a yes must be to the whole of it
         args.detail = Path(args.detail_file).read_text(encoding="utf-8")
     for name in ("project", "tool", "detail"):     # what others write: what cannot be seen in it is seen here
-        setattr(args, name, seen(getattr(args, name)))
+        setattr(args, name, written(getattr(args, name)))
     return args
 
 
@@ -52,25 +54,11 @@ def line(text, css, **kwargs):
 
 
 def whole(text, more):
-    """All of it, with its bar always in sight when it does not fit, and a line below until its end is reached."""
+    """All of it."""
     view = Gtk.TextView(editable=False, cursor_visible=False, accepts_tab=False, wrap_mode=Gtk.WrapMode.WORD_CHAR,
                         css_classes=["monospace", "kinobu-detail"])
     view.get_buffer().set_text(text)
-    scroll = Gtk.ScrolledWindow(child=view, propagate_natural_height=True, max_content_height=220, hscrollbar_policy=Gtk.PolicyType.NEVER)
-    below = Gtk.Label(label=f"↓ {more}", css_classes=["warning", "caption-heading"], visible=False)
-    place = scroll.get_vadjustment()
-
-    def look(*_):
-        if place.get_upper() > place.get_page_size() + 2 and scroll.get_overlay_scrolling():
-            GLib.idle_add(lambda: scroll.set_overlay_scrolling(False))       # not while its size is being given
-        below.set_visible(bool(more) and place.get_value() + place.get_page_size() < place.get_upper() - 2)
-
-    place.connect("changed", look)
-    place.connect("value-changed", look)
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-    box.append(scroll)
-    box.append(below)
-    return box
+    return scrolled(view, 220, more)
 
 
 # Terminals that are GApplications: activated over D-Bus (as Echo's notices do)

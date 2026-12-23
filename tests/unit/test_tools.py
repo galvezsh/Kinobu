@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from kinobu import unseen
 from kinobu.paths import files_dir
 from kinobu.tools import boot_splash, do, login_screen, notify
 
@@ -419,7 +420,7 @@ class TestNotify(unittest.TestCase):
         for text, wanted in (("photo\u202egpj.sh", "photo⟨U+202E⟩gpj.sh"), ("a\u200bb\ufeff", "a⟨U+200B⟩b⟨U+FEFF⟩"), ("ls\rrm", "ls⟨U+000D⟩rm"), ("a\r\nb", "a\nb"),
                              ("\x1b[2Kls\x00", "⟨U+001B⟩[2Kls⟨U+0000⟩"), ("rm\u00a0x\u2003y\u2028z", "rm⟨U+00A0⟩x⟨U+2003⟩y⟨U+2028⟩z"), ("\u3164=1\udc80", "⟨U+3164⟩=1⟨U+DC80⟩"),
                              ("año 日本 مرحبا ½ 🎄\tx\n", "año 日本 مرحبا ½ 🎄\tx\n")):
-            self.assertEqual(notify.seen(text), wanted)
+            self.assertEqual(unseen.written(text), wanted)
 
     def test_gate_is_given_all(self):
         """In a file that only the person can read and that goes after; with nothing to say, or cut on its way, there is no yes to give."""

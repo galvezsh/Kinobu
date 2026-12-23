@@ -55,7 +55,8 @@ def picture(path: str) -> bytes:
             image = paper
         return bytes(image.save_to_bufferv("jpeg", ["quality"], ["85"])[1])
     except GLib.Error as error:
-        raise Refused(f"The picture cannot be read: {error.message}") from error
+        # Never the error's own words: they may be of the file, and they would come out of its marks
+        raise Refused("That picture cannot be read: it is broken, or of a kind that is not known here.") from error
 
 
 # --- PDF -----------------------------------------------------------------------------------------------
@@ -378,4 +379,4 @@ def content(path: Path, most: int = MOST) -> Document:
     except PermissionError as error:
         raise Refused("There is no permission to read that file.") from error
     except (OSError, GLib.Error) as error:
-        raise Refused(f"That file cannot be read: {error}") from error
+        raise Refused(f"That file cannot be read{f': {error.strerror}' if isinstance(error, OSError) and error.strerror else ''}.") from error

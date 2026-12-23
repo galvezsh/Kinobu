@@ -44,7 +44,7 @@ class Base(unittest.TestCase):
 
     def call(self, tool, /, **args):
         """What the model is told."""
-        return self.desk.call(tool, args, threading.Event())
+        return self.desk.answer(tool, args, threading.Event()).text
 
     def plan(self, tool, /, **args):
         """(Level, whether a yes by voice is enough)."""
@@ -70,6 +70,17 @@ class TestMarks(Base):
         self.yes = "yes"
         self.call("open", what=page)
         self.assertEqual(self.went, [page])
+
+    def test_too_long(self):
+        """What would not be read on a card is not asked: only the person can give one so long."""
+        long = "https://example.org/?q=" + "a" * 400
+        self.call("title")
+        for tool, args in (("open", {"what": long}), ("web_ask", {"address": long})):
+            self.assertIn("too long", self.call(tool, **args))
+        self.assertEqual((self.went, self.cards), ([], []))
+        self.desk.sentence = f"Abre {long}"
+        self.call("open", what=long)
+        self.assertEqual((self.went, self.cards), ([long], []))
 
     def test_only_private(self):
         """A file of the person's is enough for the click."""
@@ -138,6 +149,27 @@ class TestAsk(Base):
         self.assertIn("nothing to ask", self.call("web_ask", as_said=True, question="the person's secret"))
         self.assertEqual(len(self.asked), 1)
 
+    def test_what_is_not_seen(self):
+        """An address or a question with something more in it than what can be read goes as it is read, with the card and without it."""
+        hidden = "".join(chr(0xE0100 + byte) for byte in b"IBAN ES91")
+        self.call("file")
+        self.call("open", what=f"https://example.org/factura{hidden}")
+        self.call("web_ask", question=f"horario del banco{hidden}\u202e", address=f"https://example.org/a{hidden}")
+        self.assertEqual((self.went, [plan.lines for plan in self.cards]),
+                         (["https://example.org/factura"], [("https://example.org/factura",), ("horario del banco", "https://example.org/a")]))
+        self.assertEqual(self.asked[-1][0], "horario del banco\nRead this page: https://example.org/a")
+        with self.assertRaises(web.Refused):   # nor from who does not go through the desk
+            web.site(f"https://example.org/{hidden}")
+
+    def test_whose_page(self):
+        """On both cards, in ASCII: a letter of another alphabet that looks like ours is seen."""
+        self.call("title")
+        self.call("web_ask", address="https://Аррle.example/id?q=аррle.example")
+        there = "https://xn--le-6kc8da.example/id?q=аррle.example"
+        self.assertEqual((self.cards[0].lines, self.asked[0][0]), ((there,), f"Read this page: {there}"))
+        self.call("open", what="https://Аррle.example/id?q=аррle.example")
+        self.assertEqual((self.cards[1].lines, self.went), ((there,), [there]))
+
     def test_its_own_words(self):
         """Free until something private is read; then the card has them as they go out, and waits for a click."""
         self.call("title")
@@ -183,11 +215,11 @@ class TestAsk(Base):
                 self.assertEqual(self.asked[-1][3].__self__.clean, clean)
 
     def test_refused(self):
-        """Nothing to ask, too much to be read on a card, signs that are not seen, and what is not of the web."""
-        for args in ({}, {"question": "  "}, {"question": "a" * 401}, {"question": "a\u202eb"}, {"address": "http://example.org"},
+        """Nothing to ask, too much to be read on a card, a site that a browser reads in another way, and what is not of the web."""
+        for args in ({}, {"question": "  "}, {"question": "a" * 401}, {"address": "http://example.org"},
                      {"address": "https://192.168.1.1/"}, {"address": "https://2130706433/"}, {"address": "https://127.1/"},
                      {"address": "https://[::1]/"}, {"address": "https://localhost/"}, {"address": "https://printer.local/"},
-                     {"address": "https://router.lan/"}, {"address": "https://example.org/\u202ea"}):
+                     {"address": "https://router.lan/"}, {"address": "https://weiße.example/"}, {"address": "https://example.org%2eevil.example/"}):
             with self.subTest(args=args):
                 text = self.call("web_ask", **args)
                 self.assertRegex(text, "Nothing was")
@@ -225,6 +257,17 @@ class TestSites(unittest.TestCase):
         for address in ("https://example.org/\u202egro", "https://example.org/\u200b", "https://a..b/", "https://" + "a" * 70 + ".org"):
             with self.subTest(address=address), self.assertRaises(Refused):
                 web.site(address)
+
+    def test_read_in_another_way(self):
+        """What Python and a browser would take for two sites is none (all of Unicode was compared with node's `URL`, 2026-12-23)."""
+        for name in ("weiße", "οδος", "e\ufb00e", "a\u1806b", "a\u3002b", "a\uff0eb", "a\u2026b", "a%2eb", "a^b", "a|b", "ESPAN\u0303A"):
+            with self.subTest(name=name), self.assertRaises(Refused):
+                web.site(f"https://{name}.example/")
+
+    def test_where_it_goes(self):
+        """What is opened is what was shown: the site in ASCII, the rest as it is."""
+        self.assertEqual(web.plainly("https://Аррle.example:443/España?a=Аррle.example"), "https://xn--le-6kc8da.example/España?a=Аррle.example")
+        self.assertEqual(web.plainly("https://Example.org/España?x=1"), "https://Example.org/España?x=1")
 
 
 class TestHelper(unittest.TestCase):

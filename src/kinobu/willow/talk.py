@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 from gi.repository import GObject
 
+from kinobu import unseen
 from kinobu.willow import claude, loop, settings, states
 from kinobu.willow.asking import Asking
 from kinobu.willow.desk import Card, meant
@@ -369,7 +370,7 @@ class Conversation(GObject.Object):
 
     def order(self, text: str) -> bool:
         """What the person said or typed goes to Claude Code. False while something cannot be left halfway."""
-        if self.asking.card or self.mind.work(changes=True):
+        if not (text := unseen.without(text)).strip() or self.asking.card or self.mind.work(changes=True):     # pasted, it may have more than they saw
             return False
         self.stop()
         self.mind.wake()

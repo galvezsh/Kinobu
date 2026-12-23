@@ -2,10 +2,10 @@
 gives back a short answer, and the talk has no way of its own to send anything to an address."""
 
 import re
-import unicodedata
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from kinobu import unseen
 from kinobu.willow import claude, prompt
 from kinobu.willow.settings import t
 from kinobu.willow.tools import ASK, LOOK, Done, Plan, Refused, Tool, from_outside, takes
@@ -17,22 +17,32 @@ READERS = (claude.SEARCH, claude.FETCH)        # all that the helper has
 MODEL = "haiku"
 LONGEST = 1500                                 # characters of an answer
 LONGEST_QUESTION = 400                         # of the model's own: it has to fit on a card, to be read before the yes
+TOO_LONG = f"That address is too long to be read before a yes: {LONGEST_QUESTION} characters at most, unless the person says it. Nothing was done."
 HOME_NAMES = ("arpa", "home", "internal", "lan", "local", "localdomain", "localhost")
 SIGNS = "¿¡?!.,;:()[]{}<>«»\"'“”‘’…*_"         # what may touch an address in a sentence
 
 
 # --- Addresses ---------------------------------------------------------------------------------------
 def site(address: str) -> str:
-    """Whose page it is, as it must be shown. Only `https`, whole, and with nothing that hides where it goes."""
+    """Whose page it is, as it must be shown: in ASCII, where a letter of another alphabet that looks like ours is seen ("xn--…"). Only
+    `https`, whole, and with nothing that hides where it goes."""
     try:
         parts = urlsplit(address)
-        if (parts.scheme == "https" and parts.hostname and parts.username is None and parts.port in (None, 443)
-                and not re.search(r"[\\<>\"]", address) and not any(unicodedata.category(sign)[0] in "CZ" for sign in address)):
-            # In ASCII: a letter of another alphabet that looks like ours is seen ("xn--…")
-            return parts.hostname.encode("idna").decode()
+        name = parts.hostname or ""
+        host = name.encode("idna").decode()
+        if (parts.scheme == "https" and parts.username is None and parts.port in (None, 443) and re.fullmatch(r"[a-z0-9._:-]+", host)
+                and (name.isascii() or host.encode().decode("idna") == name)       # else it is of those that a browser reads in another way ("ß")
+                and not re.search(r"[\s\\<>\"]", address) and not unseen.SPOKEN.search(address)):
+            return host
     except ValueError:
         pass
     raise Refused("Only a whole https:// address will do. Nothing was done.")
+
+
+def plainly(address: str) -> str:
+    """The address with its site in ASCII too: to be shown and to be opened, so that it goes to the site that was read."""
+    host, parts = site(address), urlsplit(address)
+    return address if host == parts.hostname else address.replace(parts.netloc, host, 1)
 
 
 def public(host: str) -> bool:
@@ -103,17 +113,18 @@ def web_ask(desk: "Desk", as_said: bool = False, question: str = "", address: st
     own = as_said or not text
     if len(text) > LONGEST_QUESTION and not own:
         raise Refused(f"The question is too long: {LONGEST_QUESTION} characters at most. Nothing was asked.")
-    if not own and any(unicodedata.category(sign)[0] == "C" for sign in text):
-        raise Refused("The question has signs that are not seen. Nothing was asked.")
+    theirs = bool(address) and said(desk.sentence, address)
     if address:
-        site(address)                          # says why, if it is not whole
+        address = plainly(address)             # says why, if it is not whole
         if not free(address):
             raise Refused("That address is not one of the web. Nothing was asked.")
     elif not text:
         raise Refused("There is nothing to ask: as_said, or a question. Nothing was asked.")
 
-    asks = desk.private and not own or address and (desk.private or desk.outside) and not said(desk.sentence, address)
+    asks = desk.private and not own or address and (desk.private or desk.outside) and not theirs
     clean = as_said or not (desk.private or desk.outside)
+    if asks and len(address) > LONGEST_QUESTION:
+        raise Refused(TOO_LONG)
 
     def run(_choice: str) -> Done:
         """Asks it, and waits."""

@@ -5,7 +5,7 @@ import re
 import unittest
 from pathlib import Path
 
-from kinobu.willow import claude, memory, server, settings, talk
+from kinobu.willow import claude, memory, projects, server, settings, talk
 from kinobu.willow.mind import TOOLS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -128,6 +128,7 @@ class TestBorders(unittest.TestCase):
         for place in (settings.CONFIG, memory.PLACE, claude.Spent.path(), server.folder(), claude.folder(), talk.folder()):
             self.assertFalse(Path(place).is_relative_to(Path.home()), place)
             self.assertFalse(Path(place).is_relative_to("/run/user"), place)
+        self.assertEqual((claude.program(), projects.agent_path()), (None, None))
 
     def test_who_writes_the_moment(self):
         """The moment is worked out in one place, and nobody else says which one it is."""

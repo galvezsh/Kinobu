@@ -28,7 +28,7 @@ def main() -> int:
 
     def call(tool: str, /, **inputs: str) -> str:
         """What the model would be told."""
-        return desk.call(tool, inputs, threading.Event())
+        return desk.answer(tool, inputs, threading.Event()).text
 
     shutil.rmtree(PLACE, ignore_errors=True)
     (PLACE / "casa").mkdir(parents=True)

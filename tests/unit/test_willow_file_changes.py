@@ -74,7 +74,7 @@ class Base(unittest.TestCase):
 
     def call(self, tool, /, **args):
         """What the model would be told."""
-        return self.desk.call(tool, args, threading.Event())
+        return self.desk.answer(tool, args, threading.Event()).text
 
     def change(self, do, paths, to=""):
         """files_change."""
@@ -105,7 +105,7 @@ class TestChange(Base):
         after = self.both_ways("move", paths[:2], "documents")
         self.assertEqual([name for name in after if "." in name], ["Descargas/c.txt", "Documentos/a.jpg", "Documentos/b.jpg"])
         plan = self.cards[0]
-        self.assertEqual((plan.lines, plan.can_undo), ((f"a.jpg\t{self.home}/Descargas", f"b.jpg\t{self.home}/Descargas"), True))
+        self.assertEqual((plan.lines, plan.can_undo), (tuple((name, f"{self.home}/Descargas", "") for name in ("a.jpg", "b.jpg")), True))
         self.assertIn("2", plan.say)
 
     def test_new_folder(self):
@@ -166,10 +166,10 @@ class TestChange(Base):
         (self.home / "puerta").unlink()
         self.assertEqual((self.tree(), self.cards), (before, []))
         self.both_ways("trash", [str(self.home / "web")])
-        self.assertIn("3", self.cards[0].lines[0].split("\t")[2])
+        self.assertIn("3", self.cards[0].lines[0][2])
         self.put("snap/firefox/common/perfil/logins.json", "snap/firefox/12/nota.txt")
         self.both_ways("trash", [str(self.home / "snap")])
-        self.assertIn("1", self.cards[-1].lines[0].split("\t")[2])       # a browser's profile
+        self.assertIn("1", self.cards[-1].lines[0][2])                     # a browser's profile
 
     def test_not_the_home(self):
         """Nor its own folders, nor one inside itself, nor where it already is."""
@@ -371,7 +371,7 @@ class TestChange(Base):
         """They are names, and nothing else."""
         paths = self.put("Descargas/$(touch x)\n`a`.txt", "Descargas/-rf", "Descargas/%s {name}")
         self.both_ways("trash", paths)
-        self.assertEqual([one.split("\t")[0] for one in self.cards[0].lines], ["$(touch x)�`a`.txt", "-rf", "%s {name}"])
+        self.assertEqual([one[0] for one in self.cards[0].lines], ["$(touch x)�`a`.txt", "-rf", "%s {name}"])
         self.both_ways("trash", paths[2:])
 
 

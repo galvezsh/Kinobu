@@ -383,6 +383,7 @@
     "files_unread": "e {count} che non leggo",
     "what_note": "Nota: «{title}»",
     "small_words": "il lo la i gli le l un uno una di del dello della dei degli delle d a al alla ai in con e o che è sono sei era mio mia miei mie mi me tuo tua tuoi tue ti te suo sua suoi sue si ci nostro nostra utente persona",
+    "not_words": "non mai niente nulla nessun nessuno nessuna senza né",
     "remember_words": "ricorda ricordati ricordalo ricordare memorizza annota segna salva dimentica dimenticare dimenticalo cancella",
     "ask_remember": "Ricordo questo d'ora in poi?",
     "ask_forget": "Dimentico questo?",

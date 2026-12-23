@@ -82,12 +82,12 @@ class Base(unittest.TestCase):
 
     def call(self, desk, name, /, **args):
         """A call that nobody cancels."""
-        return desk.call(name, args, threading.Event())
+        return desk.answer(name, args, threading.Event()).text
 
     def later(self, desk, name, cancelled=None, **args):
         """A call on its own thread: (the thread, the list where its text will be)."""
         out = []
-        thread = threading.Thread(target=lambda: out.append(desk.call(name, args, cancelled or threading.Event())))
+        thread = threading.Thread(target=lambda: out.append(desk.answer(name, args, cancelled or threading.Event()).text))
         thread.start()
         self.addCleanup(thread.join, 5)
         return thread, out
@@ -141,7 +141,7 @@ class TestLevels(Base):
         self.assertEqual(self.call(desk, "rm"), "There is no such tool.")
         for args in ({"what": 3}, {"what": None}, {"other": "a"}, {"what": "a\0"}, {"what": "\ud800"}, [], None, "what"):
             with self.subTest(args=args):
-                self.assertIn("Nothing was done.", desk.call("move", args, threading.Event()))
+                self.assertIn("Nothing was done.", desk.answer("move", args, threading.Event()).text)
 
         def no(_desk):
             """Refuses."""
@@ -220,8 +220,8 @@ class TestWaiting(Base):
         desk = self.desk(self.tool(), self.tool("wind", DO))
         gone = threading.Event()
         gone.set()
-        self.assertEqual(desk.call("wind", {}, gone), desks.CANCELLED)
-        self.assertEqual((desk.call("move", {}, gone), self.card.seen), (desks.CANCELLED, []))
+        self.assertEqual(desk.answer("wind", {}, gone).text, desks.CANCELLED)
+        self.assertEqual((desk.answer("move", {}, gone).text, self.card.seen), (desks.CANCELLED, []))
         first, second = threading.Event(), threading.Event()
         _one, one = self.later(desk, "move", first)
         until(lambda: self.card.up)
@@ -242,7 +242,7 @@ class TestWaiting(Base):
             """Says yes to what was just cancelled."""
             cancelled.set()
             return "yes"
-        self.assertEqual(Desk(ask, (self.tool(),)).call("move", {}, gone), desks.CANCELLED)
+        self.assertEqual(Desk(ask, (self.tool(),)).answer("move", {}, gone).text, desks.CANCELLED)
         self.assertEqual(self.did, [])
 
 

@@ -104,7 +104,7 @@ class Base(unittest.TestCase):
 
     def call(self, tool, /, **args):
         """What the model is told."""
-        return self.desk.call(tool, args, threading.Event())
+        return self.desk.answer(tool, args, threading.Event()).text
 
     def plan(self, tool, /, **args):
         """The plan of a call, with its level."""
