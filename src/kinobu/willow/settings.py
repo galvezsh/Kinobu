@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import tempfile
+from collections.abc import Callable
 from functools import lru_cache
 
 from gi.repository import GLib
@@ -137,6 +138,14 @@ def save(config: dict) -> None:
     """Writes voice.json, with the `power` that Kinobu 0.5 reads."""
     os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
     write_whole(CONFIG, json.dumps({**config, "power": power(config)}, ensure_ascii=False, indent=2))
+
+
+def keep(config: dict, tell: Callable[[str, str], object]) -> None:
+    """The same for the talk, which goes on: what could not be written (a full disk) counts until Willow ends, and that is told."""
+    try:
+        save(config)
+    except OSError:
+        tell("failed", t("not_kept"))
 
 
 def write_whole(path: str, text: str) -> None:

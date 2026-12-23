@@ -19,7 +19,7 @@ Nothing of the web, no Node, no Electron, one new package.
 
 | Module | What it has |
 |---|---|
-| `willow/settings.py` | `load() -> dict`, `save(dict)`: voice.json; `model(config) -> (model, effort)`; the voices (`voice_in(config, lang)`: who says something in another language), the words of each language and the default agent |
+| `willow/settings.py` | `load() -> dict`, `save(dict)`: voice.json; `keep(dict, tell)`: the same for the talk, which goes on with a full disk and tells it; `model(config) -> (model, effort)`; the voices (`voice_in(config, lang)`: who says something in another language), the words of each language and the default agent |
 | `willow/languages.py` | `spoken(text, before)`: the language of a text by its small words, at once; what is between quotes does not count, and in doubt it is the one before |
 | `willow/claude.py` | All that is Claude Code's. `Talk(config, servers, on_event)`: `send(text)`, `mode(config)` (another mode, the talk kept), `think(deep)` (what `think_more` does), `interrupt()`, `stop()`; each order ends with one `Event`, "done" or "failed" with its reason, and `sentence(reason, until)` is what the person is told; `Talk.account` is who it is as it says itself (`Account`: `models`, for Custom; `payer()`; `limits`, what is gone of the plan), `has_both()` (a plan and a key), `spent` (the money of the talk and the month), `sessions()` (`claude agents --json`), `ask_once(system, text, tools, model, may, saw)` for the helper of the web: `may(tool, inputs)` decides on each call, `saw(result)` gets what it gave. `surroundings()`: the environment of all of Willow's processes |
 | `willow/prompt.py` | `talk(config, memory)`, `web()` |

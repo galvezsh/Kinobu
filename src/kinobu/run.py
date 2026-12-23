@@ -3,6 +3,7 @@
 import sys
 from importlib import import_module
 from pathlib import Path
+from time import monotonic
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -30,6 +31,9 @@ TOOLS = {
     "screenshot": "kinobu.apps.screenshot",
     "text": "kinobu.apps.screen_text",
 }
+# Those that somebody opens with a key or an icon, and what they are called
+WINDOWS = {"seasons": "Seasons", "ripple": "Ripple", "willow": "Willow", "welcome": "Sprout", "keys": "Trail", "echo": "Echo", "repair": "Echo", "iris": "Iris"}
+SOON = 10                                      # seconds: one that had a fault and ends before them could not open
 
 
 def main() -> int:
@@ -37,8 +41,45 @@ def main() -> int:
     if len(sys.argv) < 2 or sys.argv[1] not in TOOLS:
         print("Usage: run.py " + "|".join(TOOLS) + " [arguments]", file=sys.stderr)
         return 2
-    module = import_module(TOOLS[sys.argv[1]])
-    return module.main(sys.argv[2:]) or 0
+    return (window if sys.argv[1] in WINDOWS else tool)(sys.argv[1], sys.argv[2:])
+
+
+def tool(name: str, args: list[str]) -> int:
+    """What it does, and how it ended."""
+    return import_module(TOOLS[name]).main(args) or 0
+
+
+def window(name: str, args: list[str]) -> int:
+    """If it cannot open, a notice says so: a key that does nothing explains nothing."""
+    faults, begun = [], monotonic()
+
+    def note(*fault: object) -> None:
+        """Written, as always. GTK leaves here those of what it calls, and goes on."""
+        sys.__excepthook__(*fault)
+        gtk = sys.modules.get("gi.repository.Gtk")
+        if not gtk or not any(one.get_visible() for one in gtk.Window.get_toplevels()):
+            faults.append(fault)
+    sys.excepthook = note
+    try:
+        ended = tool(name, args)
+    except Exception:
+        note(*sys.exc_info())
+        ended = 1
+    if faults and monotonic() - begun < SOON:
+        tell(WINDOWS[name])
+    return ended
+
+
+def tell(name: str) -> None:
+    """That it could not open. Without GTK, which may be what is missing; and what it uses is loaded only now, for everything
+    begins by this file."""
+    import subprocess
+
+    from kinobu.apps.i18n import texts
+    try:
+        subprocess.run(["notify-send", name, texts("notify")["no_window"]], check=False)
+    except OSError:
+        pass
 
 
 if __name__ == "__main__":

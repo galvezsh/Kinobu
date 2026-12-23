@@ -59,7 +59,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/willow/` | Willow without its windows (the talk, `talk.py`, that decides, and its parts; settings, prompt, Claude Code, hearing, speaking; its tools, the desk that decides which ask first, and the MCP server that brings the calls): no GTK, tested alone |
 | `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash`, `kinobu-face` |
 | `src/kinobu/unseen.py` | The signs of a text that nobody sees, or that turn it round: written as their number (`written`), or out (`without`) |
-| `src/kinobu/run.py` | What the `$PREFIX/bin` wrappers run: `run.py <tool or app> ARGS` |
+| `src/kinobu/run.py` | What the `$PREFIX/bin` wrappers run: `run.py <tool or app> ARGS`. A window that cannot open is told by it, with a notice (`WINDOWS`) |
 | `src/kinobu/selfupdate.py` | `kinobu update`: the latest GitHub release, checked, unpacked, handed the run |
 | `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels, Ripple's gestures, Echo's notices about the computer, the blur behind Desktop Cube kept in place, a quicker lock and unlock, the marking of the screen's text (`marker.js`), Willow's capsule in its place and its door to GNOME, with the windows and the text), installed for every user |
 | `files/scroll/` | The small C library behind Ripple's scroll speed, built on the user's computer |

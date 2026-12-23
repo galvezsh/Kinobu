@@ -32,8 +32,9 @@ TTS_ENV = [UV, "run", "-q", "--frozen", "--script", str(Path(__file__).parents[1
 # With what uv already has: every ten minutes it asks the network again, and one that does not answer takes 45 s to fail
 TTS_HERE = [*TTS_ENV[:2], "--offline", *TTS_ENV[2:]]
 
-# Seconds that the voices' program has to say a sentence; to begin and load a voice; and the same when uv has to bring it all from the internet
-ANSWER, LOAD, FETCH = 30.0, 60.0, 900.0
+# Seconds that the voices' program has to say a sentence, and more for each of its letters (about twice what it lasts: a slow computer needs
+# them); to begin and load a voice; and the same when uv has to bring it all from the internet
+ANSWER, EACH, LOAD, FETCH = 30.0, 0.13, 60.0, 900.0
 LATE = 5.0                                     # and that a sentence may take to sound over what it lasts
 
 
@@ -158,7 +159,7 @@ class Speaker:
     def request(self, asked: dict) -> dict:
         """The answer of the voices' program; it is begun if it is not there, without the network if it can be."""
         if self.worker and self.worker.alive():
-            return self.worker.ask(asked, ANSWER)
+            return self.worker.ask(asked, ANSWER + EACH * len(asked.get("text", "")))
         try:
             return self.begin(TTS_HERE, asked, LOAD)
         except TimeoutError:

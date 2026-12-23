@@ -13,11 +13,13 @@ import sys
 import tempfile
 import threading
 import tomllib
+import types
 import unittest
 from pathlib import Path
 from typing import ClassVar
 from unittest import mock
 
+from kinobu import run as launcher
 from kinobu.apps import theme, wallhaven
 from kinobu.apps.i18n import texts
 from kinobu.blocks import own
@@ -566,6 +568,59 @@ class TestRepair(unittest.TestCase):
             window.assert_called_once()
 
 
+class TestThatCannotOpen(unittest.TestCase):
+    """What somebody opens with a key or its icon says it when it cannot: nobody reads what it writes."""
+
+    def opened(self, name, begins, visible=False, seconds=0.0):
+        """What it told, and how it ended (a fault, or its number). `begins`: what it does once it is found. `visible`: its window was there."""
+        gtk = types.SimpleNamespace(Window=types.SimpleNamespace(get_toplevels=lambda: [mock.Mock(**{"get_visible.return_value": visible})]))
+        told, clock = [], iter((0.0, seconds))
+        with mock.patch.object(launcher, "import_module", lambda _name: types.SimpleNamespace(main=lambda _args: begins())), \
+                mock.patch.object(sys, "argv", ["run.py", name]), mock.patch.object(sys, "excepthook", sys.excepthook), \
+                mock.patch("sys.stderr", io.StringIO()), mock.patch.dict(sys.modules, {"gi.repository.Gtk": gtk}), \
+                mock.patch.object(launcher, "monotonic", lambda: next(clock)), \
+                mock.patch.object(subprocess, "run", lambda argv, **_: told.append(argv)):
+            try:
+                ended = launcher.main()
+            except ValueError as fault:
+                ended = fault
+        return told, ended
+
+    @staticmethod
+    def breaks():
+        """Before its window, or without what it needs."""
+        raise ValueError("no such namespace")
+
+    @staticmethod
+    def signal():
+        """What GTK does with a fault of what it calls: it is written, and it goes on."""
+        try:
+            raise ValueError("in a signal")
+        except ValueError:
+            sys.excepthook(*sys.exc_info())
+        return 0
+
+    def test_told(self):
+        """Once, with its name and in the person's language."""
+        for begins, number in ((self.breaks, 1), (self.signal, 0)):
+            told, ended = self.opened("willow", begins)
+            self.assertEqual((len(told), ended), (1, number))
+            self.assertEqual(told[0], ["notify-send", "Willow", texts("notify")["no_window"]])
+
+    def test_not_told(self):
+        """One that opened, one that failed long after, and what is not a window: whoever started it hears it."""
+        self.assertEqual(self.opened("seasons", lambda: 0), ([], 0))
+        self.assertEqual(self.opened("seasons", self.signal, visible=True), ([], 0))
+        self.assertEqual(self.opened("willow", self.signal, seconds=300.0), ([], 0))
+        told, ended = self.opened("theme", self.breaks)
+        self.assertEqual((told, str(ended)), ([], "no such namespace"))
+
+    def test_all_of_them(self):
+        """Each window that a key or an icon opens is one of these."""
+        self.assertLessEqual({*launch.APPS.values(), "repair"}, launcher.WINDOWS.keys())
+        self.assertLessEqual(launcher.WINDOWS.keys(), launcher.TOOLS.keys())
+
+
 class TestWillow(unittest.TestCase):
     """Willow's links: shown in the window, never read aloud."""
 
@@ -681,6 +736,15 @@ class TestWillowSettings(unittest.TestCase):
         self.settings.save({**before, "persona": "Otra"})
         self.assertTrue(self.file.is_symlink())
         self.assertEqual(json.loads(real.read_text())["persona"], "Otra")
+
+    def test_no_room(self):
+        """With a full disk, what was chosen counts all the same, and it is told that it was not kept."""
+        told, before = [], self.load({"persona": "Breve"})
+        self.settings.keep({**before, "persona": "Otra"}, lambda *what: told.append(what))
+        self.assertEqual((told, self.settings.load()["persona"]), ([], "Otra"))
+        with mock.patch.object(self.settings.os, "fsync", side_effect=OSError(28, "full")):
+            self.settings.keep(before, lambda *what: told.append(what))
+        self.assertEqual((told, self.settings.load()["persona"]), ([("failed", self.settings.t("not_kept"))], "Otra"))
 
     def test_no_gtk(self):
         """Nothing in kinobu.willow loads GTK."""

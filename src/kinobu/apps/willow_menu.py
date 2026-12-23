@@ -55,7 +55,7 @@ def menu(talk: "Conversation", aside: Callable[[Callable], None]) -> Gtk.Popover
         button.connect("clicked", lambda *_: (popover.popdown(), do()))
         items.append(button)
     items.append(Gtk.Separator())
-    item("user-bookmarks-symbolic", t("menu_memory"), lambda: open_memory(talk, popover))
+    item("user-bookmarks-symbolic", t("menu_memory"), lambda: open_memory(talk))
     item("dialog-question-symbolic", t("menu_examples"), lambda: aside(show_examples))
     item("emblem-system-symbolic", t("settings"), lambda: aside(willow_settings.show))
     popover.set_child(items)
@@ -64,12 +64,13 @@ def menu(talk: "Conversation", aside: Callable[[Callable], None]) -> Gtk.Popover
     return popover
 
 
-def open_memory(talk: "Conversation", near: Gtk.Widget) -> None:
+def open_memory(talk: "Conversation") -> None:
     """Its file, in the person's text editor; made empty the first time. Willow closes, out of its way."""
     try:
         memory.show()
     except (Refused, OSError):
-        near.error_bell()
+        talk.fail("memory", answers=False)
+        talk.refresh()
     else:
         talk.happens("close")
 

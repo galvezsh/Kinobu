@@ -52,6 +52,16 @@ class Willow(Adw.Application):
 
     def do_activate(self) -> None:
         """The key: the first time, and each time after."""
+        begins = self.talk is None
+        try:
+            self.pressed()
+        except Exception:
+            if begins:                         # half made, it would stay with its name, and its key would do nothing (run.py tells it)
+                self.quit()
+            raise
+
+    def pressed(self) -> None:
+        """The window comes, or Willow listens."""
         if self.other:
             self.other.close()                 # which brings the capsule back
             return
@@ -89,8 +99,9 @@ class Willow(Adw.Application):
         """The session ends, or it is told to."""
         if self.talk:
             self.talk.end()
-            self.door.close()
-            self.presence.close()
+            for part in (self.door, self.presence):
+                if part:                       # it may not have begun whole
+                    part.close()
             process.last()
         Adw.Application.do_shutdown(self)
 

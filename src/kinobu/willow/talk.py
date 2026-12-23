@@ -562,7 +562,7 @@ class Conversation(GObject.Object):
         if on == self.config["aloud"]:
             return
         self.config["aloud"] = on
-        settings.save(self.config)
+        settings.keep(self.config, self.tell)
         if not on:
             self.voice.stop()
         self.refresh()
@@ -588,7 +588,7 @@ class Conversation(GObject.Object):
         their own, need another Claude Code: at once if nothing has been said yet, or else from the next talk on."""
         before = dict(self.config)
         self.config.update(chosen)
-        settings.save(self.config)
+        settings.keep(self.config, self.tell)
         another = any((before[name] == value) != (self.config[name] == value) for name, value in (("pay", "key"), ("mode", "automatic")))
         if another and self.fresh and not self.under_way():
             self.new_talk()

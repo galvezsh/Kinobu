@@ -53,7 +53,7 @@ was given.
 | `W/talk.py` | `Conversation`: what happens → the table → what its parts do. The only one with signals | `A/willow_talk.py` |
 | `W/ears.py` | `Ears`: what the person says, from the microphone to the text. One value says where it is: nothing, being said, sent, being written down | `ear`, `words`, `awaiting`, `writing`, `listening` |
 | `W/sound.py` | `Sound`: what the system has muted or has not got, told when it changes | `look`, `look_apart`, `misses`, `mic_muted`, `sound_muted` |
-| `W/voice.py` | `Voice`: what Willow says aloud, sentence by sentence, and `Answer`, the text that it takes them from | `aloud`, `say`, `speak_ready`, `env`, `tongue` |
+| `W/voice.py` | `Voice`: what Willow says aloud, sentence by sentence (a line of a list is one: it has no full stop), and `Answer`, the text that it takes them from | `aloud`, `say`, `speak_ready`, `env`, `tongue` |
 | `W/loop.py` | What is done in the window's thread, at once (`post`) or in a while (`Clock`), and the time | `later`, `cancel`, `post`, `now` |
 | `W/asking.py` | `Asking`: the question that waits for its yes, in the capsule or in Gate, and its time | `asked`, `card_ear`, `card_note`, `comes` … `choose` |
 | `W/gate.py` | `Gate`: the question in a process of its own | `A/willow_cards.py` |
@@ -61,7 +61,7 @@ was given.
 | `W/mind.py` | `Mind`: Claude Code with this talk's tools, and what it has not been told yet | `agent`, `calls`, `desk`, `known`, `agent_*`, `timed`, `told_with` |
 | `W/process.py` | `start`, `end`, `bury`, `last`: the programs that stay for a while, with one owner, one way to end and a limit | `Popen` in six places |
 | `W/hear.py` | `Cutter`, which only cuts (a frame in, what happened out), and `Listener`, which only has the microphone | `Listener.run`, 73 lines |
-| `W/speak.py` | `Worker` (the voices' program) and `Speaker` (its two threads, which end) | `Speaker` |
+| `W/speak.py` | `Worker` (the voices' program: 30 s for a sentence, and 0.13 more for each letter of it) and `Speaker` (its two threads, which end) | `Speaker` |
 | `W/claude.py` | `Account` (who pays, what is gone, the models), `Talk` (the turn) | `Talk` |
 | `A/willow_capsule.py` | `Words` (above), `Bar` (below), `Typing` (the entry and its keys), and `Capsule`, which puts them together | `Capsule` |
 

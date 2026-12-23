@@ -1,5 +1,6 @@
 {
   "notify": {
+    "no_window": "La finestra non si è aperta. Esci dalla sessione e rientra; se continua, chiedi a Claude Code di cercarne il motivo.",
     "approval": "approvazione",
     "needs": "chiede la tua approvazione",
     "allow": "Consenti",
@@ -485,6 +486,8 @@
     "fail_no_microphone": "Non trovo nessun microfono. Collegane uno e premi di nuovo Super Maiusc Spazio. Intanto puoi scrivermi.",
     "fail_no_handy": "Mi manca Handy, che scrive quello che dici. Installalo con kinobu install. Intanto puoi scrivermi.",
     "fail_handy": "Handy non è riuscito a scrivere quello che hai detto. Aprilo e controlla che sia scelto un modello. Intanto puoi scrivermi.",
+    "fail_memory": "Non ho potuto aprire quello che ricordo. Controlla che ci sia un'app per i file di testo e che il disco non sia pieno.",
+    "not_kept": "Non ho potuto salvare questa impostazione: forse il disco è pieno. Vale finché non mi chiudo.",
     "not_heard": "Non ti ho sentito. Puoi ripetere?",
     "it_is_done": "Fatto.",
     "no_answer": "Non ho trovato una risposta. Me lo dici in un altro modo?",

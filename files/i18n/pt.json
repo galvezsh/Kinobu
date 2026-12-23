@@ -1,5 +1,6 @@
 {
   "notify": {
+    "no_window": "A janela não abriu. Termina a sessão e volta a entrar; se continuar, pede ao Claude Code que procure a razão.",
     "approval": "aprovação",
     "needs": "precisa da tua aprovação",
     "allow": "Permitir",
@@ -485,6 +486,8 @@
     "fail_no_microphone": "Não encontro nenhum microfone. Liga um e carrega outra vez em Super Shift Espaço. Entretanto, podes escrever-me.",
     "fail_no_handy": "Falta-me o Handy, que escreve o que dizes. Instala-o com kinobu install. Entretanto, podes escrever-me.",
     "fail_handy": "O Handy não conseguiu escrever o que disseste. Abre-o e vê se tem um modelo escolhido. Entretanto, podes escrever-me.",
+    "fail_memory": "Não consegui abrir aquilo de que me lembro. Vê se há uma aplicação para ficheiros de texto e se o disco não está cheio.",
+    "not_kept": "Não consegui guardar esta definição: talvez o disco esteja cheio. Vale até eu me fechar.",
     "not_heard": "Não te ouvi. Podes repetir?",
     "it_is_done": "Feito.",
     "no_answer": "Fiquei sem resposta. Podes dizer-mo de outra forma?",
@@ -557,7 +560,7 @@
     "do_terminal": "Terminal",
     "do_browser": "Navegador web",
     "do_agent": "Agente de IA",
-    "do_willow": "Falar com a Willow",
+    "do_willow": "Falar com o Willow",
     "overview_note": "Na vista de atividades, os gestos são sempre os do GNOME.",
     "settings": "Velocidade do ponteiro e toques",
     "settings_desc": "Nas Definições do GNOME",

@@ -75,7 +75,7 @@ QUIET = 0.06                                   # a level that the wave does not 
 
 class Sphere(Gtk.Widget):
     """A soft, living orb: three translucent layers in the accent colour and its neighbours
-    that wobble and swirl with the assistant's state and with the voice (yours or hers)."""
+    that wobble and swirl with the assistant's state and with the voice (the person's, or its own)."""
 
     def __init__(self, size):
         super().__init__(width_request=size, height_request=size)

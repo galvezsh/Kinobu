@@ -1548,18 +1548,18 @@ class TestMenu(Base):
             place, opened = Path(folder) / "kinobu" / "willow-memory.md", []
             self.patch(memory, "PLACE", place)
             self.patch(memory, "launch", opened.append)
-            talk, near = self.be("listening"), mock.Mock()
-            willow_menu.open_memory(talk, near)
+            talk = self.be("listening")
+            willow_menu.open_memory(talk)
             self.assertEqual(talk.state, "closed")     # out of its way
             talk.happens("key")
             place.write_text("- algo\n")
-            willow_menu.open_memory(talk, near)
+            willow_menu.open_memory(talk)
             self.assertEqual((opened, place.read_text()), ([place.resolve().as_uri()] * 2, "- algo\n"))
-            near.error_bell.assert_not_called()
             talk.happens("key")
             self.patch(memory, "launch", mock.Mock(side_effect=Refused("x")))
-            willow_menu.open_memory(talk, near)
-            near.error_bell.assert_called_once()
+            willow_menu.open_memory(talk)          # nothing opens: it says so, and is there
+            self.assertEqual((self.shown[-1], talk.state), (("said", "No: memory. 0."), "speaking"))
+            self.quiet()
             self.assertEqual(talk.state, "listening")
 
 
@@ -1579,6 +1579,19 @@ class Other:
         """Each one is told."""
         for func in tuple(self.told):
             func(self)
+
+
+class TestBegins(unittest.TestCase):
+    """The process, the first time that its key is pressed."""
+
+    def test_half_made(self):
+        """What cannot be made ends it: it would stay with its name, and its key would do nothing any more. Later, the talk goes on."""
+        for talk, ends in ((None, True), (mock.Mock(), False)):
+            app = mock.Mock(talk=talk)
+            app.pressed.side_effect = OSError(28, "full")
+            with self.assertRaises(OSError):       # GTK writes it down, and run.py tells it
+                willow.Willow.do_activate(app)
+            self.assertEqual(app.quit.called, ends)
 
 
 class TestAside(Base):
@@ -1616,7 +1629,7 @@ class TestAside(Base):
     def test_the_key(self):
         """It closes that window, which brings the capsule, once."""
         app, _other = self.opened("paused")
-        willow.Willow.do_activate(app)
+        willow.Willow.pressed(app)
         self.assertEqual((self.talk.state, app.other), ("listening", None))
         app.capsule.come.assert_not_called()   # it is not there yet: the state brings it
 

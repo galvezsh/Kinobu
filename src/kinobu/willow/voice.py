@@ -10,7 +10,7 @@ from kinobu.willow.languages import spoken
 from kinobu.willow.settings import ENGINES, t
 from kinobu.willow.speak import Speaker, unspoken
 
-SENTENCE = re.compile(r"(.+?[.!?…:;])(\s+|$)", re.S)
+SENTENCE = re.compile(r"(.+?(?:[.!?…:;]|(?=\n)))(\s+|$)", re.S)       # or a line: those of a list have no full stop
 
 
 class Answer:
@@ -80,7 +80,7 @@ class Voice:
         lang = lang or settings.LANG
         if not (voice := settings.voice_in(self.config, lang)):       # nobody speaks it: it is only written
             return
-        for sentence in re.split(r"(?<=[.!?])\s+", text):
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
             if sentence := unspoken(sentence):
                 self.speaker.say(sentence, *voice, lang)
 

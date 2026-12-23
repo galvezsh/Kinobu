@@ -20,7 +20,7 @@ AGAIN = 5                                      # seconds until who tells is star
 def wpctl(*args: str) -> str | None:
     """What it says of the system's sound, or None if it says nothing in time."""
     try:
-        return subprocess.run(["wpctl", *args], capture_output=True, text=True, timeout=WPCTL, check=False).stdout
+        return subprocess.run(["wpctl", *args], capture_output=True, text=True, errors="replace", timeout=WPCTL, check=False).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
 

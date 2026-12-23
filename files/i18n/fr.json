@@ -1,5 +1,6 @@
 {
   "notify": {
+    "no_window": "La fenêtre n'a pas pu s'ouvrir. Ferme ta session et ouvre-la de nouveau ; si ça continue, demande à Claude Code d'en chercher la raison.",
     "approval": "approbation",
     "needs": "attend ton approbation",
     "allow": "Autoriser",
@@ -485,6 +486,8 @@
     "fail_no_microphone": "Je ne trouve aucun micro. Branche-en un et appuie encore sur Super Maj Espace. En attendant, tu peux m'écrire.",
     "fail_no_handy": "Il me manque Handy, qui écrit ce que tu dis. Installe-le avec kinobu install. En attendant, tu peux m'écrire.",
     "fail_handy": "Handy n'a pas pu écrire ce que tu as dit. Ouvre-le et vérifie qu'un modèle est choisi. En attendant, tu peux m'écrire.",
+    "fail_memory": "Je n'ai pas pu ouvrir ce dont je me souviens. Vérifie qu'il y a une application pour les fichiers texte et que le disque n'est pas plein.",
+    "not_kept": "Je n'ai pas pu enregistrer ce réglage : le disque est peut-être plein. Il vaut jusqu'à ma fermeture.",
     "not_heard": "Je ne t'ai pas entendu. Tu peux répéter ?",
     "it_is_done": "C'est fait.",
     "no_answer": "Je n'ai pas trouvé de réponse. Tu peux me le dire autrement ?",

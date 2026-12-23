@@ -51,6 +51,14 @@ class TestAnswer(unittest.TestCase):
             self.assertEqual(now, ready, more)
         self.assertEqual((list(answer.ready(final=True)), list(answer.ready(final=False)), str(answer)), (["Y ya"], [], "Son las 14:30. Que vaya bien. Y ya"))
 
+    def test_a_list(self):
+        """Its lines have no full stop: each one is said by itself, as soon as the next one begins, and not all of them at the end."""
+        answer = Answer()
+        answer.add("Hay tres:\n- pan\n- leche 1.5 L\n- hue")
+        self.assertEqual([part.strip() for part in answer.ready(final=False)], ["Hay tres:", "- pan", "- leche 1.5 L"])
+        answer.add("vos")
+        self.assertEqual([part.strip() for part in answer.ready(final=True)], ["- huevos"])
+
     def test_left(self):
         """What a question cuts is not said after it; what comes then, yes."""
         answer = Answer()
@@ -125,6 +133,15 @@ class TestSpeaker(unittest.TestCase):
                     self.says("Dos.")
                     self.assertFalse(self.speaker.failed)
                     self.assertEqual(len(self.heard()), before + 2)
+
+    def test_a_long_sentence(self):
+        """It has more time the longer it is: a slow computer needs about what it lasts, and it must not be left without a voice."""
+        asked = []
+        with mock.patch.object(speak.Worker, "ask", lambda _worker, what, seconds: asked.append(seconds) or {"out": ""}):
+            self.speaker.request({"warm": "kokoro"})
+            for text in ("Hola.", "a, " * 1000):
+                self.speaker.request({"engine": "kokoro", "text": text})
+        self.assertEqual([round(seconds) for seconds in asked], [60, 31, 420])
 
     def test_what_is_not_an_answer(self):
         """What a library writes there is not taken for one: each sentence is still its own."""
