@@ -248,6 +248,8 @@ def xcursor_texture(path, size=40):
         _, pos = min(images)
         _, _, _, _, width, height, _, _, _ = struct.unpack_from("<9I", data, pos)
         pixels = data[pos + 36: pos + 36 + width * height * 4]
+        if not pixels or len(pixels) < width * height * 4:     # its file was cut
+            return None
         return Gdk.MemoryTexture.new(width, height, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED,
                                      GLib.Bytes.new(pixels), width * 4)
     except (OSError, struct.error, ValueError):
@@ -276,6 +278,13 @@ def section(title, hint=None):
     if hint:
         box.append(Gtk.Label(label=hint, xalign=0, wrap=True, css_classes=["dim-label"]))
     return box
+
+
+def notice(toasts, text, seconds=5):
+    """A notice at the bottom of a window. The text is what it is: a theme called "Rock & Roll" is no markup."""
+    toast = Adw.Toast(title=text, timeout=seconds, use_markup=False)
+    toasts.add_toast(toast)
+    return toast
 
 
 def whereabouts(file):
@@ -308,7 +317,8 @@ class ThemeCard(Gtk.Box):
             title_row.append(Gtk.Label(label=t("yours"), css_classes=["dim-label", "caption"]))
         self.badge = badge(t("in_use"))
         title_row.append(self.badge)
-        title_row.append(self.menu())
+        self.more = self.menu()
+        title_row.append(self.more)
         body.append(title_row)
         body.append(Gtk.Label(label=T.get(f"theme.{theme['id']}", theme.get("description", "")), xalign=0, wrap=True,
                               lines=2, ellipsize=3, css_classes=["dim-label"], max_width_chars=28))
@@ -389,6 +399,7 @@ class ThemeCard(Gtk.Box):
         if here and state["first"] and state["palette"] in self.chips and state["palette"] != self.palette:
             self.chips[state["palette"]].set_active(True)
         in_use = here and state["palette"] == self.palette
+        self.more.set_sensitive(not busy)
         self.button.set_sensitive(not in_use and not busy)
         self.button.set_label(t("in_use") if in_use else t("apply"))
         (self.button.remove_css_class if in_use else self.button.add_css_class)("suggested-action")
@@ -418,11 +429,11 @@ class DuplicateDialog(Adw.AlertDialog):
             new_id = engine.new_theme(self.theme["id"], self.entry.get_text(),
                                       description=t("own_description", name=name))
         except (engine.ThemeError, OSError) as e:
-            self.win.toasts.add_toast(Adw.Toast(title=t("failed", error=e), timeout=8))
+            notice(self.win.toasts, t("failed", error=e), 8)
             return
         self.win.reload_themes()
         theme = engine.load(new_id)
-        self.win.toasts.add_toast(Adw.Toast(title=t("created", name=theme["name"]), timeout=5))
+        notice(self.win.toasts, t("created", name=theme["name"]))
         ColourEditor(self.win, theme, engine.resolve(theme)).present(self.win)
 
 
@@ -1183,7 +1194,7 @@ class WallhavenWindow(Adw.Window):
         self.more.set_visible(bool(nxt))
         self.more.set_sensitive(True)
         if error and self.grid.get_first_child():
-            self.toasts.add_toast(Adw.Toast(title=error, timeout=6))
+            notice(self.toasts, error, 6)
 
         def thumbs():   # one after another, in the background
             for card in cards:
@@ -1199,7 +1210,7 @@ class WallhavenWindow(Adw.Window):
 
     def use(self, picture, workspaces):
         """Downloads the picture and sets it on those workspaces (None: on all of them)."""
-        self.toasts.add_toast(Adw.Toast(title=t("wh_downloading"), timeout=3))
+        notice(self.toasts, t("wh_downloading"), 3)
 
         def work():
             try:
@@ -1218,12 +1229,12 @@ class WallhavenWindow(Adw.Window):
         def done(notes, error):
             self.win.refresh()
             if error:
-                self.toasts.add_toast(Adw.Toast(title=t("failed", error=error), timeout=8))
+                notice(self.toasts, t("failed", error=error), 8)
             else:
                 message = t("wh_all_set") if workspaces is None else t("wallpaper_set", n=workspaces[0] + 1)
-                self.toasts.add_toast(Adw.Toast(title=message, timeout=5))
+                notice(self.toasts, message)
                 for note in notes:
-                    self.toasts.add_toast(Adw.Toast(title=note, timeout=5))
+                    notice(self.toasts, note)
             return False
         threading.Thread(target=work, daemon=True).start()
 
@@ -1248,7 +1259,7 @@ class SoundGroup:
         self.quiet = False
 
     def choice_row(self, title, subtitle, choice, group=None):
-        row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
+        row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True, use_markup=False)      # the name of their file
         row.check = Gtk.CheckButton(group=group, valign=Gtk.Align.CENTER)
         row.check.connect("toggled", self.on_choice, choice)
         row.add_prefix(row.check)
@@ -1352,7 +1363,7 @@ class Window(Adw.ApplicationWindow):
         view.add_top_bar(header)
 
         self.stack = Adw.ViewStack()
-        self.player = Player()
+        self.player, self.working = Player(), 0            # the engine's calls that have not ended
         self.toasts = Adw.ToastOverlay(child=self.stack)
         view.set_content(self.toasts)
         view.add_bottom_bar(Adw.ViewSwitcherBar(stack=self.stack, reveal=True))
@@ -1421,7 +1432,7 @@ class Window(Adw.ApplicationWindow):
         """The theme cards again (a theme was made, changed or deleted)."""
         self.theme_grid.remove_all()
         self.user_grid.remove_all()
-        self.theme_cards = [ThemeCard(self, theme) for theme in engine.load_all()]
+        self.theme_cards = [ThemeCard(self, theme) for theme in engine.load_all(lambda why: notice(self.toasts, why, 8))]
         for card in self.theme_cards:
             (self.user_grid if card.theme.get("own") else self.theme_grid).append(card)
             card.get_parent().set_focusable(False)
@@ -1443,14 +1454,16 @@ class Window(Adw.ApplicationWindow):
             try:
                 engine.delete_theme(theme["id"])
             except (engine.ThemeError, GLib.Error) as e:
-                self.toasts.add_toast(Adw.Toast(title=t("failed", error=e), timeout=8))
+                notice(self.toasts, t("failed", error=e), 8)
                 return
             self.reload_themes()
-            self.toasts.add_toast(Adw.Toast(title=t("deleted", name=name), timeout=5))
+            notice(self.toasts, t("deleted", name=name))
         dialog.connect("response", answered)
         dialog.present(self)
 
-    def refresh(self, busy=False):
+    def refresh(self):
+        """What there is now, in every page. While something is being changed nothing else can be."""
+        busy = self.working > 0
         if not busy:
             first = self.state.get("first", False)
             self.state = self.read_state(first=first)
@@ -1470,12 +1483,10 @@ class Window(Adw.ApplicationWindow):
     def run(self, work, message, waiting=None, done=None):
         """Runs an engine call away from the window, then shows the result. While it works the
         pointer says so, and waiting (a text) stays on screen until it ends."""
-        self.refresh(busy=True)
+        self.working += 1
+        self.refresh()
         self.set_cursor(Gdk.Cursor.new_from_name("progress"))
-        notice = None
-        if waiting:
-            notice = Adw.Toast(title=waiting, timeout=0)
-            self.toasts.add_toast(notice)
+        said = notice(self.toasts, waiting, 0) if waiting else None
 
         def worker():
             try:
@@ -1487,18 +1498,20 @@ class Window(Adw.ApplicationWindow):
         after = done
 
         def done(notes, error):
-            self.set_cursor(None)
-            if notice:
-                notice.dismiss()
+            self.working -= 1
+            if not self.working:
+                self.set_cursor(None)
+            if said:
+                said.dismiss()
             if after:
                 after(refresh=False)
             self.refresh()
             if error:
-                self.toasts.add_toast(Adw.Toast(title=t("failed", error=error), timeout=8))
+                notice(self.toasts, t("failed", error=error), 8)
             else:
-                self.toasts.add_toast(Adw.Toast(title=message, timeout=5))
+                notice(self.toasts, message)
                 for note in notes or []:
-                    self.toasts.add_toast(Adw.Toast(title=note, timeout=5))
+                    notice(self.toasts, note)
             return False
 
         threading.Thread(target=worker, daemon=True).start()
@@ -1533,19 +1546,20 @@ CSS = """
 
 
 
-def option(argv, name, default):
-    """The value after --name in argv."""
-    return argv[argv.index(name) + 1] if name in argv[:-1] else default
+def option(argv, name):
+    """The value after --name in argv, or ""."""
+    return argv[argv.index(name) + 1] if name in argv[:-1] else ""
 
 
 def main(argv=None):
     """Open Seasons: --page icons|cursors|fonts|wallpapers|sounds opens on that section; --edit THEME opens
-    the colours of the user's own theme (or Duplicate for another one)."""
-    argv = sys.argv[1:] if argv is None else argv
-    PAGE, EDIT = option(argv, "--page", "themes"), option(argv, "--edit", "")  # noqa: N806
-    app = Adw.Application(application_id=APP_ID)
+    the colours of the user's own theme (or Duplicate for another one). Open already, it does it in its window."""
+    app = Adw.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
 
-    def activate(app):
+    def called(app, line):
+        """Seasons is asked for, the first time or once more, with these words."""
+        words = line.get_arguments()[1:]
+        page, edit = option(words, "--page"), option(words, "--edit")
         win = app.get_active_window()
         if not win:
             provider = Gtk.CssProvider()
@@ -1553,20 +1567,21 @@ def main(argv=None):
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
                                                       Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
             win = Window(app)
-        if PAGE in ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds"):
-            win.stack.set_visible_child_name(PAGE)
+        if page in ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds"):
+            win.stack.set_visible_child_name(page)
         win.present()
-        if EDIT:
+        if edit:
             try:
-                theme = engine.load(EDIT)
+                theme = engine.load(edit)
             except engine.ThemeError as e:
-                win.toasts.add_toast(Adw.Toast(title=t("failed", error=e), timeout=8))
+                notice(win.toasts, t("failed", error=e), 8)
             else:
                 dialog = ColourEditor(win, theme, engine.resolve(theme)) if theme["own"] else DuplicateDialog(win, theme)
                 dialog.present(win)
+        return 0
 
-    app.connect("activate", activate)
-    return app.run([])
+    app.connect("command-line", called)
+    return app.run(["seasons", *(sys.argv[1:] if argv is None else argv)])
 
 
 if __name__ == "__main__":

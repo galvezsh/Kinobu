@@ -309,8 +309,8 @@ class TestLook(unittest.TestCase):
         self.assertEqual(tomllib.loads(theme.set_top_key('name = "x"\n[palettes.a]\n', "name", 'a\x7f"\\\n'))["name"], 'a\x7f"\\\n')
 
 
-class TestPicked(unittest.TestCase):
-    """What the person picked is never lost. The engine in a home of nobody's, with no GNOME behind it."""
+class InAnotherHome(unittest.TestCase):
+    """The theme engine in a home of nobody's, with no GNOME behind it."""
 
     def setUp(self):
         """The home, its pictures, and a disk that comes and goes."""
@@ -328,6 +328,111 @@ class TestPicked(unittest.TestCase):
         self.engine.settings = lambda _schema: None
         self.engine.extension_settings = lambda *_place: None
         self.engine.PASSING = (f"{self.disk}/",)
+
+
+class TestTheirThemes(InAnotherHome):
+    """A theme of the person's that is not right, or is made half way, stops nothing."""
+
+    GOOD = (files_dir() / "themes/nord/theme.toml").read_text()
+
+    def own(self, text, name="mine"):
+        """A theme of theirs, written by hand."""
+        file = Path(self.engine.USER_THEMES, os.fsdecode(name)) / "theme.toml"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(text if isinstance(text, bytes) else text.encode())
+        return file
+
+    def said(self, *args):
+        """What the command says, and how it ends."""
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
+            code = self.engine.main(list(args))
+        return code, out.getvalue()
+
+    def test_not_right(self):
+        """It is left out of the list, with the reason said, and the rest are there; it cannot be put on, and nothing changes."""
+        self.engine.apply("kinobu")
+        ways = {'accent = "#88C0D0"\n': "", 'name = "Nord"': "name = 3", 'gnome_accent = "blue"': 'gnome_accent = "violet"',
+                'intensity = 0.7': 'intensity = "a lot"', 'icons = "Papirus"': "icons = { dark = 3 }",
+                "[palettes.polar-night]": "[palettes]\nodd = 1\n[palettes.polar-night]", 'terminal = "nord" ': "terminal = 5 ",
+                'mode = "dark"': 'mode = "night"', 'button_layout = "': 'headerbar = "red"\nbutton_layout = 4 # "',
+                'muted = "#ABB4C4"': 'muted = "#ABB4C4"\nterminal_background = "dark"', "wallpapers = [": "wallpapers = [1, "}
+        for good, wrong in ways.items():
+            self.assertIn(good, self.GOOD)
+            self.own(self.GOOD.replace(good, wrong, 1))
+            with self.subTest(wrong or good):
+                shown = [one for one in self.engine.load_all() if one["id"] == "mine"]
+                self.assertEqual(bool(shown), "violet" in wrong)         # it can be drawn, and says why it cannot be put on
+                code, listed = self.said("list")
+                self.assertEqual((code, listed.count("mine"), "● kinobu" in listed, "nord" in listed), (0, 1, True, True))
+                with self.assertRaisesRegex(self.engine.ThemeError, "mine"):
+                    self.engine.apply("mine")
+                self.assertEqual((self.said("validate", "mine")[0], self.engine.current()[0]), (1, "kinobu"))
+        for odd in (b'name = "ni\xf1o"\n', b"", b"\xff\xfe"):
+            self.own(odd)
+            self.assertEqual((self.said("list")[0], self.said("set", "mine")[0]), (0, 1))
+        self.own(self.GOOD)
+        self.own(self.GOOD, b"ni\xf1o")             # a folder whose name cannot be written
+        self.assertEqual([one["id"] for one in self.engine.load_all() if one["own"]], ["mine"])
+        self.assertEqual(self.said("set", "mine")[0], 0)
+
+    def test_a_name_for_a_comment(self):
+        """What a theme is called stays in the comments of the style sheets."""
+        self.own(self.GOOD.replace('name = "Nord"', 'name = "a */ window { color: red; } /*"').replace('name = "Polar Night"', 'name = "*/ b {}"'))
+        loaded = self.engine.load("mine")
+        for css in (self.engine.gtk4_css(loaded, "polar-night"), self.engine.gtk3_css(loaded, "polar-night")):
+            rules = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+            self.assertNotIn("color: red", rules)
+            self.assertNotIn("b {}", rules)
+
+    def test_a_copy_cut_half_way(self):
+        """A copy that could not be written leaves nothing, and what another one left does not take its name for ever."""
+        with mock.patch.object(self.engine.whole, "write", side_effect=OSError(28, "No space left on device")), \
+                self.assertRaises((OSError, self.engine.ThemeError)):
+            self.engine.new_theme("nord", "Mine")
+        self.assertEqual(self.engine.files_in(self.engine.USER_THEMES), [])
+        Path(self.engine.USER_THEMES, "mine/backgrounds").mkdir(parents=True)
+        made = self.engine.new_theme("nord", "Mine")
+        self.assertEqual((self.engine.load(made)["name"], made), ("Mine", "mine-2"))
+
+    def test_written_by_hand(self):
+        """A palette is found whatever way it is written; what cannot be changed is said, and the file is as it was."""
+        for header in ("[palettes.polar-night]  # mine", '[palettes."polar-night"]', " [ palettes . polar-night ]"):
+            file = self.own(self.GOOD.replace("[palettes.polar-night]", header))
+            self.engine.set_colours("mine", "polar-night", {"accent": "#5e81ac", "warning": "#EBCB8B"})
+            table = tomllib.loads(file.read_text())["palettes"]["polar-night"]
+            self.assertEqual((table["accent"], table["gnome_accent"], table["name"]), ("#5E81AC", "slate", "Polar Night"), header)
+        text = re.sub(r"\[palettes\.polar-night\]\n(.*?)\n\n", lambda m: "", self.GOOD, flags=re.S)
+        table = tomllib.loads(self.GOOD)["palettes"]["polar-night"]
+        inline = "palettes.polar-night = { " + ", ".join(f"{k} = {json.dumps(v)}" for k, v in table.items()) + " }\n"
+        file = self.own(text.replace("# The palettes", inline + "# The palettes"))
+        before = file.read_text()
+        with self.assertRaisesRegex(self.engine.ThemeError, "theme.toml"):
+            self.engine.set_colours("mine", "polar-night", {"accent": "#5E81AC"})
+        self.assertEqual(file.read_text(), before)
+        self.own(self.GOOD)
+        self.assertEqual(self.said("colour", "mine", "polar-night", "accent", "#5E81AC")[0], 1)
+
+    def test_odd_names(self):
+        """A pack or a font whose name cannot be written is left out, and the rest are there."""
+        icons = self.home / ".local/share/icons"
+        for name in (b"Good", b"ni\xf1o"):
+            folder = icons / os.fsdecode(name)
+            (folder / "cursors").mkdir(parents=True)
+            (folder / "index.theme").write_text("[Icon Theme]\nName=Good\nDirectories=16\n")
+        self.assertIn(("Good", "Good"), self.engine.icon_families())
+        self.assertEqual([name for name, _ in (*self.engine.icon_families(), *self.engine.cursor_themes()) if "\udcf1" in name], [])
+        fonts = subprocess.CompletedProcess([], 0, "Inter\nni\udcf1o\n".encode(errors="surrogateescape"))
+        with mock.patch.object(self.engine.subprocess, "run", lambda *_a, **k: subprocess.CompletedProcess(
+                [], 0, fonts.stdout.decode(errors=k.get("errors", "strict")) if k.get("text") else fonts.stdout)):
+            self.assertIn("Inter", self.engine.font_families())
+
+
+class TestPicked(InAnotherHome):
+    """What the person picked is never lost."""
+
+    def setUp(self):
+        """With a theme in use."""
+        super().setUp()
         self.look, self.copies = Path(self.engine.LOOK_FILE), Path(self.engine.WALLPAPERS_DIR)
         self.engine.apply("nord")
 

@@ -110,7 +110,7 @@ mode = "light"
 # … the same keys
 ```
 
-Themes written before palettes (`variants`, a `[dark]` and a `[light]` table, `terminal = { dark = …, light = … }`) still work: each table becomes a palette called `dark` or `light`.
+**A theme that is not right stops nothing** (2026-12-23). What is of another kind than it has to be, or a colour that is missing (`faults`), leaves that theme out: `kinobu-theme list` and Seasons say which and why, and the rest are there. What can be drawn but not put on (`validate`: a text that is hard to read, an accent GNOME does not have) is shown, and says why when it is asked for. A copy is made apart and gets its name when it is whole. A change of a colour looks for its palette whatever way it is written; what it does not understand it says, and leaves the file as it was.
 
 ## 5. The CSS, in three layers
 

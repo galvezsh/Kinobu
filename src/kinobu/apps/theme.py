@@ -176,17 +176,17 @@ def theme_dirs():
 
 
 def theme_ids():
+    """The ids of the themes, which are the names of their folders. A hidden one is a copy that is being made."""
     seen = []
     for base in theme_dirs():
-        if not os.path.isdir(base):
-            continue
-        for name in sorted(os.listdir(base)):
-            if name not in seen and os.path.isfile(os.path.join(base, name, "theme.toml")):
+        for name in files_in(base):
+            if name not in seen and name[0] != "." and can_be_written(name) and os.path.isfile(os.path.join(base, name, "theme.toml")):
                 seen.append(name)
     return seen
 
 
 def load(theme_id):
+    """A theme, with everything that is taken from it of the kind that it has to be: if not, the error says what is wrong."""
     for base in theme_dirs():
         path = os.path.join(base, theme_id)
         toml = os.path.join(path, "theme.toml")
@@ -194,20 +194,46 @@ def load(theme_id):
             try:
                 with open(toml, "rb") as f:
                     data = tomllib.load(f)
-            except (OSError, tomllib.TOMLDecodeError) as e:
-                raise ThemeError(f"{theme_id}: theme.toml cannot be read ({e})")
+            except (OSError, ValueError) as e:
+                raise ThemeError(f"{theme_id}: theme.toml cannot be read ({e})") from e
+            if wrong := faults(data):
+                raise ThemeError(f"{theme_id}: " + "; ".join(wrong))
             data["id"], data["path"] = theme_id, path
             data["own"] = os.path.realpath(base) == os.path.realpath(USER_THEMES)
-            normalise(data)
             return data
     raise ThemeError(f"No theme called '{theme_id}'")
 
 
-def normalise(theme):
-    """theme["palettes"]: {id: table}, in the file's order (empty when it has none: validate says so)."""
+# What a theme.toml has: texts, texts that may be one per mode ({ dark = "…", light = "…" }), and the colours a palette may add
+TEXTS = ("name", "description", "author", "button_layout", "gnome_accent", "wallhaven", "wallhaven_colour")
+BY_MODE = ("icons", "cursor", "folders", "interface_font", "monospace_font")
+OWN_COLOURS = ("headerbar", "terminal_background", "terminal_foreground")
+
+
+def faults(theme):
+    """What makes a theme.toml of no use, as plain sentences: something is of another kind, or a colour is missing."""
+    def each(value, right):
+        """True when a value is right, or each one of a table by mode."""
+        return all(map(right, value.values())) if isinstance(value, dict) else right(value)
+
+    out = [f"{key} must be a text in quotes" for key in TEXTS if not isinstance(theme.get(key, ""), str)]
+    out += [f"{key} must be a text in quotes" for key in BY_MODE if not each(theme.get(key, ""), lambda one: isinstance(one, str))]
+    if not each(theme.get("wallpapers", []), lambda some: isinstance(some, list) and all(isinstance(one, str) for one in some)):
+        out.append("wallpapers must be a list of texts in quotes")
+    if type(theme.get("intensity", 1)) not in (int, float):
+        out.append("intensity must be a number")
     palettes = theme.get("palettes")
-    palettes = palettes if isinstance(palettes, dict) else {}
-    theme["palettes"] = {pid: table for pid, table in palettes.items() if isinstance(table, dict)}
+    if not isinstance(palettes, dict) or not palettes or not all(isinstance(table, dict) for table in palettes.values()):
+        return [*out, "it needs at least one palette: a [palettes.<id>] table"]
+    for pid, table in palettes.items():
+        where = f"[palettes.{pid}]"
+        out += [f"{where} {key} must be a text in quotes" for key in ("name", "mode", "pair", "terminal", "gnome_accent", *BY_MODE)
+                if not isinstance(table.get(key, ""), str)]
+        out += [f"{where} {key} must be a colour like #A7C080" for key in (*COLOURS, *(key for key in OWN_COLOURS if table.get(key)))
+                if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(table.get(key, "")))]
+        if table.get("mode", "dark") not in MODES:
+            out.append(f"{where} mode must be dark or light")
+    return out
 
 
 def mode_of(theme, pid):
@@ -251,41 +277,27 @@ def resolve(theme, palette=None, mode=None, before=None):
     return before or next(iter(palettes))
 
 
-def load_all():
-    """Every theme that can be shown: one that cannot be read or has no palettes is left out."""
+def load_all(tell=lambda _why: None):
+    """Every theme that can be shown; of one that cannot, `tell` is told why."""
     themes = []
     for theme_id in theme_ids():
         try:
-            theme = load(theme_id)
-        except ThemeError:
-            continue
-        if theme["palettes"]:
-            themes.append(theme)
+            themes.append(load(theme_id))
+        except ThemeError as e:
+            tell(str(e))
     order = ["kinobu"]   # Kinobu's own first, then by name
     return sorted(themes, key=lambda t: (t["id"] not in order, t.get("name", t["id"]).lower()))
 
 
 def validate(theme):
-    """Problems that stop a theme, as plain sentences (an empty list is a good theme)."""
+    """Problems of a loaded theme that stop it, as plain sentences (an empty list is a good theme)."""
     problems = []
-    if isinstance(theme.get("folders"), str) and theme["folders"] and theme["folders"] not in PAPIRUS_FOLDERS:
-        problems.append(f"folders must be one of Papirus' colours: {', '.join(PAPIRUS_FOLDERS)}")
-    if not theme.get("palettes"):
-        problems.append("it needs at least one palette: a [palettes.<id>] table")
-    for pid, colours in theme.get("palettes", {}).items():
+    for where, table in (("", theme), *((f"[palettes.{pid}] ", table) for pid, table in theme["palettes"].items())):
+        for key, those in (("folders", PAPIRUS_FOLDERS), ("gnome_accent", GNOME_ACCENTS)):
+            if isinstance(value := table.get(key), str) and value and value not in those:
+                problems.append(f"{where}{key} must be one of these: {', '.join(those)}")
+    for pid, colours in theme["palettes"].items():
         where = f"[palettes.{pid}]"
-        if colours.get("mode", "dark") not in MODES:
-            problems.append(f"{where} mode must be dark or light")
-        bad = False
-        for key in COLOURS:
-            value = colours.get(key, "")
-            if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(value)):
-                problems.append(f"{where} {key} must be a colour like #A7C080")
-                bad = True
-        if bad:
-            continue
-        if colours.get("folders", "") and colours["folders"] not in PAPIRUS_FOLDERS:
-            problems.append(f"{where} folders must be one of Papirus' colours: {', '.join(PAPIRUS_FOLDERS)}")
         for surface in ("background", "view", "card", "sidebar"):
             ratio = contrast(colours["foreground"], colours[surface])
             if ratio < 4.5:
@@ -321,8 +333,13 @@ def colours_for(theme, pid):
     c["shade"] = "rgba(0,0,6,0.25)" if dark else "rgba(0,0,6,0.07)"
     c["shade_strong"] = "rgba(0,0,6,0.45)" if dark else "rgba(0,0,6,0.15)"
     c["intensity"] = str(theme.get("intensity", 1))
-    c["VARIANT"] = f"{c.get('name', pid)}, {'dark' if dark else 'light'}"
+    c["VARIANT"] = aside(f"{c.get('name', pid)}, {'dark' if dark else 'light'}")
     return c
+
+
+def aside(text):
+    """A text for a comment of a style sheet: it cannot end it."""
+    return text.replace("*/", "* /")
 
 
 def fill(template, values):
@@ -339,7 +356,7 @@ def gtk4_css(theme, pid):
     """Layer 1 (the palette and its pair, one block per mode) and layer 2 (Kinobu's details). The
     pair answers GNOME's dark-style switch at once; a palette without a pair is used in both modes."""
     template = read(os.path.join(TEMPLATES, "gtk4-palette.css"))
-    name = f"{theme.get('name', theme['id'])} {palette_name(theme, pid)}"
+    name = aside(f"{theme.get('name', theme['id'])} {palette_name(theme, pid)}")
     out = [f"/* Written by Kinobu from the theme '{name}': rewritten "
            "whenever a theme is applied. Put your own CSS in gtk.css, outside the kinobu block. */\n"]
     pair = pair_of(theme, pid)
@@ -374,7 +391,7 @@ def shell_css(theme, pid, mode):
     colours["accent_text"] = readable(colours["accent"], colours["background"], colours["foreground"])
     r, g, b = (round(v * 255) for v in rgb(colours["accent"]))
     colours["accent_soft"] = f"rgba({r}, {g}, {b}, 0.35)"
-    name = f"{theme.get('name', theme['id'])} {palette_name(theme, pid)}"
+    name = aside(f"{theme.get('name', theme['id'])} {palette_name(theme, pid)}")
     return (f"/* Written by Kinobu from the theme '{name}': rewritten whenever a theme is applied. */\n"
             f"{css}\n{fill(read(os.path.join(TEMPLATES, 'shell-details.css')), colours)}")
 
@@ -412,7 +429,7 @@ def theme_slug(name):
     import unicodedata
     plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
     slug = re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")[:40] or "my-theme"
-    taken, out, n = set(theme_ids()), slug, 2
+    taken, out, n = {*theme_ids(), *files_in(USER_THEMES)}, slug, 2
     while out in taken:
         out, n = f"{slug}-{n}", n + 1
     return out
@@ -435,22 +452,40 @@ def set_top_key(text, key, value):
 def new_theme(from_id, name, description=None):
     """Makes the user's own copy of a theme under a new name; returns its id. The copy keeps
     everything (palettes, terminal, icons, wallpapers); Seasons then changes its colours."""
-    import shutil
     source = load(from_id)
     name = " ".join(name.split()) or f"{source.get('name', from_id)} 2"
     theme_id = theme_slug(name)
-    folder = os.path.join(USER_THEMES, theme_id)
+    folder, new = os.path.join(USER_THEMES, theme_id), os.path.join(USER_THEMES, f".{theme_id}.new")
     text = read(os.path.join(source["path"], "theme.toml"))
     text = re.sub(r"\A(?:#.*\n)+\n?", "", text)          # the source's opening comments are about it
     text = set_top_key(text, "name", name)
     text = set_top_key(text, "author", f"You, from {source.get('name', from_id)}")
     if description:
         text = set_top_key(text, "description", description)
-    os.makedirs(folder)
-    if os.path.isdir(os.path.join(source["path"], "backgrounds")):
-        shutil.copytree(os.path.join(source["path"], "backgrounds"), os.path.join(folder, "backgrounds"))
-    write_if_changed(os.path.join(folder, "theme.toml"), f"# Made in Seasons from {source.get('name', from_id)}\n" + text)
+    shutil.rmtree(new, ignore_errors=True)               # another one that was cut
+    try:
+        if os.path.isdir(os.path.join(source["path"], "backgrounds")):
+            shutil.copytree(os.path.join(source["path"], "backgrounds"), os.path.join(new, "backgrounds"))
+        rewrite(new, f"# Made in Seasons from {' '.join(source.get('name', from_id).split())}\n" + text, lambda made: made["name"] == name)
+        os.rename(new, folder)                           # a theme from now on, and whole
+    except OSError as e:
+        raise ThemeError(f"the copy could not be made ({e})") from e
+    finally:
+        shutil.rmtree(new, ignore_errors=True)
     return theme_id
+
+
+def rewrite(folder, text, right):
+    """The theme.toml of a theme with another text, when it says what was meant (`right`, over what is read in it): the user may have
+    written theirs in a way that is not understood here, and then it stays as it is."""
+    path = os.path.join(folder, "theme.toml")
+    try:
+        meant = right(tomllib.loads(text))
+    except (ValueError, KeyError, TypeError):
+        meant = False
+    if not meant:
+        raise ThemeError(f"{path} is written in a way that cannot be changed from here: change it by hand")
+    write_if_changed(path, text)
 
 
 def own_theme(theme_id):
@@ -477,31 +512,29 @@ def set_colours(theme_id, pid, colours):
         colours = dict(colours, gnome_accent=nearest_accent(colours["accent"]))
         if theme_value(theme, "folders", pid):   # and Papirus' folders, when the theme names a colour
             colours["folders"] = accent_folders(colours["accent"])
-    def as_value(v):
-        return v.upper() if v.startswith("#") else v
-    path = os.path.join(theme["path"], "theme.toml")
-    lines, inside, done = read(path).split("\n"), False, set()
-    for i, line in enumerate(lines):
-        if line.startswith("["):
-            if inside:                     # keys the palette did not have go at its end
-                end = i
-                while end > 0 and not lines[end - 1].strip():
-                    end -= 1
-                lines[end:end] = [f'{k} = "{as_value(v)}"' for k, v in colours.items() if k not in done]
-                done.update(colours)
-                break
-            inside = line.strip() == f"[palettes.{pid}]"
-            continue
-        m = re.match(r"^(\w+)\s*=", line)
-        if inside and m and m.group(1) in colours:
-            lines[i] = f'{m.group(1)} = "{as_value(colours[m.group(1)])}"'
-            done.add(m.group(1))
-    if inside and len(done) < len(colours):   # the last table of the file
-        while lines and not lines[-1].strip():
-            lines.pop()
-        lines += [f'{k} = "{as_value(v)}"' for k, v in colours.items() if k not in done] + [""]
-    write_if_changed(path, "\n".join(lines))
+    colours = {key: value.upper() if value.startswith("#") else value for key, value in colours.items()}
+    text = set_palette_keys(read(os.path.join(theme["path"], "theme.toml")), pid, colours)
+    rewrite(theme["path"], text, lambda made: colours.items() <= made["palettes"][pid].items())
     return quality(load(theme_id))
+
+
+def set_palette_keys(text, pid, values):
+    """theme.toml with some keys of a palette set to these strings, in their lines or after the last one of its table."""
+    header = re.compile(rf"""\s*\[\s*palettes\s*\.\s*(["']?){re.escape(pid)}\1\s*\]\s*(#.*)?""")
+    lines, left, last = text.split("\n"), dict(values), None
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith("["):
+            if last is not None:
+                break                      # the next table
+            last = i if header.fullmatch(line) else None
+        elif last is not None and (found := re.match(r"\s*(\w+)\s*=\s*", line)):
+            last = i
+            if found[1] in left:
+                note = re.fullmatch(r"""(?:"[^"]*"|'[^']*')(\s*#.*)""", line[found.end():])
+                lines[i] = f"{found[1]} = {toml_string(left.pop(found[1]))}{note[1] if note else ''}"
+    if last is not None:
+        lines[last + 1:last + 1] = [f"{key} = {toml_string(value)}" for key, value in left.items()]
+    return "\n".join(lines)
 
 
 BUTTON_LAYOUTS = {"left": "close,minimize,maximize:appmenu", "right": "appmenu:minimize,maximize,close"}
@@ -517,8 +550,8 @@ def set_buttons(theme_id, side):
     theme = own_theme(theme_id)
     if side not in BUTTON_LAYOUTS:
         raise ThemeError("the window buttons go on the left or the right")
-    path = os.path.join(theme["path"], "theme.toml")
-    write_if_changed(path, set_top_key(read(path), "button_layout", BUTTON_LAYOUTS[side]))
+    text = set_top_key(read(os.path.join(theme["path"], "theme.toml")), "button_layout", BUTTON_LAYOUTS[side])
+    rewrite(theme["path"], text, lambda made: made["button_layout"] == BUTTON_LAYOUTS[side])
 
 
 def delete_theme(theme_id):
@@ -812,7 +845,7 @@ def icon_families():
             continue
         for name in sorted(os.listdir(base)):
             path = os.path.join(base, name)
-            if name in NOT_ICON_THEMES or not os.path.isdir(path):
+            if name in NOT_ICON_THEMES or not os.path.isdir(path) or not can_be_written(name):
                 continue
             info = index_theme(path)
             # Hidden ones are not full packs: GNOME 50's Adwaita has no app icons of its own
@@ -834,7 +867,7 @@ def cursor_themes():
             continue
         for name in sorted(os.listdir(base)):
             path = os.path.join(base, name)
-            if name not in OLD_CURSORS and os.path.isdir(os.path.join(path, "cursors")):
+            if name not in OLD_CURSORS and os.path.isdir(os.path.join(path, "cursors")) and can_be_written(name):
                 found.setdefault(name, index_theme(path).get("Name", name))
     return sorted(found.items(), key=lambda c: (c[0] != "Yaru", c[1].lower()))
 
@@ -851,7 +884,7 @@ def cursor_file(theme_id, names):
 
 def font_families():
     try:
-        out = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True, timeout=20).stdout
+        out = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True, errors="replace", timeout=20).stdout
     except (OSError, subprocess.SubprocessError):
         return set()
     return {f.strip() for line in out.splitlines() for f in line.split(",") if f.strip()}
@@ -1716,7 +1749,7 @@ def main(argv):
     try:
         if args.command == "list":
             active, palette = current()
-            for t in load_all():
+            for t in load_all(lambda why: print(f"✘ {why}")):
                 mark = "●" if t["id"] == active else " "
                 own = " (yours)" if t["own"] else ""
                 names = ", ".join(("●" if t["id"] == active and p == palette else "") + f"{p} ({mode_of(t, p)})"
@@ -1758,8 +1791,9 @@ def main(argv):
             theme_id = new_theme(args.source, args.name)
             print(f"✔ {theme_id}: {os.path.join(USER_THEMES, theme_id, 'theme.toml')}")
         elif args.command == "colour":
-            pairs = dict(c.split("=", 1) for c in args.colours if "=" in c)
-            for note in set_colours(args.theme, args.palette, pairs):
+            if odd := [c for c in args.colours if "=" not in c]:
+                raise ThemeError(f"{odd[0]}: a colour is written as accent=#D08770")
+            for note in set_colours(args.theme, args.palette, dict(c.split("=", 1) for c in args.colours)):
                 print(f"· {note}")
             print("✔ Done (kinobu-theme refresh shows it when it is the theme in use)")
         elif args.command == "buttons":

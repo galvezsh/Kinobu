@@ -55,6 +55,10 @@ types into a real terminal (for the VM).
   `KINOBU_TEST_HOME` (the script refuses to run without it), `KINOBU_NO_DOWNLOAD=1`; it applies
   themes, palettes, picks, Papirus' folders and sounds and checks what GNOME and the files got.
   The real `dconf dump /` is compared before and after; the test fails if it changed.
+- `tests/unit/test_windows.py` opens the windows with no screen (2026-12-23): `tests/desktop/windows.sh` starts GTK's own server
+  (`gtk4-broadwayd`, of `libgtk-4-bin`, which GTK itself needs in Ubuntu) in a session and a home of nobody's, and a function of
+  `tests/desktop/windows.py` for each app opens it by its own `main`, uses it and prints what it saw; what GTK complains of is seen
+  too. Nobody looks at that server, so there are no frames: each thing is given its place by hand before it is drawn.
 - `tests/unit/test_willow_calendars.py` runs Willow's calendar over GNOME's own (Evolution Data Server) in the same way, with a
   bus that has its two services and no other: no account of anybody's is reached. The other tests have pretend calendars
   (`pretend_calendar.py`).
