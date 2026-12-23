@@ -54,6 +54,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/blocks/` | One module per block (`kinobu`, `apt`, `apps`, `ai`, `voice`, `drivers`, `face`, `services`, `shell`, `desktop`, `own`, `look`, `branding`, `shortcuts`, `context`, `finish`) |
 | `src/kinobu/face.py`, `blocks/face.py`, `files/face/` | Face unlock (Iris): Howdy repacked on the computer as `kinobu-face`, with its own PAM profile |
 | `src/kinobu/catalogue.py` | The software menus (data) and the vendors' sources with their key fingerprints |
+| `src/kinobu/ollama.py` | Ollama put, renewed and served without its installer |
 | `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo, Iris), the theme engine and the reader of the screen's text (`screen_text.py`: no window) |
 | `src/kinobu/willow/` | Willow without its windows (the talk, `talk.py`, that decides, and its parts; settings, prompt, Claude Code, hearing, speaking; its tools, the desk that decides which ask first, and the MCP server that brings the calls): no GTK, tested alone |
 | `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash`, `kinobu-face` |
@@ -124,7 +125,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   `tools/launch.py`; a clash with a GNOME default goes in `RELEASES`; its text, as it is, in `trail` of `files/i18n/*.json`.
 - **A text or a language**: `files/i18n/<language>.json` (`en.json` has every key).
 - **A block**: its module in `blocks/`, then `ORDER` and the modes in `blocks/__init__.py`.
-- **An agent**: `CATALOGUE` and `AGENT_TOOLS`, `blocks/ai.py` (`INSTALLERS`), `blocks/context.py`
+- **An agent**: `CATALOGUE` and `AGENT_TOOLS`, `blocks/ai.py`, `blocks/context.py`
   (`AGENTS`), its name in `tools/notify.py`, a row in `files/skills/kinobu-system/agents.md`.
 - **The logo or wordmark**: `python3 tools/branding.py`, `python3 tools/logo.py`.
 - **A release**: `VERSION` in `src/kinobu/__init__.py`, tests green, the author commits and tags,

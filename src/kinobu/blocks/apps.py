@@ -26,7 +26,7 @@ GRAAL_SHA256 = "2ae8b03dfcb0a5bbcb55ffd122e8ffee24e3afce04bccc82932789acd005d1e1
 JAVA_DIR = f"/opt/java/graalvm-jdk-{GRAAL_VERSION}"
 
 # Handy: dictation (Super+Space) and the ears of the voice assistant
-HANDY_API = "https://api.github.com/repos/cjpais/Handy/releases/latest"
+HANDY = "cjpais/Handy"
 HANDY_STORE = ".local/share/com.pais.handy/settings_store.json"
 # Only what differs from Handy's own defaults; the language follows the desktop's
 HANDY_SETTINGS = {
@@ -205,18 +205,12 @@ def deb_step(software_id: str, spec: str) -> Step:
 # --- Handy ---
 def handy_steps(ctx: Ctx, configure: bool):
     """Handy installed (its release checked against GitHub's digest) and set up."""
-    cache: dict[str, object] = {}
 
     def latest(c: Ctx) -> tuple[str, str, str]:
         """(version, .deb URL, sha256) of Handy's latest release; empty strings when unknown."""
-        if "release" not in cache:
-            data = c.sys.net.get_json(HANDY_API) or {}
-            version = str(data.get("tag_name", "")).lstrip("v")
-            asset = next((a for a in data.get("assets", []) if str(a.get("name", "")).endswith("_amd64.deb")), {})
-            digest = str(asset.get("digest") or "")
-            cache["release"] = (version, str(asset.get("browser_download_url", "")),
-                                digest.split(":", 1)[1] if digest.startswith("sha256:") else "")
-        return cache["release"]  # type: ignore[return-value]
+        release = c.sys.net.latest(HANDY)
+        name = next((n for n in release.files if n.endswith("_amd64.deb")), "") if release else ""
+        return (release.version, release.url(name), release.digest(name)) if release and name else ("", "", "")
 
     def check(c: Ctx) -> Change | None:
         """Missing or older than the latest release → a change."""

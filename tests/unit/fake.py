@@ -17,6 +17,7 @@ from kinobu.system import System  # noqa: E402
 from kinobu.system.apt import Apt  # noqa: E402
 from kinobu.system.dconf import Dconf  # noqa: E402
 from kinobu.system.files import Files, sha256_of  # noqa: E402
+from kinobu.system.net import Release  # noqa: E402
 from kinobu.system.proc import Proc, Result  # noqa: E402
 from kinobu.ui.term import Ui  # noqa: E402
 
@@ -73,6 +74,11 @@ class FakeProc(Proc):
         self.calls.append((list(source), False))
         self.run(argv, root=root)
 
+    def pour(self, source, argv, *, root=False) -> str:
+        """Record it, with a file that nobody changes meanwhile."""
+        self.run(argv, root=root)
+        return sha256_of(Path(source))
+
     def spawn(self, argv, env=None) -> None:
         """Record a background start."""
         self.spawned.append(list(argv))
@@ -115,6 +121,11 @@ class FakeNet:
         """The JSON fixture of url, None when there is none."""
         self.got.append(url)
         return self.json.get(url)
+
+    def latest(self, repository):
+        """The release that the JSON fixture of its address says."""
+        data = self.get_json(f"https://api.github.com/repos/{repository}/releases/latest")
+        return Release(data) if isinstance(data, dict) and data.get("tag_name") else None
 
     def get_text(self, url):
         """The text fixture of url, None when there is none."""

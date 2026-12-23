@@ -130,12 +130,21 @@ class TestDownloads(unittest.TestCase):
         self.refused(E_DOWNLOAD, "/plain")
         self.assertEqual(Site.asked, [("/plain", "")])
 
+    def test_it_is_there(self):
+        """One that arrived whole in a run that was cut later is not asked for again; another thing with its name is."""
+        for had, asked in ((BODY, 0), (b"another", 1)):
+            Site.asked.clear()
+            self.dest.write_bytes(had)
+            self.assertEqual(self.net.download(self.url + "/file", self.dest, sha256=SHA.upper(), resume=True), SHA)
+            self.assertEqual((sha256_of(self.dest), len(Site.asked)), (SHA, asked))
+
     def test_it_goes_on(self):
         """A cut download, from where it was; from the beginning when the site cannot, or when it had arrived whole."""
         for path, had, asked in (("/file", BODY[:1000], ["bytes=1000-"]), ("/whole", BODY[:1000], ["bytes=1000-", ""]),
                                  ("/file", BODY, [f"bytes={len(BODY)}-"]), ("/file", None, [""])):
             with self.subTest(path, had=had and len(had)):
                 Site.asked.clear()
+                self.dest.unlink(missing_ok=True)
                 if had is not None:
                     self.part.write_bytes(had)
                 self.net.download(self.url + path, self.dest, sha256=SHA, resume=True)

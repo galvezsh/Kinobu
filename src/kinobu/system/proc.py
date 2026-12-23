@@ -1,5 +1,6 @@
 """Running commands: output to the log, one live line on screen, sudo asked once and kept alive."""
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -7,6 +8,7 @@ import threading
 from collections.abc import Iterable, Sequence
 from contextlib import nullcontext, suppress
 from dataclasses import dataclass
+from pathlib import Path
 from typing import IO
 
 from kinobu.errors import E_COMMAND, E_SUDO, KinobuError
@@ -36,7 +38,7 @@ class Proc:
         self._keepalive: threading.Event | None = None
 
     def run(self, argv: Sequence[str], *, root: bool = False, live: bool = True, check: bool = True,
-            capture: bool = False, input: str | None = None, stdin: IO[bytes] | None = None, env: dict[str, str] | None = None,
+            capture: bool = False, input: str | None = None, stdin: IO[bytes] | int | None = None, env: dict[str, str] | None = None,
             cwd: str | None = None, timeout: float | None = None) -> Result:
         """Run argv (with `sudo -n` when root); its input is a text or an open file; output to the log, or captured; raise on failure."""
         args = (["sudo", "-n", *argv] if root else list(argv))
@@ -89,6 +91,29 @@ class Proc:
                 feeder.stdout.close()                       # when argv ended before, it ends too
         if feeder.returncode:
             raise KinobuError(E_COMMAND, f"{source[0]} failed (exit code {feeder.returncode})", "something changed those files meanwhile")
+
+    def pour(self, source: Path, argv: Sequence[str], *, root: bool = False) -> str:
+        """Run argv with a file as its input, and the SHA-256 of what it was given: a file of the person's can be another one by the
+        time that root reads it, and what was given cannot."""
+        digest = hashlib.sha256()
+
+        def give(file: IO[bytes], pipe: IO[bytes]) -> None:
+            """The file, until its end or until nobody reads any more."""
+            with suppress(BrokenPipeError), pipe:
+                while piece := file.read(1 << 20):
+                    digest.update(piece)
+                    pipe.write(piece)
+
+        with open(source, "rb") as file:
+            read, write = os.pipe()
+            giver = threading.Thread(target=give, args=(file, open(write, "wb")))
+            giver.start()
+            try:
+                self.run(argv, root=root, live=False, stdin=read)
+            finally:
+                os.close(read)                              # when argv ended before, the other one ends too
+                giver.join()
+        return digest.hexdigest()
 
     def _end(self, p: subprocess.Popen) -> None:
         """Ctrl+C, or the window closed: the command got it too, and root's end what they have in hands first (APT, a package

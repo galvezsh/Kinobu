@@ -15,7 +15,7 @@ from kinobu.engine.step import INSTALL, UPDATE, USER, USER_UPDATE
 from kinobu.errors import KinobuError
 from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
-from tests.unit.world import HANDY_DEB, World
+from tests.unit.world import HANDY_API, HANDY_DEB, World
 
 
 def run(world: World, mode: str | None = None, plan: bool = False) -> Runner:
@@ -323,7 +323,7 @@ class TestApps(unittest.TestCase):
 
     def test_handy_without_digest_is_not_installed(self):
         """No published checksum: Handy is not installed, a warning says why."""
-        self.w.m.sys.net.json[apps.HANDY_API]["assets"][0]["digest"] = None
+        self.w.m.sys.net.json[HANDY_API]["assets"][0]["digest"] = None
         run(self.w)
         self.assertFalse(self.w.m.sys.apt.installed("handy"))
         self.assertNotIn(HANDY_DEB, self.w.m.sys.net.got)

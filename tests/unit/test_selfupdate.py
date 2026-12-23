@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from kinobu import selfupdate
+from kinobu import REPOSITORY, selfupdate
 from kinobu.engine.runner import Lock
 from kinobu.errors import E_CHECKSUM, E_LOCK, E_SIGNATURE, E_UPDATE, KinobuError
 from kinobu.paths import ROOT
@@ -17,6 +17,7 @@ from tests.unit.world import tar_bytes
 
 NEW = "9.9.0"
 BASE = "https://github.com/galvezsh/Kinobu/releases/download/v9.9.0/"
+API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 
 
 def release_tar(version: str = NEW) -> bytes:
@@ -44,7 +45,7 @@ class TestSelfUpdate(unittest.TestCase):
             {"name": f"kinobu-{NEW}.tar.gz", "browser_download_url": BASE + f"kinobu-{NEW}.tar.gz",
              "digest": f"sha256:{sha}"},
             {"name": "SHA256SUMS", "browser_download_url": BASE + "SHA256SUMS"}]}
-        net.json[selfupdate.API] = self.release
+        net.json[API] = self.release
         net.text[BASE + "SHA256SUMS"] = f"{sha}  kinobu-{NEW}.tar.gz\n"
         net.data[BASE + f"kinobu-{NEW}.tar.gz"] = self.data
         self.execs = []
@@ -137,7 +138,7 @@ class TestSelfUpdate(unittest.TestCase):
 
     def test_offline_goes_on(self):
         """GitHub cannot be asked: a warning, the installed version is applied again."""
-        del self.m.sys.net.json[selfupdate.API]
+        del self.m.sys.net.json[API]
         self.switch()
         self.assertEqual(self.execs, [])
         self.assertEqual(len(self.m.sys.ui.report.warnings), 1)

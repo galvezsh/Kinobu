@@ -10,7 +10,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-from kinobu import catalogue, face
+from kinobu import catalogue, face, ollama
 from kinobu.blocks import apps, desktop, look, remove, shell, voice
 from kinobu.check import Hardware
 from kinobu.engine.step import INSTALL
@@ -27,6 +27,8 @@ driver   : xserver-xorg-video-nouveau - distro free builtin
 
 """
 WEATHER = "<(uint32 2, <('Madrid', 'LEMD', true, [(0.71, -0.06)], [(0.70, -0.06)])>)>"
+HANDY_API = f"https://api.github.com/repos/{apps.HANDY}/releases/latest"
+OLLAMA_API = f"https://api.github.com/repos/{ollama.REPOSITORY}/releases/latest"
 HANDY_DEB = "https://github.com/cjpais/Handy/releases/download/v0.10.3/Handy_0.10.3_amd64.deb"
 HOWDY = {   # a little of what Howdy's .deb holds
     "DEBIAN/control": "Package: howdy\n", "DEBIAN/conffiles": "/etc/howdy/config.ini\n", "DEBIAN/md5sums": "",
@@ -35,7 +37,7 @@ HOWDY = {   # a little of what Howdy's .deb holds
     "etc/howdy/dlib-data/install.sh": "wget", "etc/howdy/dlib-data/Readme.md": "", "usr/bin/howdy": "#!/bin/sh\n",
     "usr/share/pam-configs/howdy": "Default: yes\n", "lib/security/howdy/compare.py": "", "lib/security/howdy/pam_howdy.so": "",
 }
-INSTALLERS = {"claude.ai": "claude", "ollama.com": "ollama", "astral.sh": "uv"}
+INSTALLERS = {"claude.ai": "claude", "astral.sh": "uv"}
 
 
 def tar_bytes(files: dict[str, bytes], mode: str = "w:gz") -> bytes:
@@ -59,6 +61,13 @@ def zip_bytes(files: dict[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
+def ollama_release(version: str, *more: str) -> dict:
+    """What GitHub says of Ollama's latest one."""
+    return {"tag_name": f"v{version}", "assets": [
+        {"name": name, "browser_download_url": f"https://github.com/ollama/ollama/releases/download/v{version}/{name}", "size": 1_756_992_961,
+         "digest": "sha256:" + hashlib.sha256(b"fixture").hexdigest()} for name in ("ollama-linux-amd64.tar.zst", "ollama-linux-amd64-rocm.tar.zst", *more)]}
+
+
 class World:
     """The machine plus the state its commands keep (units, snaps, fonts, browser, groups…)."""
 
@@ -74,6 +83,7 @@ class World:
         self.drivers: list[str] = []
         self.snaps: set[str] = set()
         self.fonts = False
+        self.ollama: str | None = "0.40.25"              # the version inside the package that comes
         self.browser = "firefox_firefox.desktop"
         self.net_autostart = False
         self.npm_prefix = "/usr"
@@ -90,7 +100,9 @@ class World:
         """What a fresh Ubuntu desktop has, and what the internet serves."""
         w = self.m.write
         w("/etc/os-release", 'NAME="Ubuntu"\nVERSION_ID="26.04"\nUBUNTU_CODENAME=resolute\n')
-        w("/etc/group", "root:x:0:\nadm:x:4:syslog\nlibvirt:x:130:\n")
+        w("/etc/group", "root:x:0:\nadm:x:4:syslog\nvideo:x:44:\nlibvirt:x:130:\nrender:x:992:\n")
+        w("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\n")
+        w("/etc/systemd/system/multi-user.target.wants/cron.service", "")
         w(shell.PTYXIS_SCHEMA, "<schemalist/>")
         w("/usr/share/applications/geary-autostart.desktop", "[Desktop Entry]\nName=Geary\n")
         w("/usr/share/pixmaps/faces/leaf.jpg", "jpg")
@@ -110,9 +122,10 @@ class World:
         net = self.m.sys.net
         for repo in catalogue.REPOS:
             net.data[repo.key_url] = repo.fingerprints[0].encode()
-        net.json[apps.HANDY_API] = {"tag_name": "v0.10.3", "assets": [
+        net.json[HANDY_API] = {"tag_name": "v0.10.3", "assets": [
             {"name": "Handy_0.10.3_amd64.deb", "browser_download_url": HANDY_DEB,
              "digest": "sha256:" + hashlib.sha256(b"fixture").hexdigest()}]}
+        net.json[OLLAMA_API] = ollama_release("0.40.25")
         net.data[apps.GRAAL_URL] = tar_bytes({"graalvm-jdk-25.0.5+9.1/bin/java": b"#!/bin/sh\n"})
         net.data[f"https://github.com/ryanoasis/nerd-fonts/releases/download/{shell.NERD_FONT_VERSION}/"
                  f"{shell.NERD_FONT_ARCHIVE}.tar.xz"] = tar_bytes(
@@ -206,10 +219,6 @@ class World:
         if cmd in ("bash", "sh") and rest and rest[0].endswith("installer.sh"):
             url = next(u for u in reversed(self.m.sys.net.got) if any(h in u for h in INSTALLERS))
             name = next(n for h, n in INSTALLERS.items() if h in url)
-            if name == "ollama":                 # for the whole computer
-                self.m.write("/usr/local/bin/ollama", "#!/bin/sh\n")
-                self.proc.commands.add("ollama")
-                return (0, "")
             self.home(".local/bin").mkdir(parents=True, exist_ok=True)
             self.home(".local/bin", name).write_text("#!/bin/sh\n")
             return (0, "")
@@ -234,6 +243,25 @@ class World:
             out, src = Path(rest[rest.index("-o") + 1]), Path(rest[-1])
             out.write_bytes(b"dearmored:" + src.read_bytes())
             return (0, "")
+        if cmd == "tar" and "--zstd" in rest:
+            if self.ollama is None:                      # a full disk
+                return (2, "")
+            new = Path(rest[rest.index("-C") + 1])
+            for name in ("bin/ollama", "lib/ollama/libggml.so"):
+                (new / name).parent.mkdir(parents=True, exist_ok=True)
+                (new / name).write_text(self.ollama)
+            self.proc.commands.add("ollama")
+            return (0, "")
+        if cmd == "ollama":
+            said = self.m.sys.files.read_text("/usr/local/bin/ollama")
+            return (0, f"Warning: could not connect to a running Ollama instance\nWarning: client version is {said}\n" if said else "")
+        if cmd == "useradd":
+            for path, line in (("/etc/passwd", "ollama:x:990:990::/usr/share/ollama:/bin/false\n"), ("/etc/group", "ollama:x:990:\n")):
+                self.m.write(path, self.m.sys.files.read_text(path) + line)
+            self.m.write("/usr/share/ollama/.ollama/id", "")
+            for group in rest[rest.index("-G") + 1].split(","):
+                self.edit_group(group, "ollama", add=True)
+            return (0, "")
         if cmd == "usermod":
             self.edit_group(rest[-2], rest[-1], add=True)
             return (0, "")
@@ -242,6 +270,11 @@ class World:
             return (0, "")
         if cmd == "userdel":
             self.proc.commands.discard(rest[-1])
+            for path in ("/etc/passwd", "/etc/group"):
+                kept = [line for line in self.m.sys.files.read_text(path).splitlines(keepends=True) if not line.startswith(f"{rest[-1]}:")]
+                self.m.write(path, "".join(kept))
+            self.edit_group("video", rest[-1], add=False)
+            self.edit_group("render", rest[-1], add=False)
             return (0, "")
         if cmd == "gdbus":
             return self.gdbus(rest)

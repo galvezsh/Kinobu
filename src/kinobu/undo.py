@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from urllib.parse import unquote
 
-from kinobu import APP_ID, NAME
+from kinobu import APP_ID, NAME, ollama
 from kinobu.blocks import context, desktop, own, shell
 from kinobu.engine.step import REMOVE_USER, Ctx
 from kinobu.errors import E_FILE, KinobuError
@@ -28,8 +28,7 @@ TOOL_PATHS = {
     "claude": (".local/bin/claude", ".local/share/claude"),
     "uv": (".local/bin/uv", ".local/bin/uvx", ".local/share/uv", ".cache/uv", ".config/uv/uv-receipt.json"),
 }
-OLLAMA_PATHS = ("/etc/systemd/system/ollama.service", "/etc/systemd/system/ollama.service.d", "/usr/local/bin/ollama",
-                "/usr/local/lib/ollama", "/usr/share/ollama")
+OLLAMA_PATHS = (ollama.UNIT, f"{ollama.UNIT}.d", ollama.PROGRAM, ollama.LIBRARY, ollama.NEW, ollama.OLD, ollama.KEEPS)
 
 
 def ordered(items: Iterable[Item]) -> list[Item]:

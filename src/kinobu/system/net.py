@@ -38,6 +38,29 @@ def why(code: int, status: int) -> tuple[str, str]:
     return f"curl {code}", "check the internet connection and run it again"
 
 
+class Release:
+    """The latest release of a project on GitHub: its version and its files."""
+
+    def __init__(self, data: dict) -> None:
+        """Read the API's answer."""
+        self.version = str(data.get("tag_name") or "").removeprefix("v")
+        self.preliminary = bool(data.get("prerelease") or data.get("draft"))
+        self.files = {str(a.get("name")): a for a in data.get("assets") or [] if isinstance(a, dict)}
+
+    def url(self, name: str) -> str:
+        """A file's address ("" when the release lacks it)."""
+        return str(self.files.get(name, {}).get("browser_download_url") or "")
+
+    def digest(self, name: str) -> str:
+        """GitHub's own SHA-256 of a file ("" when it gives none)."""
+        kind, _, value = str(self.files.get(name, {}).get("digest") or "").partition(":")
+        return value if kind == "sha256" else ""
+
+    def size(self, name: str) -> int:
+        """Its bytes (0 when it is not said)."""
+        return int(self.files.get(name, {}).get("size") or 0)
+
+
 class Net:
     """Gets files and small JSON answers from the internet."""
 
@@ -47,6 +70,7 @@ class Net:
         self.files = files
         self.sleep = sleep
         self.reached = True                       # once nothing answers, each of the ones that follow asks only once
+        self.releases: dict[str, Release | None] = {}
 
     def download(self, url: str, dest: str | Path, sha256: str | None = None, resume: bool = False) -> str:
         """Download to dest through dest.part; with resume, what a run before left there is not asked for again. Its SHA-256.
@@ -59,6 +83,8 @@ class Net:
         real.parent.mkdir(parents=True, exist_ok=True)
         if not resume:
             part.unlink(missing_ok=True)
+        elif sha256 and real.is_file() and sha256_of(real) == sha256.lower():
+            return sha256.lower()
 
         def size() -> str:
             """Megabytes downloaded so far."""
@@ -112,3 +138,10 @@ class Net:
             return json.loads(text)
         except json.JSONDecodeError:
             return None
+
+    def latest(self, repository: str) -> Release | None:
+        """The latest release of a project of GitHub's ("owner/name"), asked for once in a run; None when it cannot be known."""
+        if repository not in self.releases:
+            data = self.get_json(f"https://api.github.com/repos/{repository}/releases/latest")
+            self.releases[repository] = Release(data) if isinstance(data, dict) and data.get("tag_name") else None
+        return self.releases[repository]

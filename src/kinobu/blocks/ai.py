@@ -2,16 +2,11 @@
 
 import os
 
-from kinobu import catalogue
+from kinobu import catalogue, ollama
 from kinobu.blocks.apps import deb_step
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
-from kinobu.system.ledger import FOR_ALL
 
-# Official installers, run as the user: (software id, command it installs, installer URL, shell)
-INSTALLERS = (
-    ("claude", "claude", "https://claude.ai/install.sh", "bash"),
-    ("ollama", "ollama", "https://ollama.com/install.sh", "sh"),
-)
+CLAUDE_URL = "https://claude.ai/install.sh"       # official installers, run as the user
 LMSTUDIO = "lm-studio https://lmstudio.ai/download/latest/linux/x64?format=deb"   # package, URL
 UV_URL = "https://astral.sh/uv/install.sh"
 
@@ -32,33 +27,52 @@ def has(ctx: Ctx, command: str) -> str | None:
     return str(local) if ctx.sys.files.is_file(local) else None
 
 
-def run_installer(ctx: Ctx, url: str, shell: str) -> None:
-    """Download an official installer and run it as the user, its output in the log."""
+def install_tool(ctx: Ctx, command: str, url: str, shell: str) -> None:
+    """A new tool from its official installer, run as the user with its output in the log."""
     script = ctx.sys.files.temp_file("installer.sh")
     ctx.sys.net.download(url, script)
-    ctx.sys.proc.run([shell, str(ctx.sys.files.p(script))])
+    with ctx.sys.ledger.announced("tool", [command], user=True, arrived=lambda name: has(ctx, name) is not None):
+        ctx.sys.proc.run([shell, str(ctx.sys.files.p(script))])
 
 
-def install_tool(ctx: Ctx, command: str, url: str, shell: str) -> None:
-    """A new tool from its official installer."""
-    with ctx.sys.ledger.announced("tool", [command], user=command not in FOR_ALL, arrived=lambda name: has(ctx, name) is not None):
-        run_installer(ctx, url, shell)
-
-
-def installer_step(software_id: str, command: str, url: str, shell: str) -> Step:
-    """A tool installed by its vendor's own installer (a failure is a warning)."""
-    name = catalogue.name(software_id)
+def claude_step() -> Step:
+    """Claude Code by its own installer (a failure is a warning)."""
 
     def apply(c: Ctx) -> None:
-        """Run the installer; an agent then needs one sign-in."""
-        install_tool(c, command, url, shell)
-        if software_id in catalogue.AGENT_TOOLS:
-            c.ui.report.next_step(f"Open {name} once to sign in: type {command} in a terminal")
+        """Run the installer; it then needs one sign-in."""
+        install_tool(c, "claude", CLAUDE_URL, "bash")
+        c.ui.report.next_step("Open Claude Code once to sign in: type claude in a terminal")
 
-    return Step(f"ai.{software_id}", "Already installed",
-                lambda c: None if has(c, command) else Change("Installed"), apply, optional=True,
-                program=software_id, failed=f"{name} could not be installed",
-                hint=f"run Kinobu again later, or see {url.rsplit('/', 1)[0]}")
+    return Step("ai.claude", "Already installed", lambda c: None if has(c, "claude") else Change("Installed"), apply, optional=True,
+                program="claude", failed="Claude Code could not be installed", hint="run Kinobu again later, or see https://claude.ai")
+
+
+def ollama_step() -> Step:
+    """Ollama and its service, for the whole computer: one that is there in another way is left as it is."""
+
+    def apply(c: Ctx) -> None:
+        """What is missing: a run that was cut left it without its service."""
+        with c.sys.ledger.announced("tool", ["ollama"], user=False, arrived=lambda name: has(c, name) is not None):
+            if not has(c, "ollama"):
+                ollama.put(c, c.sys.net.latest(ollama.REPOSITORY))
+            ollama.serve(c)
+
+    return Step("ai.ollama", "Already installed", lambda c: None if has(c, "ollama") and not ollama.missing(c) else Change("Installed"), apply,
+                optional=True, root=True, program="ollama", failed="Ollama could not be installed", hint=f"run Kinobu again later, or see {ollama.PAGE}")
+
+
+def ollama_update() -> Step:
+    """The latest one, only when it is newer."""
+
+    def check(c: Ctx) -> Change | None:
+        """An older one → a change."""
+        release = c.sys.net.latest(ollama.REPOSITORY)
+        if release is None:
+            c.ui.info(f"Could not check for a newer Ollama ({ollama.version(c)} kept)")
+        return Change(f"Ollama {release.version} installed") if release and ollama.old(c, release) else None
+
+    return Step("ai.update.ollama", "Up to date", check, lambda c: ollama.renew(c, c.sys.net.latest(ollama.REPOSITORY)), optional=True, root=True,
+                program="ollama", failed="Ollama could not be updated", hint="the one that was there goes on")
 
 
 def default_agent(ctx: Ctx) -> str | None:
@@ -118,13 +132,12 @@ def steps(ctx: Ctx):
         yield from update_steps(ctx)
         return
     yield npm_prefix_step()
-    for software_id, command, url, shell in INSTALLERS:
-        if software_id not in ctx.chosen:
-            continue
-        if ctx.user_mode and software_id not in catalogue.AGENT_TOOLS:
-            continue                       # Ollama installs a system service: never in a user run
-        yield Heading(catalogue.name(software_id))
-        yield installer_step(software_id, command, url, shell)
+    if "claude" in ctx.chosen:
+        yield Heading("Claude Code")
+        yield claude_step()
+    if ctx.sys.system_writes and "ollama" in ctx.chosen:
+        yield Heading("Ollama")
+        yield ollama_step()
     if ctx.sys.system_writes and "lmstudio" in ctx.chosen:
         yield Heading("LM Studio")
         package, url = LMSTUDIO.split(" ", 1)
@@ -139,25 +152,19 @@ def steps(ctx: Ctx):
 
 def update_steps(ctx: Ctx):
     """Each installed tool updated with its own updater."""
-    found = False
-    for software_id, command, url, shell in INSTALLERS:
-        if not has(ctx, command):
-            continue
-        found = True
-        yield Heading(catalogue.name(software_id))
-        if software_id == "claude":
-            yield Step("ai.update.claude", "Up to date", lambda c: Change("Up to date"),
-                       lambda c: c.sys.proc.run([has(c, "claude") or "claude", "update"]), always=True,
-                       optional=True, failed="Claude Code could not be updated", hint="it updates itself too")
-        elif ctx.sys.system_writes:        # Ollama: the installer is also the updater (settings kept)
-            yield Step(f"ai.update.{software_id}", "Up to date", lambda c: Change("Up to date"),
-                       lambda c, url=url, shell=shell: run_installer(c, url, shell), always=True, optional=True,
-                       failed=f"{catalogue.name(software_id)} could not be updated")
-    if ctx.sys.apt.installed("lm-studio"):
-        found = True
+    claude, theirs, studio = has(ctx, "claude"), has(ctx, "ollama"), ctx.sys.apt.installed("lm-studio")
+    if claude:
+        yield Heading("Claude Code")
+        yield Step("ai.update.claude", "Up to date", lambda c: Change("Up to date"),
+                   lambda c: c.sys.proc.run([has(c, "claude") or "claude", "update"]), always=True,
+                   optional=True, failed="Claude Code could not be updated", hint="it updates itself too")
+    if theirs:
+        yield Heading("Ollama")
+        yield ollama_update() if ctx.sys.files.exists(ollama.PROGRAM) else Note("It was put here in another way, and it is left as it is")
+    if studio:
         yield Heading("LM Studio")
         yield Note("It updates itself")
-    if not found:
+    if not (claude or theirs or studio):
         yield Heading("AI tools")
         yield Note("None installed")
     yield Heading("uv (Python tools for your agents)")

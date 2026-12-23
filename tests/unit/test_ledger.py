@@ -277,9 +277,10 @@ class TestEverythingIsWrittenDown(unittest.TestCase):
             remove.GDM_SETTINGS, f"{remove.SPLASH}/kinobu.plymouth",       # what --remove of its tools takes out
             home + ".npmrc" if "npm-prefix" in self.names("choice") else "",
             "/etc/group" if self.names("group") else "",
+            "/etc/passwd" if "ollama" in self.names("tool") else "",       # its user, that goes with it
             *(f"/etc/systemd/user/graphical-session.target.wants/{n[7:]}" for n in self.names("unit")
               if n.startswith("global:")))
-        trees = self.names("tree") | {f"{home}.local/share/gnome-shell/extensions/{n}" for n in self.names("extension")}
+        trees = self.names("tree") | set(undo.OLLAMA_PATHS if "ollama" in self.names("tool") else ()) | {f"{home}.local/share/gnome-shell/extensions/{n}" for n in self.names("extension")}
         return (self.w.ctx.paths.own(path) or path in reasons or path in self.names("file", "link", "block", "json")
                 or any(path.startswith(tree + "/") for tree in trees)
                 or any(repo.strays and path.startswith(repo.strays) for repo in catalogue.REPOS))  # what a maker's package leaves: it goes with it
@@ -293,6 +294,7 @@ class TestEverythingIsWrittenDown(unittest.TestCase):
         self.assertEqual([p for p in differs["file"] | differs["link"] if not self.covered(p)], [])
         self.assertEqual(differs["apt"], self.names("apt", "gone", "driver"))
         self.assertEqual(differs["setting"], {i.name for i in self.ledger.items("setting") if not i.data.get("look")})
+        differs["group"] = {name for name in differs["group"] if "ollama" not in name}
         for kind in ("snap", "unit", "group"):
             self.assertEqual(differs[kind], self.names(kind), kind)
         self.assertEqual(self.names("choice"), {"browser", "npm-prefix"})

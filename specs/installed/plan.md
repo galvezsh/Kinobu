@@ -35,7 +35,7 @@ Part of [spec.md](spec.md). Names, signatures and data here are decided.
 | `setting` | dconf key | `was`, `now` (dconf's text, `null` = not set), or `added`, `taken`; `look` | user | `Dconf.write`, `load`; the look's step | never |
 | `apt` | package | | system | `Apt.install` | it is not installed |
 | `snap` | snap | | system | `System.snap_install` | it is not in `all_snaps()` |
-| `tool` | `claude`, `ollama`, `uv` | | `ollama` system, the rest user | `ai.installer_step`, `ai.uv` | `ai.has()` does not find it |
+| `tool` | `claude`, `ollama`, `uv` | | `ollama` system, the rest user | `ai.claude_step`, `ai.ollama_step`, `ai.uv` | `ai.has()` does not find it |
 | `extension` | uuid | | user | `desktop.extension_step` | its folder is missing |
 | `unit` | `system:`, `user:` or `global:` + unit | `was`, `now` (`enabled`, `disabled`, `masked`) | `user:` user, the rest system | `System.unit` | the state is not `now` |
 | `group` | `<user>:<group>` | | system | `System.join_group` | the user is not in it |

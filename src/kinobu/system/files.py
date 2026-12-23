@@ -303,7 +303,7 @@ class Files:
         if user or self.writable(path):
             os.replace(self.p(path), self.p(new))
         else:
-            self._sys(path, ["mv", "-f", str(self.p(path)), str(self.p(new))])
+            self._sys(path, ["mv", "-fT", str(self.p(path)), str(self.p(new))])
 
     def _flush(self, real: Path) -> None:
         """A file or a folder, on the disk now."""
@@ -385,6 +385,20 @@ class Files:
                 self._sys(path, ["mv", "-T", str(real), str(old)])
             self._sys(path, ["mv", "-T", str(new), str(real)])
             self._sys(path, ["rm", "-rf", str(old)])
+
+    def unpack(self, archive: str | Path, sha256: str, path: str | Path) -> None:
+        """What is inside an archive of programs, in a system folder and for everybody to read. Root does not read the archive, that is
+        the person's: it is given it, and what it was given has to be what was checked."""
+        real, root = self.p(path), not self.writable(path)
+        if root:
+            self._folders(real)
+        else:
+            real.mkdir(parents=True, exist_ok=True)
+        with self.proc.ui.live(lambda: "unpacking…"):
+            given = self.proc.pour(self.p(archive), ["tar", "-C", str(real), "--zstd", "-xf", "-", "--no-same-owner", "--no-same-permissions"], root=root)
+        if given != sha256.lower():
+            raise KinobuError(E_CHECKSUM, f"{Path(archive).name} is not the one that was checked any more: it was not used")
+        self.proc.run(["chmod", "-R", "u=rwX,go=rX", str(real)], root=root, live=False)
 
     def _copy_tree(self, source: Path, real: Path, new: Path, old: Path) -> None:
         """install_tree where nobody's permission is needed (a PREFIX of the user's)."""

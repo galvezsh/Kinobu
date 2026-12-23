@@ -7,7 +7,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-from kinobu import APP_ID, NAME, VERSION, catalogue
+from kinobu import APP_ID, NAME, VERSION, catalogue, ollama
 from kinobu.apps.theme import SETTINGS_KEYS
 from kinobu.blocks import ai, apt, branding, context, desktop, look, own, services, shell, shortcuts
 from kinobu.blocks import kinobu as kinobu_block
@@ -197,8 +197,11 @@ def system_programs(ctx: Ctx, add: Adder) -> None:
         for name in names:
             if name in (asked if kind == "apt" else snaps):
                 add(kind, name, sure=False, program=program)
-    if ai.has(ctx, "ollama"):
+    if ctx.sys.files.exists(ollama.PROGRAM):
         add("tool", "ollama", sure=False, program="ollama")
+        add_file(ctx, add, ollama.UNIT, ollama.UNIT_TEXT, "ollama")              # not the one that its own installer writes
+        if ctx.sys.files.read_text(ollama.UNIT) == ollama.UNIT_TEXT and ctx.sys.unit_state(ollama.SERVICE) == "enabled":
+            add("unit", f"system:{ollama.SERVICE}", program="ollama", was="", now="enabled")
 
 
 def user_files(ctx: Ctx, add: Adder) -> None:

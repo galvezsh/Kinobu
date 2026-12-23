@@ -93,10 +93,13 @@ configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs i
   GraalVM when present, autoremove/clean. No new apps.
 
 ## ai — `install_ai_tools`, `update_ai_tools` (ai.sh)
-npm prefix `~/.local`; `~/.local/bin` on PATH for the run; official installers (Claude Code,
-Ollama) downloaded and run as the user (a failure = warning); LM Studio .deb; uv installer;
-default agent file `~/.config/kinobu/agent`. Update form: `claude update`, Ollama's installer,
-`uv self update`. Ollama only in system runs. Unchanged otherwise.
+npm prefix `~/.local`; `~/.local/bin` on PATH for the run; Claude Code's own installer downloaded and run as the user (a failure = warning); LM Studio .deb;
+uv installer; default agent file `~/.config/kinobu/agent`. Update form: `claude update`, `uv self update`.
+
+**Ollama is put by Kinobu, not by its installer** (`ollama.py`, 2026-12-23), as its page says to do it by hand, only in system runs: its release on GitHub with
+the checksum that GitHub gives (with the AMD libraries when there is such a card), unpacked beside the one that is there and swapped once it is whole and on the disk; its own user
+(in `render` and `video`), the person in its group, `ollama.service` as its installer writes it. An update gets it only when there is a newer one, and starts the service again only if it was on.
+What it does not do, and its installer does: take the old one out first, bring 1.8 GB each time, add NVIDIA's repository. Nor does it touch one that is there in another way (a snap, `~/.local`): it says so.
 
 ## voice (Willow) — `install_voice` (ai.sh)
 Kokoro model and voices, Piper voices of the desktop language (en otherwise), `willow.py

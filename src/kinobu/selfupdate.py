@@ -17,9 +17,9 @@ from kinobu.errors import E_CHECKSUM, E_SIGNATURE, E_UPDATE, KinobuError
 from kinobu.paths import Paths, files_dir, installed_prefix, is_checkout
 from kinobu.system import System
 from kinobu.system.files import sha256_of
+from kinobu.system.net import Release
 from kinobu.ui.term import Ui
 
-API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 RELEASE_KEY = "release-key.asc"      # files/release-key.asc: added by the owner, never by an agent
 VERSION_LINE = re.compile(r'^VERSION = "([0-9]+\.[0-9]+\.[0-9]+)"$', re.M)
 
@@ -29,38 +29,18 @@ def as_tuple(version: str) -> tuple[int, ...]:
     return tuple(int(x) for x in version.split(".")) if re.fullmatch(r"[0-9]+(\.[0-9]+){2}", version) else ()
 
 
-class Release:
-    """The latest published release: its version and assets."""
-
-    def __init__(self, data: dict) -> None:
-        """Read the API's answer."""
-        self.version = str(data.get("tag_name", "")).removeprefix("v")
-        self.prerelease = bool(data.get("prerelease") or data.get("draft"))
-        self.assets = {str(a.get("name")): a for a in data.get("assets", []) if isinstance(a, dict)}
-        self.archive = f"{NAME.lower()}-{self.version}.tar.gz"
-
-    def url(self, name: str) -> str:
-        """An asset's download address ("" when the release lacks it)."""
-        return str(self.assets.get(name, {}).get("browser_download_url", ""))
-
-    def digest(self, name: str) -> str:
-        """GitHub's own SHA-256 of an asset ("" when the API gives none)."""
-        value = str(self.assets.get(name, {}).get("digest") or "")
-        return value.removeprefix("sha256:") if value.startswith("sha256:") else ""
-
-    def newer(self) -> bool:
-        """True when this release is a newer plain release than the running version."""
-        return not self.prerelease and as_tuple(self.version) > as_tuple(VERSION)
+def newer(release: Release) -> bool:
+    """True when it is a newer plain release than the running version."""
+    return not release.preliminary and as_tuple(release.version) > as_tuple(VERSION)
 
 
 def latest(ui: Ui, system: System) -> Release | None:
     """The latest release, None when GitHub cannot be asked (the installed version is re-applied)."""
-    data = system.net.get_json(API)
-    if not isinstance(data, dict) or "tag_name" not in data:
+    release = system.net.latest(REPOSITORY)
+    if release is None:
         ui.warn(f"GitHub could not be asked for a newer {NAME} (offline, or too many requests): "
                 f"{NAME} {VERSION} is applied again")
-        return None
-    return Release(data)
+    return release
 
 
 def expected_sum(sums: str, name: str) -> str:
@@ -118,21 +98,22 @@ def packed(tar: tarfile.TarFile) -> dict[str, str]:
 
 def fetch(ui: Ui, system: System, release: Release) -> tuple[Path, dict[str, str]]:
     """Download and check the release archive; its unpacked folder, and what there must be in it (`packed`)."""
+    name = f"{NAME.lower()}-{release.version}.tar.gz"
     sums = system.net.get_text(release.url("SHA256SUMS")) if release.url("SHA256SUMS") else None
-    if not sums or not release.url(release.archive):
+    if not sums or not release.url(name):
         raise KinobuError(E_UPDATE, f"{NAME} {release.version}'s release is incomplete", "try again later")
     check_signature(system, release, sums)
-    sha = expected_sum(sums, release.archive)
+    sha = expected_sum(sums, name)
     if not sha:
-        raise KinobuError(E_CHECKSUM, f"{release.archive} is not in SHA256SUMS")
-    if release.digest(release.archive) and release.digest(release.archive) != sha:
-        raise KinobuError(E_CHECKSUM, f"{release.archive}: GitHub's checksum and SHA256SUMS differ")
-    archive = system.files.temp_file(release.archive)
+        raise KinobuError(E_CHECKSUM, f"{name} is not in SHA256SUMS")
+    if release.digest(name) and release.digest(name) != sha:
+        raise KinobuError(E_CHECKSUM, f"{name}: GitHub's checksum and SHA256SUMS differ")
+    archive = system.files.temp_file(name)
     ui.info(f"Downloading {NAME} {release.version}")
-    system.net.download(release.url(release.archive), archive, sha256=sha)
+    system.net.download(release.url(name), archive, sha256=sha)
     raw = system.files.p(archive).read_bytes()             # once: what is checked is what is unpacked
     if hashlib.sha256(raw).hexdigest() != sha:
-        raise KinobuError(E_CHECKSUM, f"{release.archive} did not match its checksum: it was not used")
+        raise KinobuError(E_CHECKSUM, f"{name} did not match its checksum: it was not used")
     out = system.files.temp_dir() / "release"
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir()
@@ -157,7 +138,7 @@ def maybe_switch(ui: Ui, system: System, paths: Paths, execv=os.execv, ask: Call
     release = latest(ui, system)
     if release is None:
         return
-    if not release.newer():
+    if not newer(release):
         ui.ok(f"{NAME} {VERSION} is the latest")
         return
     back_from = system.files.read_text(paths.skipped).partition("\n")[0].strip()
