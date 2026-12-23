@@ -16,6 +16,7 @@ below and run `uv lock --script src/kinobu/apps/tts_worker.py`.
 
 import json
 import os
+import re
 import signal
 import sys
 import wave
@@ -26,6 +27,7 @@ import soundfile as sf
 PIPER_VOICES = {"davefx": "es_ES-davefx-medium.onnx", "joe": "en_US-joe-medium.onnx",
                 "kristin": "en_US-kristin-medium.onnx"}
 KOKORO_LANG = {"es": "es", "en": "en-us", "fr": "fr-fr", "it": "it", "pt": "pt-br"}   # else English
+MARK = re.compile(r"\([a-z]{2,6}\)")                # "(en)", where espeak goes into another language: Kokoro would say it
 loaded = {}
 MODELS = ""
 
@@ -51,8 +53,9 @@ def piper(voice):
 def speak(req):
     """One sentence to a WAV file."""
     if req["engine"] == "kokoro":
-        samples, rate = kokoro().create(req["text"], voice=req["voice"], speed=req.get("speed", 1.0),
-                                        lang=KOKORO_LANG.get(req.get("lang", "en"), "en-us"))
+        lang = KOKORO_LANG.get(req.get("lang", "en"), "en-us")
+        sounds = MARK.sub("", kokoro().tokenizer.phonemize(req["text"], lang))
+        samples, rate = kokoro().create(sounds, voice=req["voice"], speed=req.get("speed", 1.0), lang=lang, is_phonemes=True)
         peak = float(np.max(np.abs(samples))) or 1.0
         sf.write(req["out"], samples / peak * 0.89, rate)       # Kokoro comes out quiet: -1 dBFS
     elif req["engine"] == "piper":

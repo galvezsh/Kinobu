@@ -197,7 +197,7 @@ def voice_group(talk: "Conversation") -> Adw.PreferencesGroup:
     voice = combo(t("voice"), names, ids.index(talk.config["voice"]) if talk.config["voice"] in ids else 0, voice_chosen)
     listen = Gtk.Button(icon_name="media-playback-start-symbolic", valign=Gtk.Align.CENTER, tooltip_text=t("try"),
                         css_classes=["flat", "circular"])
-    listen.connect("clicked", lambda *_: talk.try_voice())
+    listen.connect("clicked", lambda *_: voice.set_subtitle(talk.try_voice()))
     voice.add_suffix(listen)
     group = Adw.PreferencesGroup(title=t("voice_group"))
     group.add(engine)

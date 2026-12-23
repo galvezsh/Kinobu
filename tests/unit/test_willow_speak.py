@@ -1,7 +1,9 @@
 """Willow's voice with real programs that are scripts: what they do wrong does not keep it speaking, nor mute, nor leaves anything behind."""
 
+import importlib.util
 import os
 import re
+import sys
 import tempfile
 import threading
 import time
@@ -12,7 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from kinobu.willow import process, speak
-from kinobu.willow.voice import Answer
+from kinobu.willow.voice import LONG, Answer, parts
 
 # It answers as the real one, but to some sentences
 VOICES = """#!/usr/bin/python3 -I
@@ -68,6 +70,28 @@ class TestAnswer(unittest.TestCase):
         self.assertEqual(list(answer.ready(final=False)), [" Hecho."])
 
 
+    def test_a_long_one(self):
+        """It goes by parts, at its commas or between two words, with nothing lost: what comes after it does not wait for all of it."""
+        plan = "El lunes tienes dentista a las diez, el martes la reunión con Marta, " * 8
+        for text, comma in ((plan.strip(), True), ("palabra " * 80, False), ("a" * 400, False), ("Son las dos.", False), ("Bueno, " + "palabra " * 40, False)):
+            cut = list(parts(text))
+            self.assertEqual("".join(cut).replace(" ", ""), text.replace(" ", ""))
+            self.assertLessEqual(max(map(len, cut)), LONG)
+            self.assertGreater(min(map(len, cut[:-1]), default=LONG), 60)
+            if comma:
+                self.assertTrue(all(part.endswith(",") for part in cut))
+        self.assertEqual(list(parts("")), [])
+
+    def test_read_aloud(self):
+        """The words of another alphabet, that the voices would spell by the names of their signs, are only seen; and a line to fill in, nothing."""
+        for text, said in (("Se dice おはようございます, ohayou gozaimasu.", "Se dice, ohayou gozaimasu."), ("Se dice «спасибо», spasiba.", "Se dice, spasiba."),
+                           ("Se dice شُكْرًا (shukran).", "Se dice (shukran)."), ("Se dice ευχαριστώ, efjaristó.", "Se dice ευχαριστώ, efjaristó."),
+                           ("你好。", ""), ("___", ""), ("Hola, नमस्ते y 你好, 世界。Fin.", "Hola, y Fin."), ("La 2ª, el 1º y 3 µm.", "La 2ª, el 1º y 3 µm."),
+                           ("Łódź y Dvořák, naïve cafe\u0301.", "Łódź y Dvořák, naïve cafe\u0301."), ('Pon "sí" "no" y 5 € (12:30).', 'Pon "sí" "no" y 5 € (12:30).'),
+                           ("Mira (https://ubuntu.com) aquí.", "Mira aquí.")):
+            self.assertEqual(speak.unspoken(text), said)
+
+
 class TestPackages(unittest.TestCase):
     """What the voices run as code is what was tried, and nothing else (the head of apps/tts_worker.py and its lock)."""
 
@@ -84,6 +108,18 @@ class TestPackages(unittest.TestCase):
             self.assertEqual([one for one in package["wheels"] if not re.fullmatch("sha256:[0-9a-f]{64}", one["hash"])], [], package["name"])
             self.assertTrue([one for one in package["wheels"] if re.search(r"(none-any|(cp312|abi3|none)-manylinux[\w.]*x86_64)\.whl$", one["url"])], package["name"])
         self.assertIn("--frozen", speak.TTS_ENV)
+
+    def test_a_word_of_another_language(self):
+        """espeak marks where it goes into it, "(en)", and Kokoro would say the mark aloud."""
+        spec = importlib.util.spec_from_file_location("tts_worker", Path(speak.__file__).parents[1] / "apps/tts_worker.py")
+        worker, voice = importlib.util.module_from_spec(spec), mock.Mock()
+        with mock.patch.dict(sys.modules, numpy=mock.MagicMock(), soundfile=mock.MagicMock()):       # they are in a Python of its own
+            spec.loader.exec_module(worker)
+        worker.loaded["kokoro"] = voice
+        voice.tokenizer.phonemize.return_value, voice.create.return_value = "lə (en)blˈuːtuːθ(fr) ɛt alymˈe", (mock.MagicMock(), 24000)
+        worker.speak({"engine": "kokoro", "voice": "ff_siwis", "lang": "fr", "text": "Le Bluetooth est allumé", "out": "x"})
+        voice.tokenizer.phonemize.assert_called_once_with("Le Bluetooth est allumé", "fr-fr")
+        self.assertEqual((voice.create.call_args.args, voice.create.call_args.kwargs["is_phonemes"]), (("lə blˈuːtuːθ ɛt alymˈe",), True))
         self.assertIn("--offline", speak.TTS_HERE)
 
 
@@ -133,6 +169,14 @@ class TestSpeaker(unittest.TestCase):
                     self.says("Dos.")
                     self.assertFalse(self.speaker.failed)
                     self.assertEqual(len(self.heard()), before + 2)
+
+    def test_one_wait_is_enough(self):
+        """The voices do not answer: what was waiting behind that sentence is only written, and not waited for one by one."""
+        begun = time.monotonic()
+        with mock.patch.object(speak, "ANSWER", 0.3), mock.patch.object(speak, "LOAD", 0.3):
+            self.says("Hangs.", "Hangs.", "Hangs.", "Hangs.", "Uno.")
+        self.assertLess(time.monotonic() - begun, 0.6)
+        self.assertEqual((self.heard(), self.speaker.failed), ([], True))
 
     def test_a_long_sentence(self):
         """It has more time the longer it is: a slow computer needs about what it lasts, and it must not be left without a voice."""

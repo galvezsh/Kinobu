@@ -311,6 +311,9 @@ class Conversation(GObject.Object):
     def looked(self, mic: bool | None, sound_muted: bool) -> None:
         """What the system has muted or has not got, and whether nobody is there any more."""
         self.voice.muted = sound_muted
+        if not sound_muted and self.note == t("sound_off"):    # it is not true any more
+            self.note = ""
+            self.refresh()
         deaf, lost = self.ears.deaf, self.ears.look(mic, not self.away)
         if lost and not self.ears.at:          # if not, it is whole and Handy has it
             self.unsaid()
@@ -535,6 +538,7 @@ class Conversation(GObject.Object):
     def fail(self, reason: str, answers: bool = True) -> None:
         """Something that keeps it from answering, as an answer of its own: shown, and said aloud. `answers`: to an
         order; if not, the last one is not in sight above it."""
+        self.mind.interrupt()                  # what it was answering would pass for the answer to the next one
         if not answers:
             self.sentence = ""
             self.emit("heard", "")
@@ -575,11 +579,13 @@ class Conversation(GObject.Object):
         self.refresh()
 
     # ---- settings ----------------------------------------------------------------------------
-    def try_voice(self) -> None:
-        """The sample of the voice chosen, also closed: its settings are open. While an answer is being written, not now."""
+    def try_voice(self) -> str:
+        """The sample of the voice chosen, also closed: its settings are open. While an answer is being written, not now. Why it is
+        not heard, if its voices are still on their way."""
         if self.state in (*states.REST, "closed") or self.state == "speaking" and not self.mind.answering:
             self.voice.sample()
             self.refresh()
+        return t("no_voice") if self.voice.speaker.away else ""
 
     def hold(self, name: str, on: bool) -> None:
         """Its "menu", or a "window" of its own (the settings, the examples), is open, or no longer: meanwhile it does not close by

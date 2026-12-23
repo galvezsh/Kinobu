@@ -228,7 +228,7 @@ class Voice:
 
     def __init__(self, *_):
         """Silent."""
-        self.said, self.pending, self.failed, self.closed, self.trimmed, self.by = [], 0, False, False, 0, []
+        self.said, self.pending, self.failed, self.away, self.closed, self.trimmed, self.by = [], 0, False, False, False, 0, []
 
     def warm(self, _engine, _voice):
         """Nothing to load."""
@@ -296,8 +296,9 @@ class Base(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def agent(self, *_):
+    def agent(self, *given):
         """Another Claude Code."""
+        self.tell = given[-1]                  # how it says something, from its own thread
         self.agents.append(mock.Mock(think=lambda _deep: "", account=mock.Mock(limits={})))
         return self.agents[-1]
 
@@ -318,7 +319,7 @@ class Base(unittest.TestCase):
 
     def says(self, kind, words="", until=0):
         """Something that its Claude Code says."""
-        self.talk.mind.on_event(self.talk.mind.agent, claude.Event(kind, words, until))
+        self.talk.mind.on_event((self.talk.mind.agent, self.talk.mind.turn), claude.Event(kind, words, until))
 
     def quiet(self):
         """It has said everything."""
@@ -1408,8 +1409,33 @@ class TestTurns(Base):
         """What an agent that was left still says is of nobody."""
         talk = self.be("thinking")
         old, talk.mind.agent = talk.mind.agent, mock.Mock()
-        talk.mind.on_event(old, claude.Event("failed", "failed"))
+        talk.mind.on_event((old, talk.mind.turn), claude.Event("failed", "failed"))
         self.assertEqual(talk.state, "thinking")
+
+    def test_what_was_on_its_way(self):
+        """The words and the end of the order before, that the window sees when there is another one, are not its answer."""
+        talk, late = self.be("thinking"), []
+        with mock.patch.object(loop, "post", lambda func, *args: late.append((func, args))):
+            for event in (claude.Event("text", "Son las dos."), claude.Event("done")):
+                self.tell(event)
+        talk.order("¿Qué tiempo hace?")
+        for func, args in late:
+            func(*args)
+        self.assertEqual((talk.state, str(talk.answer)), ("thinking", ""))
+        self.says("text", "Hace sol.")
+        self.says("done")
+        self.assertEqual(str(talk.answer), "Hace sol.")
+
+    def test_a_fault_of_its_own_meanwhile(self):
+        """What it was answering is left there: if not, it would be the answer to the next order."""
+        talk = self.be("thinking")
+        agent, old = talk.mind.agent, (talk.mind.agent, talk.mind.turn)
+        talk.fail("memory")
+        agent.interrupt.assert_called_once()
+        self.quiet()
+        talk.order("¿Qué tiempo hace?")
+        talk.mind.on_event(old, claude.Event("text", "Son las dos."))
+        self.assertEqual((talk.state, str(talk.answer)), ("thinking", ""))
 
     def test_no_sound(self):
         """Sound off: only shown, and said so."""
@@ -1417,6 +1443,9 @@ class TestTurns(Base):
         talk = self.be("thinking")
         self.says("failed", "network")
         self.assertEqual((talk.voice.speaker.said, talk.state, talk.told()[1]), ([], "listening", "sound_off. sub_esc"))
+        self.muted["SINK"] = False
+        talk.sound.look()
+        self.assertEqual(talk.told()[1], "sub_listening")                 # it is not true any more
 
     def test_late_end_of_speech(self):
         """The end of a sentence noticed late does not open the microphone over the next one."""
@@ -1463,13 +1492,15 @@ class TestTurns(Base):
     def test_voice_sample(self):
         """The settings' sample of a voice is not heard by the microphone either, and is not for now in an answer."""
         talk = self.be("listening")
-        talk.try_voice()
+        self.assertEqual(talk.try_voice(), "")
         self.assertFalse(talk.ears.listener.on)
         self.quiet()
         self.assertTrue(talk.ears.listener.on)
         talk.order("Hola")
         talk.try_voice()
         self.assertEqual(talk.voice.speaker.said, ["sample"])
+        talk.voice.speaker.away = True         # from the internet still: it says why nothing is heard
+        self.assertEqual(talk.try_voice(), "no_voice")
 
     def test_stopped_while_it_is_sent(self):
         """The key twice in a moment: what the microphone had not given yet is thrown away, and does not go as another order."""

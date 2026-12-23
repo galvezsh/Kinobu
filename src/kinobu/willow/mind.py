@@ -46,6 +46,7 @@ class Mind:
         self.config, self.ask, self.changed, self.said = config, ask, changed, said
         self.door: shell.Door | None = None    # GNOME's, when there is one
         self.answering = False                 # it has an order
+        self.turn = 0                          # which one: what comes late, of one that was left, is of nobody
         self.known: dict[str, tuple[float, int]] = {}      # what is gone of the plan, as the agents before this one knew it
         self.agent: Talk | None = None
         self.renew()
@@ -65,7 +66,7 @@ class Mind:
         """Another Claude Code, with the same tools and undos. What it says comes to the window's thread."""
         def tell(event: claude.Event) -> None:
             """From its own thread."""
-            loop.post(self.on_event, agent, event)
+            loop.post(self.on_event, (agent, self.turn), event)
         if self.agent:
             self.known.update(self.agent.account.limits)
         self.desk.offer(tools.for_mode(TOOLS, self.config["mode"]))      # its instructions are of the mode of now: its tools too
@@ -78,9 +79,9 @@ class Mind:
         """GNOME's door is there."""
         self.door = self.desk.door = door
 
-    def on_event(self, agent: Talk, event: claude.Event) -> None:
+    def on_event(self, whose: tuple[Talk, int], event: claude.Event) -> None:
         """What it says. Of an order that was left, or of another agent, nothing."""
-        if agent is self.agent and self.answering:
+        if whose == (self.agent, self.turn) and self.answering:
             self.said(event)
 
     def wake(self) -> None:
@@ -139,7 +140,8 @@ class Mind:
         """The order that it has is left there."""
         if self.answering:
             self.answering = False
-            self.agent.interrupt()
+            self.agent.interrupt()             # from here on it says nothing of that order; what it had said is on its way
+            self.turn += 1
 
     def left(self) -> dict[str, tuple[float, int]]:
         """What has gone of each part of the plan (0 to 1), and until when: what this agent knows, or one before it. With a

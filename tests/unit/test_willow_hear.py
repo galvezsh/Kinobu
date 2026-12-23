@@ -629,7 +629,9 @@ class TestKey(unittest.TestCase):
         self.assertFalse(self.press(return_value=done([], 1, "", "Error: Timeout was reached"))[0])
 
     def test_nobody(self):
-        """Not running, or no gdbus: it is opened."""
+        """Not running, on its way out, or no gdbus: it is opened."""
         nobody = "Error: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name is not activatable"
-        self.assertTrue(self.press(return_value=subprocess.CompletedProcess([], 1, "", nobody))[0])
+        ending = "Error: GDBus.Error:org.freedesktop.DBus.Error.NoReply: Message recipient disconnected from message bus without replying"
+        for said in (nobody, ending):
+            self.assertTrue(self.press(return_value=subprocess.CompletedProcess([], 1, "", said))[0])
         self.assertTrue(self.press(side_effect=FileNotFoundError)[0])

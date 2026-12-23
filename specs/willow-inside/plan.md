@@ -95,8 +95,8 @@ The guide: 250 lines, 20 methods and 15 attributes. `test_willow_borders.py` rea
 
 | Class | Most | Why |
 |---|---|---|
-| `Conversation` | 577 lines, 54 methods, 29 attributes | It is the one that decides: a method for each thing that may happen, called by its name from the table of `states.py`, and one for what each part tells. Half of them have two or three lines. What had a subject of its own has gone (it had 814 lines, 69 methods and 56 attributes); to cut the rest would be by its length, and two classes would decide |
-| `Talk` | 268 lines, 22 methods, 16 attributes | One process that speaks one language, with one lock: each message changes what the next one means. Who pays has gone to `Account` |
+| `Conversation` | 583 lines, 54 methods, 29 attributes | It is the one that decides: a method for each thing that may happen, called by its name from the table of `states.py`, and one for what each part tells. Half of them have two or three lines. What had a subject of its own has gone (it had 814 lines, 69 methods and 56 attributes); to cut the rest would be by its length, and two classes would decide |
+| `Talk` | 271 lines, 22 methods, 17 attributes | One process that speaks one language, with one lock: each message changes what the next one means. Who pays has gone to `Account` |
 | `Desk` | 136 lines, 12 methods, 18 attributes | It is the wall (D7). The marks of the talk (private, outside, whose words they are, which order it is) have to be seen in one place, where it is decided what asks first |
 
 ## Risks

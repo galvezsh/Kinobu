@@ -353,6 +353,7 @@ class Talk:
         self.pending: list[dict] | None = []   # what it has to be told as soon as it is there; None from then on
         self.lock, self.over = threading.RLock(), threading.Event()
         self.open = False                      # an order waits for its end
+        self.wrote = False                     # the block that it writes now has text
         self.cut = 0.0                         # since when the rest of a turn is not told, until its end comes
         self.working: set[str] = set()         # the tools that have not answered yet
         self.heard = 0.0                       # when it last gave a sign of life
@@ -581,8 +582,10 @@ class Talk:
             return
         delta = event.get("delta") or {}
         if event.get("type") == "content_block_delta" and delta.get("type") == "text_delta":
+            self.wrote = True
             self.on_event(Event("text", delta.get("text", "")))
-        elif event.get("type") == "content_block_stop":
+        elif event.get("type") == "content_block_stop" and self.wrote:
+            self.wrote = False
             self.on_event(Event("text", "\n"))  # text before a tool ends a sentence
 
     def whole(self, message: dict) -> None:

@@ -123,10 +123,11 @@ class TestTalk(Base):
 
     def test_turns(self):
         """What it writes, the tools it uses, and one end for each order."""
-        talk = self.talk([init(), text("Miro."), {"type": "stream_event", "event": {"type": "content_block_stop"}}, uses(), gave(),
-                          text("Va bien."), DONE], [init(), text("Adiós."), DONE])
+        stop = {"type": "stream_event", "event": {"type": "content_block_stop"}}       # of a tool, or of its thinking, too: nothing to end
+        talk = self.talk([init(), stop, text("Miro."), stop, uses(), stop, gave(), stop, uses(), stop, gave(), text("Va bien."), DONE],
+                         [init(), text("Adiós."), DONE])
         self.assertEqual(self.order(talk), [Event("text", "Miro."), Event("text", "\n"), Event("tool", "computer"),
-                                            Event("text", "Va bien."), Event("done")])
+                                            Event("tool", "computer"), Event("text", "Va bien."), Event("done")])
         self.assertEqual(self.order(talk), [Event("text", "Adiós."), Event("done")])
         self.assertEqual([one["message"]["content"] for one in self.program.seen()["heard"]], ["Hola", "Hola"])
 

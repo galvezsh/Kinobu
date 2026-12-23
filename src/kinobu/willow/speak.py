@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import wave
 from array import array
 from collections.abc import Callable
@@ -24,6 +25,7 @@ from kinobu.willow.settings import LANG
 
 # Web addresses: shown in the window (to copy or click) but never read aloud
 URL = re.compile(r"(?:https?://|www\.)[^\s<>\"']+[^\s<>\"'.,;:!?)\]]", re.I)
+READ = ("LATIN", "GREEK", "FEMININE", "MASCULINE", "MICRO")      # how the names of the letters begin that the voices read ("ª", "º", "µ")
 MODELS = os.path.join(GLib.get_user_data_dir(), "kinobu", "voice", "models")
 UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
 # The speech worker runs in its own Python (uv caches it): Kokoro and Piper with their models loaded. --frozen: the packages of
@@ -48,15 +50,23 @@ def envelope(path: str, step: float = 0.02) -> tuple[list[float], float]:
     return [min(v / top * 1.4, 1) for v in env], len(data) / rate
 
 
+def foreign(sign: str) -> bool:
+    """Whether it is of an alphabet that the voices would say sign by sign, by its name: "Japanese letter, Japanese letter…"."""
+    if unicodedata.category(sign)[0] in "LM":
+        return not unicodedata.name(sign, "").startswith((*READ, "COMBINING"))
+    return "\u3000" <= sign <= "\u303f" or "\uff00" <= sign <= "\uffef"        # their punctuation
+
+
 def unspoken(sentence: str) -> str:
-    """A sentence as it is read aloud: its web addresses left out (the window shows them), and the
+    """A sentence as it is read aloud: its web addresses and its words in other alphabets left out (the window shows them), and the
     punctuation or brackets they leave behind tidied. Empty when nothing is left to say."""
-    text = URL.sub("", sentence)
-    text = re.sub(r"[(\[<]\s*[)\]>]", "", text)              # brackets that held only a link
+    text = "".join("\ue000" if foreign(sign) else sign for sign in URL.sub("", sentence))
+    text = re.sub(r"\ue000(?:[\ue000\W]*\ue000)?", "", text)  # with what there is between them
+    text = re.sub(r"[(\[<«“]\s*[)\]>»”]", "", text)          # brackets that held only that
     text = re.sub(r"\s+([.,;:!?…])", r"\1", text)             # "in the window ." -> "in the window."
     text = re.sub(r"[:,;]\s*([.!?…]|$)", r"\1", text)          # "here: ." or a sentence ending in ":"
     text = re.sub(r"\s{2,}", " ", text).strip()
-    return text if re.search(r"\w", text) else ""
+    return text if re.search(r"[^\W_]", text) else ""
 
 
 class Worker:
@@ -197,6 +207,12 @@ class Speaker:
                     if not self.failed:
                         self.wavs.put((out, turn))
                         continue
+            except TimeoutError:               # what waits behind it is only written: nobody waits as long again for each sentence
+                self.failed = True
+                self.trim()
+                if not self.busy():
+                    GLib.idle_add(self.on_idle)
+                continue
             except OSError:
                 self.failed = True
             if kind == "say":

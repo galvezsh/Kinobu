@@ -10,7 +10,20 @@ from kinobu.willow.languages import spoken
 from kinobu.willow.settings import ENGINES, t
 from kinobu.willow.speak import Speaker, unspoken
 
+LONG = 160                                     # letters that are made to sound at once: nothing else can be said until they are
 SENTENCE = re.compile(r"(.+?(?:[.!?…:;]|(?=\n)))(\s+|$)", re.S)       # or a line: those of a list have no full stop
+
+
+def parts(sentence: str) -> Iterator[str]:
+    """A long sentence, by one of its commas or by a space: it begins to sound before, and what comes after one that was stopped does not
+    wait for all of it."""
+    while len(sentence) > LONG:
+        comma = max(sentence.rfind(sign, LONG // 2, LONG) for sign in ",;:")
+        cut = (comma if comma > 0 else sentence.rfind(" ", 1, LONG)) + 1 or LONG
+        yield sentence[:cut].rstrip()
+        sentence = sentence[cut:].lstrip()
+    if sentence:
+        yield sentence
 
 
 class Answer:
@@ -81,8 +94,8 @@ class Voice:
         if not (voice := settings.voice_in(self.config, lang)):       # nobody speaks it: it is only written
             return
         for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
-            if sentence := unspoken(sentence):
-                self.speaker.say(sentence, *voice, lang)
+            for part in parts(unspoken(sentence)):
+                self.speaker.say(part, *voice, lang)
 
     def sample(self) -> None:
         """How the voice that is chosen sounds."""

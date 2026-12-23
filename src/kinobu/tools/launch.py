@@ -45,7 +45,8 @@ def run_app(name: str, *args: str) -> int:
 
 def pressed(app_id: str) -> bool:
     """The key, passed to an app of Kinobu that is running: opening Python with GTK only to say it takes 0.3 s.
-    False only when nobody has that name: one that is slow to answer has heard it, and twice would be another key."""
+    False only when nobody has heard it: nobody has that name, or who had it was ending. One that is slow to answer has, and twice
+    would be another key."""
     token = os.environ.get("XDG_ACTIVATION_TOKEN", "")
     data = f"{{'activation-token': <'{token}'>}}" if re.fullmatch(r"[\w.:/+-]+", token) else "@a{sv} {}"
     try:
@@ -54,7 +55,7 @@ def pressed(app_id: str) -> bool:
                               capture_output=True, text=True, check=False)
     except OSError:
         return False
-    return "ServiceUnknown" not in done.stderr
+    return not any(gone in done.stderr for gone in ("ServiceUnknown", "NoReply"))
 
 
 def terminal(*command: str) -> int:
