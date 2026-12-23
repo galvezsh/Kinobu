@@ -2,7 +2,7 @@
 
 import re
 
-from kinobu.blocks.common import packages_step
+from kinobu.blocks.common import LATER, packages_step
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
 
 # "driver   : nvidia-driver-620-open - distro non-free recommended", under the "== … ==" of its device
@@ -46,7 +46,7 @@ def steps(ctx: Ctx):
     yield Step("drivers.install", "Recommended drivers already installed",
                lambda c: Change("Drivers installed: " + " ".join(found)) if (found := missing(c)) else None,
                install, root=True, optional=True, failed="The drivers could not be installed",
-               hint="restart and run Kinobu again, or see Software & Updates > Additional Drivers")
+               hint=f"restart, and {LATER}; or see Software & Updates > Additional Drivers")
 
 
-BLOCK = Block("drivers", "Drivers", "The drivers Ubuntu recommends for this hardware", steps)
+BLOCK = Block("drivers", "Drivers", "The drivers Ubuntu recommends for this hardware", steps, extra=True)

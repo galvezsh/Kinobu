@@ -54,4 +54,4 @@ def steps(ctx: Ctx):
                lambda c: c.sys.unit("disable", "openvpn.service", now=True), root=True)
 
 
-BLOCK = Block("services", "Services", "Dictation input and services a desktop does not need", steps)
+BLOCK = Block("services", "Services", "Dictation input and services a desktop does not need", steps, extra=True)

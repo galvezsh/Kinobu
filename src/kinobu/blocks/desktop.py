@@ -1,7 +1,7 @@
 """Block "desktop": GNOME extensions, clock, weather, workspaces, power, dock, Geary; the app grid
 (arranged by the finish block). The look is its own block (look.py)."""
 
-from kinobu.blocks.common import render
+from kinobu.blocks.common import LATER, render
 from kinobu.engine.step import Block, Change, Ctx, Heading, Step
 from kinobu.paths import PYTHON
 from kinobu.system.dconf import from_gvariant, ini_values, to_gvariant
@@ -69,7 +69,7 @@ def degrees(text, width):
         value += int(text[3 + width:5 + width]) / 3600
     return sign * value
 
-for line in open("/usr/share/zoneinfo/zone1970.tab"):
+for line in open("/usr/share/zoneinfo/zone.tab"):
     field = line.rstrip("\\n").split("\\t")
     if line.startswith("#") or len(field) < 3 or field[2] != sys.argv[1]:
         continue
@@ -118,7 +118,7 @@ def extension_step(uuid: str) -> Step:
     return Step(f"desktop.ext.{uuid}", uuid, lambda c: None if c.sys.files.size(extension_folder(c, uuid) / "metadata.json") else
                 Change(f"{uuid} installed"), apply, optional=True, program="extensions",
                 failed=f"{uuid} could not be installed",
-                hint="try again later")
+                hint=LATER)
 
 
 def merged_extensions(c: Ctx) -> tuple[list[str], list[str]]:
@@ -313,4 +313,4 @@ def steps(ctx: Ctx):
     yield from geary_steps(ctx)
 
 
-BLOCK = Block("desktop", "Desktop", "Extensions, dock, workspaces, clock and weather", steps)
+BLOCK = Block("desktop", "Desktop", "Extensions, dock, workspaces, clock and weather", steps, extra=True)

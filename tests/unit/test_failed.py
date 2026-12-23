@@ -5,8 +5,10 @@ from unittest import mock
 
 from kinobu import catalogue
 from kinobu.blocks import apps, face, shell
+from kinobu.blocks.common import AGAIN, LATER
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, UPDATE, USER, USER_UPDATE, Step
+from kinobu.errors import E_DOWNLOAD, KinobuError
 from tests.unit.test_blocks import run
 from tests.unit.test_remove import EVERYTHING
 from tests.unit.test_remove import run as run_listed
@@ -55,13 +57,34 @@ class TestWhatFailed(unittest.TestCase):
                 self.assertRegex(step.failed, r"^\S.* could not be .*[^.]$")
                 self.assertEqual([words for words in GOOD_NEWS if words in step.failed.lower()], [])
 
+    def test_who_tries_again(self):
+        """On a day when nothing can be downloaded, each warning names the command that brings it, and that one does."""
+        failed: dict[str, str] = {}
+        real = Runner.failed
+
+        def write(runner: Runner, error: KinobuError, step: Step | None = None, cause: Exception | None = None) -> None:
+            """The step and its hint, and on."""
+            failed[step.id if step else "?"] = step.hint if step else ""
+            real(runner, error, step, cause)
+
+        bad = KinobuError(E_DOWNLOAD, "no internet")
+        net = self.w.ctx.sys.net
+        with mock.patch.object(Runner, "failed", write), mock.patch.object(net, "download", side_effect=bad), \
+                mock.patch.object(net, "latest", return_value=None), mock.patch.object(net, "get_json", return_value=None):
+            run_listed(self.w, INSTALL)
+        self.assertGreater(len(failed), 20)
+        updated, installed = ({step for step, _ in run_listed(self.w, mode).applied} for mode in (UPDATE, INSTALL))
+        self.assertEqual({step for step, hint in failed.items() if AGAIN in hint}, set(failed) & updated)
+        self.assertEqual({step for step, hint in failed.items() if LATER in hint}, set(failed) & (installed - updated))
+        self.assertEqual({step for step, hint in failed.items() if LATER not in hint and AGAIN not in hint}, set())
+
     def test_a_download_that_fails(self):
         """Chrome does not come: the warning names it and says why, once."""
         chrome = next(s for s in catalogue.software() if s.id == "chrome").source.split()[-1]
         self.w.m.sys.net.fail.add(chrome)
         run(self.w)
         self.assertEqual(self.warnings, [f"Google Chrome could not be installed: {chrome} could not be downloaded "
-                                         "(Google Chrome can be installed later from its website)"])
+                                         "(kinobu install tries again, or see its website)"])
 
     def test_an_error_nobody_expected(self):
         """The same phrase when what fails is not one of Kinobu's own errors."""

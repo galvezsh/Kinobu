@@ -52,9 +52,10 @@ discrete GPU (`lspci` + `NVIDIA|Radeon (RX|Pro)|Arc`), Secure Boot (`mokutil --s
 shows the failures and the plan anyway).
 
 ## Kinobu itself (block `kinobu`) — `install_system`, `bootstrap`
-1. bootstrap: `curl ca-certificates gnupg` when missing (apt update + install).
+1. bootstrap: `curl ca-certificates gnupg` when missing (apt update + install). Without them it goes no further. Any `packages_step` that finds a
+   package that no source has asks for the lists once and looks again: an Ubuntu just installed has none.
 2. The version: developer mode (git checkout) copies launcher, `src/`, `files/`, LICENSE into
-   `versions/<v>` (temp + rename), else the self-update already did it; `current` → it.
+   `versions/<v>` (temp + rename), else the self-update already did it; `current` → it. What a cut run left halfway of any version goes.
 3. Wrappers in `$PREFIX/bin` (core.md §2), 0755.
 4. Login entry `/etc/xdg/autostart/kinobu-user.desktop` (`$PREFIX/etc/xdg/autostart` for a
    test prefix), from `files/apps/user-setup.desktop` (runs `kinobu-launch user-setup`).
@@ -87,6 +88,10 @@ configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs i
   of `/etc/libvirt/libvirtd.conf` as it is, and its socket is open to all, but only while the file that makes the daemon ask is there. Three files of the
   program's (`files/libvirt/`): they stay with it and go with it. Who was in the group before is left as they are; an update only renews the files that are there.
 - What is taken out (the purge, autoremove) is optional: a package that fails there does not stop a setup.
+- The default browser is the first of the chosen ones **that is there**.
+- **What could not be put on the day of the install** (2026-12-23): its warning names the command that brings it, `AGAIN` (an update does) or `LATER` (only an
+  install); `test_who_tries_again` compares them with what each one does. An update brings no apps, but it does bring uv, that Willow's voice needs.
+- `files/apt/vscode.sources` is, letter by letter, what its package writes at each of its updates.
 - Repositories: each REPOS entry gets the pinned key fingerprint(s) (`apt.key_file`, AC11); the key that is there is looked at in the same way, so one
   left empty by a power cut, or of before its maker changed it, is brought again, in an update too (`apps.key.*`): a key that ended leaves its app
   without updates, and for APT it is only a warning. A source that the person has already, in another file and on, is the one used, and Kinobu's is not
@@ -110,7 +115,8 @@ configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs i
 
 ## ai — `install_ai_tools`, `update_ai_tools` (ai.sh)
 npm prefix `~/.local`; `~/.local/bin` on PATH for the run; Claude Code's own installer downloaded and run as the user (a failure = warning); LM Studio .deb;
-uv installer; default agent file `~/.config/kinobu/agent`. Update form: `claude update`, `uv self update`.
+uv installer; default agent file `~/.config/kinobu/agent`. Update form: `claude update`, `uv self update` (15 minutes each at most).
+npm's folder is changed only when it is the system's: not one of the person's in their home, nor with nvm, which does not go with it.
 
 **Ollama is put by Kinobu, not by its installer** (`ollama.py`, 2026-12-23), as its page says to do it by hand, only in system runs: its release on GitHub with
 the checksum that GitHub gives (with the AMD libraries when there is such a card), unpacked beside the one that is there and swapped once it is whole and on the disk; its own user
@@ -120,7 +126,7 @@ What it does not do, and its installer does: take the old one out first, bring 1
 ## voice (Willow) — `install_voice` (ai.sh)
 Kokoro model and voices, Piper voices of the desktop language (en otherwise), `willow.py
 --prepare` (uv: Python 3.12 + the packages of `tts_worker.py.lock` in uv's cache, each checked by its sum), `voice.json` created
-with `"engine": "kokoro"` when missing, the `.desktop` and icon (system run). Downloads keep
+with `"engine": "kokoro"` when missing, the `.desktop` and icon (system run); for a new user, Handy's settings as `apps` writes them for the first one. Downloads keep
 resuming (`fetch`); a model that is there with another size than its own (`SIZES`) was cut, and is brought again. **Changes**: no Qwen3-TTS, no llama.cpp, no `VOICE_QWEN`; model files get pinned SHA-256s
 (Kokoro's release and Piper's Hugging Face files, of one commit of theirs).
 
@@ -129,18 +135,22 @@ resuming (`fetch`); a model that is there with another size than its own (`SIZES
 recommended one has none of them (`list` gives up to ten for one card, and `install` puts one). Then `ubuntu-drivers install`, reboot, MOK note with Secure
 Boot. Optional: a driver that fails does not stop a setup. Services: the uinput udev rule, ydotool user service + retry drop-in, openvpn.service
 disabled, but where somebody has a tunnel in `/etc/openvpn/*.conf`. ModemManager is left as Ubuntu has it.
+With the rule and ydotool, a program of the person's that nothing confines can type and click in any window, Gate's too; on Wayland it could not without them. It is
+the price of dictating in any app, and why Gate is a fence and not a wall: it stops an agent that does what it says, not a program that wants to get round it.
 
 ## shell (was "user") — `configure_user`, `update_user_files` (user.sh)
-Oh My Bash cloned (never its installer; without the person's settings of git, which could send it to another address, and with no question that nobody
-would see; a clone that was cut goes and comes again), the Nerd Font (pinned SHA-256), the `~/.bashrc`
-managed block (`files/shell/bashrc.sh`), fastfetch (a config without the "Managed by" line is
+The terminal's tools (`shell.tools`, an update brings them too), Oh My Bash cloned (never its installer; without the person's settings of git, which could send it to another address, and with no question that nobody
+would see; a clone that was cut goes and comes again), the Nerd Font (pinned SHA-256; unpacked beside its folder, and there only with its four styles), the `~/.bashrc`
+managed block (`files/shell/bashrc.sh`; Java's only when the person has not named another one), fastfetch (a config without the "Managed by" line is
 the user's), Ptyxis font + palette profile + `restore-session false`, VS Code terminal font
 (only when unset), JetBrains terminal font (product-info.json rules), the account picture
-(AccountsService; only the first time). Update form: bashrc block, fastfetch, Ptyxis fresh start, ydotool retry.
+(AccountsService; only the first time). No terminal is told to use a font that could not be put. Update form: bashrc block, fastfetch, Ptyxis fresh start,
+ydotool retry (for a new user too), and the font when Ptyxis names it and it is not there.
 
 ## desktop — `configure_desktop` (desktop.sh), without the look
 Extensions (EGO download for the GNOME Shell major + Ubuntu's own; merged with the user's
-enabled/disabled lists; Ubuntu's two searches in the app grid turned off, `OFF_EXTENSIONS`), dconf.ini (clock, weather city from the time zone, workspaces, power,
+enabled/disabled lists; Ubuntu's two searches in the app grid turned off, `OFF_EXTENSIONS`), dconf.ini (clock, weather city from the time zone, by `zone.tab`, that has them all
+(`zone1970.tab` lacks Amsterdam, Stockholm and 104 more), workspaces, power,
 files), dock favourites (installed ones only), Geary in the background. A setting or a dock the user
 changed after Kinobu set it stays theirs in another install (`Dconf.theirs`, from the list of what was done).
 **Change (F4)**: each EGO extension is its own optional step: a failed download or install is a
@@ -184,7 +194,7 @@ templates and the translations are no longer copied: the engine reads them from
   - The theme is deleted only when the link does not lead to it any more (`release`): with a full disk `update-alternatives` fails, and Kinobu's stays;
     `--remove` says so and ends with 1. GDM's settings are written apart and renamed: with a file cut halfway in that folder GDM does not start.
 - Boot splash: `kinobu-boot-splash` (tools/boot_splash.py) as 0.3.3 (`files/apps/kinobu-boot-
-  splash`): own two-step theme with the maker's logo, frames in `SYSTEM_DIR/data/plymouth`,
+  splash`): own two-step theme with the maker's logo, frames of `files/branding/plymouth`,
   chosen by hand with `update-alternatives --set`, initramfs rebuilt only when frames change.
 - Session sounds: unchanged (autostart entry for login, `kinobu-logout-sound.service` user unit
   enabled `--global`).

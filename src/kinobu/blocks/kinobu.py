@@ -89,8 +89,9 @@ def others(ctx: Ctx) -> list[str]:
     One that is newer was never the active one (an update that was left at its question, or waits for an answer in another
     window): it neither goes nor takes the place of the one from before, which `kinobu rollback` needs."""
     names, back_from = ctx.sys.files.listdir(ctx.paths.versions), skipped(ctx.sys, ctx.paths)
+    halfway = [n for n in names if n.endswith((".new", ".old"))]               # what a run that was cut left of another version
     earlier = sorted((n for n in names if n != back_from and () < as_tuple(n) < as_tuple(VERSION)), key=as_tuple, reverse=True)
-    return [n for n in names if n in earlier[KEEP_VERSIONS - 1:] or n == back_from != VERSION]
+    return [n for n in names if n in earlier[KEEP_VERSIONS - 1:] or n == back_from != VERSION or n in halfway]
 
 
 def wrapper(ctx: Ctx, command: str) -> str:
@@ -108,7 +109,7 @@ def steps(ctx: Ctx):
     """The block's steps."""
     yield Heading("Tools Kinobu needs")
     yield packages_step("kinobu.bootstrap", "Already there", lambda c: BOOTSTRAP,
-                        done=f"Installed the tools {NAME} needs")
+                        done=f"Installed the tools {NAME} needs", whole=True)
     yield Heading(f"{NAME} for every user of this computer")
     yield Step("kinobu.version", f"{NAME} {VERSION} is installed", check_version, copy_version, root=True)
     yield Step("kinobu.current", f"{NAME} {VERSION} is the active version", check_current,

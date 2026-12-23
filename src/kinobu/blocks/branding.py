@@ -87,4 +87,4 @@ def steps(ctx: Ctx):
 
 
 BLOCK = Block("branding", "Branding", "Kinobu's login screen, boot screen and session sounds", steps,
-              update_desc="The login screen, the boot screen and the session sounds")
+              update_desc="The login screen, the boot screen and the session sounds", extra=True)

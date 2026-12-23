@@ -11,7 +11,7 @@ from datetime import datetime
 
 from kinobu import APP_ID, LAST_0_4, NAME, REPOSITORY, UPDATES_FROM, VERSION
 from kinobu import paths as paths_mod
-from kinobu.check import probe, requirements, show_hardware, verdict
+from kinobu.check import administrator, probe, requirements, show_hardware, verdict
 from kinobu.engine.runner import Runner, only_one
 from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, RESTORE, UPDATE, USER, USER_UPDATE, Ctx
 from kinobu.errors import E_DOWNGRADE, E_FILE, E_NOT_INSTALLED, E_TOO_OLD, E_TTY, E_USAGE, KinobuError
@@ -245,6 +245,7 @@ def main(argv: list[str]) -> int:
 def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: Paths) -> int:
     """check, list, remove, rollback, plan, install, update and user."""
     from kinobu import blocks as registry
+    from kinobu.adopt import open_list
     from kinobu.menus import choose_software, preselected, software_summary
 
     installed = system.files.is_file(paths.system_version)
@@ -260,11 +261,12 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
     if "--restore" in extra:
         return restore(ui, system, paths)
     user_has = system.files.is_file(paths.user_version)
+    own_part = installed and not administrator(system)         # who may not use sudo has their own part to look at
     if command == "plan":
         target = extra[0] if extra and extra[0] in ("install", "update", "user") else (
-            "update" if installed and user_has else "install")
+            "user" if own_part else "update" if installed and user_has else "install")
         mode = {"install": INSTALL, "update": UPDATE, "user": USER_UPDATE if user_has else USER}[target]
-    elif command == "user":
+    elif command == "user" or command == "check" and own_part:
         mode = USER_UPDATE if user_has else USER
     elif command == "update":
         mode = UPDATE
@@ -294,9 +296,12 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
     blocks = registry.for_mode(mode)
     ctx = Ctx(paths=paths, sys=system, ui=ui, mode=mode, plan=command == "plan", hw=hw,
               blocks=tuple(b.name for b in blocks))
+    if mode in (INSTALL, USER):                          # the menus come with what is there, and without what they took out
+        open_list(ctx, writing=False)
     if command == "plan":
-        ctx.chosen = preselected(ctx)
-        software_summary(ui, ctx)
+        if mode in (INSTALL, USER):
+            ctx.chosen = preselected(ctx)
+            software_summary(ui, ctx)
         return plan(ui, ctx, blocks)
 
     if mode in (INSTALL, USER):
@@ -478,6 +483,8 @@ def work(ctx: Ctx, runner: Runner, run_id: str):
     open_list(ctx, writing=True)
     if not removing:                                     # a removal brings nothing that the lists may not know
         system.ledger.begin(run_id)
+    if ctx.mode in (INSTALL, USER):
+        system.files.put_user(paths.software, "".join(f"{one}\n" for one in sorted(ctx.chosen)))
     try:
         runner.run()
     except KinobuError:

@@ -1,10 +1,10 @@
 # Managed by @APP_NAME@: changes inside this block are overwritten
 
-# Environment. Java: the one of now, or the one of before while that one is not there
+# Environment. Java, when you have not named another one: the one of now, or the one of before while that one is not there
 kinobu_path() { case ":$PATH:" in *":$1:"*) ;; *) [[ -d $1 ]] && PATH="$1:$PATH" ;; esac; }
 kinobu_path "$HOME/.local/bin"
 for dir in @JAVA_DIR@ /opt/java/graalvm-jdk-*; do
-    if [[ -x $dir/bin/java ]]; then
+    if [[ -x $dir/bin/java && ${JAVA_HOME:-/opt/java/graalvm-jdk-} == /opt/java/graalvm-jdk-* ]]; then
         export JAVA_HOME=$dir
         kinobu_path "$dir/bin"
         break

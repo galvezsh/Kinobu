@@ -9,7 +9,7 @@ from pathlib import Path
 
 from kinobu import APP_ID
 from kinobu.apps.theme import SETTINGS_KEYS
-from kinobu.blocks.common import render, system_file
+from kinobu.blocks.common import AGAIN, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
 from kinobu.errors import E_CHECKSUM, KinobuError
 
@@ -84,7 +84,7 @@ def pack_step(name: str, url: str, sha256: str, folders: str) -> Step:
 
     return Step(f"look.pack.{name}", name, lambda c: None if c.sys.files.read_text(pack_mark(c, name)).strip() == sha256
                 else Change(f"{name} installed"), apply, optional=True, root=True,
-                failed=f"{name} could not be installed", hint="themes that use it show Yaru's instead")
+                failed=f"{name} could not be installed", hint=f"themes that use it show Yaru's until then; {AGAIN}")
 
 
 def system_steps(ctx: Ctx):
@@ -156,4 +156,4 @@ def steps(ctx: Ctx):
 
 
 BLOCK = Block("look", "Look", "Themes (Seasons), icons, cursors and your look", steps,
-              update_desc="The themes, icons and cursors, and your look (your choices are kept)")
+              update_desc="The themes, icons and cursors, and your look (your choices are kept)", extra=True)

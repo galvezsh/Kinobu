@@ -6,7 +6,7 @@ import shutil
 import tarfile
 
 from kinobu import APP_ID, NAME, catalogue
-from kinobu.blocks.common import packages_step, render
+from kinobu.blocks.common import AGAIN, LATER, packages_step, render
 from kinobu.check import os_release
 from kinobu.engine.step import UPDATE, Block, Change, Ctx, Heading, Note, Step
 from kinobu.errors import E_CHECKSUM, E_DOWNLOAD, KinobuError
@@ -83,7 +83,7 @@ def repo_step(repo: catalogue.Repo) -> Step:
 
     return Step(f"apps.repo.{repo.software}", repo.name, check, apply, optional=True, root=True,
                 program=repo.software, failed=f"The source of {repo.name} could not be added",
-                hint=f"{repo.name} will not be installed")
+                hint=f"{repo.name} will not be installed; {LATER}")
 
 
 def key_step(repo: catalogue.Repo) -> Step:
@@ -129,7 +129,7 @@ def vendor_step(repo: catalogue.Repo) -> Step:
     app = next(s for s in catalogue.software() if s.id == repo.software)
     return packages_step(f"apps.vendor.{app.id}", f"{app.name} already installed", lambda c: app.source[4:].split(),
                          done=f"{app.name} installed", optional=True, failed=f"{app.name} could not be installed",
-                         hint="run Kinobu again later", program=app.id, whole=True)
+                         hint=LATER, program=app.id, whole=True)
 
 
 # --- virtual machines ---
@@ -207,7 +207,7 @@ def snap_step(software_id: str, spec: str) -> Step:
                 lambda c: None if c.sys.snap_installed(name) else Change(f"{name} installed"),
                 lambda c: c.sys.snap_install(name, *flags), optional=True, root=True, program=software_id,
                 failed=f"{catalogue.name(software_id)} could not be installed",
-                hint="the Snap Store may be busy: run it again later")
+                hint=f"the Snap Store may be busy: {LATER}")
 
 
 def deb_step(software_id: str, spec: str, updates: str = " (it keeps itself updated with the system)") -> Step:
@@ -227,7 +227,7 @@ def deb_step(software_id: str, spec: str, updates: str = " (it keeps itself upda
     return Step(f"apps.deb.{software_id}", f"{name} already installed",
                 lambda c: None if c.sys.apt.installed(package) else Change(f"{name} installed{updates}"),
                 apply, optional=True, root=True, program=software_id,
-                failed=f"{name} could not be installed", hint=f"{name} can be installed later from its website")
+                failed=f"{name} could not be installed", hint=f"{LATER}, or see its website")
 
 
 # --- Handy ---
@@ -269,8 +269,8 @@ def handy_steps(ctx: Ctx, configure: bool):
     yield Heading("Handy (dictation that stays on this computer)")
     verb = "updated" if ctx.sys.apt.installed("handy") else "installed"
     yield Step("apps.handy", "Handy is up to date", check, apply, optional=True, root=True, program="handy",
-               failed=f"Handy could not be {verb}")
-    if configure:
+               failed=f"Handy could not be {verb}", hint=AGAIN)
+    if configure and (ctx.plan or ctx.sys.apt.installed("handy")):
         yield handy_settings_step()
 
 
@@ -296,8 +296,6 @@ def handy_settings_step() -> Step:
 
     def check(c: Ctx) -> Change | None:
         """Kinobu's settings missing → a change."""
-        if not c.sys.apt.installed("handy"):
-            return None
         data = c.sys.files.read_object(path(c))
         return None if data is None or handy_change(data, c.first) == data else Change(
             f"Handy set up: types what you say, starts hidden with the computer, language {handy_language()}")
@@ -343,7 +341,7 @@ def graal_step() -> Step:
     return Step("apps.graalvm", "Already installed", lambda c: None if graal_installed(c) else
                 Change(f"Installed in {JAVA_DIR}"), install_graal, root=True, optional=True, program="java",
                 failed=f"Java (GraalVM JDK {GRAAL_VERSION}) could not be installed",
-                hint="Java can be installed later: run Kinobu again")
+                hint=LATER)
 
 
 # --- cleanup and the browser ---

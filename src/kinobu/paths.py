@@ -179,6 +179,11 @@ class Paths:
         return self.home / ".local" / "state" / APP_ID
 
     @property
+    def software(self) -> Path:
+        """What the person chose in the menus the last time, an id in each line: what could not be put comes ticked in the next."""
+        return self.config / "software"
+
+    @property
     def user_version(self) -> Path:
         """The Kinobu version this user's part is at (compared at login)."""
         return self.config / "version"

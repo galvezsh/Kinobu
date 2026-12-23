@@ -9,7 +9,7 @@ from pathlib import Path
 
 from kinobu import NAME, VERSION
 from kinobu.blocks.apps import JAVA_DIR
-from kinobu.blocks.common import packages_step, render, unless_out, user_file
+from kinobu.blocks.common import AGAIN, LATER, packages_step, render, unless_out, user_file
 from kinobu.blocks.services import ydotool_retry
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
 from kinobu.errors import E_FILE, KinobuError
@@ -31,6 +31,7 @@ NERD_FONT_ARCHIVE = "UbuntuSans"       # https://github.com/ryanoasis/nerd-fonts
 NERD_FONT_SHA256 = "abcbf48bb68e2dd09d43dc0ea04f6878cc8ee46334a9f9ce52b51e06f31aa0d0"
 NERD_FONT_FILES = re.compile(r"UbuntuSansMonoNerdFontMono-.*\.ttf$")
 NERD_FONT_FAMILY = "UbuntuSansMono Nerd Font Mono"
+NERD_FONT_STYLES = {f":style={style}" for style in ("Regular", "Bold", "Italic", "Bold Italic")}
 FONT_FOLDER = f".local/share/fonts/NerdFonts/{NERD_FONT_ARCHIVE}"     # in the user's folder
 TERMINAL_FONT_SIZE = 11
 VSCODE_SETTINGS = ".config/Code/User/settings.json"
@@ -72,28 +73,37 @@ def omb_step() -> Step:
     return Step("shell.omb", "Oh My Bash already installed (updates itself)",
                 lambda c: None if c.sys.files.is_file(c.paths.home / ".oh-my-bash/oh-my-bash.sh")
                 else Change("Oh My Bash installed in ~/.oh-my-bash"),
-                clone_omb, optional=True, failed="Oh My Bash could not be installed", hint="run Kinobu again later")
+                clone_omb, optional=True, failed="Oh My Bash could not be installed", hint=LATER)
 
 
 def font_installed(c: Ctx) -> bool:
-    """True when the Nerd Font is known to fontconfig."""
-    return NERD_FONT_FAMILY in c.sys.proc.out(["fc-list", ":", "family"])
+    """True when fontconfig has the Nerd Font with its four styles, whoever put it: one that was cut has some, or is not in its place."""
+    styles = set(c.sys.proc.out(["fc-list", f":family={NERD_FONT_FAMILY}", "style"]).split("\n"))
+    return NERD_FONT_STYLES <= styles and not c.sys.files.exists(c.paths.home / f"{FONT_FOLDER}.new")
 
 
 def install_font(c: Ctx) -> None:
-    """Download (checksum verified), unpack only the mono files, refresh the font cache."""
+    """Download (checksum verified), unpack only the mono files beside its folder, which is there when it is whole; refresh the font cache."""
     archive = c.sys.files.temp_file("nerdfont.tar.xz")
     c.sys.net.download(f"https://github.com/ryanoasis/nerd-fonts/releases/download/{NERD_FONT_VERSION}/"
                        f"{NERD_FONT_ARCHIVE}.tar.xz", archive, sha256=NERD_FONT_SHA256)
     path = c.paths.home / FONT_FOLDER
-    folder = c.sys.files.p(path)
-    with c.sys.files.noted("tree", path, user=True), tarfile.open(c.sys.files.p(archive)) as tar:
-        folder.mkdir(parents=True, exist_ok=True)
+    for name in filter(NERD_FONT_FILES.search, c.sys.files.listdir(path)):       # what a cut run of before left; an empty folder does not count
+        c.sys.files.remove_user(path / name)
+    with c.sys.files.beside(path) as new, tarfile.open(c.sys.files.p(archive)) as tar:
+        new.mkdir(parents=True)
         members = [m for m in tar.getmembers() if m.isfile() and NERD_FONT_FILES.search(m.name)]
         for member in members:
             member.name = member.name.rsplit("/", 1)[-1]
-        tar.extractall(folder, members=members, filter="data")
-    c.sys.proc.run(["fc-cache", "-f", str(folder)], live=False, check=False)
+        tar.extractall(new, members=members, filter="data")
+    c.sys.proc.run(["fc-cache", "-f", str(c.sys.files.p(path))], live=False, check=False)
+
+
+def font_step() -> Step:
+    """The font of the terminals: the signs of its prompt are in it."""
+    return Step("shell.font", "Already installed", lambda c: None if font_installed(c) else
+                Change("Installed in ~/.local/share/fonts (checksum verified)"), install_font, optional=True,
+                failed=f"{NERD_FONT_FAMILY} could not be installed", hint=f"the terminals keep their own; {LATER}")
 
 
 # --- ~/.bashrc and fastfetch ---
@@ -116,7 +126,7 @@ def tools_step() -> Step:
     """What ~/.bashrc uses when it is there; an update brings it too."""
     return packages_step("shell.tools", "The terminal's tools are there", lambda c: list(TERMINAL_TOOLS), optional=True,
                          failed="The terminal's tools could not be installed",
-                         hint="run Kinobu again later: the terminal works the same without them")
+                         hint=f"the terminal works the same without them; {AGAIN}")
 
 
 def bashrc_step() -> Step:
@@ -160,17 +170,18 @@ def keys(_: Ctx) -> list[str]:
                                           "default-profile-uuid")]
 
 
-def ptyxis_steps(ctx: Ctx, full: bool):
-    """Ptyxis: the Nerd Font, one new window each time; the palette's profile on first setup."""
+def ptyxis_steps(ctx: Ctx, full: bool, font: bool = False):
+    """Ptyxis: one new window each time and, on first setup, the palette's profile and the Nerd Font, when it is there (font)."""
     yield Heading("Terminal: Ptyxis (font and palette)" if full else "Terminal: one new window each time (Ptyxis)")
     if not ctx.sys.files.is_file(PTYXIS_SCHEMA):
         yield Note("Ptyxis is not installed")
         return
     if not ctx.sys.dconf.available():
-        ctx.ui.warn("No desktop session: Ptyxis was not set up (run Kinobu again from the GNOME desktop)")
+        ctx.ui.warn("No desktop session: Ptyxis was not set up (run kinobu install again from the GNOME desktop)")
         return
-    wanted = {f"{PTYXIS}/restore-session": "false"}
-    if full:
+    wanted, what = {f"{PTYXIS}/restore-session": "false"}, "One new window each time"
+    if font:
+        what = f"{NERD_FONT_FAMILY} {TERMINAL_FONT_SIZE}, one new window each time"
         wanted[f"{PTYXIS}/use-system-font"] = "false"
         wanted[f"{PTYXIS}/font-name"] = f"'{NERD_FONT_FAMILY} {TERMINAL_FONT_SIZE}'"
 
@@ -178,9 +189,7 @@ def ptyxis_steps(ctx: Ctx, full: bool):
         """Keys not as wanted, but for the ones that the person changed after Kinobu set them."""
         return [k for k, v in wanted.items() if c.sys.dconf.read(k) != v and not c.sys.dconf.theirs(k, emptied=c.updating)]
 
-    yield Step("shell.ptyxis", f"{NERD_FONT_FAMILY} {TERMINAL_FONT_SIZE}, one new window each time",
-               lambda c: Change(f"{NERD_FONT_FAMILY} {TERMINAL_FONT_SIZE} (the colours come from the theme)")
-               if differs(c) else None,
+    yield Step("shell.ptyxis", what, lambda c: Change(what) if differs(c) else None,
                lambda c: c.sys.dconf.write_all({k: wanted[k] for k in differs(c)}))
     if full:
         # The palette belongs to a profile: Ptyxis creates the default one on first start
@@ -232,11 +241,11 @@ def jetbrains_steps(ctx: Ctx):
         base = ctx.paths.home / ".config" / vendor
         prefix = data_dir.rstrip("0123456789.")
         if not ctx.sys.files.is_dir(base / data_dir) and ctx.sys.files.glob(base, f"{prefix}[0-9]*"):
-            yield Note(f"{data_dir}: open it once to import your settings, then run Kinobu again")
+            yield Note(f"{data_dir}: open it once to import your settings, then run kinobu install again")
             continue
         target = base / data_dir / "options/terminal-font.xml"
         yield Step(f"shell.jetbrains.{snap}", f"{data_dir}: terminal font already set",
-                   lambda c, t=target, d=data_dir: None if c.sys.files.exists(t) else Change(f"{d} terminal font set"),
+                   lambda c, t=target, d=data_dir: None if c.sys.files.size(t) else Change(f"{d} terminal font set"),
                    lambda c, t=target: c.sys.files.put_user(t, render("shell/jetbrains-terminal-font.xml",
                                                                       FONT=NERD_FONT_FAMILY)))
     if not found:
@@ -295,6 +304,9 @@ def steps(ctx: Ctx):
         yield Heading("Shell profile (.bashrc)")
         yield unless_out(ctx, "block", ctx.paths.home / ".bashrc", f"{NAME}'s part of ~/.bashrc", bashrc_step())
         yield from fastfetch_steps(ctx)
+        if NERD_FONT_FAMILY in ctx.sys.dconf.read(f"{PTYXIS}/font-name") and not font_installed(ctx):
+            yield Heading(f"Nerd Font ({NERD_FONT_FAMILY})")
+            yield unless_out(ctx, "tree", ctx.paths.home / FONT_FOLDER, "The terminal's font", font_step())
         yield from ptyxis_steps(ctx, full=False)
         yield Heading("Dictation typing (ydotool)")
         yield ydotool_retry(ctx)
@@ -302,16 +314,20 @@ def steps(ctx: Ctx):
     yield Heading("Oh My Bash")
     yield omb_step()
     yield Heading(f"Nerd Font ({NERD_FONT_FAMILY})")
-    yield Step("shell.font", "Already installed", lambda c: None if font_installed(c) else
-               Change("Installed in ~/.local/share/fonts (checksum verified)"), install_font, optional=True,
-               failed=f"{NERD_FONT_FAMILY} could not be installed")
+    yield font_step()
     yield Heading("Shell profile (.bashrc)")
     yield bashrc_step()
     yield from fastfetch_steps(ctx)
-    yield from ptyxis_steps(ctx, full=True)
-    yield Heading("Terminal font: VS Code")
-    yield vscode_step()
-    yield from jetbrains_steps(ctx)
+    font = ctx.plan or font_installed(ctx)                   # without it, no terminal is told to use it
+    yield from ptyxis_steps(ctx, full=True, font=font)
+    if font:
+        yield Heading("Terminal font: VS Code")
+        there = ctx.sys.apt.installed("code") or ctx.sys.snap_installed("code") or ctx.plan and ctx.is_chosen("vscode")
+        yield vscode_step() if there else Note("VS Code is not installed")
+        yield from jetbrains_steps(ctx)
+    if ctx.user_mode:                                        # the block "services" does it for who installs
+        yield Heading("Dictation typing (ydotool)")
+        yield ydotool_retry(ctx)
     if ctx.first:                                            # later, one who has none took it out
         yield Heading("Account picture")
         yield picture_step()
@@ -319,5 +335,5 @@ def steps(ctx: Ctx):
 
 BLOCK = Block("shell", "Shell and terminals", "Prompt, terminal font and the Kinobu system summary", steps,
               update_desc="Kinobu's part of the shell, the system summary and the terminal's start (palette and "
-                          "fonts are kept)")
+                          "fonts are kept)", extra=True)
 

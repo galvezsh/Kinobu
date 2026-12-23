@@ -5,12 +5,13 @@ from pathlib import Path
 
 from kinobu import catalogue, ollama
 from kinobu.blocks.apps import deb_step
-from kinobu.blocks.common import AGAIN, unless_out
+from kinobu.blocks.common import AGAIN, LATER, unless_out
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
 
 CLAUDE_URL = "https://claude.ai/install.sh"       # official installers, run as the user
 LMSTUDIO = "lm-studio https://lmstudio.ai/download/latest/linux/x64?format=deb"   # package, URL
 UV_URL = "https://astral.sh/uv/install.sh"
+TOOL_LIMIT = 900            # seconds that a tool has to update itself: one that waits for ever would leave the rest without its own
 UV_RECEIPT = ".config/uv/uv-receipt.json"       # what its installer leaves: without it, uv refuses to update itself
 
 
@@ -47,7 +48,7 @@ def claude_step() -> Step:
         c.ui.report.next_step("Open Claude Code once to sign in: type claude in a terminal")
 
     return Step("ai.claude", "Already installed", lambda c: None if has(c, "claude") else Change("Installed"), apply, optional=True,
-                program="claude", failed="Claude Code could not be installed", hint="run Kinobu again later, or see https://claude.ai")
+                program="claude", failed="Claude Code could not be installed", hint=f"{LATER}, or see https://claude.ai")
 
 
 def ollama_step() -> Step:
@@ -61,7 +62,7 @@ def ollama_step() -> Step:
             ollama.serve(c)
 
     return Step("ai.ollama", "Already installed", lambda c: None if has(c, "ollama") and not ollama.missing(c) else Change("Installed"), apply,
-                optional=True, root=True, program="ollama", failed="Ollama could not be installed", hint=f"run Kinobu again later, or see {ollama.PAGE}")
+                optional=True, root=True, program="ollama", failed="Ollama could not be installed", hint=f"{LATER}, or see {ollama.PAGE}")
 
 
 def ollama_update() -> Step:
@@ -81,15 +82,15 @@ def ollama_update() -> Step:
 def default_agent(ctx: Ctx) -> str | None:
     """The first chosen agent that is installed; with none chosen, any installed one."""
     for tool in catalogue.AGENT_TOOLS:
-        if tool in ctx.chosen and has(ctx, tool):
-            return has(ctx, tool)
+        if tool in ctx.chosen and (ctx.plan or has(ctx, tool)):
+            return has(ctx, tool) or tool
     for tool in catalogue.AGENT_TOOLS:
         if has(ctx, tool):
             return has(ctx, tool)
     return None
 
 
-def agent_step() -> Step:
+def agent_step(ctx: Ctx) -> Step | Note:
     """The agent Super+Shift+Enter opens (~/.config/kinobu/agent). Another one that the person wrote there stays while it is there."""
 
     def check(c: Ctx) -> Change | None:
@@ -112,6 +113,8 @@ def agent_step() -> Step:
         else:
             c.sys.files.put_user(path, agent + "\n")
 
+    if not default_agent(ctx) and not ctx.sys.files.read_text(ctx.paths.config / "agent").strip():
+        return Note("None yet: Super+Shift+Enter has nothing to open")
     return Step("ai.default-agent", "The default agent opens with Super+Shift+Enter", check, apply)
 
 
@@ -151,7 +154,7 @@ def steps(ctx: Ctx):
     yield Heading("uv (Python tools for your agents)")
     yield uv_step()
     yield Heading("Default agent")
-    yield agent_step()
+    yield agent_step(ctx)
 
 
 def uv_step() -> Step:
@@ -167,7 +170,7 @@ def update_steps(ctx: Ctx):
     if claude:
         yield Heading("Claude Code")
         yield Step("ai.update.claude", "Up to date", lambda c: Change("Up to date"),
-                   lambda c: c.sys.proc.run([has(c, "claude") or "claude", "update"]), always=True,
+                   lambda c: c.sys.proc.run([has(c, "claude") or "claude", "update"], timeout=TOOL_LIMIT), always=True,
                    optional=True, failed="Claude Code could not be updated", hint="it updates itself too")
     if theirs:
         yield Heading("Ollama")
@@ -183,13 +186,13 @@ def update_steps(ctx: Ctx):
         yield Note("It was put here in another way, and it is left as it is")
     elif has(ctx, "uv"):
         yield Step("ai.update.uv", "Up to date", lambda c: Change("Up to date"),
-                   lambda c: c.sys.proc.run([has(c, "uv") or "uv", "self", "update"]), always=True, optional=True,
+                   lambda c: c.sys.proc.run([has(c, "uv") or "uv", "self", "update"], timeout=TOOL_LIMIT), always=True, optional=True,
                    failed="uv could not be updated")
     else:
         yield unless_out(ctx, "tool", "uv", "uv", uv_step())
     yield Heading("Default agent")
-    yield agent_step()
+    yield agent_step(ctx)
 
 
 BLOCK = Block("ai", "AI tools", "The AI agents and local AI tools you choose", steps,
-              update_desc="The AI tools that are installed")
+              update_desc="The AI tools that are installed", extra=True)

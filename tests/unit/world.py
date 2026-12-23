@@ -192,7 +192,7 @@ class World:
             self.m.write(f"{HOME}/.local/share/gnome-shell/extensions/{uuid}/metadata.json", "{}")
             return (0, "")
         if cmd == "fc-list":
-            return (0, shell.NERD_FONT_FAMILY + "\n" if self.fonts else "Ubuntu Sans\n")
+            return (0, "".join(f"{style}\n" for style in sorted(shell.NERD_FONT_STYLES)) if self.fonts else "")
         if cmd == "fc-cache":
             self.fonts = True
             return (0, "")

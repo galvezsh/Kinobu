@@ -105,6 +105,11 @@ def free_gb(sys: System) -> int:
     return st.f_bavail * st.f_frsize // (1024 ** 3)
 
 
+def administrator(sys: System) -> bool:
+    """True when the user may use sudo."""
+    return bool({"sudo", "admin"} & set(sys.proc.out(["id", "-nG"]).split()))
+
+
 def requirements(ui: Ui, sys: System, paths: Paths, user_mode: bool, is_online=online,
                  light: bool = False, offline: bool = False) -> list[str]:
     """Print the requirements; return the reasons that stop the setup (empty when all is in order). light, for
@@ -119,7 +124,6 @@ def requirements(ui: Ui, sys: System, paths: Paths, user_mode: bool, is_online=o
     else:
         ui.line_ok("Regular user", user)
 
-    groups = sys.proc.out(["id", "-nG"]).split()
     if user_mode and light:
         pass                          # what is left of it may be only this user's part
     elif user_mode:
@@ -129,7 +133,7 @@ def requirements(ui: Ui, sys: System, paths: Paths, user_mode: bool, is_online=o
             ui.line_fail(f"{NAME} on this computer", "not installed")
             fails.append(f"{NAME} is not installed on this computer yet: an administrator must run "
                          f"./kinobu install first.")
-    elif "sudo" in groups or "admin" in groups:
+    elif administrator(sys):
         ui.line_ok("Administrator rights")
     else:
         ui.line_fail("Administrator rights", f"{user} cannot use sudo")

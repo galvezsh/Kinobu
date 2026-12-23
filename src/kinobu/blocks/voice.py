@@ -3,8 +3,9 @@ desktop language, its Python packages through uv)."""
 
 import os
 
+from kinobu.blocks.apps import handy_settings_step
 from kinobu.blocks.common import AGAIN, packages_step, render, system_file
-from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
+from kinobu.engine.step import USER, Block, Change, Ctx, Heading, Note, Step
 from kinobu.paths import PYTHON, ROOT
 
 KOKORO_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1"
@@ -110,6 +111,9 @@ def steps(ctx: Ctx):
                always=True, optional=True, failed="Willow's voice engine could not be prepared",
                hint=AGAIN)
     yield config_step()
+    if ctx.mode == USER and ctx.sys.apt.installed("handy"):       # the block "apps" does it for who installs
+        yield Heading("Handy (dictation that stays on this computer)")
+        yield handy_settings_step()
     if ctx.left_out("apt", "handy"):
         yield Note("Willow listens through Handy, which you took out: it cannot hear you")
     elif not ctx.plan and ctx.sys.system_writes and not ctx.sys.apt.installed("handy"):
@@ -117,4 +121,4 @@ def steps(ctx: Ctx):
 
 
 BLOCK = Block("voice", "Willow", "The voice assistant: its app and voices (about 450 MB the first time)", steps,
-              update_desc="The voice assistant and its voices")
+              update_desc="The voice assistant and its voices", extra=True)

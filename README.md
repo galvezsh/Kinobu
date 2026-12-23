@@ -60,7 +60,7 @@ To bring a newer version in development, download it again and run `./kinobu pla
 
 | Command | What it does |
 |---|---|
-| `kinobu install` | Sets this computer up |
+| `kinobu install` | Sets this computer up. Run again, its menus come with what you have ticked, and it puts back what you took out |
 | `kinobu update` | Brings Kinobu, Ubuntu, your apps and your agents up to date; your look is kept |
 | `kinobu plan` | Shows what `install` or `update` would change now; nothing is changed |
 | `kinobu list` | Shows what Kinobu has put on this computer: programs, extensions and changes; `kinobu list all`, every file and setting with what it was before |

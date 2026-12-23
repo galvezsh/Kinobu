@@ -24,6 +24,7 @@ from kinobu.errors import (
     E_DOWNGRADE,
     E_LOCK,
     E_NOT_INSTALLED,
+    E_SUDO,
     E_TOO_OLD,
     E_USAGE,
     E_VERIFY,
@@ -372,6 +373,36 @@ class TestEngine(unittest.TestCase):
         self.assertIn("ValueError: odd", e.exception.message)
         self.assertIn("Traceback", self.m.sys.ui.log_path.read_text())
 
+    def test_what_the_rest_does_not_need(self):
+        """In a block that is extra, what fails is a warning, whatever it is, and the run goes on; but for the password or a full disk."""
+        def fails(error):
+            """A step that stops with this."""
+            def apply(_ctx):
+                raise error
+            return self.step(id="t.bad", apply=apply)
+
+        def breaks(_ctx):
+            """The block itself."""
+            raise ValueError("odd")
+            yield
+        report = self.m.sys.ui.report
+        locked = PermissionError(errno.EACCES, "no", str(self.m.root / "etc/none/x"))
+        self.m.write("/etc/there", "")
+        blocks = [Block("a", "Notes", "", lambda _: [fails(KinobuError("E-FILE", "odd file", "see the log")), fails(locked)], extra=True),
+                  Block("b", "Look", "", breaks, extra=True), block_of(self.step())]
+        Runner(self.m.ctx, blocks).run()
+        self.assertTrue(self.state["x"])
+        self.assertEqual(report.warnings, [
+            "Notes: something of it could not be done: odd file (see the log)",
+            f"Notes: something of it could not be done: {self.m.root}/etc cannot be read or written "
+            f'(a sudo may have left it as root\'s: sudo chown -R "$USER": "{self.m.root}/etc")',
+            "Look: something of it could not be done: Look: ValueError: odd (the log has the details)"])
+        for error in (KinobuError(E_SUDO, "no password"), OSError(errno.ENOSPC, "full")):
+            self.state["x"] = False
+            with self.assertRaises(KinobuError):
+                Runner(self.m.ctx, [Block("a", "Notes", "", lambda _, e=error: [fails(e)], extra=True), block_of(self.step())]).run()
+            self.assertFalse(self.state["x"])
+
     def test_the_log_is_the_persons(self):
         """It has their name, their programs and their settings: nobody else enters its folder, not even in one from before."""
         folder = self.m.ctx.sys.files.p(self.m.ctx.paths.state)
@@ -677,6 +708,23 @@ class TestMenus(unittest.TestCase):
         """Only the preselected software is taken without a terminal."""
         self.assertEqual(menus.preselected(self.m.ctx),
                          {"chrome", "missioncenter", "vscode", "intellij", "pycharm", "claude"})
+
+    def test_another_install(self):
+        """It comes with what is there and what was chosen and could not be put; not with what was refused, nor with what they took out."""
+        ctx, files = self.m.ctx, self.m.sys.files
+        ctx.sys.ledger.open(ctx.paths, "0.6.5", writing=True)
+        for path in (ctx.paths.system_version, ctx.paths.user_version):
+            self.m.write(str(path), "0.6.5\n")
+        self.assertEqual(menus.preselected(ctx), set())
+        self.m.sys.apt.pkgs.update({"google-chrome-stable": "1", "vlc": "3"})             # vlc, by themselves
+        self.m.sys.proc.commands.update({"snap", "claude"})
+        self.m.write("/snap/bin/pycharm", "")
+        files.put_user(ctx.paths.software, "chrome\ncode\ngimp\npycharm\nspotify\n")
+        ctx.sys.ledger.record("out", "apt:gimp", user=False)
+        with mock.patch.object(type(ctx.sys), "all_snaps", lambda _: {"pycharm"}):
+            self.assertEqual(menus.preselected(ctx), {"chrome", "vlc", "pycharm", "spotify", "claude"})
+        ctx.paths.user_version and files.remove_user(ctx.paths.user_version)              # somebody else, on the same computer
+        self.assertIn("claude", menus.preselected(ctx))
 
     def test_user_runs_offer_only_agents(self):
         """In a user run only the coding agents are offered."""

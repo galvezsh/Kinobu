@@ -300,4 +300,4 @@ def steps(ctx: Ctx):
 
 
 BLOCK = Block("shortcuts", "Keyboard shortcuts", "Shortcuts for apps, windows and workspaces (Super+K lists them)",
-              steps, update_desc="The keyboard shortcuts, the list and the welcome tour")
+              steps, update_desc="The keyboard shortcuts, the list and the welcome tour", extra=True)

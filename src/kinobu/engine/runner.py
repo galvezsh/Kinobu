@@ -11,7 +11,7 @@ from pathlib import Path
 
 from kinobu import NAME, VERSION
 from kinobu.engine.step import REMOVE, REMOVE_USER, Block, Ctx, Heading, Note, Step
-from kinobu.errors import E_FILE, E_LOCK, KinobuError, VerifyError
+from kinobu.errors import E_FILE, E_FULL, E_LOCK, E_SUDO, KinobuError, VerifyError
 from kinobu.paths import Paths
 
 
@@ -76,7 +76,12 @@ def only_one(paths: Paths, everybody: bool) -> contextlib.ExitStack:
 def unforeseen(where: str, error: Exception) -> KinobuError:
     """An error that nobody thought of, as one of Kinobu's: what the person sees is never a traceback."""
     if isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT):
-        return KinobuError(E_FILE, "The disk is full", "free some space and run it again")
+        return KinobuError(E_FULL, "The disk is full", "free some space and run it again")
+    if isinstance(error, PermissionError) and isinstance(error.filename, str):
+        path = error.filename
+        while not os.path.exists(path):                  # what does not let it be written is the nearest thing that is there
+            path = os.path.dirname(path)
+        return KinobuError(E_FILE, f"{path} cannot be read or written", f'a sudo may have left it as root\'s: sudo chown -R "$USER": "{path}"')
     return KinobuError(E_FILE, f"{where}: {type(error).__name__}: {error}", "the log has the details")
 
 
@@ -90,7 +95,7 @@ class Runner:
         self.planned = 0
         self.changed = 0
         self.applied: list[tuple[str, bool]] = []    # (step id, always) of every change applied
-        self.current_block = ""
+        self.block: Block | None = None
 
     def start_log(self) -> Path:
         """Create the run's log in the user's state folder and point the ui at it."""
@@ -100,22 +105,37 @@ class Runner:
                         f" · software: {' '.join(sorted(self.ctx.chosen)) or 'none'}")
         return log
 
+    @property
+    def current_block(self) -> str:
+        """The title of the block that runs, "" when none does."""
+        return self.block.title if self.block else ""
+
     def run(self) -> None:
-        """Every block in order; an error from a mandatory step goes up to the caller."""
+        """Every block in order; an error that the run cannot go on without goes up to the caller."""
         total = len(self.blocks)
         for index, block in enumerate(self.blocks, 1):
-            self.current_block = block.title
+            self.block = block
             self.ctx.ui.current_step = ""
             self.ctx.ui.block_header(index, total, block.title, block.describe(self.ctx))
             try:
                 for item in block.steps(self.ctx):
                     self.item(item)
-            except KinobuError:
-                raise
+            except KinobuError as e:
+                self.failed(e)
             except Exception as e:  # noqa: BLE001 - between two steps, while the block looks at the computer
                 self.ctx.ui.log(traceback.format_exc())
-                raise unforeseen(block.title, e) from e
-        self.current_block = ""
+                self.failed(unforeseen(block.title, e), cause=e)
+        self.block = None
+
+    def failed(self, error: KinobuError, step: Step | None = None, cause: Exception | None = None) -> None:
+        """What failed is a warning when the run can go on without it, in a step that is optional or a block that is extra; if not, it
+        goes up. Without the password or with the disk full there is nothing to go on to."""
+        optional = step is not None and step.optional
+        if not optional and (self.block is None or not self.block.extra or error.code in (E_SUDO, E_FULL)):
+            raise error from cause
+        what = step.failed or step.title if optional else f"{self.current_block}: something of it could not be done"
+        hint = step.hint if step and step.hint else error.hint
+        self.ctx.ui.warn(f"{what}: {error.message}" + (f" ({hint})" if hint else ""))
 
     def item(self, item: Step | Heading | Note) -> None:
         """Print a heading or a note, or run a step."""
@@ -167,13 +187,7 @@ class Runner:
                     raise VerifyError(step.id, after.text)
             ui.ok(step.done or change.text)
         except KinobuError as e:
-            if not step.optional:
-                raise
-            hint = step.hint or e.hint
-            ui.warn(f"{step.failed or step.title}: {e.message}" + (f" ({hint})" if hint else ""))
+            self.failed(e, step)
         except Exception as e:  # noqa: BLE001 - an unforeseen failure: a warning or a clean E-FILE, never a traceback
             ui.log(traceback.format_exc())
-            error = unforeseen(step.id, e)
-            if not step.optional:
-                raise error from e
-            ui.warn(f"{step.failed or step.title}: {error.message}" + (f" ({step.hint})" if step.hint else ""))
+            self.failed(unforeseen(step.id, e), step, e)

@@ -242,4 +242,4 @@ def steps(ctx: Ctx):
 
 
 BLOCK = Block("context", "Agents' context", "Skills, the note, the read-only subagent and notifications for the "
-              "AI agents", steps, update_desc="The agents' skills, note, subagent and notifications")
+              "AI agents", steps, update_desc="The agents' skills, note, subagent and notifications", extra=True)

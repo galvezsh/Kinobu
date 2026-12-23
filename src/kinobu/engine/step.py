@@ -106,6 +106,7 @@ class Block:
     desc: str
     steps: Callable[[Ctx], Iterable[Item]]
     update_desc: str = ""
+    extra: bool = False                          # nothing after it needs it: what fails in it is a warning, and the run goes on
 
     def describe(self, ctx: Ctx) -> str:
         """What the block does in this run."""

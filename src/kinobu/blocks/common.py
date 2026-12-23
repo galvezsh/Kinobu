@@ -9,6 +9,7 @@ from kinobu.paths import files_dir
 
 MARK = re.compile(r"@([A-Z][A-Z0-9_]*)@")
 AGAIN = "kinobu update tries again"         # the hint of what can wait, and that the next update brings
+LATER = "kinobu install tries again"        # the one of what an update does not bring
 
 
 def render(name: str, **values: object) -> str:
@@ -49,8 +50,13 @@ def system_file(id: str, path: str, content: Callable[[Ctx], str | bytes] | str 
             return None
         return Change(done or title)
 
-    return Step(id, title, check, lambda ctx: ctx.sys.files.put(path, get(ctx), mode), done=done,
-                optional=optional, failed=failed, root=True)
+    def apply(ctx: Ctx) -> None:
+        """Write it; systemd reads the ones that are its own."""
+        ctx.sys.files.put(path, get(ctx), mode)
+        if path.startswith("/etc/systemd/"):
+            ctx.sys.reload_units("user" if path.startswith("/etc/systemd/user/") else "system")
+
+    return Step(id, title, check, apply, done=done, optional=optional, failed=failed, root=True)
 
 
 def user_file(id: str, path: str, content: Callable[[Ctx], str | bytes] | str | bytes, title: str,
@@ -87,8 +93,11 @@ def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], don
         return Change(f"Install: {' '.join(todo + nobody)}") if todo or nobody else None
 
     def apply(ctx: Ctx) -> None:
-        """Install what can be; say what cannot."""
+        """Install what can be; say what cannot. An Ubuntu just installed has no list of programs until it asks for one."""
         todo, nobody = missing(ctx)
+        if nobody and not ctx.sys.apt.fresh:
+            ctx.sys.apt.update()
+            todo, nobody = missing(ctx)
         fit, why = ctx.sys.apt.that_fit(todo, lean, whole) if todo else ([], "")
         if fit:
             ctx.sys.apt.install(fit, lean=lean)

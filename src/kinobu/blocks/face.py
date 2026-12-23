@@ -4,13 +4,17 @@ optional: without it the password is as always."""
 from dataclasses import replace
 
 from kinobu import catalogue
-from kinobu.blocks.common import packages_step, render, system_file
+from kinobu.blocks.common import AGAIN, LATER, packages_step, render, system_file
 from kinobu.engine.step import INSTALL, RESTORE, Block, Change, Ctx, Heading, Note, Step
 from kinobu.face import DARKNESS, PACKAGE, build, python_series, version
 from kinobu.system.files import sha256_of
 
 CONFIG = "/etc/howdy/config.ini"
-AGAIN = "the password works as always; kinobu update tries again"
+
+
+def again(ctx: Ctx) -> str:
+    """The hint of what could not be done: an update tries again only where it is there already."""
+    return f"the password works as always; {AGAIN if ctx.updating or ctx.sys.apt.installed(PACKAGE) else LATER}"
 
 
 def wanted(ctx: Ctx) -> bool:
@@ -42,7 +46,7 @@ def setting(ctx: Ctx, name: str) -> str:
 
 def camera_check(ctx: Ctx) -> Change | None:
     """There is an infrared camera and Howdy does not know it."""
-    if not ctx.sys.apt.installed(PACKAGE) or ctx.sys.howdys_camera() or not ctx.sys.infrared():
+    if not (ctx.plan or ctx.sys.apt.installed(PACKAGE)) or ctx.sys.howdys_camera() or not ctx.sys.infrared():
         return None
     return Change("It uses the infrared camera of this computer")
 
@@ -60,21 +64,23 @@ def steps(ctx: Ctx):
         return
     yield Heading("Face unlock on the lock screen")
     yield replace(packages_step("face.packages", "What it needs is there", lambda c: [*catalogue.FACE_PACKAGES, "python3-pip"],
-                                lean=True, optional=True, failed="What face unlock needs could not be installed", hint=AGAIN, whole=True),
+                                lean=True, optional=True, failed="What face unlock needs could not be installed", hint=again(ctx), whole=True),
                   program="face")
     verb = "updated" if ctx.sys.apt.installed(PACKAGE) else "installed"
     yield Step("face.package", "Face unlock is up to date",
                lambda c: None if c.sys.apt.version(PACKAGE) == version() else
-               Change("Face unlock built and installed (some minutes)"), install, optional=True, root=True, hint=AGAIN,
+               Change("Face unlock built and installed (some minutes)"), install, optional=True, root=True, hint=again(ctx),
                failed=f"Face unlock could not be {verb}",
                program="face", done="Face unlock installed: it does nothing until a face is added" if ctx.mode == INSTALL else
                "Face unlock renewed, with the faces it had")
     yield Step("face.camera", "Its camera is set", camera_check,
-               lambda c: howdy_set(c, "device_path", c.sys.infrared()), optional=True,
-               root=True, failed="Face unlock's camera could not be set", hint="Iris looks for it again", program="face")
+               lambda c: howdy_set(c, "device_path", c.sys.infrared()), optional=True, root=True, program="face",
+               failed="Face unlock's camera could not be set", hint="Iris looks for it again") \
+        if ctx.sys.infrared() or ctx.sys.howdys_camera() else Note("No infrared camera was found: Iris looks for it again")
     # APT keeps the settings of an installed one: Howdy's own value in them is renewed here, another is the user's
     yield Step("face.darkness", "It works in a dark room",
-               lambda c: Change("It works in a darker room") if setting(c, "dark_threshold") == "60" else None,
+               lambda c: Change("It works in a darker room") if setting(c, "dark_threshold") == "60"
+               or c.plan and not c.sys.apt.installed(PACKAGE) else None,
                lambda c: howdy_set(c, "dark_threshold", DARKNESS), optional=True, root=True,
                failed="Face unlock could not be set for a dark room", program="face")
     launcher = ctx.paths.command("kinobu-launch")
@@ -85,4 +91,4 @@ def steps(ctx: Ctx):
 
 
 BLOCK = Block("face", "Face unlock", "Opens the locked screen by looking at it, with an infrared camera", steps,
-              update_desc="Renewed when it has changed, if you have it")
+              update_desc="Renewed when it has changed, if you have it", extra=True)

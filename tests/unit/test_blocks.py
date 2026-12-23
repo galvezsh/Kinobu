@@ -9,9 +9,21 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from kinobu import VERSION, blocks, catalogue
+from kinobu import VERSION, blocks, catalogue, cli
 from kinobu.adopt import open_list
-from kinobu.blocks import apps, branding, common, context, desktop, drivers, own, shell, shortcuts, voice
+from kinobu.blocks import (
+    apps,
+    branding,
+    common,
+    context,
+    desktop,
+    drivers,
+    own,
+    services,
+    shell,
+    shortcuts,
+    voice,
+)
 from kinobu.check import Hardware, probe
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, UPDATE, USER, USER_UPDATE
@@ -141,6 +153,24 @@ class TestWholeRuns(unittest.TestCase):
         run(self.w, INSTALL)
         self.assertFalse(files.exists(gestures))
 
+    def test_a_unit_that_changes(self):
+        """systemd reads it at once, in an update too: until the next start it would go on with the text of before."""
+        run(self.w)
+        path = self.w.ctx.paths.system_units / "kinobu-login-screen.service"
+        for mode, times in ((UPDATE, 0), (UPDATE, 1)):
+            start = len(self.w.proc.calls)
+            if times:
+                self.w.m.write(str(path), "older")
+            run(self.w, mode)
+            self.assertEqual([argv for argv, _ in self.w.proc.calls[start:]].count(["systemctl", "daemon-reload"]), times)
+
+    def test_the_gestures_after_a_power_cut(self):
+        """The file that says that they are done is empty: they are not."""
+        path = self.w.ctx.paths.config / "ripple.json"
+        self.w.m.write(str(path), "")
+        run(self.w)
+        self.assertEqual(json.loads(self.w.m.sys.files.read_text(path)), {"gestures": own.GESTURES})
+
     def test_the_scroll_speed_only_where_it_serves(self):
         """No touchpad, or no library: GNOME Shell loads nothing. A speed already chosen stays."""
         files, home = self.w.ctx.sys.files, self.w.ctx.paths.home
@@ -254,7 +284,60 @@ class TestApps(unittest.TestCase):
             run(self.w)
         self.assertFalse([line for line in said if "Spotify" in line and "already" in line])
         self.assertEqual(self.w.ctx.ui.report.warnings, ["Spotify could not be installed: no source of programs has spotify-client "
-                                                         "(run Kinobu again later)", "No source of programs has eza"])
+                                                         "(kinobu install tries again)", "No source of programs has eza"])
+
+    def test_an_ubuntu_just_installed(self):
+        """It has no list of programs until it asks for one: it does, before anything else (and again with the sources of the apps), and
+        all is there; when nobody has curl it goes no further."""
+        apt = self.w.m.sys.apt
+        apt.missing_from_repos = {"curl", "fzf"}
+        asked = []
+        with mock.patch.object(apt, "update", lambda: (asked.append(1), apt.missing_from_repos.clear(), setattr(apt, "fresh", True))):
+            run(self.w)
+        self.assertEqual((len(asked), self.w.ctx.ui.report.warnings), (2, []))
+        self.assertLessEqual({"curl", "fzf"}, set(apt.pkgs))
+        other = World()
+        self.addCleanup(other.close)
+        other.m.sys.apt.missing_from_repos = {"curl"}
+        with self.assertRaisesRegex(KinobuError, "no source of programs has curl"):
+            run(other)
+
+    def test_the_browser_that_is_there(self):
+        """The first of the chosen ones that could be put, not the first of the menu; with none, Firefox, and it says so."""
+        for chosen, browser in (({"helium", "chrome"}, "google-chrome.desktop"), ({"helium"}, "firefox_firefox.desktop")):
+            w = World(chosen=chosen)
+            self.addCleanup(w.close)
+            w.m.sys.apt.missing_from_repos = {"helium-bin"}
+            said: list[str] = []
+            with mock.patch.object(w.ctx.ui, "ok", said.append):
+                run(w)
+            self.assertEqual(w.browser, browser)
+            self.assertFalse([line for line in said if line.startswith("Helium (")])
+
+    def test_a_plan_of_a_new_computer(self):
+        """It says that nothing is there of what is not."""
+        for chosen in (None, set()):
+            w, said = World(chosen=chosen), []
+            self.addCleanup(w.close)
+            with mock.patch.object(w.ctx.ui, "ok", said.append):
+                run(w, INSTALL, plan=True)
+            self.assertEqual(said, ["No old versions left over", "Recommended drivers already installed", "Nothing slows down the lock screen",
+                                    "Nothing of a newer version"])
+
+    def test_with_nothing_chosen(self):
+        """No settings are left for a program that is not there, nor is an agent named."""
+        w, said = World(chosen=set()), []
+        self.addCleanup(w.close)
+        with mock.patch.object(w.ctx.ui, "ok", said.append):
+            run(w)
+        self.assertFalse(w.home(".config/Code").exists() or w.home(".config/kinobu/agent").exists())
+        self.assertNotIn("The default agent opens with Super+Shift+Enter", said)
+
+    def test_what_vs_code_writes(self):
+        """Its package writes its source again at each update: it is the same text, or each install would put Kinobu's back."""
+        self.assertEqual(files_dir().joinpath("apt/vscode.sources").read_text().split("\n")[:3], [
+            "### THIS FILE IS AUTOMATICALLY CONFIGURED ###",
+            "# You may comment out this entry, but any other modifications may be lost.", "Types: deb"])
 
     def test_the_source_that_the_person_has(self):
         """With another key for the same address APT would read no source at all: theirs is used, and Kinobu's goes if it is there."""
@@ -551,6 +634,72 @@ class TestWhatIsNotEssential(unittest.TestCase):
         self.assertEqual([line.split(":")[1] for line in w.ctx.ui.report.warnings], [" no internet (kinobu update tries again)"] * 3)
 
 
+class TestSecondUser(unittest.TestCase):
+    """Somebody else on a computer that is set up."""
+
+    def test_dictation_and_the_weather(self):
+        """They dictate as the first one does; and their city is looked for in the table that has every time zone."""
+        w = World(mode=USER, system_writes=False)
+        self.addCleanup(w.close)
+        w.m.sys.apt.pkgs["handy"] = "0.10.3"
+        for _again in range(2):                                    # once: what they change later is theirs
+            run(w, USER)
+        settings = json.loads(w.home(apps.HANDY_STORE).read_text())["settings"]
+        self.assertEqual({key: settings[key] for key in apps.HANDY_SETTINGS}, apps.HANDY_SETTINGS)
+        self.assertTrue(w.home(services.RETRY_FILE).exists())
+        table = Path(re.search(r'open\("(.+?)"\)', desktop.WEATHER)[1])
+        self.assertLessEqual({"Europe/Madrid", "Europe/Amsterdam", "Europe/Stockholm"},
+                             {line.split("\t")[2].strip() for line in table.read_text().splitlines() if not line.startswith("#")})
+
+    def test_without_handy(self):
+        """Nothing is said of what is not there."""
+        w, said = World(mode=USER, system_writes=False), []
+        self.addCleanup(w.close)
+        with mock.patch.object(w.ctx.ui, "ok", said.append):
+            run(w, USER)
+        self.assertFalse(w.home(apps.HANDY_STORE).exists() or [line for line in said if "Handy" in line])
+
+
+class TestWhatEachOneSees(unittest.TestCase):
+    """`kinobu check` and `kinobu plan`, for who may use sudo and for who may not."""
+
+    def seen(self, w: World, *words: str) -> tuple[bool, str, str]:
+        """(whether it looked at one's own part only, the mode of the plan, what it said)."""
+        ui, own, modes = w.ctx.ui, [], []
+        start = len(ui.out.getvalue())
+        with mock.patch.object(cli, "requirements", lambda _ui, _sys, _paths, user_mode, **_: own.append(user_mode) or []), \
+                mock.patch.object(cli, "plan", lambda _ui, ctx, _blocks: modes.append(ctx.mode) or 0), \
+                mock.patch.object(cli, "show_hardware"), mock.patch.object(cli, "check_not_too_old"):
+            self.assertEqual(cli.run_command(words[0], list(words[1:]), ui, w.m.sys, w.ctx.paths), 0)
+        return own[0], modes[0] if modes else "", ui.out.getvalue()[start:]
+
+    def test_each_one_their_part(self):
+        """On a computer that is set up, who is no administrator is not told to become one: their own part needs no password."""
+        w = World()
+        self.addCleanup(w.close)
+        w.proc.on("id", "-nG", out="ana users")
+        self.assertEqual(self.seen(w, "check")[0], False)                       # not set up yet: somebody who may has to do it
+        w.m.write(str(w.ctx.paths.system_version), "0.6.5\n")
+        self.assertEqual(self.seen(w, "check")[0], True)
+        self.assertEqual(self.seen(w, "plan")[:2], (True, USER))
+        w.m.sys.files.system_writes = True
+        w.proc.on("id", "-nG", out="tester adm sudo")
+        self.assertEqual((self.seen(w, "check")[0], self.seen(w, "plan")[1]), (False, INSTALL))
+
+    def test_the_plan_of_an_update(self):
+        """It names no software: an update puts none. The one of another install names what is there."""
+        w = World()
+        self.addCleanup(w.close)
+        w.proc.on("id", "-nG", out="tester adm sudo")
+        for path in (w.ctx.paths.system_version, w.ctx.paths.user_version):
+            w.m.write(str(path), "0.6.5\n")
+        w.m.sys.apt.pkgs["vlc"] = "3"
+        _own, mode, said = self.seen(w, "plan")
+        self.assertEqual((mode, "Your software" in said), (UPDATE, False))
+        _own, mode, said = self.seen(w, "plan", "install")
+        self.assertEqual((mode, "VLC" in said, "Google Chrome" in said), (INSTALL, True, False))
+
+
 class TestAdministrator(unittest.TestCase):
     """The one who updates the computer without having set up their own user."""
 
@@ -651,6 +800,50 @@ class TestTerminal(unittest.TestCase):
                 done = subprocess.run(["/bin/bash", "--norc", "-c", known], capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL,
                                       env={"HOME": "/nowhere", "PATH": "/nowhere/bin", "LC_ALL": "C", "BLOCK": block})
                 self.assertEqual(done.stdout.split("\n")[:-1], [str(there), f"{there}/bin/java"] if version else ["none", "no java"], done.stderr)
+
+    def test_their_own_java(self):
+        """The one that they named, before Kinobu's part of ~/.bashrc, is the one that there is."""
+        with tempfile.TemporaryDirectory() as folder:
+            (there := Path(folder, f"graalvm-jdk-{apps.GRAAL_VERSION}/bin")).mkdir(parents=True)
+            (there / "java").write_text("#!/bin/sh\n")
+            (there / "java").chmod(0o755)
+            block = shell.bashrc_block().replace("/opt/java", folder)
+            for named, java, path in (("/home/x/.sdkman/candidates/java/current", "/home/x/.sdkman/candidates/java/current", "none"),
+                                      (f"{folder}/graalvm-jdk-24.0.1", str(there.parent), f"{there}/java")):
+                done = subprocess.run(["/bin/bash", "--norc", "-c", 'source /dev/stdin <<<"$BLOCK"; echo "$JAVA_HOME"; type -P java || echo none'],
+                                      capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL,
+                                      env={"HOME": "/nowhere", "PATH": "/nowhere/bin", "LC_ALL": "C", "BLOCK": block, "JAVA_HOME": named})
+                self.assertEqual(done.stdout.split("\n")[:2], [java, path], done.stderr)
+
+    def test_without_its_font(self):
+        """No terminal is told to use a font that could not be put. One that is told already, and has it no more, has it with an update."""
+        w = World()
+        self.addCleanup(w.close)
+        dconf, font = w.m.sys.dconf, f"{shell.PTYXIS}/font-name"
+        with mock.patch.object(shell, "install_font", side_effect=KinobuError("E-DOWNLOAD", "no internet")):
+            run(w)
+        self.assertEqual((dconf.read(font), dconf.read(f"{shell.PTYXIS}/use-system-font"), dconf.read(f"{shell.PTYXIS}/restore-session")), ("", "", "false"))
+        self.assertFalse(w.home(".config/Code").exists())
+        run(w, UPDATE)
+        self.assertFalse(w.fonts)
+        dconf.write(font, f"'{shell.NERD_FONT_FAMILY} 11'")
+        run(w, UPDATE)
+        self.assertTrue(w.fonts)
+
+    def test_a_font_that_was_cut(self):
+        """With some of its styles only, or out of its place, it is not there: it is put again, whole, and what is not Kinobu's stays."""
+        w = World()
+        self.addCleanup(w.close)
+        w.fonts = True
+        self.assertTrue(shell.font_installed(w.ctx))
+        w.m.write(f"/home/tester/{shell.FONT_FOLDER}.new/UbuntuSansMonoNerdFontMono-Bold.ttf", "cut")
+        self.assertFalse(shell.font_installed(w.ctx))
+        w.m.sys.files.remove_user(w.ctx.paths.home / f"{shell.FONT_FOLDER}.new")
+        with mock.patch.object(w.proc, "out", lambda argv, **_: ":style=Bold\n"):
+            self.assertFalse(shell.font_installed(w.ctx))
+        w.m.write(f"/home/tester/{shell.FONT_FOLDER}/UbuntuSansMonoNerdFontMono-Bold.ttf", "cut")
+        shell.install_font(w.ctx)
+        self.assertEqual(sorted(w.m.sys.files.listdir(w.ctx.paths.home / shell.FONT_FOLDER)), ["UbuntuSansMonoNerdFontMono-Regular.ttf"])
 
     def test_an_update_brings_them(self):
         """The step is in an install and in an update."""

@@ -85,7 +85,7 @@ def touchpad_step(ctx: Ctx) -> Step:
 
     def check(c: Ctx) -> Change | None:
         """Ripple has no file yet → a change."""
-        return None if c.sys.files.exists(config / "ripple.json") else Change("Gestures with three and four fingers on the touchpad")
+        return None if c.sys.files.size(config / "ripple.json") else Change("Gestures with three and four fingers on the touchpad")
 
     def apply(c: Ctx) -> None:
         """The speed first: the gestures' file says that all of it is done."""
@@ -160,4 +160,4 @@ def steps(ctx: Ctx):
                           lambda c, app=app: render(f"apps/{app}.svg"), f"{name}'s icon is installed")
 
 
-BLOCK = Block("own", "Kinobu's apps", "Touchpad gestures, notices and the theme in GNOME's panels", steps)
+BLOCK = Block("own", "Kinobu's apps", "Touchpad gestures, notices and the theme in GNOME's panels", steps, extra=True)

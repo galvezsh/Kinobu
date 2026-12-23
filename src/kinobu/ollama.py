@@ -49,7 +49,7 @@ def archives(ctx: Ctx, release: Release | None) -> list[str]:
     amd = "AMD" in ctx.sys.proc.out(["lspci", "-d", "1002:"])
     names = ["ollama-linux-amd64.tar.zst", *(["ollama-linux-amd64-rocm.tar.zst"] if amd else [])]
     if release is None or not all(release.url(name) for name in names):
-        raise KinobuError(E_DOWNLOAD, "Ollama's release could not be found", f"run Kinobu again later, or see {PAGE}")
+        raise KinobuError(E_DOWNLOAD, "Ollama's release could not be found", f"see {PAGE}")
     if not all(release.digest(name) for name in names):
         raise KinobuError(E_CHECKSUM, f"Ollama {release.version} has no published checksum: not installed", f"see {PAGE}")
     return names

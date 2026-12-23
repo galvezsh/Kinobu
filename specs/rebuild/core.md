@@ -61,12 +61,12 @@ specs/                      designs and decisions; themes.md, facts.md, ideas.md
   background).
 - `~/.config/kinobu/removed`: left by `kinobu remove user`; the login then neither sets that user up nor plays sounds.
 - `$PREFIX/bin/`: `kinobu`, `kinobu-launch`, `kinobu-notify`, `kinobu-theme`, `kinobu-do`,
-  `kinobu-login-screen`, `kinobu-boot-splash`: each a 2-line sh wrapper
+  `kinobu-login-screen`, `kinobu-boot-splash`, `kinobu-face`: each a 2-line sh wrapper
   `exec /usr/bin/python3 -I -X utf8 $SYSTEM_DIR/current/src/kinobu/run.py <tool> "$@"` (Ubuntu's Python always, `paths.PYTHON`:
   the first one of the PATH may be a virtualenv's, without `gi`) (run.py puts the
   version's src/ on sys.path and dispatches). The names stay those of 0.3.3, so hooks in the
   users' `~/.claude/settings.json` and their shortcuts keep working across the update.
-- Per user: `~/.config/kinobu/` (version, agent, look.toml, voice.json, themes/),
+- Per user: `~/.config/kinobu/` (version, agent, look.toml, voice.json, themes/, `software`: what they chose the last time),
   `~/.local/share/kinobu/` (voice models, wallpapers, sounds), `~/.local/state/kinobu/` (logs,
   dconf backups, terminal accents, lock).
 
@@ -101,6 +101,7 @@ class Block:
     name: str; title: str; desc: str         # as 0.3.3's BLOCK_TITLE / BLOCK_DESC
     steps: Callable[[Ctx], Iterable[Step]]   # a generator: later steps see earlier results
     update_desc: str = ""                    # the description in an update run
+    extra: bool = False                      # nothing after it needs it: what fails in it is a warning (AC9)
 ```
 `Ctx`: `paths`, `sys` (the System facade, §6), `ui`, `mode` (install | update | user-setup |
 user-update | plan), `chosen` (software ids), `hw` (Hardware facts), `run` (warnings,
@@ -108,8 +109,10 @@ reboots, next steps, log path, temp dir), `system_writes` (False in user modes).
 
 Runner per step: `change = check()`. None → `ok(title)`. In plan → print `change.text`, count.
 Else `apply()`; if not `always`, `check()` again: still different → `VerifyError(E-VERIFY)`
-(optional step: warning). Exceptions: `KinobuError` from an optional step → warning, `failed:
-message (hint)`; from a mandatory one → the run stops (error screen, AC7). `KeyboardInterrupt`
+(optional step: warning). Exceptions: from an optional step → warning, `failed:
+message (hint)`; from a mandatory one → a warning too when its block is `extra`, which are all but `kinobu`, `apt`, `apps` and `finish`; there, or
+without the password, or with the disk full, the run stops (error screen, AC7): a folder of the person's left as root's by a `sudo` must not leave them
+without the rest. An error that nobody thought of is the same, with its details in the log. `KeyboardInterrupt`
 → "Stopped: run the same command again to finish" (exit 130), temp files removed, the screen
 restored.
 
@@ -124,8 +127,9 @@ in user modes with one note.
    traceback: the details go to a log. The window of the terminal closed, or the session ended (SIGHUP, SIGTERM), is a Ctrl+C: what was done is in the list.
 2. Banner, system check (`check_system`, blocks.md "Check"): failures listed, exit 1.
 3. Self-update (only `update`, AC15): may switch version and re-exec the new one.
-4. Menus (install, first `user`): software checklist (as 0.3.3's choose_software). `plan` takes
-   the preselected software without asking.
+4. Menus (install, first `user`): software checklist (as 0.3.3's choose_software). The first time, what Kinobu proposes comes ticked; later, what is on the
+   computer and what was chosen and could not be put (`paths.software`), not what they refused or took out. `plan` takes what comes ticked without asking;
+   the plan of an update names no software. Who may not use sudo, on a computer that is set up, gets the check and the plan of their own part.
 5. Confirmation screen: the blocks with their descriptions, the mode's note, Enter / Q.
 6. Lock (AC5): `fcntl.flock` on `~/.local/state/kinobu/run.lock`, always, and in a system run on `/run/lock/kinobu.lock` too, because it also writes
    the person's part (`runner.only_one`); held until exit. The second is in a folder of everybody's: it is opened without `O_CREAT` when it is there, or the

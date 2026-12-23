@@ -97,7 +97,7 @@ class TestGoingBack(RollbackTest):
         self.files.remove(self.paths.skipped)
         for name in (VERSION, NEW, "0.4.9", "0.4.10", "0.5.0.new", "theirs"):
             self.w.m.write(f"{self.paths.versions}/{name}/kinobu", "")
-        self.assertEqual(kinobu_block.others(self.w.ctx), ["0.4.9"])
+        self.assertEqual(kinobu_block.others(self.w.ctx), ["0.4.9", "0.5.0.new"])          # the last one, of a run that was cut
 
     def test_welcome_again(self):
         """Installed again on purpose, it is forgotten (AC7)."""

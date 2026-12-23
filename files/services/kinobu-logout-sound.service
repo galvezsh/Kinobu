@@ -1,6 +1,6 @@
 # Kinobu's goodbye sound: it plays when the graphical session ends (logging out, restarting or
 # shutting down). Ordered after PipeWire, so it stops, and plays, before the sound server does.
-# Written by Kinobu: rewritten on every run and --update.
+# Written by Kinobu, and again by each kinobu install and kinobu update.
 [Unit]
 Description=Kinobu's sound when the session ends
 PartOf=graphical-session.target

@@ -1,6 +1,7 @@
 """The software menus: one checklist per menu (B goes back); the result is the chosen ids."""
 
-from kinobu import catalogue
+from kinobu import catalogue, ollama
+from kinobu.blocks.ai import has
 from kinobu.catalogue import MENU_TEXT, MENU_TITLE, MENUS, Section, Software
 from kinobu.engine.step import Ctx
 from kinobu.ui import checklist as cl
@@ -22,9 +23,30 @@ def menus_offered(ctx: Ctx) -> list[str]:
     return [m for m in MENUS if any(e.menu == m and offered(ctx, e) for e in catalogue.software())]
 
 
+def there(ctx: Ctx, entry: Software) -> bool:
+    """True when a software of the menus is on the computer, or an agent in the user's folder."""
+    kind, names = catalogue.packages_of(entry.id)
+    if entry.id == "ollama":
+        return ctx.sys.files.exists(ollama.PROGRAM)
+    if not names:
+        return has(ctx, entry.id) is not None
+    return ctx.sys.snap_installed(names[0]) if kind == "snap" else ctx.sys.apt.installed(names[0])
+
+
 def preselected(ctx: Ctx) -> set[str]:
-    """The preselected software that this run offers (also what is taken without a terminal)."""
-    return {e.id for e in catalogue.software() if offered(ctx, e) and (e.on or (e.id == "face" and ctx.sys.infrared()))}
+    """The software of this run that comes ticked (also what is taken without a terminal). The first time, what Kinobu proposes;
+    later, what is there, and what was chosen and could not be put. What the person took out, or never wanted, does not."""
+    asked = ctx.sys.files.read_text(ctx.paths.software).split()
+
+    def ticked(entry: Software) -> bool:
+        """It comes ticked."""
+        if not ctx.sys.files.is_file(ctx.paths.user_version if entry.id in catalogue.AGENT_TOOLS else ctx.paths.system_version):
+            return entry.on or entry.id == "face" and bool(ctx.sys.infrared())
+        kind, names = catalogue.packages_of(entry.id)
+        taken_out = ctx.sys.ledger.undone(kind or "tool", names[0] if names else entry.id)
+        return there(ctx, entry) or entry.id in asked and not taken_out
+
+    return {e.id for e in catalogue.software() if offered(ctx, e) and ticked(e)}
 
 
 def description(ctx: Ctx, entry: Software) -> str:
