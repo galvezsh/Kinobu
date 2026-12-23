@@ -13,12 +13,13 @@ from pathlib import Path
 
 from kinobu.paths import ROOT
 
+from . import PRIVATE
+
 SERVICES = {"org.gnome.evolution.dataserver.Calendar8": "/usr/libexec/evolution-calendar-factory",
             "org.gnome.evolution.dataserver.Sources5": "/usr/libexec/evolution-source-registry"}
 BUS = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
 <busconfig><type>session</type><listen>unix:dir={place}</listen><servicedir>{place}</servicedir><policy context="default">
 <allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>"""
-MINE = "KINOBU_TEST_CALENDARS"
 # As Outlook writes its zones: with names of its own, explained beside
 OUTLOOK = "".join(f"BEGIN:VTIMEZONE\r\nTZID:{name}\r\nBEGIN:STANDARD\r\nDTSTART:16010101T030000\r\nTZOFFSETFROM:{summer}\r\nTZOFFSETTO:{winter}\r\n"
                   f"RRULE:FREQ=YEARLY;BYDAY={back}\r\nEND:STANDARD\r\nBEGIN:DAYLIGHT\r\nDTSTART:16010101T020000\r\nTZOFFSETFROM:{winter}\r\n"
@@ -36,7 +37,7 @@ def in_private(*names: str, services: dict[str, str] = SERVICES) -> subprocess.C
             (place / f"{name}.service").write_text(f"[D-BUS Service]\nName={name}\nExec={program}\n")
         (place / "bus.conf").write_text(BUS.format(place=place))
         env = {"PATH": "/usr/bin:/bin", "HOME": home, "XDG_RUNTIME_DIR": str(place), "LANG": "C.UTF-8", "TZ": "Europe/Madrid", "TMPDIR": home,
-               "GSETTINGS_BACKEND": "memory", MINE: "1", "PYTHONPATH": f"{ROOT}/src",
+               "GSETTINGS_BACKEND": "memory", PRIVATE: "1", "PYTHONPATH": f"{ROOT}/src",
                **{f"XDG_{one}_HOME": f"{home}/.{one.lower()}" for one in ("CONFIG", "DATA", "STATE", "CACHE")}}
         return subprocess.run(["dbus-run-session", f"--config-file={place}/bus.conf", "--", sys.executable, "-m", "unittest",
                                *(f"tests.unit.test_willow_calendars.{name}" for name in names)],
@@ -59,7 +60,7 @@ class TestInPrivate(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
-@unittest.skipUnless(os.environ.get(MINE), "in a session of its own: TestInPrivate")
+@unittest.skipUnless(os.environ.get(PRIVATE), "in a session of its own: TestInPrivate")
 class Nobody(unittest.TestCase):
     """Without the services that keep them."""
 
@@ -71,7 +72,7 @@ class Nobody(unittest.TestCase):
         self.assertEqual(agenda.places(), [])
 
 
-@unittest.skipUnless(os.environ.get(MINE), "in a session of its own: TestInPrivate")
+@unittest.skipUnless(os.environ.get(PRIVATE), "in a session of its own: TestInPrivate")
 class Real(unittest.TestCase):
     """This computer's calendar, as GNOME keeps it."""
 

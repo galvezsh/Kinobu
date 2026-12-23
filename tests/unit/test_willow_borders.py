@@ -1,12 +1,19 @@
 """What keeps Willow easy to change (specs/willow/plan.md, "Kept easy to change"): its borders, watched."""
 
 import ast
+import os
 import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
+from kinobu.apps import theme
+from kinobu.paths import Paths
 from kinobu.willow import claude, memory, projects, server, settings, talk
 from kinobu.willow.mind import TOOLS
+
+from . import NOBODY, Reached
 
 ROOT = Path(__file__).resolve().parents[2]
 WILLOW, APPS = ROOT / "src/kinobu/willow", ROOT / "src/kinobu/apps"
@@ -125,10 +132,18 @@ class TestBorders(unittest.TestCase):
     def test_nothing_of_the_person(self):
         """No test reaches the settings, the memory nor the money of whoever runs it (tests/unit/__init__.py): one of them once left
         the author's Willow without its voice."""
-        for place in (settings.CONFIG, memory.PLACE, claude.Spent.path(), server.folder(), claude.folder(), talk.folder()):
-            self.assertFalse(Path(place).is_relative_to(Path.home()), place)
-            self.assertFalse(Path(place).is_relative_to("/run/user"), place)
+        for place in (settings.CONFIG, memory.PLACE, claude.Spent.path(), server.folder(), claude.folder(), talk.folder(), theme.LOOK_FILE, Path.home()):
+            self.assertTrue(Path(place).is_relative_to(NOBODY), place)
         self.assertEqual((claude.program(), projects.agent_path()), (None, None))
+        self.assertEqual([os.environ.get(name) for name in ("DISPLAY", "WAYLAND_DISPLAY")], [None, None])
+
+    def test_nothing_of_the_computer(self):
+        """Nor its programs: one started Kinobu's own, and put the author's theme again."""
+        for argv in (["sudo", "-n", "true"], [str(Paths.installed().command("kinobu")), "check"], ["/usr/bin/gsettings", "list-schemas"],
+                     ["mkdir", "/nowhere/at-all"]):
+            if shutil.which(argv[0]):
+                with self.assertRaises(Reached, msg=argv):
+                    subprocess.run(argv, check=False)
 
     def test_who_writes_the_moment(self):
         """The moment is worked out in one place, and nobody else says which one it is."""

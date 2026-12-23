@@ -152,8 +152,10 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   real `dconf dump /` is compared before and after. A dconf database for tests needs
   `DCONF_PROFILE=<file with user-db:kinobutest>` **and** `XDG_CONFIG_HOME`; its name has letters
   only (a dash breaks D-Bus paths and `Gio.Settings.sync()` hangs). Never `dconf reset -f /`.
-- **No unit test reaches what Willow keeps of a person** (its settings, its memory, its money): `tests/unit/__init__.py` puts them in a folder of
-  nobody's before anything else, and `test_willow_borders.py` looks at it. One wrote over the author's `voice.json` (2026-12-22): the voice, off.
+- **No unit test reaches the computer of whoever runs it** (`tests/unit/__init__.py`, before anything else; `test_willow_borders.py` looks at it): the home and
+  the session are nobody's (no bus, no screen, no sound), and of the computer's programs only those in its list start, that read or work in a temporary
+  folder. The rest are made up: a program of the test's, or a patch. One wrote over the author's `voice.json` (2026-12-22), another put their theme again
+  (2026-12-23). A test that needs a session makes its own, and says so with `PRIVATE`.
 - **Never play a test sound with a volume of its own** (`canberra-gtk-play --volume`) on a real desktop: PipeWire remembers it for
   every system sound, and they all go silent (2026-12-12). To check a sound without hearing it, use the test VM.
 - **Willow's borders** (`test_willow_borders.py`; specs/willow/plan.md, "Kept easy to change"): no window in `willow/`, the moment of the talk written only by `Conversation.see`,

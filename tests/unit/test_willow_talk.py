@@ -140,14 +140,15 @@ class TestWindow(unittest.TestCase):
             willow_capsule.Capsule.on_sight(capsule)
         self.assertEqual((capsule.add_tick_callback.call_count, capsule.drawing), (2, 8))
         capsule.remove_tick_callback.assert_called_once_with(7)
-        with mock.patch.object(willow_capsule, "time") as clock, mock.patch.object(willow_capsule.Wave, "queue_draw") as drawn:
+        made = mock.patch.object(willow_capsule.Gtk.Widget, "__init__", lambda *_args, **_more: None)       # GTK makes none without a screen
+        with made, mock.patch.object(willow_capsule, "time") as clock, mock.patch.object(willow_capsule.Wave, "queue_draw") as drawn:
             wave, draws = willow_capsule.Wave(), []
             for tick, level in enumerate([0.01] * 4 + [0.5] + [0.0] * (wave.BARS + 3)):       # silence is not drawn
                 clock.monotonic.return_value = 1 + tick * 0.05
                 wave.push(level)
                 draws.append(drawn.call_count)
         self.assertEqual((draws[3], draws[4], draws[-1]), (0, 1, wave.BARS + 1))
-        with mock.patch.object(willow_orb, "time") as clock, mock.patch.object(willow_orb.Sphere, "queue_draw") as drawn:
+        with made, mock.patch.object(willow_orb, "time") as clock, mock.patch.object(willow_orb.Sphere, "queue_draw") as drawn:
             clock.monotonic.return_value = 5
             orb = willow_orb.Sphere(52)
             for state, level, shown, draws in (("listening", 0.01, 0.0, False), ("listening", 0.5, 0.0, True), ("listening", 0.0, 0.5, True),
