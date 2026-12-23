@@ -1,5 +1,6 @@
 """APT: waits for other installers, installs what is missing, checks signing keys' fingerprints."""
 
+import re
 import time
 from pathlib import Path
 
@@ -16,6 +17,10 @@ WAIT_LIMIT = 3600
 PROTECTED = ("ubuntu-desktop-minimal", "ubuntu-desktop", "ubuntu-minimal", "ubuntu-standard", "ubuntu-session", "gdm3",
              "gnome-shell", "gnome-session", "gnome-control-center", "nautilus", "network-manager", "snapd", "sudo",
              "systemd", "python3", "linux-generic")
+# What dpkg says of a package that is not there: never, or only its settings are left
+OUT = {"not-installed", "config-files"}
+# What APT says of a source that has nothing for this Ubuntu, or that is not signed as it should: "E: … 'https://… name Release' …"
+NO_SOURCE = re.compile(r"E: [^\n]*?https?://([^/\s'’»”]+)")
 APT_GET = ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "-y", "-q", "-o", "DPkg::Lock::Timeout=600",
            "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
 
@@ -74,17 +79,35 @@ class Apt:
         ui.ok("The system is free, going on")
 
     # --- packages ---
-    def get(self, *args: str) -> None:
-        """Non-interactive apt-get with sudo: waits for other apt users, finishes what a cut left halfway,
-        keeps changed config files."""
+    def get(self, *args: str, must: bool = True) -> bool:
+        """Non-interactive apt-get with sudo: waits for other apt users, finishes what a cut left halfway, keeps changed config
+        files. Whether it went well; when it must, a failure ends the step."""
         self.wait_idle()
         self.repair()
-        try:
-            self.proc.run([*APT_GET, *args], root=True)
-        except KinobuError as e:
-            raise KinobuError(E_APT, f"apt-get {args[0]} failed",
-                              "the log says why; running Kinobu again goes on from here") from e
-        self.fresh = self.fresh or args[0] == "update"
+        done = self.proc.run([*APT_GET, *args], root=True, check=False).ok
+        if must and not done:
+            raise KinobuError(E_APT, f"apt-get {args[0]} failed", "the log says why; running Kinobu again goes on from here")
+        return done
+
+    def update(self) -> None:
+        """Ask every source of programs what it has. One that has nothing for this Ubuntu (an old one of the person's, a vendor
+        that is down) does not stop the others: the lists of the rest are there, and what is missing is told where it is needed."""
+        ui = self.proc.ui
+        at, done = ui.log_end(), self.get("update", must=False)
+        if not done:
+            names = sorted({found[1] for line in ui.logged(at).splitlines() if (found := NO_SOURCE.match(line))})
+            ui.warn(f"Not every source of programs of this computer works{': ' + ', '.join(names[:3]) if names else ''}. What comes from it "
+                    "is not updated; the rest is")
+        self.fresh = True
+
+    def upgrade(self) -> None:
+        """Every update there is. When putting them all would take out the desktop or something that the person asked for (a source
+        that does not fit), only the ones that take nothing out."""
+        if lost := self.simulate("full-upgrade") & (set(PROTECTED) | self.manual()):
+            self.proc.ui.warn(f"Some updates are left for later: with them {sorted(lost)[0]} would have gone")
+            self.get("upgrade", "--with-new-pkgs")
+        else:
+            self.get("full-upgrade")
 
     def get_packages(self, *args: str) -> None:
         """An apt-get install. If it fails with lists of another day, they are asked for again and it is tried once more: the
@@ -95,17 +118,12 @@ class Apt:
             if self.fresh:
                 raise
             self.proc.ui.info("It did not work: the list of programs is brought up to date, and it is tried again")
-            try:
-                self.get("update")
-            except KinobuError:                # what is told is why the first one failed
-                pass
-            if not self.fresh:
-                raise
+            self.update()
             self.get("install", *args)
 
     def install(self, names: list[str], deb: Path | None = None, lean: bool = False) -> None:
         """Install packages, or the one of a .deb file (lean: without what they recommend). The new ones are written down before APT starts (a run
-        cut halfway must know them) and taken off when they did not get installed."""
+        cut halfway must know them) and taken off when they are not there after all."""
         new = [name for name in names if not self.installed(name)]
         for name in new:
             self.ledger.record("apt", name, user=False, program=catalogue.program_of(name) or self.ledger.program)
@@ -115,13 +133,16 @@ class Apt:
         finally:
             for name in new:
                 item = self.ledger.find("apt", name)
-                if item is not None and not self.installed(name):
+                if item is not None and not self.there(name):
                     self.ledger.drop(item)
 
     def simulate(self, *args: str) -> set[str]:
-        """The packages an apt-get action would take out (nothing is done, no password)."""
-        out = self.proc.out(["apt-get", "-s", *args], env={"LC_ALL": "C"})
-        return {line.split()[1] for line in out.splitlines() if line.startswith(("Remv ", "Purg "))}
+        """The packages an apt-get action would take out (nothing is done, no password). An error when APT cannot say: it is not
+        that nothing would go."""
+        said = self.proc.run(["apt-get", "-s", *args], capture=True, check=False, live=False, env={"LC_ALL": "C"})
+        if not said.ok:
+            raise KinobuError(E_APT, "APT could not say what would go", "the log says why")
+        return {line.split()[1] for line in said.out.splitlines() if line.startswith(("Remv ", "Purg "))}
 
     def beyond(self, names: list[str]) -> set[str]:
         """What purging these packages would also take and nobody asked for: packages the person installed, and
@@ -149,10 +170,10 @@ class Apt:
         go = [*go, *halfway]
         if not go:
             return stayed
-        before = self.all_installed()
+        before = self.all_there()
         self.take_out("purge" if purge else "remove", *go)
         items = {item.name: item for item in self.ledger.items("apt")}
-        lost = before - self.all_installed()
+        lost = before - self.all_there()
         for name in sorted(lost):
             if name in items:
                 self.ledger.drop(items[name])
@@ -174,7 +195,7 @@ class Apt:
         cut the ones still there would look like the person's. They are written down first, for settle()."""
         if self.ledger.paths is not None and (going := self.simulate(*args) - self.manual()):
             self.files.put(self.ledger.paths.removing, "".join(f"{name}\n" for name in sorted(going)))
-            self.proc.run(["sync"], check=False)        # on the disk before APT starts: a power cut left it empty
+            self.files.on_disk(self.ledger.paths.removing)      # on the disk before APT starts: a power cut left it empty
         self.get(*args)
         self.forget_removal()
 
@@ -196,9 +217,11 @@ class Apt:
         self.forget_removal()
 
     def interrupted(self) -> bool:
-        """True when dpkg was cut halfway: its journal has entries, or packages are half done."""
+        """True when dpkg was cut halfway: its journal has entries, or packages are half done. (`dpkg --audit` also speaks of
+        what no repair mends.)"""
         journal = [n for n in self.files.listdir("/var/lib/dpkg/updates") if n.isdigit()]
-        return bool(journal) or bool(self.proc.run(["dpkg", "--audit"], capture=True, check=False).out.strip())
+        states = self.proc.out(["dpkg-query", "-W", "-f=${db:Status-Status} ${db:Status-Eflag}\\n"]).splitlines()
+        return bool(journal) or not set(states) <= {f"{state} ok" for state in ("installed", *OUT)}
 
     def repair(self) -> None:
         """Finish an installation that was cut halfway (a power cut, a closed terminal): apt refuses to
@@ -214,14 +237,22 @@ class Apt:
             raise KinobuError(E_APT, "An earlier installation was cut halfway and could not be finished",
                               "the log says which package fails") from e
 
-    def installed(self, package: str) -> bool:
-        """True when a package is installed."""
-        return self.proc.out(["dpkg-query", "-W", "-f=${db:Status-Status}", package]).strip() == "installed"
+    def states(self, package: str) -> set[str]:
+        """What dpkg says of a package, in each architecture it is in: "installed", "unpacked", "config-files"…"""
+        return set(self.proc.out(["dpkg-query", "-W", "-f=${db:Status-Status}\\n", package]).split())
 
-    def all_installed(self) -> set[str]:
-        """Every installed package."""
+    def installed(self, package: str) -> bool:
+        """True when a package is installed, whole."""
+        return "installed" in self.states(package)
+
+    def there(self, package: str) -> bool:
+        """True also for one that was left halfway, which `repair` ends installing."""
+        return bool(self.states(package) - OUT)
+
+    def all_there(self) -> set[str]:
+        """Every package on the computer, the ones left halfway too; none when dpkg does not answer."""
         out = self.proc.out(["dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n"])
-        return {line.split()[0] for line in out.splitlines() if line.endswith(" installed")}
+        return {name for name, _, state in (line.partition(" ") for line in out.splitlines()) if state not in OUT}
 
     def manual(self) -> set[str]:
         """The packages someone asked for (APT marks as automatic the ones Ubuntu's installer and the
@@ -267,7 +298,7 @@ class Apt:
     # --- signing keys ---
     def fingerprints(self, key_file: Path) -> list[str]:
         """Fingerprints of the primary keys in a key file (armored or not)."""
-        out = self.proc.out(["gpg", "--batch", "--show-keys", "--with-colons", "--with-fingerprint", str(key_file)])
+        out = self.proc.out([*self.gpg(), "--show-keys", "--with-colons", "--with-fingerprint", str(key_file)])
         prints, primary = [], False
         for line in out.splitlines():
             kind = line.split(":")[0]
@@ -280,15 +311,24 @@ class Apt:
                 primary = False
         return prints
 
+    def gpg(self) -> list[str]:
+        """gpg with a folder of its own that goes at the end: with the person's it would make them one (~/.gnupg)."""
+        home = self.files.temp_file("gnupg")
+        home.mkdir(mode=0o700, exist_ok=True)
+        return ["gpg", "--homedir", str(home), "--batch"]
+
+    def is_key(self, path: str, fingerprints: tuple[str, ...]) -> bool:
+        """True when there is a vendor's key at a path, and nothing else."""
+        found = self.fingerprints(self.files.p(path)) if self.files.is_file(path) else []
+        return bool(found) and set(found) <= {f.replace(" ", "").upper() for f in fingerprints}
+
     def key_file(self, url: str, fingerprints: tuple[str, ...]) -> Path:
         """Download a signing key and check it is the vendor's (a pinned fingerprint); its temp path."""
         tmp = self.files.temp_file("key-" + str(abs(hash(url))))
         self.net.download(url, tmp)
-        found = self.fingerprints(self.files.p(tmp))
-        wanted = {f.replace(" ", "").upper() for f in fingerprints}
-        if not found or not set(found) <= wanted:
-            raise KinobuError(E_KEY, f"The signing key from {url} is not the expected one "
-                              f"({', '.join(found) or 'unreadable'})", "the vendor may have changed it")
+        if not self.is_key(str(tmp), fingerprints):
+            found = ", ".join(self.fingerprints(self.files.p(tmp))) or "unreadable"
+            raise KinobuError(E_KEY, f"The signing key from {url} is not the expected one ({found})", "the vendor may have changed it")
         return tmp
 
     def key_bytes(self, key: Path, dest: str) -> bytes:
@@ -297,5 +337,5 @@ class Apt:
         if dest.endswith(".asc"):
             return real.read_bytes()
         out = self.files.temp_file(real.name + ".gpg")
-        self.proc.run(["gpg", "--batch", "--yes", "--dearmor", "-o", str(out), str(real)], live=False)
+        self.proc.run([*self.gpg(), "--yes", "--dearmor", "-o", str(out), str(real)], live=False)
         return out.read_bytes()

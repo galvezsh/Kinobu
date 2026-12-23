@@ -246,6 +246,22 @@ class Ui:
             thread.join()
             self.put("\r\033[K")
 
+    def log_end(self) -> int:
+        """Where the log is now, for `logged`."""
+        try:
+            return self.log_path.stat().st_size if self.log_path is not None else 0
+        except OSError:
+            return 0
+
+    def logged(self, since: int) -> str:
+        """What the log has from there on: what a command said, in its own words."""
+        try:
+            with open(self.log_path or os.devnull, "rb") as f:
+                f.seek(since)
+                return strip_ansi(f.read().decode("utf-8", "replace"))
+        except OSError:
+            return ""
+
     def last_log_line(self) -> str:
         """The last non-empty line of the log, without escape sequences (for the live line)."""
         if self.log_path is None:

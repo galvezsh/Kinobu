@@ -154,7 +154,7 @@ calls, keeps files in a temp root, answers from fixtures). Rules:
   when `system_writes` is False. `files.put_user(path, data) -> bool` — user file. Both return
   whether they changed something (no global CHANGED).
 - `files.put_lasting(path, data, mode, user=…)` — for what a power cut must not leave empty (the list): on the disk
-  before it takes its name. `files.install_tree` does the same with a `sync` before the swap. The rest does not need it:
+  before it takes its name. `files.install_tree` does the same with a `sync -f` (only the disk where it is) before the swap. The rest does not need it:
   each step compares what there is, so an empty file is written again by the next run.
 - `files.block(path, begin, end, content) -> bool` — managed block, `.kinobu.bak` on change.
 - `files.edit_json(path, fn) -> bool` — parses (a file with comments is left alone with a
@@ -167,13 +167,15 @@ calls, keeps files in a temp root, answers from fixtures). Rules:
   --retry-connrefused` (proven in 0.3.3); `.part` + rename; resume `-C -`, error 33 → restart;
   SHA-256 checked before the rename; mismatch → `KinobuError(E-CHECKSUM)`.
 - `net.get_json(url)` — small API calls (GitHub, extensions.gnome.org), same timeouts.
+- `apt.there(package)` is not `apt.installed(package)`: one that a cut left unpacked or half configured is there, and `apt.repair` ends it before anything else is
+  asked of APT; the list of what was installed keeps it.
 - `apt.wait_idle()` — 0.3.3's lock holder from /proc/locks, plain messages, 60 min limit.
 - `apt.get(*args)` — `sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -y -q -o
   DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o
   Dpkg::Options::=--force-confold`; `apt.installed(pkg)`, `apt.candidate(pkg)`,
   `apt.reboot_required() -> list[str]` (`/var/run/reboot-required.pkgs`).
-- `apt.add_key(url, dest, fingerprints)` — downloads, dearmors with `gpg` into a temp keyring
-  (`gpg --show-keys --with-colons`), refuses when no fingerprint matches the pinned ones.
+- `apt.key_file(url, fingerprints)` — downloads a maker's key and refuses it when it holds any that is not pinned; `apt.key_bytes` gives it as APT wants it. Every `gpg`
+  runs with a folder of the run's own (`--homedir`): with the person's it would make them one.
 
 ## 7. Terminal UI (ui/)
 Same look as 0.3.3 (lib/ui.sh): accent from the theme engine's `terminal-<mode>` file or GNOME's

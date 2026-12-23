@@ -54,12 +54,18 @@ With x86-64-v3: `/etc/apt/apt.conf.d/99enable-amd64v3` = `APT::Architecture-Vari
 
 ## apps — `manage_applications` (apps.sh)
 Steps in order: repositories of the chosen apps → apt update + full-upgrade → base packages +
-chosen apt apps (missing ones only; unavailable = warning) → virt-manager extras when chosen
+chosen apps of Ubuntu's (missing ones only; unavailable = warning) → each app of a maker's own repository (a step apart,
+optional: one that fails does not stop the rest) → virt-manager extras when chosen
 (libvirt group kept out unless it was there before; default network autostart) → snaps (with
 flags) → vendor .debs → Handy → Handy settings → GraalVM → purge unneeded (sssd kept when
 configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs it) → autoremove, clean → default browser.
 **Changes**:
-- Repositories: each REPOS entry gets the pinned key fingerprint(s) (`apt.add_key`, AC11).
+- `apps.upgrade`: a source that has nothing for this Ubuntu (an old PPA of the person's, a maker that is down) is a warning that names it, and
+  the rest is updated. Before `full-upgrade` it is simulated: when it would take out the desktop (`PROTECTED`) or a package that somebody asked for,
+  only what takes nothing out is put (`upgrade --with-new-pkgs`), with a warning. A simulation that fails counts as a no.
+- What is taken out (the purge, autoremove) is optional: a package that fails there does not stop a setup.
+- Repositories: each REPOS entry gets the pinned key fingerprint(s) (`apt.key_file`, AC11); the key that is there is looked at in the same way, so one
+  left empty by a power cut, or of before its maker changed it, is brought again.
   The fingerprints are looked up from the vendor's official page and recorded in facts.md with
   the date; a vendor that rotates keys gets a warning and its app is skipped.
 - Handy: the release's `.deb` asset is verified against the GitHub asset `digest` (sha256) when
@@ -70,7 +76,7 @@ configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs i
   by Kinobu (pinned key) without the loose `.deb` (check facts.md: the package's cron job may
   add a duplicate source). Prefer the second if no duplicate appears.
 - LM Studio `.deb`: the vendor publishes no checksum (re-check at porting time): check the
-  package name with `dpkg-deb -f`, log that it is unverified.
+  package name with `dpkg-deb -f` (one that cannot be read is not installed).
 - GraalVM: `GRAAL_SHA256` comes from Oracle's `<url>.sha256` file, fetched and compared (and the
   value pinned in the code once read; facts.md).
 - After the upgrade: `apt.reboot_required()` → `need_reboot("system updates (new kernel)")`.

@@ -41,7 +41,7 @@ def version_file(ctx: Ctx, part: str) -> Path:
 def gone(ctx: Ctx) -> Callable[[Item], bool]:
     """A check for Ledger.prune: True for what is no longer on the computer."""
     files, sys = ctx.sys.files, ctx.sys
-    packages, snaps = sys.apt.all_installed(), sys.all_snaps() if sys.ledger.items("snap") else set()
+    packages, snaps = sys.apt.all_there(), sys.all_snaps() if sys.ledger.items("snap") else set()
     groups = {f"{user}:{line.split(':')[0]}" for line in files.read_text("/etc/group").splitlines()
               if line.count(":") == 3 for user in line.split(":")[3].split(",")}
 
@@ -151,7 +151,7 @@ def system_units(ctx: Ctx, add: Adder) -> None:
 
 def system_programs(ctx: Ctx, add: Adder) -> None:
     """The packages and snaps Kinobu installs that someone asked for: they may be older than Kinobu."""
-    asked = ctx.sys.apt.all_installed() & ctx.sys.apt.manual()
+    asked = ctx.sys.apt.all_there() & ctx.sys.apt.manual()
     snaps = ctx.sys.all_snaps()
     for program in (*(p.id for p in catalogue.PROGRAMS), *(s.id for s in catalogue.software())):
         kind, names = catalogue.packages_of(program)

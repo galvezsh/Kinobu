@@ -76,7 +76,7 @@ def setting(id: str, key: str, value: str | Callable[[Ctx], str], title: str, do
 
 
 def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], done: str = "",
-                  lean: bool = False, optional: bool = False, failed: str = "", hint: str = "") -> Step:
+                  lean: bool = False, optional: bool = False, failed: str = "", hint: str = "", program: str = "") -> Step:
     """APT packages installed (missing ones only; ones the repositories lack are a warning); lean: without the
     ones they only recommend."""
 
@@ -94,4 +94,4 @@ def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], don
             ctx.sys.apt.install(todo, lean=lean)
 
     return Step(id, title, check, apply, done=done or "Installed what was missing", root=True,
-                optional=optional, failed=failed, hint=hint)
+                optional=optional, failed=failed, hint=hint, program=program)

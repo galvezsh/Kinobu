@@ -15,6 +15,15 @@ from kinobu.check import Hardware
 from kinobu.engine.step import INSTALL
 from tests.unit.fake import HOME, Machine
 
+# A device as `ubuntu-drivers devices` shows it: several versions would do, one is recommended and one comes with Ubuntu
+DEVICE = """== /sys/devices/pci0000:00/0000:01:00.0 ==
+modalias : pci:v000010DEd00002560sv00001043sd0000118Cbc03sc00i00
+vendor   : NVIDIA Corporation
+driver   : nvidia-driver-470 - distro non-free
+driver   : {} - distro non-free recommended
+driver   : xserver-xorg-video-nouveau - distro free builtin
+
+"""
 WEATHER = "<(uint32 2, <('Madrid', 'LEMD', true, [(0.71, -0.06)], [(0.70, -0.06)])>)>"
 HANDY_DEB = "https://github.com/cjpais/Handy/releases/download/v0.10.3/Handy_0.10.3_amd64.deb"
 HOWDY = {   # a little of what Howdy's .deb holds
@@ -121,6 +130,8 @@ class World:
 
     def handle(self, argv: list[str]):
         """Answer a command like Ubuntu would; None for the FakeProc's own rules."""
+        if argv[0] == "env":
+            argv = argv[1 + next(i for i, arg in enumerate(argv[1:]) if "=" not in arg):]
         cmd, rest = Path(argv[0]).name, argv[1:]
         if cmd == "systemctl":
             return self.systemctl(rest)
@@ -196,7 +207,7 @@ class World:
             self.home(".local/bin").mkdir(parents=True, exist_ok=True)
             self.home(".local/bin", name).write_text("#!/bin/sh\n")
             return (0, "")
-        if cmd == "dpkg-deb" and ("-R" in rest or "-b" in rest):
+        if cmd == "dpkg-deb":
             return self.dpkg_deb(rest)
         if cmd == "python3" and "pip" in rest:
             site = Path(rest[rest.index("--target") + 1])
@@ -231,7 +242,8 @@ class World:
         if cmd == "ubuntu-drivers":
             if rest[0] == "install":
                 self.m.sys.apt.pkgs.update({d: "1.0" for d in self.drivers})
-            return (0, "\n".join(self.drivers))
+                return (0, "")
+            return (0, "".join(DEVICE.format(d) for d in self.drivers))
         if cmd == "pgrep":
             return (1, "")
         if cmd == "kinobu-theme":
@@ -239,7 +251,10 @@ class World:
         return None
 
     def dpkg_deb(self, rest: list[str]):
-        """Howdy's package taken apart (some of its files), and Kinobu's put together."""
+        """Howdy's package taken apart (some of its files), Kinobu's put together, and the name of a downloaded one."""
+        if rest[0] == "-f":
+            stem = Path(rest[1]).stem
+            return (0, self.m.sys.apt.deb_names.get(stem, stem) + "\n")
         if rest[0] == "-R":
             pkg = Path(rest[2])
             for name, text in HOWDY.items():

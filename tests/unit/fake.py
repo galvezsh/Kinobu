@@ -37,8 +37,8 @@ class FakeProc(Proc):
         self.handler = None      # optional: argv → (code, out) or None (tests/unit/world.py)
 
     def on(self, *prefix: str, code: int = 0, out: str = "", effect=None) -> None:
-        """Answer commands starting with prefix (the longest matching prefix wins)."""
-        self.rules.append((prefix, code, out, effect))
+        """Answer commands starting with prefix (the longest matching prefix wins; the same one again, another answer)."""
+        self.rules = [*(rule for rule in self.rules if rule[0] != prefix), (prefix, code, out, effect)]
 
     def run(self, argv, *, root=False, live=True, check=True, capture=False, input=None, env=None,
             cwd=None, timeout=None) -> Result:
@@ -128,14 +128,16 @@ class FakeApt(Apt):
         self.needs: dict[str, set[str]] = {}     # a package → the ones that cannot stay without it
         self.left: dict[str, str] = {}           # taken out, with their settings still there
         self.unused: set[str] = set()            # what autoremove takes
+        self.in_the_way: set[str] = set()        # what the updates would take out
 
     def lock_holder(self):
         """Nobody holds apt."""
         return None
 
-    def get(self, *args: str) -> None:
+    def get(self, *args: str, must: bool = True) -> bool:
         """Record apt-get; install marks packages installed, remove/purge drops them."""
-        self.proc.run(["apt-get", *args], root=True)
+        if not self.proc.run(["apt-get", *args], root=True, check=must).ok:
+            return False
         if args[0] == "install":
             for pkg in (a for a in args[1:] if not a.startswith("--")):
                 name = Path(pkg).stem.split("_")[0] if pkg.endswith(".deb") else pkg
@@ -147,9 +149,12 @@ class FakeApt(Apt):
         elif args[0] == "autoremove":
             for pkg in self.simulate(*args):
                 self.pkgs.pop(pkg, None)
+        return True
 
     def simulate(self, *args: str) -> set[str]:
         """The packages named and, from `needs`, the ones that go with them; a group "a+b" needs both."""
+        if args[0] == "full-upgrade":
+            return self.in_the_way & set(self.pkgs)
         if args[0] == "autoremove":
             return self.unused & set(self.pkgs)
         out = set(args[1:])
@@ -157,11 +162,11 @@ class FakeApt(Apt):
             out |= more
         return out & set(self.pkgs)
 
-    def installed(self, package: str) -> bool:
+    def states(self, package: str) -> set[str]:
         """From the set."""
-        return package in self.pkgs
+        return {"installed"} if package in self.pkgs else set()
 
-    def all_installed(self) -> set[str]:
+    def all_there(self) -> set[str]:
         """The set."""
         return set(self.pkgs)
 
@@ -188,8 +193,8 @@ class FakeApt(Apt):
         return parts(a) >= parts(b)
 
     def fingerprints(self, key_file: Path) -> list[str]:
-        """The fixture key's 'fingerprint' is its content."""
-        return [key_file.read_text().strip()]
+        """The fixture key's 'fingerprint' is its content, also once it is as APT wants it."""
+        return [key_file.read_text().strip().removeprefix("dearmored:")]
 
 
 class FakeDconf(Dconf):

@@ -289,6 +289,10 @@ class Files:
         self._forget(path)
         return True
 
+    def on_disk(self, path: str | Path) -> None:
+        """Wait until what was written at a path is on its disk, and on no other: a USB stick being copied to would be minutes."""
+        self.proc.run(["sync", "-f", str(self.p(path))], check=False, live=False)
+
     def install_tree(self, source: Path, path: str | Path) -> None:
         """Copy a folder into place whole: next to it first, then swapped in (readable by everyone) once the disk has
         it, or a power cut would leave its files empty. The old one is only moved until then: deleting it takes longer than a
@@ -308,20 +312,20 @@ class Files:
                     file = Path(folder) / name
                     if not file.is_symlink():
                         os.chmod(file, 0o755 if os.access(file, os.X_OK) else 0o644)
-            self.proc.run(["sync"], check=False, live=False)
+            self.on_disk(new)
             if real.is_symlink() or real.is_file():
                 real.unlink()
             elif real.exists():
                 shutil.rmtree(old, ignore_errors=True)
                 os.replace(real, old)
-                shutil.rmtree(old, ignore_errors=True)
             os.replace(new, real)
+            shutil.rmtree(old, ignore_errors=True)
         else:
             self._sys(path, ["rm", "-rf", str(new), str(old)])
             self._sys(path, ["mkdir", "-p", str(real.parent)])
             self._sys(path, ["cp", "-dR", "--preserve=mode,timestamps", str(source), str(new)])
             self._sys(path, ["chmod", "-R", "u=rwX,go=rX", str(new)])
-            self.proc.run(["sync"], check=False, live=False)
+            self.on_disk(new)
             if self.exists(path):
                 self._sys(path, ["mv", "-T", str(real), str(old)])
             self._sys(path, ["mv", "-T", str(new), str(real)])

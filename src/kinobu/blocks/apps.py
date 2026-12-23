@@ -52,9 +52,9 @@ def repo_step(repo: catalogue.Repo) -> Step:
     """A vendor repository: its key (checked by fingerprint) and its source file."""
 
     def check(ctx: Ctx) -> Change | None:
-        """Key present and source as wanted."""
+        """The maker's key and the source as wanted."""
         files, (path, text) = ctx.sys.files, repo_source(ctx, repo)
-        if files.is_file(repo.keyring) and files.read_text(path) == text:
+        if files.read_text(path) == text and ctx.sys.apt.is_key(repo.keyring, repo.fingerprints):
             return None
         return Change(f"{repo.name} source added")
 
@@ -71,18 +71,28 @@ def repo_step(repo: catalogue.Repo) -> Step:
 
 # --- upgrade ---
 def upgrade(ctx: Ctx) -> None:
-    """apt update and full-upgrade; a new kernel (or anything else) asking for a restart is noted."""
-    ctx.sys.apt.get("update")
-    ctx.sys.apt.get("full-upgrade")
+    """What the sources have, and every update; a new kernel (or anything else) asking for a restart is noted."""
+    ctx.sys.apt.update()
+    ctx.sys.apt.upgrade()
     asked = ctx.sys.apt.reboot_required()
     if asked:
         ctx.ui.report.need_reboot(f"system updates ({', '.join(asked[:4])})")
 
 
 def wanted_packages(ctx: Ctx) -> list[str]:
-    """The base packages and the chosen apps' APT packages."""
-    chosen = [s.source[4:] for s in catalogue.software() if s.id in ctx.chosen and s.source.startswith("apt:")]
+    """The base packages and the chosen apps' that Ubuntu has."""
+    theirs = {repo.software for repo in catalogue.REPOS}
+    chosen = [s.source[4:] for s in catalogue.software()
+              if s.id in ctx.chosen and s.source.startswith("apt:") and s.id not in theirs]
     return APT_PACKAGES + [package for source in chosen for package in source.split()]
+
+
+def vendor_step(repo: catalogue.Repo) -> Step:
+    """An app that comes from its maker's own source: apart from the rest, which goes on without it if it fails."""
+    app = next(s for s in catalogue.software() if s.id == repo.software)
+    return packages_step(f"apps.vendor.{app.id}", f"{app.name} already installed", lambda c: app.source[4:].split(),
+                         done=f"{app.name} installed", optional=True, failed=f"{app.name} could not be installed",
+                         hint="run Kinobu again later", program=app.id)
 
 
 # --- virtual machines ---
@@ -113,7 +123,7 @@ def vm_steps(ctx: Ctx, was_in_libvirt: bool):
         """The default network starts with the computer (asked as root: not in a plan)."""
         if c.plan:
             return Change("The virtual network is turned on")
-        info = c.sys.proc.run(["virsh", "-c", "qemu:///system", "net-info", "default"], root=True,
+        info = c.sys.proc.run(["env", "LC_ALL=C", "virsh", "-c", "qemu:///system", "net-info", "default"], root=True,
                               capture=True, check=False, live=False).out
         autostart = [line.split()[1:] for line in info.splitlines() if line.startswith("Autostart:")]
         return None if autostart and autostart[0] == ["yes"] else Change("The virtual network is turned on")
@@ -150,8 +160,8 @@ def deb_step(software_id: str, spec: str) -> Step:
         c.sys.net.download(url, deb)
         real = c.sys.files.p(deb)
         found = c.sys.proc.out(["dpkg-deb", "-f", str(real), "Package"]).strip()
-        if found and found != package:
-            raise KinobuError(E_CHECKSUM, f"the download is {found}, not {package}")
+        if found != package:
+            raise KinobuError(E_CHECKSUM, f"the download is {found or 'something else'}, not {package}")
         c.sys.apt.install([package], deb=real)
 
     return Step(f"apps.deb.{software_id}", f"{name} already installed",
@@ -293,6 +303,13 @@ def unneeded(c: Ctx) -> list[str]:
             and not (p == "sssd" and c.sys.files.exists("/etc/sssd/sssd.conf")) and not c.sys.apt.beyond([p])]
 
 
+def autoremove_step() -> Step:
+    """What nothing needs any more goes, in every run."""
+    return Step("apps.autoremove", "Unused packages removed", lambda c: Change("Unused packages removed"),
+                lambda c: c.sys.apt.autoremove(), always=True, root=True, optional=True,
+                failed="The packages that nothing needs could not be removed")
+
+
 def browser_steps(ctx: Ctx):
     """The first chosen browser that is installed becomes the default; Firefox stays otherwise."""
     yield Heading("Default web browser")
@@ -333,6 +350,8 @@ def steps(ctx: Ctx):
     yield Heading("Base tools and your apps")
     yield packages_step("apps.packages", f"All {len(wanted_packages(ctx))} packages already installed",
                         wanted_packages, done="Installed what was missing")
+    for repo in repos:
+        yield vendor_step(repo)
     if "docker" in ctx.chosen:
         yield Note("Docker: use it as sudo docker (you are kept out of the docker group on purpose)")
     if "virtmanager" in ctx.chosen:
@@ -352,9 +371,9 @@ def steps(ctx: Ctx):
     yield Heading("Removing what a desktop does not need")
     yield Step("apps.remove", "Nothing to remove",
                lambda c: Change("Removed: " + " ".join(unneeded(c))) if unneeded(c) else None,
-               lambda c: c.sys.apt.remove(unneeded(c), purge=True), root=True)
-    yield Step("apps.autoremove", "Unused packages removed", lambda c: Change("Unused packages removed"),
-               lambda c: c.sys.apt.autoremove(), always=True, root=True)
+               lambda c: c.sys.apt.remove(unneeded(c), purge=True), root=True, optional=True,
+               failed="What a desktop does not need could not be removed")
+    yield autoremove_step()
     yield from browser_steps(ctx)
 
 
@@ -373,8 +392,7 @@ def update_steps(ctx: Ctx):
         yield Heading(f"Java (GraalVM JDK {GRAAL_VERSION})")
         yield graal_step()
     yield Heading("Cleaning up")
-    yield Step("apps.autoremove", "Unused packages removed", lambda c: Change("Unused packages removed"),
-               lambda c: c.sys.apt.autoremove(), always=True, root=True)
+    yield autoremove_step()
 
 
 BLOCK = Block("apps", "Applications", "The apps you choose, the development base and a system upgrade", steps,

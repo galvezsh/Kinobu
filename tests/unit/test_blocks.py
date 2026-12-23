@@ -194,6 +194,36 @@ class TestApps(unittest.TestCase):
         self.assertFalse(self.w.m.real(f"/etc/apt/sources.list.d/{spotify.source}").exists())
         self.assertTrue(any("Spotify" in w for w in self.w.ctx.ui.report.warnings))
 
+    def test_a_key_that_is_not_whole(self):
+        """Left empty by a power cut, or changed by its maker, a key that is there does not count: it is brought again."""
+        run(self.w)
+        spotify = next(r for r in apps.catalogue.REPOS if r.software == "spotify")
+        for left in ("", "dearmored:0000"):
+            self.w.m.real(spotify.keyring).write_text(left)
+            run(self.w)
+            self.assertEqual(self.w.m.real(spotify.keyring).read_text(), f"dearmored:{spotify.fingerprints[0]}")
+        self.assertEqual(self.w.ctx.ui.report.warnings, [])
+
+    def test_a_makers_app_that_fails(self):
+        """It is a warning and the rest is there; what Ubuntu has goes together, before."""
+        proc = self.w.m.sys.proc
+        answer = proc.handler
+        proc.handler = lambda argv: (100, "") if argv[:2] == ["apt-get", "install"] and "spotify-client" in argv else answer(argv)
+        run(self.w)
+        self.assertEqual([w.split(":")[0] for w in self.w.ctx.ui.report.warnings], ["Spotify could not be installed"])
+        self.assertTrue(self.w.m.sys.apt.installed("ripgrep"))
+        self.assertFalse(self.w.m.sys.apt.installed("spotify-client"))
+
+    def test_a_deb_that_is_something_else(self):
+        """Root installs only the package it should be: another one, or a page that is not even one, no."""
+        for said in ("evil", ""):
+            w = World(chosen={"chrome"})
+            self.addCleanup(w.close)
+            w.m.sys.apt.deb_names["chrome"] = said
+            run(w)
+            self.assertFalse(w.m.sys.apt.installed("google-chrome-stable") or w.m.sys.apt.installed("evil"))
+            self.assertIn("Google Chrome could not be installed", w.ctx.ui.report.warnings[0])
+
     def test_handy_without_digest_is_not_installed(self):
         """No published checksum: Handy is not installed, a warning says why."""
         self.w.m.sys.net.json[apps.HANDY_API]["assets"][0]["digest"] = None
@@ -216,6 +246,36 @@ class TestApps(unittest.TestCase):
         self.assertIn("Tomás", merged["settings"]["custom_words"])
         self.assertLessEqual({"Willow", "Claude Code"}, set(merged["settings"]["custom_words"]))
         self.assertFalse({"Claude", "Ollama", "commit"} & set(apps.HANDY_WORDS), "they would change ordinary words")
+
+
+class TestDrivers(unittest.TestCase):
+    """What Ubuntu recommends for the hardware: one for each device."""
+
+    def test_one_is_enough(self):
+        """Several versions do for one card: the recommended one is put, and with any of them there is nothing to do."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        w.drivers = ["nvidia-driver-620-open"]
+        self.assertEqual(drivers.missing(w.ctx), ["nvidia-driver-620-open"])
+        for name in ("nvidia-driver-620-open", "nvidia-driver-470"):
+            w.m.sys.apt.pkgs = {name: "1.0"}
+            self.assertEqual(drivers.missing(w.ctx), [])
+        w.m.sys.apt.pkgs = {}
+        run(w)
+        self.assertTrue(w.m.sys.apt.installed("nvidia-driver-620-open"))
+        self.assertEqual(w.ctx.ui.report.warnings, [])
+        self.assertIn("new drivers", " ".join(w.ctx.ui.report.reboots))
+
+    def test_one_that_cannot_be(self):
+        """A driver that fails does not stop the rest of the setup."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        w.drivers = ["broadcom-sta-dkms"]
+        answer = w.m.sys.proc.handler
+        w.m.sys.proc.handler = lambda argv: (1, "") if argv[-2:] == ["ubuntu-drivers", "install"] else answer(argv)
+        run(w)
+        self.assertEqual([warning.split(":")[0] for warning in w.ctx.ui.report.warnings], ["The drivers could not be installed"])
+        self.assertTrue(w.m.sys.files.is_file(w.ctx.paths.user_version))
 
 
 class TestVoice(unittest.TestCase):
@@ -248,36 +308,6 @@ class TestTerminal(unittest.TestCase):
                 tool = Path(home) / "bin" / name
                 tool.write_text(f"#!/bin/sh\n{self.TOOLS[name]}\n")
                 tool.chmod(0o755)
-class TestDrivers(unittest.TestCase):
-    """What Ubuntu recommends for the hardware: one for each device."""
-
-    def test_one_is_enough(self):
-        """Several versions do for one card: the recommended one is put, and with any of them there is nothing to do."""
-        w = World(chosen=set())
-        self.addCleanup(w.close)
-        w.drivers = ["nvidia-driver-620-open"]
-        self.assertEqual(drivers.missing(w.ctx), ["nvidia-driver-620-open"])
-        for name in ("nvidia-driver-620-open", "nvidia-driver-470"):
-            w.m.sys.apt.pkgs = {name: "1.0"}
-            self.assertEqual(drivers.missing(w.ctx), [])
-        w.m.sys.apt.pkgs = {}
-        run(w)
-        self.assertTrue(w.m.sys.apt.installed("nvidia-driver-620-open"))
-        self.assertEqual(w.ctx.ui.report.warnings, [])
-        self.assertIn("new drivers", " ".join(w.ctx.ui.report.reboots))
-
-    def test_one_that_cannot_be(self):
-        """A driver that fails does not stop the rest of the setup."""
-        w = World(chosen=set())
-        self.addCleanup(w.close)
-        w.drivers = ["broadcom-sta-dkms"]
-        answer = w.m.sys.proc.handler
-        w.m.sys.proc.handler = lambda argv: (1, "") if argv[-2:] == ["ubuntu-drivers", "install"] else answer(argv)
-        run(w)
-        self.assertEqual([warning.split(":")[0] for warning in w.ctx.ui.report.warnings], ["The drivers could not be installed"])
-        self.assertTrue(w.m.sys.files.is_file(w.ctx.paths.user_version))
-
-
             (Path(home) / "block").write_text(shell.bashrc_block())
             known = ('source ~/block; echo "${fzf_ready:-}"; type -t z lt bat fd; alias ll; '
                      'echo "${FZF_DEFAULT_OPTS-none} ${BAT_THEME-none}"; [[ $(type -t ls) == file ]] && echo "ls as ever"')

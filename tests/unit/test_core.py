@@ -710,6 +710,9 @@ class TestPrograms(unittest.TestCase):
         self.assertEqual(catalogue.program_desc("nothing"), "")
 
 
+STATES = ("dpkg-query", "-W", "-f=${db:Status-Status} ${db:Status-Eflag}\\n")
+
+
 class TestAptRepair(unittest.TestCase):
     """An installation cut halfway is finished before apt is asked for anything."""
 
@@ -729,21 +732,101 @@ class TestAptRepair(unittest.TestCase):
         self.apt.get("update")
         self.assertEqual(len(self.root_calls()), 1)
 
-    def test_cut_by_the_journal_or_the_audit(self):
+    def test_cut_by_the_journal_or_the_packages(self):
         """dpkg's journal or half-done packages: configure, fix, then what was asked."""
-        for cut in ("journal", "audit"):
+        self.m.sys.proc.on(*STATES, out="installed ok\nconfig-files ok\nnot-installed ok\n")
+        self.assertFalse(self.apt.interrupted())
+        for cut in ("journal", "half-configured ok", "triggers-pending ok", "installed reinstreq"):
             self.m.sys.proc.calls.clear()
             if cut == "journal":
                 self.m.write("/var/lib/dpkg/updates/0001", "x")
             else:
-                self.m.real("/var/lib/dpkg/updates/0001").unlink()
-                self.m.sys.proc.on("dpkg", "--audit", out="The following packages are only half configured")
+                self.m.real("/var/lib/dpkg/updates/0001").unlink(missing_ok=True)
+                self.m.sys.proc.on(*STATES, out=f"installed ok\n{cut}\nconfig-files ok\n")
             self.apt.get("full-upgrade")
             calls = self.root_calls()
             self.assertEqual(len(calls), 3, cut)
             self.assertTrue(calls[0].endswith("--configure -a"), cut)
             self.assertIn("--fix-broken", calls[1], cut)
             self.assertTrue(calls[2].endswith("full-upgrade"), cut)
+
+
+    def test_what_is_there(self):
+        """In two architectures it is there once; one left halfway is there, though not installed: `repair` ends it, and the list
+        would lose it. One whose settings are all that is left is not."""
+        for said, there, whole in (("installed\n", True, True), ("installed\ninstalled\n", True, True), ("config-files\ninstalled\n", True, True),
+                                   ("unpacked\n", True, False), ("half-configured\n", True, False), ("config-files\n", False, False),
+                                   ("not-installed\n", False, False), ("", False, False)):
+            with self.subTest(said):
+                self.m.sys.proc.on("dpkg-query", "-W", "-f=${db:Status-Status}\\n", out=said)
+                self.assertEqual((self.apt.there("x"), self.apt.installed("x")), (there, whole))
+        self.m.sys.proc.on("dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n",
+                           out="a installed\nb unpacked\nc config-files\nd not-installed\n")
+        self.assertEqual(self.apt.all_there(), {"a", "b"})
+
+    def test_cut_while_it_installs(self):
+        """What was left halfway stays written down; what did not arrive, not."""
+        self.m.sys.ledger.open(self.m.paths, "1.0", writing=True)
+        states = {"whole": "installed", "half": "unpacked"}
+        states_of = mock.patch.object(self.apt, "states", lambda name: {states[name]} if name in states and self.cut else set())
+        self.cut = False
+
+        def get(*_args):
+            """The power goes out."""
+            self.cut = True
+            raise KinobuError("E-TEST", "cut")
+        with states_of, mock.patch.object(self.apt, "get_packages", get), self.assertRaises(KinobuError):
+            self.apt.install(["whole", "half", "none"])
+        self.assertEqual([i.name for i in self.m.sys.ledger.items("apt")], ["whole", "half"])
+
+
+class TestUpgrade(unittest.TestCase):
+    """The lists and the updates, with sources that do not fit."""
+
+    def setUp(self):
+        """The real Apt over fake commands."""
+        self.m = Machine()
+        self.addCleanup(self.m.close)
+        s = self.m.sys
+        s.ui.log_path = self.m.root / "log"
+        s.ui.log_path.write_text("E: from another run 'https://old.example/x'\n")
+        self.apt = Apt(s.proc, s.files, s.net, sleep=lambda _: None)
+
+    def asked(self):
+        """The apt-get actions that were run as root."""
+        return [argv[argv.index("apt-get") + 1:][-1] for argv, root in self.m.sys.proc.calls if root]
+
+    def test_a_source_that_has_nothing(self):
+        """It is told by its name, and the rest goes on: before, no install nor update could end on that computer."""
+        said = ("E: The repository 'https://ppa.example/some/ubuntu resolute Release' does not have a Release file.\n"
+                "N: See apt-secure(8)\nE: El repositorio «http://two.example resolute Release» no tiene un fichero de Publicación.\n")
+        self.m.sys.proc.on("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", code=100, effect=lambda _: self.m.sys.ui.log(said))
+        self.apt.update()
+        self.assertTrue(self.apt.fresh)
+        self.assertEqual(len(self.m.sys.ui.report.warnings), 1)
+        self.assertIn("works: ppa.example, two.example.", self.m.sys.ui.report.warnings[0])
+        with self.assertRaises(KinobuError):
+            self.apt.get("install", "x")
+
+    def test_nothing_of_theirs_goes(self):
+        """Every update, except when it would take out the desktop or what somebody asked for."""
+        self.m.sys.proc.on("apt-mark", "showmanual", out="gimp\n")
+        for gone, action in (("", "full-upgrade"), ("Remv libold [1]", "full-upgrade"), ("Remv gimp [1]", "--with-new-pkgs"),
+                             ("Remv gnome-shell [50]", "--with-new-pkgs")):
+            with self.subTest(gone):
+                self.m.sys.proc.calls.clear()
+                self.m.sys.proc.on("apt-get", "-s", out=f"Reading…\n{gone}\nInst libnew\n")
+                self.apt.upgrade()
+                self.assertEqual(self.asked(), [action])
+        self.assertEqual(len(self.m.sys.ui.report.warnings), 2)
+
+    def test_when_apt_cannot_say(self):
+        """A simulation that fails is not one where nothing goes."""
+        self.m.sys.proc.on("apt-get", "-s", code=100)
+        for ask in (self.apt.upgrade, self.apt.autoremove, lambda: self.apt.beyond(["x"])):
+            with self.assertRaises(KinobuError):
+                ask()
+        self.assertEqual(self.asked(), [])
 
 
 class TestOldLists(unittest.TestCase):
@@ -759,8 +842,7 @@ class TestOldLists(unittest.TestCase):
             """An apt-get that fails when the test says."""
             if "apt-get" in argv:
                 made.append("update" if "update" in argv else argv[-1])
-                if len(made) - 1 in fails:
-                    raise KinobuError("E-CMD", "404")
+                return Result(100 if len(made) - 1 in fails else 0, "")
             return Result(0, "")
         with mock.patch.object(m.sys.proc, "run", get):
             for package in packages:
@@ -780,7 +862,7 @@ class TestOldLists(unittest.TestCase):
 
     def test_without_a_network(self):
         """The lists do not come either: what is told is the package that could not be installed."""
-        self.assertEqual(self.trial(0, 1), (["curl", "update"], 1))
+        self.assertEqual(self.trial(0, 1, 2), (["curl", "update", "curl"], 1))
 
 
 class TestAptRemove(unittest.TestCase):
@@ -848,7 +930,7 @@ class TestAptRemove(unittest.TestCase):
         self.assertEqual(self.m.real(note).read_text(), "libgeary\n")
         self.apt.get = get
         self.m.sys.proc.on("apt-mark", "auto", effect=lambda argv: self.apt.automatic.update(argv[2:]))
-        self.m.sys.proc.on("dpkg", "--audit", out="geary is half installed")
+        self.m.sys.proc.on(*STATES, out="half-installed ok\n")
         self.assertEqual(self.apt.remove(["geary"]), {})
         self.assertNotIn("libgeary", self.apt.pkgs)
         self.assertFalse(self.m.real(note).exists())
