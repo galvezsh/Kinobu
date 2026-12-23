@@ -30,6 +30,16 @@ splash, the login screen and the session sounds".
 A user run keeps 0.3.3's rule: only the software that installs in the user's folder (coding
 agents) is offered, and every step marked `root` is skipped.
 
+## What the person took out, or has in another way (2026-12-23)
+One rule for every step: **the list knows what Kinobu put, so what is not there any more, or is another thing, was somebody's doing, and it stays so.**
+- *Another value* (a GNOME setting, an extension turned off or on, the default browser, a service, Claude Code's `verbose`, Handy's settings, a package Kinobu had
+  taken out): neither an update nor another install touches it (`Dconf.theirs`, `Dconf.undone`, `Ledger.undone`).
+- *Taken out* (the block of `~/.bashrc`, a note, a link, a hook, the subagent, a program put with APT, the login screen, the boot splash, a group): an update
+  leaves it so and says it (`Ctx.left_out`, `unless_out`); an install puts it back, which is the way to have all of Kinobu's again.
+- What Kinobu needs to work (its own files for every user, its mandatory packages) is not in this: it comes back.
+- The list keeps it as an `out` ("kind:name") from the run that finds it missing until it is there again; not after a run that was cut, when nobody can say who it was.
+- What is only a beginning (the gestures, the account picture, Handy's settings) is for a user's first time (`Ctx.first`).
+
 ## Check (before anything) — `check_requirements`, `check_hardware` (check.sh)
 Same checks and texts: regular user (not root), administrator rights (sudo/admin group; in a
 user mode: Kinobu installed instead), Ubuntu 26.04 (other Ubuntu = warning), amd64, a GNOME
@@ -126,8 +136,7 @@ would see; a clone that was cut goes and comes again), the Nerd Font (pinned SHA
 managed block (`files/shell/bashrc.sh`), fastfetch (a config without the "Managed by" line is
 the user's), Ptyxis font + palette profile + `restore-session false`, VS Code terminal font
 (only when unset), JetBrains terminal font (product-info.json rules), the account picture
-(AccountsService). Update form: bashrc block, fastfetch, Ptyxis fresh start, ydotool retry,
-account picture. Unchanged.
+(AccountsService; only the first time). Update form: bashrc block, fastfetch, Ptyxis fresh start, ydotool retry.
 
 ## desktop — `configure_desktop` (desktop.sh), without the look
 Extensions (EGO download for the GNOME Shell major + Ubuntu's own; merged with the user's
@@ -140,8 +149,8 @@ warning ("<uuid> could not be installed: try again later"), the run goes on.
 ## own — new with the daily-use list
 Ripple and Echo in the app grid; Kinobu's extension (`files/extension/shell@kinobu.os`, which also makes the lock and the unlock quicker: `restyle.js`) in
 `$PREFIX/share/gnome-shell/extensions/`, for every user (GNOME sees it at the next login), turned on
-unless the user turned it off; User Themes off when no theme is chosen in it (specs/quick-lock/); the scroll library built into `$PREFIX/lib/kinobu/`; what Ripple starts with, only in
-an install and for a new user (`own.touchpad`, [../daily-use/spec.md](../daily-use/spec.md) I1); the package
+unless the user turned it off (it is said); User Themes off when no theme is chosen in it (specs/quick-lock/); the scroll library built into `$PREFIX/lib/kinobu/`; what Ripple starts with, only the first
+time of each user (`own.touchpad`, [../daily-use/spec.md](../daily-use/spec.md) I1); the package
 `gir1.2-gudev-1.0` for Echo's USB notice and the three of the text of the screen, optional (a package an update must bring goes here: `apps` installs its own only the first time). Apart from
 desktop because updates run it: desktop's settings are the user's after the first install.
 

@@ -11,6 +11,7 @@ from kinobu.ui.term import tilde
 
 GROUPS = {"adm": "reads the system logs"}
 FILES = ("file", "tree", "link", "block", "json")
+OUTS = {**dict.fromkeys(("apt", "snap", "tool", "file", "tree", "link"), "{}"), "block": f"{NAME}'s part of {{}}"}
 
 
 def show(ctx: Ctx, everything: bool) -> int:
@@ -37,6 +38,8 @@ def show(ctx: Ctx, everything: bool) -> int:
     group(ctx, "Taken out of Ubuntu",
           [("Programs", " ".join(taken)), ("To bring them back", f"sudo apt install {' '.join(taken)}")] if taken else [])
     group(ctx, "Drivers", [(i.name, "") for i in ledger.items("driver")])
+    out = {OUTS[i.kind].format(tilde(i.name, paths.home)): None for i in map(Item.before, ledger.items("out")) if i.kind in OUTS}
+    group(ctx, "You took it out, and an update leaves it so", [*((text, "") for text in out), ("To have it back", f"{APP_ID} install")] if out else [])
     shared, mine = ([i for i in ledger.lists[part].values() if i.kind in FILES] for part in (SYSTEM, USER))
     settings = ledger.items("setting")
     if not everything:

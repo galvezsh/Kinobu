@@ -42,13 +42,15 @@ def steps(ctx: Ctx):
     yield rule
     yield ydotool_retry(ctx)
     yield Step("services.ydotool", "ydotool running (Handy types through it)",
-               lambda c: None if c.sys.unit_state("ydotool.service", "user") == "enabled" else Change("ydotool running"),
+               lambda c: None if c.sys.unit_state("ydotool.service", "user") == "enabled" or c.sys.ledger.undone("unit", "user:ydotool.service")
+               else Change("ydotool running"),
                lambda c: c.sys.unit("enable", "ydotool.service", scope="user", now=True), optional=True, program="handy",
                failed="ydotool could not be turned on", hint="it starts after a reboot")
     yield Heading("OpenVPN system service")
     # Only starts tunnels from /etc/openvpn, and somebody may have one there; NetworkManager's VPNs do not need it
-    yield Step("services.openvpn", "Not active, or with a tunnel of yours in /etc/openvpn",
-               lambda c: Change("Disabled") if c.sys.unit_state("openvpn.service") == "enabled" and not c.sys.files.glob("/etc/openvpn", "*.conf") else None,
+    yield Step("services.openvpn", "Not active, or as you have it",
+               lambda c: Change("Disabled") if c.sys.unit_state("openvpn.service") == "enabled" and not c.sys.files.glob("/etc/openvpn", "*.conf")
+               and not c.sys.ledger.undone("unit", "system:openvpn.service") else None,
                lambda c: c.sys.unit("disable", "openvpn.service", now=True), root=True)
 
 

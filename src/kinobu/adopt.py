@@ -16,7 +16,7 @@ from kinobu.blocks.common import render
 from kinobu.engine.step import Ctx
 from kinobu.errors import KinobuError
 from kinobu.system.dconf import SHARED, from_gvariant, ini_values
-from kinobu.system.ledger import SYSTEM, Item, once
+from kinobu.system.ledger import OUT, SYSTEM, Item, once
 
 Adder = Callable[..., None]
 
@@ -81,9 +81,11 @@ def gone(ctx: Ctx) -> Callable[[Item], bool]:
 
     def check(item: Item) -> bool:
         """By its kind; a kind this version does not know is never gone. Nor is what left behind, empty, the folder that was
-        made for it: a removal that was cut has still to take it out."""
-        name, data = item.name, item.data
-        if any(not files.listdir(folder) for folder in files.made_for(name, data.get("made", ""))[:1]):
+        made for it, after a removal that was cut: it has still to take it out."""
+        name, data, ledger = item.name, item.data, sys.ledger
+        if item.kind == OUT:
+            return not check(item.before())                  # it is there again
+        if ledger.part(item) in ledger.cut and any(not files.listdir(folder) for folder in files.made_for(name, data.get("made", ""))[:1]):
             return False
         match item.kind:
             case "file" | "tree" | "json":

@@ -233,7 +233,7 @@ def use(if_needed: bool) -> int:
 
 
 def remove() -> int:
-    """Back to Ubuntu's login screen (the start-up check is turned off too; kinobu update turns it on again)."""
+    """Back to Ubuntu's login screen (the start-up check is turned off too: by that an update knows that it was taken out)."""
     if os.geteuid():
         say("Run it with sudo")
         return 1

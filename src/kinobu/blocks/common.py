@@ -3,7 +3,7 @@
 import re
 from collections.abc import Callable
 
-from kinobu.engine.step import Change, Ctx, Step
+from kinobu.engine.step import Change, Ctx, Note, Step
 from kinobu.errors import E_APT, KinobuError
 from kinobu.paths import files_dir
 
@@ -66,15 +66,9 @@ def user_file(id: str, path: str, content: Callable[[Ctx], str | bytes] | str | 
                 optional=optional, failed=failed)
 
 
-def setting(id: str, key: str, value: str | Callable[[Ctx], str], title: str, done: str = "") -> Step:
-    """A dconf key with this value."""
-    get = value if callable(value) else (lambda ctx: value)
-
-    def check(ctx: Ctx) -> Change | None:
-        """A different value → a change."""
-        return None if ctx.sys.dconf.read(key) == get(ctx) else Change(done or title)
-
-    return Step(id, title, check, lambda ctx: ctx.sys.dconf.write(key, get(ctx)), done=done)
+def unless_out(ctx: Ctx, kind: str, name: object, what: str, step: Step) -> Step | Note:
+    """A step, or a line that says that the person took out what it puts, and that it stays so."""
+    return Note(f"{what}: you took it out, and it stays so (kinobu install puts it back)") if ctx.left_out(kind, name) else step
 
 
 def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], done: str = "",
@@ -84,8 +78,8 @@ def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], don
     left: set[str] = set()                                  # told already
 
     def missing(ctx: Ctx) -> tuple[list[str], list[str]]:
-        """(the ones to install, the ones that no source has)."""
-        return ctx.sys.apt.missing([name for name in packages(ctx) if name not in left])
+        """(the ones to install, the ones that no source has); not the ones that the person took out, if Kinobu can go on without."""
+        return ctx.sys.apt.missing([name for name in packages(ctx) if name not in left and not (optional and ctx.left_out("apt", name))])
 
     def check(ctx: Ctx) -> Change | None:
         """What is not there → a change, also when no source has it: it must not pass for installed."""

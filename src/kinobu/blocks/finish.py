@@ -67,7 +67,7 @@ def versions(ctx: Ctx):
         yield Step("finish.back", f"{NAME} is back for your user",
                    lambda c: Change(f"{NAME} is back for your user") if c.sys.files.is_file(removed) else None,
                    lambda c: c.sys.files.remove_user(removed))
-    if ctx.mode in (UPDATE, RESTORE) and not ctx.sys.files.is_file(ctx.paths.user_version):
+    if ctx.mode in (UPDATE, RESTORE) and ctx.first:
         yield Note("Your own user is still to be set up")           # an update has not all that a first time has
         ctx.ui.report.next_step(f"Your user has not all of {NAME} yet: it is offered when you log in, or run: kinobu user")
         return
@@ -79,11 +79,10 @@ def versions(ctx: Ctx):
 
 def steps(ctx: Ctx):
     """The block's steps."""
-    first = not ctx.sys.files.is_file(ctx.paths.user_version)
     if ctx.mode == INSTALL and ctx.planned("desktop"):
         from kinobu.blocks import desktop
         yield from desktop.app_grid(ctx)
-    if ctx.mode == INSTALL and first and ctx.planned("shortcuts"):
+    if ctx.mode == INSTALL and ctx.first and ctx.planned("shortcuts"):
         from kinobu.blocks import shortcuts
         yield from shortcuts.welcome_once(ctx)
     yield Heading("Versions")

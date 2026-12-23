@@ -4,7 +4,7 @@ desktop language, its Python packages through uv)."""
 import os
 
 from kinobu.blocks.common import AGAIN, packages_step, render, system_file
-from kinobu.engine.step import Block, Change, Ctx, Heading, Step
+from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
 from kinobu.paths import PYTHON, ROOT
 
 KOKORO_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1"
@@ -110,7 +110,9 @@ def steps(ctx: Ctx):
                always=True, optional=True, failed="Willow's voice engine could not be prepared",
                hint=AGAIN)
     yield config_step()
-    if not ctx.plan and ctx.sys.system_writes and not ctx.sys.apt.installed("handy"):
+    if ctx.left_out("apt", "handy"):
+        yield Note("Willow listens through Handy, which you took out: it cannot hear you")
+    elif not ctx.plan and ctx.sys.system_writes and not ctx.sys.apt.installed("handy"):
         ctx.ui.warn("Willow listens through Handy, which is not installed: run kinobu update")
 
 

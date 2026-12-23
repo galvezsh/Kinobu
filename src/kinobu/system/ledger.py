@@ -6,7 +6,7 @@ import signal
 import threading
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -20,11 +20,12 @@ if TYPE_CHECKING:
 FORMAT = 1
 SYSTEM, USER = "system", "user"
 FIRST_TIME = ("was", "there", "made", "created", "unset")     # what was before Kinobu: only the first record says it
+OUT = "out"                                                   # what somebody else took out: "kind:name" of what it was
 # What each list may hold. Any program of the person's can write in theirs, and a run with administrator rights does
 # what the lists say: nothing in it that is of the whole computer counts
 KINDS = {
-    SYSTEM: {"file", "tree", "link", "apt", "snap", "driver", "gone", "group", "tool", "unit"},
-    USER: {"file", "tree", "link", "block", "json", "setting", "extension", "choice", "tool", "unit"},
+    SYSTEM: {"file", "tree", "link", "apt", "snap", "driver", "gone", "group", "tool", "unit", OUT},
+    USER: {"file", "tree", "link", "block", "json", "setting", "extension", "choice", "tool", "unit", OUT},
 }
 SCOPES = {SYSTEM: ("system", "global"), USER: ("user",)}      # of the units in each
 FOR_ALL = ("ollama",)                                         # the tools that are for the whole computer
@@ -43,6 +44,15 @@ class Item:
     sure: bool = True                    # False: it may have been there before Kinobu
     program: str = ""                    # the program it belongs to
     data: dict = field(default_factory=dict)      # what its kind needs besides (flat in the JSON)
+
+    def taken_out(self) -> "Item":
+        """What the list keeps of it once somebody else has taken it out."""
+        return replace(self, kind=OUT, name=f"{self.kind}:{self.name}")
+
+    def before(self) -> "Item":
+        """What it was before somebody took it out."""
+        kind, _, name = self.name.partition(":")
+        return replace(self, kind=kind, name=name)
 
     def to_json(self) -> dict:
         """The item as it is written."""
@@ -205,6 +215,7 @@ class Ledger:
         if self.paths is None or self.silent:
             return None
         items = self.lists[USER if user else SYSTEM]
+        items.pop((OUT, f"{kind}:{name}"), None)
         item = items.get((kind, name))
         if item is None:
             item = Item(kind, name, self.version, date.today().isoformat(), program=program or self.program,
@@ -256,10 +267,19 @@ class Ledger:
                 del items[(item.kind, item.name)]
 
     def prune(self, gone: Callable[[Item], bool]) -> None:
-        """Take off what is no longer on the computer."""
+        """Take off what is no longer on the computer. It was not Kinobu, which takes it off as it does it: the list keeps that
+        somebody took it out, until it is there again. After a run that was cut nobody knows who it was."""
         for item in self.items():
             if gone(item):
+                part = self.part(item)
                 self.drop(item)
+                if item.kind != OUT and part not in self.cut:
+                    out = item.taken_out()
+                    self.lists[part][(OUT, out.name)] = out
+
+    def undone(self, kind: str, name: object) -> bool:
+        """True when somebody took this out, or changed it, after Kinobu did it."""
+        return self.find(OUT, f"{kind}:{name}") is not None
 
     def forget(self, part: str) -> None:
         """Delete a part's list and write it no more."""

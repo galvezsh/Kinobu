@@ -7,7 +7,7 @@ from pathlib import Path
 
 from kinobu import catalogue
 from kinobu.blocks.common import AGAIN, packages_step, render, system_file
-from kinobu.engine.step import INSTALL, USER, Block, Change, Ctx, Step
+from kinobu.engine.step import INSTALL, USER, Block, Change, Ctx, Note, Step
 from kinobu.paths import files_dir
 from kinobu.selfupdate import as_tuple
 from kinobu.system.dconf import from_gvariant, to_gvariant
@@ -104,12 +104,14 @@ def keys(_: Ctx) -> list[str]:
     return [ENABLED]
 
 
-def enable_step() -> Step:
+def enable_step(ctx: Ctx) -> Step | Note:
     """The extension turned on, unless the user turned it off."""
+    if ctx.sys.dconf.undone(ENABLED, OWN_EXTENSION) or OWN_EXTENSION in from_gvariant(ctx.sys.dconf.read(DISABLED)):
+        return Note("Kinobu's GNOME extension is off, as you left it: Ripple, Echo's notices about the computer and the theme in GNOME's panels need it")
+
     def check(c: Ctx) -> Change | None:
-        """In neither list → a change."""
-        lists = [from_gvariant(c.sys.dconf.read(key)) for key in (ENABLED, DISABLED)]
-        return None if any(OWN_EXTENSION in names for names in lists) else Change("Kinobu's GNOME extension turned on")
+        """Not in the list → a change."""
+        return None if OWN_EXTENSION in from_gvariant(c.sys.dconf.read(ENABLED)) else Change("Kinobu's GNOME extension turned on")
 
     def apply(c: Ctx) -> None:
         """Added to the user's own."""
@@ -144,10 +146,10 @@ def steps(ctx: Ctx):
     yield packages_step("own.text", "The text of the screen can be copied", lambda c: list(catalogue.packages_of("screentext")[1]),
                         lean=True, optional=True, failed="What reads the text of the screen could not be installed", hint=AGAIN)
     yield own_extension_step(ctx)
-    yield enable_step()
+    yield enable_step(ctx)
     yield user_themes_step()
     yield scroll_step(ctx)
-    if ctx.mode in (INSTALL, USER):
+    if ctx.mode in (INSTALL, USER) and ctx.first:
         yield touchpad_step(ctx)
     launcher = ctx.paths.command("kinobu-launch")
     for name in ("Ripple", "Echo"):

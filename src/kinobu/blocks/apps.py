@@ -280,17 +280,15 @@ def handy_language() -> str:
     return "auto" if lang in ("", "C", "POSIX") else lang
 
 
-def handy_change(data: dict) -> dict:
-    """Kinobu's Handy settings applied to Handy's settings store."""
-    settings = dict(data.get("settings") or {})
-    settings.update(HANDY_SETTINGS)
-    settings["selected_language"] = handy_language()
-    settings["custom_words"] = sorted(set(settings.get("custom_words") or []) | set(HANDY_WORDS))
-    return {**data, "settings": settings}
+def handy_change(data: dict, first: bool = True) -> dict:
+    """Kinobu's Handy settings applied to Handy's settings store: after the first time, only the ones that are not in it."""
+    theirs = dict(data.get("settings") or {})
+    ours = {**HANDY_SETTINGS, "selected_language": handy_language(), "custom_words": sorted({*(theirs.get("custom_words") or []), *HANDY_WORDS})}
+    return {**data, "settings": {**theirs, **ours} if first else {**ours, **theirs}}
 
 
 def handy_settings_step() -> Step:
-    """Handy types what you say, starts hidden with the computer, in the desktop's language."""
+    """Handy types what you say, starts hidden with the computer, in the desktop's language. Then its settings are the person's."""
 
     def path(c: Ctx) -> str:
         """Handy's settings store of this user."""
@@ -301,7 +299,7 @@ def handy_settings_step() -> Step:
         if not c.sys.apt.installed("handy"):
             return None
         data = c.sys.files.read_object(path(c))
-        return None if data is None or handy_change(data) == data else Change(
+        return None if data is None or handy_change(data, c.first) == data else Change(
             f"Handy set up: types what you say, starts hidden with the computer, language {handy_language()}")
 
     def apply(c: Ctx) -> None:
@@ -309,7 +307,7 @@ def handy_settings_step() -> Step:
         running = c.sys.proc.ok(["pgrep", "-x", "handy"])
         if running:
             c.sys.proc.run(["pkill", "-x", "handy"], check=False, live=False)
-        c.sys.files.edit_json(path(c), handy_change, record=False)      # they are Handy's
+        c.sys.files.edit_json(path(c), lambda d: handy_change(d, c.first), record=False)      # they are Handy's
         if running:
             c.sys.proc.spawn(["handy"])
 
@@ -350,8 +348,8 @@ def graal_step() -> Step:
 
 # --- cleanup and the browser ---
 def unneeded(c: Ctx) -> list[str]:
-    """The packages to purge that are installed and nothing the person has needs; a configured sssd is kept."""
-    return [p for p in APT_PURGE_UNUSED if c.sys.apt.installed(p)
+    """The packages to purge that are installed and nothing the person has needs; a configured sssd is kept, and what they brought back."""
+    return [p for p in APT_PURGE_UNUSED if c.sys.apt.installed(p) and not c.sys.ledger.undone("gone", p)
             and not (p == "sssd" and c.sys.files.exists("/etc/sssd/sssd.conf")) and not c.sys.apt.beyond([p])]
 
 
@@ -363,25 +361,22 @@ def autoremove_step() -> Step:
 
 
 def browser_steps(ctx: Ctx):
-    """The first chosen browser that is installed becomes the default; Firefox stays otherwise."""
+    """The first chosen browser that is installed becomes the default; Firefox stays otherwise, and so does the one that the person
+    chose after Kinobu."""
     yield Heading("Default web browser")
+    if ctx.sys.ledger.undone("choice", "browser"):
+        yield Note("The one that you chose")
+        return
     for software_id, desktop in catalogue.BROWSERS:
-        if software_id not in ctx.chosen:
+        if software_id not in ctx.chosen or not (ctx.plan or ctx.sys.files.is_file(f"/usr/share/applications/{desktop}")):
             continue
         name = catalogue.name(software_id)
-
-        def check(c: Ctx, desktop=desktop, name=name) -> Change | None:
-            """Installed but not the default → a change."""
-            if not c.sys.files.is_file(f"/usr/share/applications/{desktop}"):
-                return None
-            current = c.sys.choice("browser")
-            return None if current == desktop else Change(f"{name} (Firefox stays installed)")
-
-        yield Step(f"apps.browser.{software_id}", f"{name} (Firefox stays installed)", check,
+        yield Step(f"apps.browser.{software_id}", f"{name} (Firefox stays installed)",
+                   lambda c, desktop=desktop, name=name: None if c.sys.choice("browser") == desktop else Change(f"{name} (Firefox stays installed)"),
                    lambda c, desktop=desktop: c.sys.choose("browser", desktop), optional=True, program=software_id,
                    failed=f"{name} could not be made the default browser", hint="choose it in Settings > Apps")
         return
-    yield Note("Firefox (no other browser chosen)")
+    yield Note("Firefox (no other browser is there)")
 
 
 def steps(ctx: Ctx):
@@ -443,8 +438,11 @@ def update_steps(ctx: Ctx):
     yield Step("apps.snap-refresh", "Up to date", lambda c: Change("Up to date"),
                lambda c: c.sys.snap_refresh(), always=True, optional=True, root=True,
                failed="The apps from the Snap Store could not be updated", hint="they update themselves later")
-    # Handy's settings are the user's after the first run: only a new install gets Kinobu's
-    yield from handy_steps(ctx, configure=not ctx.sys.apt.installed("handy"))
+    if ctx.left_out("apt", "handy"):
+        yield Heading("Handy")
+        yield Note("You took it out, and it stays so (kinobu install puts it back)")
+    else:                                 # its settings are the user's after the first run: only a new one gets Kinobu's
+        yield from handy_steps(ctx, configure=not ctx.sys.apt.installed("handy"))
     if ctx.sys.files.glob("/opt/java", "graalvm-jdk-*"):
         yield Heading(f"Java (GraalVM JDK {GRAAL_VERSION})")
         yield graal_step()

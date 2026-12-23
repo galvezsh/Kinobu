@@ -519,6 +519,12 @@ class TestPicked(InAnotherHome):
             self.engine.apply("kinobu")
             self.assertEqual((css.is_symlink(), theirs in css.read_bytes(), b"kinobu.css" in css.read_bytes()), (shared, True, True))
             self.assertEqual(css.stat().st_mode & 0o777, 0o600)
+            self.engine.import_block(css)
+            css.write_bytes(theirs)                # they take it out: an update leaves it so, until they apply a theme
+            self.engine.apply(quiet=True)
+            self.assertEqual(css.read_bytes(), theirs)
+            self.engine.apply("kinobu")
+            self.assertIn(b"kinobu.css", css.read_bytes())
             self.engine.remove_files()
             self.assertEqual((css.is_symlink(), css.read_bytes()), (shared, theirs))
         real.write_bytes(b"")                      # nothing but the block in it

@@ -133,6 +133,11 @@ class Dconf:
         item, value = self.ledger.find("setting", key), self.read(key)
         return bool(item and (value or emptied) and item.data.get("now") and item.data["now"] != value)
 
+    def undone(self, key: str, entry: str) -> bool:
+        """True when Kinobu put this in a list shared with the user in an earlier run, and they took it out."""
+        item = self.ledger.find("setting", key)
+        return item is not None and entry in item.data.get("added", []) and entry not in from_gvariant(self.read(key))
+
     def write(self, key: str, value: str) -> bool:
         """Set a key when its value differs; True when it changed."""
         before = self.read(key)

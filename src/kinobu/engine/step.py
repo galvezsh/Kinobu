@@ -44,6 +44,16 @@ class Ctx:
         """True when this run brings an existing setup up to date."""
         return self.mode in (UPDATE, USER_UPDATE, RESTORE)
 
+    def left_out(self, kind: str, name: object) -> bool:
+        """True when the person took out what Kinobu had put, and it has to stay so: in an update. An install puts it back: it is
+        the way to have all of Kinobu's again."""
+        return self.updating and self.sys.ledger.undone(kind, name)
+
+    @property
+    def first(self) -> bool:
+        """True when this user has not been set up yet: what is only a beginning is theirs from then on."""
+        return not self.sys.files.is_file(self.paths.user_version)
+
     def planned(self, block: str) -> bool:
         """True when a block runs in this run."""
         return block in self.blocks

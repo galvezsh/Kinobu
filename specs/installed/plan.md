@@ -41,6 +41,7 @@ Part of [spec.md](spec.md). Names, signatures and data here are decided.
 | `group` | `<user>:<group>` | | system | `System.join_group` | the user is not in it |
 | `choice` | `browser`, `npm-prefix` | `was`, `now` | user | `System.choose` | the value is not `now` |
 | `gone` | package taken out | | system | `Apt.remove` | it is installed again |
+| `out` | `kind:name` of what somebody else took out | what that had | both | `Ledger.prune` (not after a run that was cut) | it is there again, or Kinobu puts it |
 | `driver` | package | | system | `drivers.install` | it is not installed |
 
 - `there: true`: the path existed before and was not in the list (D5). `made`: the topmost folder that did not exist and was created for it, `""` when none.

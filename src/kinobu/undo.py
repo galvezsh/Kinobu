@@ -13,7 +13,7 @@ from kinobu.engine.step import REMOVE_USER, Ctx
 from kinobu.errors import E_FILE, KinobuError
 from kinobu.system.dconf import SHARED, from_gvariant, gv_text, to_gvariant
 from kinobu.system.files import json_text
-from kinobu.system.ledger import USER, Item
+from kinobu.system.ledger import OUT, USER, Item
 
 CHANGED, OLDER, THEIRS = "you changed it", "it was there before Kinobu", "there is something of yours in it"
 ELSEWHERE = f"{NAME} writes nothing there: its list is wrong"
@@ -107,11 +107,12 @@ def undo(ctx: Ctx, item: Item) -> None:
 
 def in_place(ctx: Ctx, item: Item) -> bool:
     """True when a path is in a place Kinobu writes to: a damaged list must never delete anything else."""
-    path, home = Path(item.name), ctx.paths.home
+    name = item.before().name if item.kind == OUT else item.name
+    path, home = Path(name), ctx.paths.home
     roots = [home] if ctx.sys.ledger.part(item) == USER else [
         ctx.paths.prefix, Path("/etc"), Path("/opt/java"), Path("/usr/share/keyrings")]
     depth = max((len(path.relative_to(root).parts) for root in roots if path.is_relative_to(root)), default=0)
-    return item.name == os.path.normpath(item.name) and len(path.parts) >= 4 and depth >= 1 \
+    return name == os.path.normpath(name) and len(path.parts) >= 4 and depth >= 1 \
         and not (path.is_relative_to(ctx.paths.prefix) and depth < 2) \
         and not (item.kind != "tree" and ctx.sys.files.is_dir(path) and not ctx.sys.files.is_link(path))
 
@@ -318,6 +319,13 @@ def undo_tool(ctx: Ctx, item: Item) -> None:
         files.prune_made(path, str(path.parent) if path.parent.name == item.name else "", user=True)      # ~/.config/uv
 
 
-PUT_BACK = {"file": remove_path, "tree": remove_path, "link": remove_path, "block": undo_block, "json": undo_json,
+def undo_out(ctx: Ctx, item: Item) -> None:
+    """What the person took out themselves: the folders that were made for it, if they are empty."""
+    old = item.before()
+    if old.kind in PATHS and in_place(ctx, item) and not ctx.sys.files.exists(old.name):
+        ctx.sys.files.prune_made(old.name, old.data.get("made", ""), user=ctx.sys.ledger.part(item) == USER)
+
+
+PUT_BACK = {"out": undo_out, "file": remove_path, "tree": remove_path, "link": remove_path, "block": undo_block, "json": undo_json,
             "setting": undo_setting, "extension": undo_extension, "unit": undo_unit, "group": undo_group,
             "choice": undo_choice, "tool": undo_tool}

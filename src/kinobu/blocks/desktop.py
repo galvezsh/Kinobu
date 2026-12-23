@@ -122,12 +122,15 @@ def extension_step(uuid: str) -> Step:
 
 
 def merged_extensions(c: Ctx) -> tuple[list[str], list[str]]:
-    """Kinobu's extensions enabled next to the user's own and OFF_EXTENSIONS turned off; theirs stay as they are."""
-    ours = [*SYSTEM_EXTENSIONS, *EGO_EXTENSIONS]
-    enabled = from_gvariant(c.sys.dconf.read("/org/gnome/shell/enabled-extensions"))
-    enabled = [e for e in enabled if e not in OFF_EXTENSIONS] + [e for e in ours if e not in enabled]
-    disabled = [e for e in from_gvariant(c.sys.dconf.read("/org/gnome/shell/disabled-extensions")) if e not in ours]
-    return enabled, disabled + [e for e in OFF_EXTENSIONS if e not in disabled]
+    """Kinobu's extensions enabled next to the user's own and OFF_EXTENSIONS turned off; theirs stay as they are, and so do the ones
+    that they turned off, or on, after Kinobu."""
+    on, off, _all = EXTENSION_KEYS
+    ours = [e for e in (*SYSTEM_EXTENSIONS, *EGO_EXTENSIONS) if not c.sys.dconf.undone(on, e)]
+    out = [e for e in OFF_EXTENSIONS if not c.sys.dconf.undone(off, e)]
+    enabled, disabled = (from_gvariant(c.sys.dconf.read(key)) for key in (on, off))
+    enabled = [e for e in enabled if e not in out] + [e for e in ours if e not in enabled]
+    disabled = [e for e in disabled if e not in ours]
+    return enabled, disabled + [e for e in out if e not in disabled]
 
 
 def extensions_step() -> Step:
@@ -229,8 +232,8 @@ def geary_steps(ctx: Ctx):
     target = ctx.paths.home / ".config/autostart/geary-autostart.desktop"
 
     def check(c: Ctx) -> Change | None:
-        """Setting off or entry missing → a change."""
-        same = c.sys.dconf.read(GEARY_KEY) == "true" and \
+        """Setting off or entry missing → a change, but for who turned it off in Geary, which takes the entry out too."""
+        same = c.sys.dconf.theirs(GEARY_KEY) or c.sys.dconf.read(GEARY_KEY) == "true" and \
             c.sys.files.read_bytes(target) == c.sys.files.read_bytes(entry)
         return None if same else Change("Watches for new mail when closed and starts hidden at login (add your "
                                         "account in Online Accounts)")
@@ -268,6 +271,11 @@ def grid_values(c: Ctx) -> dict[str, str]:
     return values
 
 
+def grid_differs(c: Ctx) -> dict[str, str]:
+    """What of the grid is not as Kinobu has it, but for what the person moved after it."""
+    return {key: value for key, value in grid_values(c).items() if c.sys.dconf.read(key) != value and not c.sys.dconf.theirs(key)}
+
+
 def app_grid(ctx: Ctx):
     """Only the APP_FOLDERS first, with their apps; an app lives in one folder only, so Kinobu's apps
     are taken out of other folders (GNOME drops a folder left with a single app)."""
@@ -281,8 +289,8 @@ def app_grid(ctx: Ctx):
 
     yield Step("desktop.app-grid", f"Folders {' '.join(f[0] for f in APP_FOLDERS)} first",
                lambda c: Change(f"Folders {' '.join(f[0] for f in APP_FOLDERS)} first; the apps after them, where "
-                                "GNOME puts them") if any(c.sys.dconf.read(k) != v for k, v in grid_values(c).items())
-               else None, lambda c: c.sys.dconf.write_all(grid_values(c)), always=True)
+                                "GNOME puts them") if grid_differs(c)
+               else None, lambda c: c.sys.dconf.write_all(grid_differs(c)), always=True)
 
 
 def keys(ctx: Ctx) -> list[str]:

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from kinobu import NAME, VERSION
 from kinobu.blocks.apps import JAVA_DIR
-from kinobu.blocks.common import packages_step, render, user_file
+from kinobu.blocks.common import packages_step, render, unless_out, user_file
 from kinobu.blocks.services import ydotool_retry
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
 from kinobu.errors import E_FILE, KinobuError
@@ -148,9 +148,9 @@ def fastfetch_steps(ctx: Ctx):
     # Read from the active version, so an update changes them for every user at once
     logo = ctx.paths.current / "files/shell/fastfetch-logo.txt"
     taglines = ctx.paths.current / "files/branding/taglines.txt"
-    yield user_file("shell.fastfetch", str(config),
-                    lambda c: render("shell/fastfetch.jsonc", NAME=NAME, VERSION=VERSION, LOGO=logo, TAGLINES=taglines),
-                    "Already written", done="Written to ~/.config/fastfetch/")
+    yield unless_out(ctx, "file", config, "The settings of the summary", user_file(
+        "shell.fastfetch", str(config), lambda c: render("shell/fastfetch.jsonc", NAME=NAME, VERSION=VERSION, LOGO=logo, TAGLINES=taglines),
+        "Already written", done="Written to ~/.config/fastfetch/"))
 
 
 # --- terminals ---
@@ -175,8 +175,8 @@ def ptyxis_steps(ctx: Ctx, full: bool):
         wanted[f"{PTYXIS}/font-name"] = f"'{NERD_FONT_FAMILY} {TERMINAL_FONT_SIZE}'"
 
     def differs(c: Ctx) -> list[str]:
-        """Keys not as wanted."""
-        return [k for k, v in wanted.items() if c.sys.dconf.read(k) != v]
+        """Keys not as wanted, but for the ones that the person changed after Kinobu set them."""
+        return [k for k, v in wanted.items() if c.sys.dconf.read(k) != v and not c.sys.dconf.theirs(k, emptied=c.updating)]
 
     yield Step("shell.ptyxis", f"{NERD_FONT_FAMILY} {TERMINAL_FONT_SIZE}, one new window each time",
                lambda c: Change(f"{NERD_FONT_FAMILY} {TERMINAL_FONT_SIZE} (the colours come from the theme)")
@@ -293,13 +293,11 @@ def steps(ctx: Ctx):
     yield tools_step()
     if ctx.updating:
         yield Heading("Shell profile (.bashrc)")
-        yield bashrc_step()
+        yield unless_out(ctx, "block", ctx.paths.home / ".bashrc", f"{NAME}'s part of ~/.bashrc", bashrc_step())
         yield from fastfetch_steps(ctx)
         yield from ptyxis_steps(ctx, full=False)
         yield Heading("Dictation typing (ydotool)")
         yield ydotool_retry(ctx)
-        yield Heading("Account picture")
-        yield picture_step()
         return
     yield Heading("Oh My Bash")
     yield omb_step()
@@ -314,8 +312,9 @@ def steps(ctx: Ctx):
     yield Heading("Terminal font: VS Code")
     yield vscode_step()
     yield from jetbrains_steps(ctx)
-    yield Heading("Account picture")
-    yield picture_step()
+    if ctx.first:                                            # later, one who has none took it out
+        yield Heading("Account picture")
+        yield picture_step()
 
 
 BLOCK = Block("shell", "Shell and terminals", "Prompt, terminal font and the Kinobu system summary", steps,

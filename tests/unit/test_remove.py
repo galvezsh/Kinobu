@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 from kinobu import blocks, check, cli, removal
-from kinobu.blocks import desktop, remove
+from kinobu.blocks import desktop, remove, services
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, USER, USER_UPDATE, Block
 from kinobu.errors import KinobuError
@@ -422,6 +422,17 @@ class TestTheCommand(RemoveTest):
             with self.assertRaises(KinobuError) as error:
                 self.command(*words)
             self.assertIn("there is nothing to take out", error.exception.message)
+
+    def test_what_they_had_taken_out(self):
+        """What the person took out by hand before is not looked for, and the folders that were made for it go, empty as they are."""
+        paths = [f"{HOME}/{path}" for path in (".claude/agents/kinobu-inspector.md", services.RETRY_FILE)] + [services.UINPUT_RULE]
+        for path in paths:
+            self.w.m.real(path).unlink()
+        del self.sys.apt.pkgs["fzf"]
+        self.ticked = sorted(self.menu | EVERYTHING)
+        self.assertEqual(self.command("remove"), 0)
+        self.assertEqual([path for path in paths if self.w.m.real(path).parent.exists()], [])
+        self.same_as_before()
 
     def test_without_the_list(self):
         """A computer set up by 0.4.0: the list is made from what is there, and its programs are not ticked (AC15)."""

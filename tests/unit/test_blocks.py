@@ -1,6 +1,8 @@
 """The blocks, alone and in whole runs on a simulated Ubuntu (tests/unit/world.py)."""
 
 import json
+import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -8,13 +10,15 @@ from pathlib import Path
 from unittest import mock
 
 from kinobu import VERSION, blocks, catalogue
-from kinobu.blocks import apps, common, context, desktop, drivers, own, shell, shortcuts, voice
+from kinobu.adopt import open_list
+from kinobu.blocks import apps, branding, common, context, desktop, drivers, own, shell, shortcuts, voice
 from kinobu.check import Hardware, probe
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, UPDATE, USER, USER_UPDATE
 from kinobu.errors import KinobuError
 from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
+from kinobu.tools.boot_splash import TARGET as SPLASH
 from tests.unit.world import HANDY_API, HANDY_DEB, World
 
 
@@ -118,7 +122,7 @@ class TestWholeRuns(unittest.TestCase):
         person chose is theirs, and an update brings nothing."""
         files, home = self.w.ctx.sys.files, self.w.ctx.paths.home
         gestures, speed, unit = home / ".config/kinobu/ripple.json", home / ".config/kinobu/scroll-speed", home / own.SCROLL_UNIT
-        three = (gestures, speed, unit)
+        three = (gestures, speed, unit, self.w.ctx.paths.user_version)
         run(self.w, UPDATE)
         self.assertEqual([p for p in three if files.exists(p)], [])
         for mode in (INSTALL, USER):
@@ -133,6 +137,9 @@ class TestWholeRuns(unittest.TestCase):
         files.remove_user(unit)
         run(self.w, INSTALL)
         self.assertEqual((files.read_text(gestures), files.exists(speed), files.exists(unit)), ('{"gestures": {}}', False, False))
+        files.remove_user(gestures)                                     # somebody who had Kinobu before Ripple had a beginning
+        run(self.w, INSTALL)
+        self.assertFalse(files.exists(gestures))
 
     def test_the_scroll_speed_only_where_it_serves(self):
         """No touchpad, or no library: GNOME Shell loads nothing. A speed already chosen stays."""
@@ -834,6 +841,119 @@ class TestTheirs(unittest.TestCase):
             run(w, UPDATE)
             self.assertEqual(any(argv[-2:] == ["self", "update"] for argv, _ in w.proc.calls), receipt)
             self.assertEqual("left as it is" in w.m.sys.output(), not receipt)
+
+
+class TestTakenOut(unittest.TestCase):
+    """What the person takes out, or has in another way, after Kinobu stays as they left it."""
+
+    def setUp(self):
+        """A computer with Kinobu whole, set up some time ago."""
+        env = mock.patch.dict("os.environ", {"USER": "tester", "LOGNAME": "tester"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.w = World()
+        self.addCleanup(self.w.close)
+        self.run_as(INSTALL)
+
+    def run_as(self, mode: str) -> str:
+        """A whole run as the command does it, with the list read and written; what it says."""
+        start = len(self.w.ctx.ui.out.getvalue())
+        self.w.ctx.mode = mode
+        open_list(self.w.ctx, writing=True)
+        ledger = self.w.m.sys.ledger
+        ledger.begin("a run")
+        run(self.w, mode)
+        ledger.end()
+        return self.w.ctx.ui.out.getvalue()[start:]
+
+    def without(self, path: str, begin: str, end: str) -> None:
+        """A file of theirs without Kinobu's part."""
+        file = self.w.home(path)
+        file.write_text(re.sub(re.escape(begin) + ".*?" + re.escape(end), "", file.read_text(), flags=re.S))
+
+    def there(self) -> dict[str, bool]:
+        """What of all that they take out is there."""
+        w, claude = self.w, json.loads(self.w.home(".claude/settings.json").read_text())
+        files = (".claude/skills/kinobu-dev", ".claude/agents/kinobu-inspector.md", ".config/fastfetch/config.jsonc")
+        return {**{path: w.home(path).exists() for path in files}, "splash": w.m.real(SPLASH).exists(),
+                "login": w.units.get("kinobu-login-screen.service") == "enabled",
+                "bashrc": shell.BEGIN in w.home(".bashrc").read_text(), "note": context.BEGIN in w.home(".claude/CLAUDE.md").read_text(),
+                "hook": "Stop" in claude.get("hooks", {}), "style": "outputStyle" in claude, "adm": "tester:adm" in w.m.sys.members(),
+                **{name: name in w.m.sys.apt.pkgs for name in ("fzf", "handy", "tesseract-ocr")}, "uv": w.home(".local/bin/uv").exists()}
+
+    def test_what_they_take_out(self):
+        """No update brings it back, one after another; the rest is there. An install does: it is the way to have all of it again."""
+        self.assertEqual(set(self.there().values()), {True}, self.there())
+        w = self.w
+        self.without(".bashrc", shell.BEGIN, shell.END)
+        self.without(".claude/CLAUDE.md", context.BEGIN, context.END)
+        for path in (".claude/skills/kinobu-dev", ".claude/agents/kinobu-inspector.md", ".config/fastfetch/config.jsonc", ".local/bin/uv"):
+            w.home(path).unlink()
+        settings = json.loads(w.home(".claude/settings.json").read_text())
+        del settings["hooks"]["Stop"], settings["outputStyle"]
+        w.home(".claude/settings.json").write_text(json.dumps(settings))
+        for name in ("fzf", "handy", "tesseract-ocr"):
+            del w.m.sys.apt.pkgs[name]
+        w.edit_group("adm", "tester", add=False)
+        shutil.rmtree(w.m.real(SPLASH))
+        for unit in branding.UNITS:
+            w.units[unit] = "disabled"
+        for _again in range(3):
+            said = self.run_as(UPDATE)
+            self.assertEqual(set(self.there().values()), {False}, self.there())
+        self.assertEqual(said.count("you took it out, and it stays so (kinobu install puts it back)"), 7)
+        self.assertTrue(w.home(".claude/skills/kinobu-system").exists())
+        self.assertIn("Notification", json.loads(w.home(".claude/settings.json").read_text())["hooks"])
+        self.assertEqual(w.ctx.ui.report.warnings, [])
+        self.run_as(INSTALL)
+        self.assertEqual(set(self.there().values()), {True}, self.there())
+        self.assertEqual(w.m.sys.ledger.items("out"), [])
+
+    def test_what_they_have_in_another_way(self):
+        """Neither an update nor another install changes it."""
+        w, db = self.w, self.w.m.sys.dconf.db
+        ptyxis, folder = "/org/gnome/Ptyxis", desktop.APP_FOLDERS[0][0]
+        theirs = {f"{ptyxis}/restore-session": "true", f"{ptyxis}/font-name": "'Mono 14'", desktop.GEARY_KEY: "false",
+                  f"{desktop.FOLDERS}/{folder}/apps": "['org.gnome.Loupe.desktop']"}
+        self.assertLessEqual(set(theirs), set(db))
+        db.update(theirs)
+        on, off, _all = desktop.EXTENSION_KEYS
+        gone, back = desktop.EGO_EXTENSIONS[0], desktop.OFF_EXTENSIONS[0]
+        db[on] = to_gvariant([e for e in from_gvariant(db[on]) if e not in (gone, own.OWN_EXTENSION)] + [back])
+        db[off] = to_gvariant([e for e in from_gvariant(db[off]) if e != back])
+        w.browser, w.units["openvpn.service"] = "firefox_firefox.desktop", "enabled"
+        w.m.sys.apt.pkgs["cloud-init"] = "25.4"
+        w.home(".local/bin/codex").write_text("")
+        w.home(".config/kinobu/agent").write_text("/home/tester/.local/bin/codex\n")
+        w.home(".config/kinobu/ripple.json").unlink()
+        w.home(".config/autostart/geary-autostart.desktop").unlink()
+        claude, handy = w.home(".claude/settings.json"), w.home(apps.HANDY_STORE)
+        claude.write_text(claude.read_text().replace('"verbose": false', '"verbose": true'))
+        spoken = json.loads(handy.read_text())
+        spoken["settings"].update(selected_language="auto", typing_tool="wtype", custom_words=[])
+        handy.write_text(json.dumps(spoken))
+        w.m.real("/var/lib/AccountsService/icons/tester").unlink()
+        for mode in (UPDATE, INSTALL, UPDATE):
+            self.run_as(mode)
+            self.assertEqual({key: db[key] for key in theirs}, theirs, mode)
+            self.assertEqual(({gone, own.OWN_EXTENSION, back} & set(from_gvariant(db[on])), back in from_gvariant(db[off])), ({back}, False), mode)
+            self.assertEqual((w.browser, w.units["openvpn.service"], "cloud-init" in w.m.sys.apt.pkgs), ("firefox_firefox.desktop", "enabled", True), mode)
+            self.assertEqual(w.home(".config/kinobu/agent").read_text(), "/home/tester/.local/bin/codex\n", mode)
+            self.assertIs(json.loads(claude.read_text())["verbose"], True, mode)
+            self.assertEqual(json.loads(handy.read_text())["settings"], spoken["settings"], mode)
+            for path in (".config/kinobu/ripple.json", ".config/autostart/geary-autostart.desktop"):
+                self.assertFalse(w.home(path).exists(), (mode, path))
+            self.assertFalse(w.m.real("/var/lib/AccountsService/icons/tester").exists(), mode)
+        self.assertEqual(w.ctx.ui.report.warnings, [])
+
+    def test_after_a_cut(self):
+        """A run that dies leaves in the list what it was about to put: that is not something that the person took out."""
+        ledger = self.w.m.sys.ledger
+        ledger.begin("one that dies")
+        ledger.save()
+        del self.w.m.sys.apt.pkgs["fzf"]
+        self.run_as(UPDATE)
+        self.assertIn("fzf", self.w.m.sys.apt.pkgs)
 
 
 class TestContext(unittest.TestCase):

@@ -59,10 +59,9 @@ and keep only its report. The loop is in [agents.md](agents.md).
 ## @APP_NAME@ itself
 
 - Updating it: `kinobu update` (in a terminal, as the user) brings the latest published
-  @APP_NAME@, checked before it runs, then Ubuntu, the apps and the agents; it keeps the look.
-  `kinobu plan` shows what it would change, changing nothing. Never suggest `kinobu install` for
-  that: it re-applies the whole look.
+  @APP_NAME@, then Ubuntu, the apps and the agents; `kinobu plan` only shows it. What the user
+  took out or changed stays so; `kinobu install` puts back what they took out.
 - `kinobu list all`: what it installed and changed, and what was there before.
 - For the user: `kinobu rollback` (bad update), `kinobu remove`.
 - Logs of each run and the GNOME settings saved before it (last 10): `~/.local/state/@APP_ID@/`.
-  Restore settings with `dconf load / < <file>`, then log out and in.
+  Back to one: `dconf reset -f / && dconf load / < <file>`, then log out and in.

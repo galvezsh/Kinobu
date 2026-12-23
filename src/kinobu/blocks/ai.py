@@ -1,9 +1,11 @@
 """Block "ai": the AI agents and local AI tools the user chose, uv, and the default agent."""
 
 import os
+from pathlib import Path
 
 from kinobu import catalogue, ollama
 from kinobu.blocks.apps import deb_step
+from kinobu.blocks.common import AGAIN, unless_out
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
 
 CLAUDE_URL = "https://claude.ai/install.sh"       # official installers, run as the user
@@ -88,13 +90,15 @@ def default_agent(ctx: Ctx) -> str | None:
 
 
 def agent_step() -> Step:
-    """The agent Super+Shift+Enter opens (~/.config/kinobu/agent)."""
+    """The agent Super+Shift+Enter opens (~/.config/kinobu/agent). Another one that the person wrote there stays while it is there."""
 
     def check(c: Ctx) -> Change | None:
-        """The file names the default agent (or is gone when there is none)."""
+        """The file names the default agent (or is gone when there is none), as kinobu-launch reads it: by its whole path."""
         path = c.paths.config / "agent"
         agent = default_agent(c)
         current = c.sys.files.read_text(path).strip()
+        if current.startswith("/") and c.sys.files.is_file(current):
+            return None
         if agent is None:
             return Change("No agent installed: Super+Shift+Enter has nothing to open") if current else None
         return None if current == agent else Change(f"{os.path.basename(agent)} opens with Super+Shift+Enter")
@@ -112,16 +116,17 @@ def agent_step() -> Step:
 
 
 def npm_prefix_step() -> Step:
-    """npm installs global tools in ~/.local instead of /usr (no sudo needed)."""
+    """npm installs global tools in ~/.local instead of /usr (no sudo needed). One that the person has in their home already needs
+    none either, and nvm does not go with it: each of its versions has a folder of its own."""
 
     def check(c: Ctx) -> Change | None:
-        """npm present with another prefix → a change."""
-        if not c.sys.proc.which("npm"):
+        """npm present with a prefix that is the system's → a change."""
+        if not c.sys.proc.which("npm") or c.sys.ledger.undone("choice", "npm-prefix") or c.sys.files.exists(c.paths.home / ".nvm/nvm.sh"):
             return None
         prefix = c.sys.proc.out(["npm", "config", "get", "prefix"]).strip()
-        return None if prefix == str(c.paths.home / ".local") else Change("npm installs global tools in ~/.local")
+        return None if Path(prefix).is_relative_to(c.paths.home) else Change("npm installs global tools in ~/.local")
 
-    return Step("ai.npm-prefix", "npm installs global tools in ~/.local", check,
+    return Step("ai.npm-prefix", "npm installs global tools in your folder", check,
                 lambda c: c.sys.choose("npm-prefix", str(c.paths.home / ".local")), optional=True, program="devbase",
                 failed="npm could not be told to install in ~/.local")
 
@@ -144,11 +149,16 @@ def steps(ctx: Ctx):
         package, url = LMSTUDIO.split(" ", 1)
         yield deb_step("lmstudio", f"{package} {url}", updates="")
     yield Heading("uv (Python tools for your agents)")
-    yield Step("ai.uv", "Already installed", lambda c: None if has(c, "uv") else Change("Installed"),
-               lambda c: install_tool(c, "uv", UV_URL, "sh"), optional=True, program="uv",
-               failed="uv could not be installed", hint="see https://docs.astral.sh/uv/")
+    yield uv_step()
     yield Heading("Default agent")
     yield agent_step()
+
+
+def uv_step() -> Step:
+    """uv by its own installer. Willow's voices need it, so an update brings it too."""
+    return Step("ai.uv", "Already installed", lambda c: None if has(c, "uv") else Change("Installed"),
+                lambda c: install_tool(c, "uv", UV_URL, "sh"), optional=True, program="uv",
+                failed="uv could not be installed", hint=f"Willow has no voice without it; {AGAIN}")
 
 
 def update_steps(ctx: Ctx):
@@ -176,7 +186,7 @@ def update_steps(ctx: Ctx):
                    lambda c: c.sys.proc.run([has(c, "uv") or "uv", "self", "update"]), always=True, optional=True,
                    failed="uv could not be updated")
     else:
-        yield Note("Not installed")
+        yield unless_out(ctx, "tool", "uv", "uv", uv_step())
     yield Heading("Default agent")
     yield agent_step()
 

@@ -6,7 +6,7 @@ import os
 import re
 
 from kinobu import APP_ID, NAME
-from kinobu.blocks.common import render, user_file
+from kinobu.blocks.common import render, unless_out, user_file
 from kinobu.blocks.shortcuts import SHORTCUTS, pretty_all
 from kinobu.catalogue import AGENT_TOOLS
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
@@ -91,11 +91,12 @@ def link_steps(ctx: Ctx, folder: str):
                 return None
             return None if c.sys.files.read_link(link) == target else Change(f"~/{folder}/{link.name}")
 
-        yield Step(f"context.link.{folder}.{skill}", f"~/{folder}/{skill}", check,
-                   lambda c, link=link, target=target: c.sys.files.link_user(target, link))
+        yield unless_out(ctx, "link", link, f"~/{folder}/{skill}", Step(
+            f"context.link.{folder}.{skill}", f"~/{folder}/{skill}", check,
+            lambda c, link=link, target=target: c.sys.files.link_user(target, link)))
 
 
-def adm_step() -> Step:
+def adm_step(ctx: Ctx) -> Step | Note:
     """The user in the adm group (Ubuntu's log readers, not root-equivalent), so the read-only subagent
     reads the system logs without sudo. The first user is in it already."""
     import getpass
@@ -112,7 +113,8 @@ def adm_step() -> Step:
         c.sys.join_group(user, "adm")
         c.ui.report.need_reboot("added to the adm group (logging out is enough)")
 
-    return Step("context.adm", "You can read the system logs (adm group)", check, apply, root=True)
+    return unless_out(ctx, "group", f"{user}:adm", "The adm group, which reads the system logs",
+                      Step("context.adm", "You can read the system logs (adm group)", check, apply, root=True))
 
 
 def subagent_text(c: Ctx, tool: str, dest: str) -> str:
@@ -168,12 +170,29 @@ def style_chosen(c: Ctx) -> bool:
     return any((c.sys.files.read_object(c.paths.home / ".claude" / name) or {}).get("outputStyle") for name in ("settings.json", "settings.local.json"))
 
 
-def settings_change(c: Ctx, data: dict) -> dict:
-    """Kinobu's part of Claude Code's settings: verbose off, Concise unless a style was chosen, the hooks."""
-    data = {**data, "verbose": False}
-    if not style_chosen(c) and not data.get("outputStyle"):
+def settings_change(c: Ctx, path: str, data: dict) -> dict:
+    """Kinobu's part of Claude Code's settings: verbose off, Concise unless a style was chosen, the hooks. Not what the person has
+    in another way since Kinobu put it, nor, in an update, what they took out."""
+    item = c.sys.ledger.find("json", path)
+    put = item.data.get("keys", {}) if item else {}
+    theirs = data.get("hooks") if isinstance(data.get("hooks"), dict) else {}
+
+    def may(key: str) -> bool:
+        """True when a key is Kinobu's to set."""
+        return key not in put or (key not in data and not c.updating)
+
+    def out(event: str) -> bool:
+        """True when they took out the hook of an event."""
+        groups = theirs.get(event)
+        return c.updating and bool(put.get(f"hooks.{event}", {}).get("added")) \
+            and not (isinstance(groups, list) and any(without_ours(group) != group for group in groups))
+
+    data = dict(data)
+    if may("verbose"):
+        data["verbose"] = False
+    if may("outputStyle") and not style_chosen(c) and not data.get("outputStyle"):
         data["outputStyle"] = "Concise"
-    return with_hooks(data, hooks(c))
+    return with_hooks(data, {event: group for event, group in hooks(c).items() if not out(event)})
 
 
 def settings_step(path: str) -> Step:
@@ -185,11 +204,11 @@ def settings_step(path: str) -> Step:
         if data is None:
             c.ui.warn(f"{path.replace(str(c.paths.home), '~')} is not plain JSON: Kinobu's hooks were not added")
             return None
-        return None if settings_change(c, data) == data else Change(
+        return None if settings_change(c, path, data) == data else Change(
             "Claude Code answers concisely (unless you chose a style), verbose off, notifications on")
 
     return Step("context.claude-settings", "Claude Code's settings already up to date", check,
-                lambda c: c.sys.files.edit_json(path, lambda d: settings_change(c, d)))
+                lambda c: c.sys.files.edit_json(path, lambda d: settings_change(c, path, d)))
 
 
 def agent_steps(ctx: Ctx):
@@ -200,21 +219,23 @@ def agent_steps(ctx: Ctx):
         yield Heading(f"{tool}: skills, note, subagent and notifications")
         yield from link_steps(ctx, AGENTS[tool][0])
         note_text = render("agents/note.md", **values(ctx)).rstrip("\n")
-        yield Step(f"context.note.{tool}", f"{AGENTS[tool][1]} already up to date",
-                   lambda c, note=note, t=note_text, shown=AGENTS[tool][1]: None
-                   if c.sys.files.with_block(note, BEGIN, END, t) == c.sys.files.read_text(note)
-                   else Change(f"~/{shown} updated"),
-                   lambda c, note=note, t=note_text: c.sys.files.block(note, BEGIN, END, t))
-        yield user_file(f"context.subagent.{tool}", subagent, lambda c, t=tool, d=subagent: subagent_text(c, t, d),
-                        "Read-only system subagent (kinobu-inspector)")
-        yield settings_step(settings)
+        yield unless_out(ctx, "block", note, f"{NAME}'s part of ~/{AGENTS[tool][1]}", Step(
+            f"context.note.{tool}", f"{AGENTS[tool][1]} already up to date",
+            lambda c, note=note, t=note_text, shown=AGENTS[tool][1]: None
+            if c.sys.files.with_block(note, BEGIN, END, t) == c.sys.files.read_text(note)
+            else Change(f"~/{shown} updated"),
+            lambda c, note=note, t=note_text: c.sys.files.block(note, BEGIN, END, t)))
+        yield unless_out(ctx, "file", subagent, "The read-only subagent", user_file(
+            f"context.subagent.{tool}", subagent, lambda c, t=tool, d=subagent: subagent_text(c, t, d),
+            "Read-only system subagent (kinobu-inspector)"))
+        yield unless_out(ctx, "json", settings, f"~/{AGENTS[tool][3]}", settings_step(settings))
 
 
 def steps(ctx: Ctx):
     """The block's steps."""
     if ctx.sys.system_writes:
         yield from skill_steps(ctx)
-        yield adm_step()
+        yield adm_step(ctx)
     if not AGENT_TOOLS:
         yield Note("No agents supported")
     yield from agent_steps(ctx)

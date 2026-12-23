@@ -1498,8 +1498,10 @@ def apply(theme_id=None, palette=None, mode=None, quiet=False):
         sheets = {"4.0": gtk4_css(theme, chosen), "3.0": gtk3_css(theme, seen)}
         terminal = terminal_palette(theme, chosen)
         for version, css in sheets.items():
-            write_if_changed(os.path.join(CONFIG, f"gtk-{version}", f"{APP_ID}.css"), css)
-            import_block(os.path.join(CONFIG, f"gtk-{version}", "gtk.css"))
+            sheet, theirs = (os.path.join(CONFIG, f"gtk-{version}", name) for name in (f"{APP_ID}.css", "gtk.css"))
+            if theme_id or not os.path.exists(sheet):          # who took the block out of gtk.css has it so until they apply a theme
+                import_block(theirs)
+            write_if_changed(sheet, css)                       # the last one: a cut between them does not pass for that
         write_shell_css(theme, chosen, look["panels"] != "off")
         notes += dress_gnome(theme, seen, use, "" if theme_id else mode_now())
         notes += hang_wallpapers(use["wallpapers"], quiet)

@@ -14,11 +14,11 @@ from kinobu.engine.step import REMOVE, Block, Change, Ctx, Step
 from kinobu.paths import PYTHON, ROOT
 from kinobu.system.dconf import ini_values
 from kinobu.system.ledger import SYSTEM, USER, Item
+from kinobu.tools.boot_splash import TARGET as SPLASH
 from kinobu.ui.term import tilde
 from kinobu.undo import ordered, stays, undo
 
 GDM_SETTINGS = "/usr/share/gdm/dconf/95-kinobu-login"
-SPLASH = "/usr/share/plymouth/themes/kinobu"
 PTYXIS = "/org/gnome/Ptyxis"
 HANDY_AUTOSTART = ".config/autostart/Handy.desktop"
 ASKED = ("apt", "snap", "tool")                 # what goes only when the person ticked its program
@@ -137,7 +137,7 @@ def files_steps(ctx: Ctx):
     yield part_step("remove.agents", f"{NAME}'s part in your agents and your editor",
                     lambda c: things(c, USER, ["block", "json"], lambda i: i.name != bashrc))
     yield part_step("remove.files", f"{NAME}'s files in your home folder",
-                    lambda c: things(c, USER, ["file", "tree", "link", "extension"]))
+                    lambda c: things(c, USER, ["file", "tree", "link", "extension", "out"]))
     yield part_step("remove.tools", "The tools you ticked", lambda c: things(c, USER, ["tool"]))
 
 
@@ -235,7 +235,7 @@ def remove_boot(ctx: Ctx) -> None:
 
 def shared_files(ctx: Ctx) -> list[Item]:
     """The computer's files that go, but for Kinobu's commands, which are the last."""
-    return things(ctx, SYSTEM, ["file", "tree", "link"], lambda i: not Path(i.name).is_relative_to(ctx.paths.bin))
+    return things(ctx, SYSTEM, ["file", "tree", "link", "out"], lambda i: not Path(i.name).is_relative_to(ctx.paths.bin))
 
 
 def reread(ctx: Ctx) -> None:

@@ -90,15 +90,15 @@ They speak English, Spanish, German, French, Italian and Portuguese, following t
 
 **If an update of Kinobu goes wrong: `kinobu rollback`.** If not even that starts, run the version from before by its own name: `ls /usr/local/share/kinobu/versions` shows the two on the computer, and `sh /usr/local/share/kinobu/versions/<the older one>/kinobu rollback` goes back to it.
 
-To undo only one thing:
+To undo only one thing (what you take out, or change, stays so in the updates; `kinobu install` puts back what you took out):
 
 | To undo | Do |
 |---|---|
-| All GNOME settings | `dconf load / < ~/.local/state/kinobu/dconf-<date>.ini`, then log out and in. The oldest of those files, never deleted, is from before Kinobu |
+| All GNOME settings | `dconf reset -f / && dconf load / < ~/.local/state/kinobu/dconf-<date>.ini`, then log out and in. The oldest of those files, never deleted, is from before Kinobu |
 | Shell changes | Remove the `kinobu` block from `~/.bashrc` (a backup is in `~/.bashrc.kinobu.bak`) and `rm -rf ~/.oh-my-bash` |
-| App colours | Remove the `kinobu` block from `~/.config/gtk-4.0/gtk.css` and `~/.config/gtk-3.0/gtk.css` |
+| App colours | Remove the `kinobu` block from `~/.config/gtk-4.0/gtk.css` and `~/.config/gtk-3.0/gtk.css` (applying a theme in Seasons puts it back) |
 | Agent context and notifications | Remove the `kinobu` links, block and hook entries in `~/.claude/` |
-| Kinobu's login screen | `sudo kinobu-login-screen --remove` (until the next `kinobu update`) |
+| Kinobu's login screen | `sudo kinobu-login-screen --remove` |
 | Kinobu's boot splash | `sudo kinobu-boot-splash --remove` (Ubuntu's comes back at the next start) |
 | Face unlock | Iris > Delete my face; or `sudo apt purge kinobu-face`, which also deletes the faces of the other users |
 | The login and logout sounds | Seasons > Sounds, or turn the alert sounds off in Settings > Sound |

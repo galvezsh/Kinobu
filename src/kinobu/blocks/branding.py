@@ -4,6 +4,7 @@ session sounds, for every user (system run only)."""
 from kinobu import APP_ID
 from kinobu.blocks.common import AGAIN, packages_step, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
+from kinobu.tools.boot_splash import TARGET as SPLASH
 from kinobu.tools.login_screen import NAME as GDM_NAME
 
 UNITS = ("kinobu-login-screen.service", "kinobu-login-screen.path")
@@ -24,8 +25,11 @@ def units_on(c: Ctx) -> None:
 
 
 def login_steps(ctx: Ctx):
-    """Kinobu's login screen and the units that keep it safe."""
+    """Kinobu's login screen and the units that keep it safe. Who took it out (`kinobu-login-screen --remove`) turned them off."""
     yield Heading("Login screen")
+    if ctx.left_out("unit", f"system:{UNITS[0]}"):
+        yield Note("Ubuntu's, as you left it (kinobu install puts Kinobu's back)")
+        return
     yield packages_step("branding.gio-tools", "The theme builder is there", lambda c: ["libgio-2.0-dev-bin"], optional=True,
                         failed="What builds the login screen could not be installed", hint=AGAIN)
     for name in UNITS:
@@ -42,8 +46,11 @@ def login_steps(ctx: Ctx):
                hint="the login screen keeps Ubuntu's")
 
 
-def splash_step() -> Step:
-    """Kinobu's rings under the maker's logo while the computer starts (rebuilt only on change)."""
+def splash_step(ctx: Ctx) -> Step | Note:
+    """Kinobu's rings under the maker's logo while the computer starts (rebuilt only on change). Who took them out
+    (`kinobu-boot-splash --remove`) has no folder of theirs."""
+    if ctx.updating and not ctx.sys.files.exists(SPLASH):
+        return Note("Ubuntu's, as you left it (kinobu install puts Kinobu's back)")
     return Step("branding.splash", "Kinobu's rings when the computer starts (you see them at the next start)",
                 lambda c: Change("Kinobu's rings when the computer starts (you see them at the next start)"),
                 lambda c: c.sys.proc.run([str(c.paths.command("kinobu-boot-splash")), "--if-needed"], root=True),
@@ -75,7 +82,7 @@ def steps(ctx: Ctx):
         return
     yield from login_steps(ctx)
     yield Heading("Boot screen")
-    yield splash_step()
+    yield splash_step(ctx)
     yield from sound_steps(ctx)
 
 

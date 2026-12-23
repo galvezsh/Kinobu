@@ -176,12 +176,19 @@ class TestLists(unittest.TestCase):
         self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
 
     def test_prune_and_forget(self):
-        """What is gone leaves the list; a forgotten list is deleted and written no more."""
-        self.ledger.record("apt", "code", user=False)
-        self.ledger.record("apt", "vlc", user=False)
+        """What is gone leaves the list, which keeps that somebody took it out until Kinobu puts it again; a forgotten list is deleted
+        and written no more."""
+        for name in ("code", "vlc"):
+            self.ledger.record("apt", name, user=False)
         self.ledger.prune(lambda item: item.name == "vlc")
         self.ledger.save()
-        self.assertEqual([i.name for i in self.opened().items()], ["code"])
+        self.assertEqual([i.name for i in self.opened().items("apt")], ["code"])
+        self.assertTrue(self.ledger.undone("apt", "vlc"))
+        self.ledger.record("apt", "vlc", user=False)
+        self.assertEqual((self.ledger.undone("apt", "vlc"), len(self.ledger.items())), (False, 2))
+        self.ledger.cut["system"] = "a run"
+        self.ledger.prune(lambda item: item.name == "vlc")           # it may be that run that did not put it
+        self.assertFalse(self.ledger.undone("apt", "vlc"))
         self.ledger.forget("system")
         self.ledger.record("apt", "gimp", user=False)
         self.ledger.save()
@@ -511,7 +518,8 @@ class TestRebuilt(TestEverythingIsWrittenDown):
         adopt.open_list(self.w.ctx, writing=True)
         self.assertNotIn("code", self.names("apt"))
         self.assertNotIn(apps_retry, self.names("file"))
-        self.assertIn(alone, self.names("file"))            # the folder that was made for it is there, empty: it goes with it
+        self.assertNotIn(alone, self.names("file"))
+        self.assertLessEqual({"apt:code", f"file:{apps_retry}", f"file:{alone}", "unit:user:ydotool.service", "gone:cloud-init"}, self.names("out"))
         self.assertNotIn("user:ydotool.service", self.names("unit"))
         self.assertEqual(self.names("gone"), set())
         self.assertIn("vlc", self.names("apt"))
@@ -572,6 +580,17 @@ class TestKinobuList(unittest.TestCase):
             self.assertIn(part, text)
         for absent in ("may be older", "kinobu-login-screen", "Your settings", "made from what is", "GIMP"):
             self.assertNotIn(absent, text)
+
+    def test_what_was_taken_out(self):
+        """What the person took out is said, with the way to have it again; nothing of it is said before."""
+        self.install()
+        self.assertNotIn("You took it out", self.shown())
+        del self.w.m.sys.apt.pkgs["fzf"]
+        self.w.home(".claude/agents/kinobu-inspector.md").unlink()
+        self.w.home(".claude/CLAUDE.md").write_text("Mine\n")
+        text = self.shown().partition("You took it out, and an update leaves it so")[2]
+        for part in ("● fzf", "● Kinobu's part of ~/.claude/CLAUDE.md", "● ~/.claude/agents/kinobu-inspector.md", "● To have it back kinobu install"):
+            self.assertIn(part, text)
 
     def test_everything(self):
         """Each file and each setting, with what it was and what it is."""
