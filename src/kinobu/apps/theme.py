@@ -960,8 +960,13 @@ def not_there(what, value):
     return ""
 
 
+PALETTES = {}                                  # each one is a process, and Seasons asks for them all
+
+
 def ptyxis_palette(name):
     """A palette that ships inside Ptyxis, parsed ({} when it does not exist)."""
+    if name in PALETTES:
+        return PALETTES[name]
     try:
         raw = subprocess.run(["gresource", "extract", "/usr/bin/ptyxis",
                               f"/org/gnome/Ptyxis/palettes/{name}.palette"],
@@ -974,7 +979,8 @@ def ptyxis_palette(name):
         parser.read_string(raw)
     except configparser.Error:
         return {}
-    return {s: dict(parser[s]) for s in parser.sections()}
+    PALETTES[name] = {s: dict(parser[s]) for s in parser.sections()}
+    return PALETTES[name]
 
 
 def terminal_side(theme, pid):

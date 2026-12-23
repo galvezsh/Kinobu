@@ -212,6 +212,8 @@ A bar at the bottom with six sections (five decided on 2026-11-17; Sounds added 
 **What the window says is so** (2026-12-23). While something is being changed its controls stay as they were put, and nothing else can be pressed (a switch that was drawn again from the look of before, inside its own signal, asked for the contrary a moment later). It
 reads the look again when `look.toml` changes and when the window comes back to the front. Closed in the middle of something, it goes out of sight and ends it. Of two pictures of Wallhaven asked for on the same workspace, the last one stays.
 
+**It opens at once** (2026-12-24): a wallpaper is read apart from the window, once, no larger than a card needs (`Pictures`: a photo of 4K is 33 MB and 35 ms), and the way up that its camera says; the samples of icons and cursors are drawn when their page is first seen, a card at a time; each of Ptyxis' palettes, which is a process, is asked for once. From 0.67 s to its first frame and 378 MB with eight wallpapers of 4K, to 0.31 s and 180 MB.
+
 **Your own themes** (built in 0.3, kept simple on purpose):
 
 1. **Duplicate**: the menu of any theme card (⋮) makes the user's copy under a name they give: the whole `theme.toml` (palettes, terminal, icons, cursor, wallpapers) in `~/.config/kinobu/themes/<id>/`, its id from the name (`theme_slug`), its opening comments replaced by `# Made in Seasons from …`, a description in the user's language. Then the colour editor opens.

@@ -6,14 +6,16 @@
 import os
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
+gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("Gsk", "4.0")
 gi.require_version("Graphene", "1.0")
-from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Graphene, Gsk, Gtk  # noqa: E402
 
 from kinobu.apps import theme as engine  # noqa: E402
 from kinobu.apps import wallhaven  # noqa: E402
@@ -59,8 +61,8 @@ def point(x, y):
 class Painter:
     """Shapes on a GtkSnapshot (no cairo needed)."""
 
-    def __init__(self, snapshot):
-        self.s = snapshot
+    def __init__(self, snapshot, widget):
+        self.s, self.widget = snapshot, widget
 
     def rect(self, x, y, w, h, colour, radius=0):
         if radius:
@@ -112,18 +114,63 @@ class Look:
         return self.term.get(f"Color{n}", fallback)
 
 
-TEXTURES = {}
+WIDEST = 1024                                  # a card at twice its size: a photo of 4K takes 33 MB, and 35 ms to be read
+
+
+def smaller(path):
+    """A picture as a card draws it: the way up that its camera says, and no larger than it is seen."""
+    picture = GdkPixbuf.Pixbuf.new_from_file(path)
+    up = picture.get_option("orientation")
+    if (most := max(picture.get_width(), picture.get_height())) > WIDEST:
+        picture = picture.scale_simple(max(1, picture.get_width() * WIDEST // most), max(1, picture.get_height() * WIDEST // most),
+                                       GdkPixbuf.InterpType.BILINEAR)
+        if up:                                 # what is made smaller forgets it
+            picture.set_option("orientation", up)
+    picture = picture.apply_embedded_orientation() or picture
+    kind = Gdk.MemoryFormat.R8G8B8A8 if picture.get_has_alpha() else Gdk.MemoryFormat.R8G8B8
+    return Gdk.MemoryTexture.new(picture.get_width(), picture.get_height(), kind, picture.read_pixel_bytes(), picture.get_rowstride())
+
+
+class Pictures:
+    """The wallpapers that the cards draw, read apart from the window: a card is drawn without its own, and again when it comes."""
+
+    def __init__(self):
+        self.there, self.waiting, self.readers = {}, {}, ThreadPoolExecutor(2)
+
+    def get(self, path, widget):
+        """The picture for a widget, or None: it has not come yet, or it cannot be read."""
+        if path in self.there:
+            return self.there[path]
+        if path not in self.waiting:
+            self.waiting[path] = set()
+            self.readers.submit(self.read, path)
+        self.waiting[path].add(widget)
+        return None
+
+    def read(self, path):
+        """In a thread of its own."""
+        texture = None
+        try:
+            texture = smaller(path)
+        except GLib.Error:                     # it is broken, or it is gone
+            pass
+        finally:
+            GLib.idle_add(self.came, path, texture)
+
+    def came(self, path, texture):
+        """Who was waiting for it is drawn again."""
+        self.there[path] = texture
+        for widget in self.waiting.pop(path):
+            widget.queue_draw()
+
+
+PICTURES = Pictures()
 
 
 def draw_wallpaper(look, p, w, h):
     """The theme's wallpaper, or the rings of the tree on a soft gradient of its colours."""
     c = look.c
-    texture = None
-    if look.wallpaper:
-        try:
-            texture = TEXTURES.setdefault(look.wallpaper, Gdk.Texture.new_from_filename(look.wallpaper))
-        except GLib.Error:
-            texture = None
+    texture = PICTURES.get(look.wallpaper, p.widget) if look.wallpaper else None
     if texture:
         p.texture(texture, 0, 0, w, h)
     else:
@@ -227,7 +274,7 @@ class Canvas(Gtk.Widget):
         self.set_size_request(width, height)
 
     def do_snapshot(self, snapshot):
-        self.draw(Painter(snapshot), self.get_width(), self.get_height())
+        self.draw(Painter(snapshot, self), self.get_width(), self.get_height())
 
 
 def xcursor_texture(path, size=40):
@@ -681,10 +728,11 @@ class PackCard(Gtk.Box):
         self.drawn_for = None
 
     def draw_sample(self, state):
+        """Its icons or its cursors, as they are in this mode. False when they were there."""
         mode = state["mode"]
         key = (self.kind, mode, state["yaru"])
         if self.drawn_for == key:
-            return
+            return False
         self.drawn_for = key
         while child := self.sample.get_first_child():
             self.sample.remove(child)
@@ -706,9 +754,9 @@ class PackCard(Gtk.Box):
                 if texture:
                     image.set_from_paintable(texture)
                 self.sample.append(image)
+        return True
 
     def refresh(self, state, busy=False):
-        self.draw_sample(state)
         in_use = state["use"].get(self.kind) == self.pack_id
         self.badge.set_visible(in_use)
         self.theirs.set_visible(state["theme_" + self.kind] == self.pack_id and not in_use)
@@ -733,11 +781,26 @@ class PacksPage:
         for card in self.cards:
             (mine if users[card] else system).append(card)
             card.get_parent().set_focusable(False)
+        self.drawing = 0
+        self.widget.connect("map", lambda _page: self.draw_samples())
+
+    def draw_samples(self):
+        """Those of a page that is seen, a card each time that the window has nothing to do: all of them are 0.3 s."""
+        if self.widget.get_mapped() and not self.drawing:
+            self.drawing = GLib.idle_add(self.draw_one)
+
+    def draw_one(self):
+        """The first one that is not drawn, until they all are."""
+        if any(card.draw_sample(self.win.state) for card in self.cards):
+            return True
+        self.drawing = 0
+        return False
 
     def refresh(self, state, busy=False):
         state["follow_" + self.kind] = self.follow.refresh(state, busy)
         for card in self.cards:
             card.refresh(state, busy)
+        self.draw_samples()
 
 
 # --- Fonts -----------------------------------------------------------------------------------
@@ -748,10 +811,9 @@ MONOSPACE_FONTS = ["Ubuntu Sans Mono", "Adwaita Mono", "JetBrains Mono", "Ubuntu
 class FontGroup:
     """One kind of font: a row per family (written in it), its size and any other font."""
 
-    def __init__(self, win, kind, families, sample):
+    def __init__(self, win, kind, families, sample, installed):
         self.win, self.kind = win, kind
         self.group = Adw.PreferencesGroup(title=t(kind), description=t(kind + "_desc"))
-        installed = engine.font_families()
         if kind == "monospace_font":   # every Nerd Font installed, after the usual ones
             families = families + sorted(f for f in installed if f.endswith("Nerd Font Mono") and f not in families)
         self.rows, first = {}, None
@@ -830,8 +892,9 @@ class FontsPage:
         page = Adw.PreferencesPage(description=t("fonts_intro"))
         self.follow = FollowRow(win, ["interface_font", "monospace_font"], t("follow_fonts"))
         page.add(self.follow.group)
-        self.groups = [FontGroup(win, "interface_font", INTERFACE_FONTS, t("sample")),
-                       FontGroup(win, "monospace_font", MONOSPACE_FONTS, t("code_sample"))]
+        installed = engine.font_families()
+        self.groups = [FontGroup(win, "interface_font", INTERFACE_FONTS, t("sample"), installed),
+                       FontGroup(win, "monospace_font", MONOSPACE_FONTS, t("code_sample"), installed)]
         for g in self.groups:
             page.add(g.group)
         self.widget = page
@@ -874,12 +937,7 @@ class WallpaperCard(Gtk.Box):
         self.change = change
 
     def draw(self, p, w, h):
-        texture = None
-        if self.path:
-            try:
-                texture = TEXTURES.setdefault(self.path, Gdk.Texture.new_from_filename(self.path))
-            except GLib.Error:
-                texture = None
+        texture = PICTURES.get(self.path, p.widget) if self.path else None
         if not texture:
             draw_wallpaper(self.win.look_preview(), p, w, h)
             return

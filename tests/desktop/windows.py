@@ -2,6 +2,7 @@
 and tests/unit/test_windows.py says what it has to be. Usage: windows.py CASE [FOLDER FOR PICTURES]"""
 
 import os
+import struct
 import subprocess
 import sys
 import threading
@@ -317,6 +318,15 @@ def sprout():
     opened(app_module.main, [], use)
 
 
+def turned(path, width, height):
+    """A photo made with the camera on its side: it says so, and its dots are as they came."""
+    GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, width, height).savev(str(path), "jpeg", [], [])
+    raw = path.read_bytes()
+    side = b"Exif\0\0II*\0" + struct.pack("<IHHHIHHI", 8, 1, 0x112, 3, 1, 6, 0, 0)
+    path.write_bytes(raw[:2] + b"\xff\xe1" + struct.pack(">H", len(side) + 2) + side + raw[2:])
+    return path
+
+
 def seasons():
     """Seasons with things of the person's that are not right, each page, a second call, and a theme put on."""
     from kinobu.apps import seasons as app_module
@@ -346,10 +356,22 @@ def seasons():
             print("said:", said)
             print("cards:", sorted(card.theme["id"] for card in win.theme_cards))
             pages = [win.stack.get_visible_child_name()]
+            packs = win.pages[0].cards
+            print("samples of a page that nobody sees:", sum(card.drawn_for is not None for card in packs))
             for page in ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds"):
                 win.stack.set_visible_child_name(page)
                 rest()
                 draw(win, f"seasons-{page}")
+            until(lambda: all(card.drawn_for for card in packs), "the icons")
+            photo = turned(HOME / "photo.jpg", 3000, 1500)
+            here, broken = win.pages[3].cards[:2]
+            here.path, broken.path = str(photo), str(HOME / "none.jpg")
+            win.stack.set_visible_child_name("wallpapers")
+            for card in (here, broken):
+                card.canvas.queue_draw()
+            until(lambda: len(app_module.PICTURES.there) == 2, "the photo")
+            read = app_module.PICTURES.there
+            print("a photo that was turned:", read[str(photo)].get_width(), read[str(photo)].get_height(), "one that is gone:", read[broken.path])
             ask(["seasons"])
             pages.append(win.stack.get_visible_child_name())
             ask(["seasons", "--page", "icons"])
