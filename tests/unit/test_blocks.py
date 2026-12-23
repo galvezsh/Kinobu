@@ -453,6 +453,45 @@ class TestDrivers(unittest.TestCase):
         self.assertTrue(w.m.sys.files.is_file(w.ctx.paths.user_version))
 
 
+    def test_one_that_is_cut(self):
+        """The power goes out while it is installed: it is in the list, as what is installed by hand is not."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        w.drivers = ["nvidia-driver-595"]
+        w.ctx.sys.ledger.open(w.ctx.paths, "0.6.5", writing=True)
+        answer, written = w.m.sys.proc.handler, []
+
+        def handle(argv: list[str]) -> tuple[int, str]:
+            """What the list says on the disk while the driver is being put."""
+            if argv[-2:] == ["ubuntu-drivers", "install"]:
+                written.append(w.m.sys.files.read_text(w.ctx.paths.system_list))
+            return answer(argv)
+
+        w.m.sys.proc.handler = handle
+        run(w)
+        self.assertIn('"nvidia-driver-595"', written[0])
+
+
+class TestAdministrator(unittest.TestCase):
+    """The one who updates the computer without having set up their own user."""
+
+    def test_an_update_is_not_a_first_time(self):
+        """It has not all that a first time has: the login goes on offering it, and the end says it."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        run(w)
+        version = w.m.real(w.ctx.paths.user_version)
+        for there in (True, False):
+            if not there:
+                version.unlink()
+            w.ctx.ui.report.next_steps.clear()
+            run(w, UPDATE)
+            self.assertEqual(version.exists(), there)
+            self.assertEqual(any("kinobu user" in line for line in w.ctx.ui.report.next_steps), not there)
+        run(w, INSTALL)
+        self.assertTrue(version.exists())
+
+
 class TestVoice(unittest.TestCase):
     """Willow's settings and voices."""
 

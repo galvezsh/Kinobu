@@ -218,9 +218,8 @@ B/← back, Q/Esc quit), alternate screen, restored on any exit. Without a termi
   only the newer one had added goes. `data/skipped` remembers the version left: `update` asks before bringing it again.
 
 ## 9. Errors
-`KinobuError(code, message, hint="")`. Codes: E-ROOT, E-SESSION, E-OS, E-ARCH, E-SPACE,
-E-OFFLINE, E-NOT-INSTALLED, E-DOWNGRADE, E-LOCK, E-SUDO, E-APT, E-DOWNLOAD, E-CHECKSUM,
-E-KEY, E-SIGNATURE, E-VERIFY, E-COMMAND, E-TTY, E-USAGE. Messages are plain English for people
+`KinobuError(code, message, hint="")`; the codes are in `errors.py`. What the check at the start finds wrong (root, another Ubuntu,
+no space, no internet) is a list of plain sentences, all told at once. Messages are plain English for people
 new to Linux (0.3.3's texts are the reference). Tests check codes, never texts.
 
 ## 10. Rules (AGENTS.md repeats them)

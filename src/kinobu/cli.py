@@ -153,11 +153,12 @@ def check_not_too_old(system: System, paths: Paths) -> None:
 
 
 def backup_settings(system: System, paths: Paths, run_id: str):
-    """Save every GNOME setting before anything changes; the backup's path. The last ten are kept, and the
-    first one for good: it is the desktop as it was before Kinobu."""
+    """Save every GNOME setting before anything changes; the backup's path. The last ten are kept, with the runs' logs, and the
+    first one for good: it is the desktop as it was before Kinobu, and the log of its install."""
     backup = copy_settings(system, paths, f"dconf-{run_id}")
-    for extra in system.files.glob(paths.state, "dconf-*.ini")[1:-KEEP_BACKUPS]:
-        system.files.remove_user(extra)
+    for kind in ("dconf-*.ini", "[0-9]*.log"):
+        for extra in system.files.glob(paths.state, kind)[1:-KEEP_BACKUPS]:
+            system.files.remove_user(extra)
     return backup
 
 

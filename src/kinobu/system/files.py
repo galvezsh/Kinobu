@@ -243,10 +243,10 @@ class Files:
             os.replace(new, real)
 
     def _forget(self, path: str | Path) -> None:
-        """A path Kinobu removed leaves the list."""
+        """A path Kinobu removed leaves the list; one that is being put back leaves it when all of it is done (`remove.put_back`)."""
         for kind in ("file", "tree", "link"):
             item = self.ledger.find(kind, str(path))
-            if item is not None:
+            if item is not None and not self.ledger.silent:
                 self.ledger.drop(item)
 
     # --- system files ---
@@ -558,15 +558,17 @@ class Files:
     def prune_made(self, path: str | Path, made: str, *, user: bool) -> None:
         """Remove the folders above a path that were made for it, up to `made`, while they are empty; for something of the
         person's, only the ones that they could remove themselves."""
-        folder = Path(path).parent
-        while made and folder.is_relative_to(made) and self.is_dir(folder) and not self.is_link(folder) and not self.listdir(folder):
+        for folder in self.made_for(path, made):
+            if self.listdir(folder) or user and not self.writable(folder.parent):
+                return
             if self.writable(folder.parent):
                 self.p(folder).rmdir()
-            elif user:
-                return
             else:
                 self._sys(folder, ["rmdir", str(self.p(folder))])
-            folder = folder.parent
+
+    def made_for(self, path: str | Path, made: str) -> list[Path]:
+        """The folders that were made for a path, up to `made`, and are still there, the nearest one first."""
+        return [f for f in Path(path).parents if made and f.is_relative_to(made) and self.is_dir(f) and not self.is_link(f)]
 
     def edit_json(self, path: str | Path, change: Callable[[dict], dict], record: bool = True) -> bool | None:
         """Apply change() to a user JSON file (created when missing); a backup is kept on change. The keys it
@@ -608,9 +610,3 @@ class Files:
             else:
                 keys.setdefault(name, {"was": was})["now"] = now
 
-    def require(self, path: str | Path, what: str) -> str:
-        """A file's text, or an error naming what is missing."""
-        text = self.read_text(path, default="\0")
-        if text == "\0":
-            raise KinobuError(E_FILE, f"{what} is missing ({path})", "get the whole Kinobu folder again")
-        return text

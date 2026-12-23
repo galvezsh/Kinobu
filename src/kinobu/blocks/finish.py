@@ -2,7 +2,7 @@
 
 from kinobu import NAME, VERSION
 from kinobu.blocks.remove import put_back
-from kinobu.engine.step import INSTALL, RESTORE, Block, Change, Ctx, Heading, Note, Step
+from kinobu.engine.step import INSTALL, RESTORE, UPDATE, Block, Change, Ctx, Heading, Note, Step
 from kinobu.rollback import UNFINISHED, skipped
 from kinobu.selfupdate import as_tuple
 from kinobu.system.ledger import SYSTEM, USER, Item
@@ -67,6 +67,10 @@ def versions(ctx: Ctx):
         yield Step("finish.back", f"{NAME} is back for your user",
                    lambda c: Change(f"{NAME} is back for your user") if c.sys.files.is_file(removed) else None,
                    lambda c: c.sys.files.remove_user(removed))
+    if ctx.mode in (UPDATE, RESTORE) and not ctx.sys.files.is_file(ctx.paths.user_version):
+        yield Note("Your own user is still to be set up")           # an update has not all that a first time has
+        ctx.ui.report.next_step(f"Your user has not all of {NAME} yet: it is offered when you log in, or run: kinobu user")
+        return
     yield Step("finish.user-version", f"Your user is at {NAME} {VERSION}",
                lambda c: None if c.sys.files.read_text(c.paths.user_version).strip() == VERSION
                else Change(f"Your user is now at {NAME} {VERSION}"),

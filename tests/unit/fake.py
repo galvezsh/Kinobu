@@ -4,6 +4,7 @@ import io
 import shutil
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +35,7 @@ class FakeProc(Proc):
         self.inputs: list[str] = []
         self.rules: list[tuple[tuple[str, ...], int, str, object]] = []
         self.commands: set[str] = set()
+        self.in_path: Callable[[str], bool] = lambda name: False        # the ones that are there when their file is
         self.spawned: list[list[str]] = []
         self.sudo = False
         self.handler = None      # optional: argv → (code, out) or None (tests/unit/world.py)
@@ -66,8 +68,8 @@ class FakeProc(Proc):
         return Result(code, out if capture else "")
 
     def which(self, name: str):
-        """Commands the test declared installed."""
-        return f"/usr/bin/{name}" if name in self.commands else None
+        """Commands the test declared installed, or whose file is there."""
+        return f"/usr/bin/{name}" if name in self.commands or self.in_path(name) else None
 
     def feed(self, source, argv, *, root=False) -> None:
         """Record both."""

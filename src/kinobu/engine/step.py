@@ -105,15 +105,3 @@ class Block:
 def already(_: Ctx) -> Change | None:
     """A check for actions with no state to compare: never done."""
     return None
-
-
-def file_check(path_text: Callable[[Ctx], tuple[str, str | bytes]], what: str) -> Callable[[Ctx], Change | None]:
-    """A check that a file has the wanted content: path_text(ctx) gives (path, content)."""
-
-    def check(ctx: Ctx) -> Change | None:
-        """Different or missing → a change."""
-        path, content = path_text(ctx)
-        raw = content.encode() if isinstance(content, str) else content
-        return None if ctx.sys.files.read_bytes(path) == raw else Change(what)
-
-    return check

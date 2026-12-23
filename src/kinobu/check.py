@@ -2,8 +2,11 @@
 
 import contextlib
 import os
+import queue
 import re
 import socket
+import threading
+import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -52,14 +55,24 @@ def way_out() -> tuple[tuple[str, int], ...]:
     return SERVERS
 
 
-def online(timeout: float = 3) -> bool:
-    """True when one of Ubuntu's servers answers (one address may be slow, several are tried), or the proxy."""
-    for host, port in way_out():
+def online(timeout: float = 3, limit: float = 10) -> bool:
+    """True when one of Ubuntu's servers answers, or the proxy. All are asked at once, and none for longer than the limit: one
+    of their addresses may be slow, and a network that says nothing would keep the person waiting a minute."""
+    answers: queue.SimpleQueue[bool] = queue.SimpleQueue()
+
+    def knock(way: tuple[str, int]) -> None:
+        """Ask one of them."""
         try:
-            with socket.create_connection((host, port), timeout=timeout):
-                return True
+            with socket.create_connection(way, timeout=timeout):
+                answers.put(True)
         except OSError:
-            continue
+            answers.put(False)
+
+    ways, end = way_out(), time.monotonic() + limit
+    for way in ways:
+        threading.Thread(target=knock, args=(way,), daemon=True).start()
+    with contextlib.suppress(queue.Empty):
+        return any(answers.get(timeout=max(0.01, end - time.monotonic())) for _ in ways)
     return False
 
 

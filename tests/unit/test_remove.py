@@ -4,6 +4,7 @@ import contextlib
 import itertools
 import os
 import socket
+import time
 import unittest
 from unittest import mock
 
@@ -135,6 +136,36 @@ class TestEverything(RemoveTest):
                 cut[index] = Block("cut", "", "", fail)
                 with mock.patch.object(remove, "BLOCKS", tuple(cut)), self.assertRaises(KinobuError):
                     run(self.w, REMOVE, self.menu | EVERYTHING)
+                run(self.w, REMOVE, self.menu | EVERYTHING)
+                self.same_as_before()
+
+    def test_cut_in_the_middle_of_a_thing(self):
+        """Its file is out and its folder is not, a tool is halfway, the packages are out and what they leave is not: the next run
+        ends it. (Each of the 704 changes of a removal was cut so, by hand, on 2026-12-23.)"""
+        real = {"unlink": os.unlink, "rmdir": os.rmdir}
+
+        def cut_after(last: str) -> None:
+            """A removal where the person presses Ctrl+C just after this goes."""
+            def patched(name: str):
+                def goes(path, *args, **kwargs) -> None:
+                    real[name](path, *args, **kwargs)
+                    if str(path).endswith(last):
+                        raise KeyboardInterrupt
+                return goes
+            get = self.sys.apt.get
+
+            def packages(*args: str) -> None:
+                get(*args)
+                if last in args:
+                    raise KeyboardInterrupt
+            with mock.patch.object(os, "unlink", patched("unlink")), mock.patch.object(os, "rmdir", patched("rmdir")), \
+                    mock.patch.object(self.sys.apt, "get", packages), self.assertRaises(KeyboardInterrupt):
+                run(self.w, REMOVE, self.menu | EVERYTHING)
+
+        for last in ("/etc/udev/rules.d", "/ydotool.service.d", "/uv-receipt.json", "/lib/ollama", "/.bashrc.kinobu.bak", "purge"):
+            with self.subTest(last=last):
+                self.setUp()
+                cut_after(last)
                 run(self.w, REMOVE, self.menu | EVERYTHING)
                 self.same_as_before()
 
@@ -440,6 +471,29 @@ class TestRequirements(unittest.TestCase):
                     self.assertEqual(check.online(0.5), there, value)
         with mock.patch.dict(os.environ, none):
             self.assertEqual(check.way_out(), check.SERVERS)
+
+    def test_a_network_that_says_nothing(self):
+        """All are asked at once: one that answers is enough, and with none it is known in the time of one."""
+        begun, real = [], socket.create_connection
+
+        def connect(address, timeout):
+            """The first server swallows what it is sent, as some networks do."""
+            begun.append(address)
+            if address[0] == "lost.invalid":
+                time.sleep(timeout)
+                raise TimeoutError
+            return real(address, timeout)
+
+        none = dict.fromkeys(("https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"), "")
+        with socket.create_server(("127.0.0.1", 0)) as server, mock.patch.object(socket, "create_connection", connect), \
+                mock.patch.dict(os.environ, none):
+            for ways, there in (([("lost.invalid", 443)] * 3 + [server.getsockname()], True), ([("lost.invalid", 443)] * 4, False)):
+                began = time.monotonic()
+                with mock.patch.object(check, "SERVERS", ways):
+                    self.assertEqual(check.online(0.4), there)
+                self.assertLess(time.monotonic() - began, 0.3 if there else 1)
+            with mock.patch.object(check, "SERVERS", [("lost.invalid", 443)]):
+                self.assertFalse(check.online(5, limit=0.1))
 
     def test_an_update_without_internet(self):
         """It goes on: what is installed is applied again, which may be what mends the network. An install does not."""

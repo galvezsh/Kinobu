@@ -147,7 +147,7 @@ def program_steps(ctx: Ctx):
     yield Step("remove.packages", "No package to take out", packages_check, remove_packages, root=True,
                done="The programs you ticked are out")
     yield Step("remove.unused", "What nothing needs any more", lambda c: Change("What nothing needs any more is out"),
-               lambda c: c.sys.apt.autoremove(), always=True, optional=True, root=True,
+               remove_unused, always=True, optional=True, root=True,
                failed="What nothing needs any more could not be taken out")
     for item in things(ctx, SYSTEM, ["snap"]):
         yield snap_step(item)
@@ -171,13 +171,16 @@ def note_packages(ctx: Ctx, stayed: dict[str, str]) -> None:
             ctx.ui.report.stays.append(line)
 
 
-def remove_strays(ctx: Ctx, programs: set[str]) -> None:
-    """The keys that a maker's package leaves by itself, when it is out: no package owns them, and they count for every source."""
+def remove_unused(ctx: Ctx) -> None:
+    """What APT no longer needs, and the keys that the package of a source of Kinobu's left by itself and is out: no package owns
+    them, and they count for every source."""
+    ctx.sys.apt.autoremove()
     for repo in catalogue.REPOS:
         folder, _, start = repo.strays.rpartition("/")
-        for name in ctx.sys.files.listdir(folder) if folder and repo.software in programs else []:
-            if name.startswith(start):
-                ctx.sys.files.remove(f"{folder}/{name}")
+        if folder and ctx.sys.ledger.find("file", repo.keyring) and not any(map(ctx.sys.apt.there, catalogue.packages_of(repo.software)[1])):
+            for name in ctx.sys.files.listdir(folder):
+                if name.startswith(start):
+                    ctx.sys.files.remove(f"{folder}/{name}")
 
 
 def remove_packages(ctx: Ctx) -> None:
@@ -187,7 +190,6 @@ def remove_packages(ctx: Ctx) -> None:
         ctx.sys.proc.run(["pkill", "-x", "handy"], check=False, live=False)
         ctx.sys.files.remove_user(ctx.paths.home / HANDY_AUTOSTART)
     note_packages(ctx, ctx.sys.apt.remove([i.name for i in items], purge=True))
-    remove_strays(ctx, {i.program for i in items if not ctx.sys.apt.there(i.name)})
     for item in items:
         ctx.sys.ledger.drop(item)
 

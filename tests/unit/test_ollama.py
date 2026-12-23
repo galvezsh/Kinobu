@@ -57,7 +57,6 @@ class TestOllama(unittest.TestCase):
             self.m.write(path, version)
         self.m.write(ollama.UNIT, "[Service]\nEnvironment=OLLAMA_HOST=0.0.0.0\n")
         self.w.units[ollama.SERVICE] = "enabled"
-        self.w.proc.commands.add("ollama")
 
     def update(self, warned: bool = False) -> list[str]:
         """An update, and what was downloaded of Ollama's."""

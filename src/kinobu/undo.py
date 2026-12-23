@@ -22,12 +22,13 @@ HOOKS = "hooks."                                 # the keys of an agent's settin
 CUSTOM_KEYS = f"/custom-keybindings/{APP_ID}-"
 SETTINGS_FOLDER = f"{desktop.FOLDERS}/Settings/"
 PICTURES = "/picture-uri"
-# What a vendor's installer leaves, in the user's folder (each vendor's own instructions: specs/facts.md)
+# What a vendor's installer leaves, in the user's folder (each vendor's own instructions: specs/facts.md). The program is the last
+# to go: by it a run knows that there is something to take out yet
 TOOL_PATHS = {
-    "claude": (".local/bin/claude", ".local/share/claude"),
-    "uv": (".local/bin/uv", ".local/bin/uvx", ".local/share/uv", ".cache/uv", ai.UV_RECEIPT),
+    "claude": (".local/share/claude", ".local/bin/claude"),
+    "uv": (".local/share/uv", ".cache/uv", ai.UV_RECEIPT, ".local/bin/uvx", ".local/bin/uv"),
 }
-OLLAMA_PATHS = (ollama.UNIT, f"{ollama.UNIT}.d", ollama.PROGRAM, ollama.LIBRARY, ollama.NEW, ollama.OLD, ollama.KEEPS)
+OLLAMA_PATHS = (ollama.UNIT, f"{ollama.UNIT}.d", ollama.LIBRARY, ollama.NEW, ollama.OLD, ollama.KEEPS, ollama.PROGRAM)
 
 
 def ordered(items: Iterable[Item]) -> list[Item]:
@@ -151,11 +152,11 @@ def finish_file(ctx: Ctx, item: Item, text: str, gone: bool) -> None:
     """Write a shared file without Kinobu's part, or delete it when it was Kinobu's and nothing is left;
     Kinobu's copy of it goes."""
     files = ctx.sys.files
+    files.remove_user(f"{item.name}.{APP_ID}.bak")          # first: after the file, a cut run would not come back for it
     if gone and item.data.get("created"):
         remove_path(ctx, item)
     elif files.exists(item.name):
         files.change_theirs(item.name, text)
-    files.remove_user(f"{item.name}.{APP_ID}.bak")
 
 
 def undo_json(ctx: Ctx, item: Item) -> None:
@@ -307,11 +308,10 @@ def undo_tool(ctx: Ctx, item: Item) -> None:
     """A vendor's tool, with what its installer left; what it keeps of the person's stays (but Ollama's models)."""
     files = ctx.sys.files
     if item.name == "ollama":
-        ctx.sys.proc.run(["systemctl", "disable", "--now", "ollama"], root=True, check=False, live=False)
+        for argv in (["systemctl", "disable", "--now", "ollama"], ["userdel", "ollama"], ["groupdel", "ollama"]):
+            ctx.sys.proc.run(argv, root=True, check=False, live=False)
         for path in OLLAMA_PATHS:
             files.remove(path)
-        for argv in (["userdel", "ollama"], ["groupdel", "ollama"]):
-            ctx.sys.proc.run(argv, root=True, check=False, live=False)
         return
     for path in (ctx.paths.home / path for path in TOOL_PATHS.get(item.name, ())):
         files.remove_user(path)

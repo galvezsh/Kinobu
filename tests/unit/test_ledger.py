@@ -504,11 +504,14 @@ class TestRebuilt(TestEverythingIsWrittenDown):
         self.install()
         del self.w.m.sys.apt.pkgs["code"]
         self.w.m.real(apps_retry := "/home/tester/" + services.RETRY_FILE).unlink()
+        self.w.m.real(alone := "/etc/udev/rules.d/60-uinput-uaccess.rules").unlink()
+        self.w.m.real(apps_retry).parent.rmdir()
         self.w.user_units["ydotool.service"] = "disabled"
         self.w.m.sys.apt.pkgs["cloud-init"] = "25.4"
         adopt.open_list(self.w.ctx, writing=True)
         self.assertNotIn("code", self.names("apt"))
         self.assertNotIn(apps_retry, self.names("file"))
+        self.assertIn(alone, self.names("file"))            # the folder that was made for it is there, empty: it goes with it
         self.assertNotIn("user:ydotool.service", self.names("unit"))
         self.assertEqual(self.names("gone"), set())
         self.assertIn("vlc", self.names("apt"))

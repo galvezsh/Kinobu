@@ -92,6 +92,7 @@ class World:
         self.proc = self.m.sys.proc
         self.proc.handler = self.handle
         self.proc.commands.update({"npm", "git", "dconf", "snap"})
+        self.proc.in_path = lambda name: self.m.sys.files.is_file(f"/usr/local/bin/{name}")
         self.m.sys.apt.deb_names.update({"chrome": "google-chrome-stable", "lmstudio": "lm-studio"})
         self.fixtures()
 
@@ -253,7 +254,6 @@ class World:
             for name in ("bin/ollama", "lib/ollama/libggml.so"):
                 (new / name).parent.mkdir(parents=True, exist_ok=True)
                 (new / name).write_text(self.ollama)
-            self.proc.commands.add("ollama")
             return (0, "")
         if cmd == "ollama":
             said = self.m.sys.files.read_text("/usr/local/bin/ollama")
@@ -272,7 +272,6 @@ class World:
             self.edit_group(rest[-1], rest[-2], add=False)
             return (0, "")
         if cmd == "userdel":
-            self.proc.commands.discard(rest[-1])
             for path in ("/etc/passwd", "/etc/group"):
                 kept = [line for line in self.m.sys.files.read_text(path).splitlines(keepends=True) if not line.startswith(f"{rest[-1]}:")]
                 self.m.write(path, "".join(kept))

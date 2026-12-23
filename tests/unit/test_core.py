@@ -408,15 +408,17 @@ class TestSettingsBackup(unittest.TestCase):
     """The copy of GNOME's settings every run starts with."""
 
     def test_first_kept_for_good(self):
-        """After many runs the first copy is still there, as it was, with the last ten."""
+        """After many runs the first copy is still there, as it was, with the last ten; and so are the logs."""
         m = Machine()
         self.addCleanup(m.close)
         m.sys.proc.which = lambda _name: "/usr/bin/dconf"
         for run in range(1, 26):
             m.sys.dconf.dump = lambda _path, must, run=run: f"run {run}"
+            m.write(f"{m.paths.state}/202612{run:02}-120000.log", f"run {run}")
             cli.backup_settings(m.sys, m.paths, f"202612{run:02}-120000")
-        kept = sorted(m.real(m.paths.state).iterdir())
-        self.assertEqual([f.read_text() for f in kept], ["run 1", *(f"run {n}" for n in range(16, 26))])
+        for kind in ("*.log", "*.ini"):
+            kept = sorted(m.real(m.paths.state).glob(kind))
+            self.assertEqual([f.read_text() for f in kept], ["run 1", *(f"run {n}" for n in range(16, 26))])
         self.assertEqual({f.stat().st_mode & 0o777 for f in kept}, {0o600})
 
     def test_one_that_fails(self):

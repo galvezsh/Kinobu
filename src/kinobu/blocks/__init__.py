@@ -21,14 +21,8 @@ def block(name: str) -> Block:
 
 
 def for_mode(mode: str) -> list[Block]:
-    """The blocks a mode runs, in order (blocks not written yet are left out)."""
+    """The blocks a mode runs, in order."""
     if mode in (REMOVE, REMOVE_USER):
         from kinobu.blocks import remove
         return list(remove.BLOCKS if mode == REMOVE else remove.USER_BLOCKS)
-    out = []
-    for name in MODES[mode]:
-        try:
-            out.append(block(name))
-        except ModuleNotFoundError:
-            continue
-    return out
+    return [block(name) for name in MODES[mode]]

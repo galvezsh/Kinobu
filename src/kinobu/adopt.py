@@ -80,8 +80,11 @@ def gone(ctx: Ctx) -> Callable[[Item], bool]:
             return False
 
     def check(item: Item) -> bool:
-        """By its kind; a kind this version does not know is never gone."""
+        """By its kind; a kind this version does not know is never gone. Nor is what left behind, empty, the folder that was
+        made for it: a removal that was cut has still to take it out."""
         name, data = item.name, item.data
+        if any(not files.listdir(folder) for folder in files.made_for(name, data.get("made", ""))[:1]):
+            return False
         match item.kind:
             case "file" | "tree" | "json":
                 return not files.exists(name)

@@ -56,7 +56,7 @@ Command line
   `install`, `update`, `user`, `check`, `plan`, `version`, `help` (no option = help). The 0.3.3
   options (`--install`, `-i`, `--update`, `-u`, `--user`, `--check`, `-c`, `--version`, `-v`,
   `--help`, `-h`) keep working as aliases; `--manual` is gone (it says so and points to `plan`).
-- AC2: Must be run as the normal user from the GNOME session; root is refused (E-ROOT), with a
+- AC2: Must be run as the normal user from the GNOME session; root is refused, with a
   plain message. `check` and `plan` change nothing and never ask for a password.
 - AC3: `plan` lists, block by block, every change `install` (or `update` on a computer already
   set up) would make now, without downloading packages or asking for sudo.

@@ -27,11 +27,12 @@ def install(c: Ctx) -> None:
     c.sys.apt.wait_idle()
     c.sys.apt.repair()
     before = c.sys.apt.all_there()
-    try:
-        c.sys.proc.run(["env", "DEBIAN_FRONTEND=noninteractive", "ubuntu-drivers", "install"], root=True)
-    finally:
-        for package in sorted((c.sys.apt.all_there() - before) & c.sys.apt.manual()):
-            c.sys.ledger.record("driver", package, user=False)
+    with c.sys.ledger.announced("driver", missing(c), user=False, arrived=c.sys.apt.there):
+        try:
+            c.sys.proc.run(["env", "DEBIAN_FRONTEND=noninteractive", "ubuntu-drivers", "install"], root=True)
+        finally:
+            for package in sorted((c.sys.apt.all_there() - before) & c.sys.apt.manual()):
+                c.sys.ledger.record("driver", package, user=False)
     c.ui.report.need_reboot("new drivers")
     if c.hw.secure_boot == "on":
         c.ui.info("Secure Boot is on: if a blue 'Enroll MOK' screen appears on reboot, accept it")

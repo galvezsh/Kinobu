@@ -1,8 +1,5 @@
 """Kinobu's errors: a stable code (tests check it), a plain message and what the user can do."""
 
-E_ROOT = "E-ROOT"
-E_SESSION = "E-SESSION"
-E_CHECK = "E-CHECK"
 E_NOT_INSTALLED = "E-NOT-INSTALLED"
 E_DOWNGRADE = "E-DOWNGRADE"
 E_TOO_OLD = "E-TOO-OLD"
