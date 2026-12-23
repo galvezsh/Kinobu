@@ -124,13 +124,24 @@ class TestMail(unittest.TestCase):
                                    ("A ana vega 88 arroba g mail punto com", "anavega88@gmail.com", True),
                                    ("A anavega arroba example punto org", "ana.vega@example.org", True),
                                    ("Escribe a Tomás que llego tarde", "as@to.ma", False),
-                                   ("Escribe a Tomás de la comisión", "t.co@mi.si", False)):
+                                   ("Escribe a Tomás de la comisión", "t.co@mi.si", False),
+                                   # nor made of a name and of somebody else's site, in their order or not
+                                   ("Escribe a Luis que la clave es 4471", "luis@example.net", False),
+                                   ("Escribe a Luis y dile que mire example punto org", "luis@example.org", False),
+                                   ("Escribe a ana punto vega arroba example punto org", "vega.ana@org.example", False),
+                                   ("Escribe a ana arroba example punto org", "an@aexample.org", False),
+                                   ("Escribe a ana guion bajo vega arroba my guion bank punto example", "ana_vega@my-bank.example", True),
+                                   ("Escribe a Ana, es ana arroba", "ana@example.org", False),
+                                   ("Contesta a este correo de example punto org", "_@example.org", False)):
             with self.subTest(sentence=sentence):
-                self.desk.sentence = sentence
+                self.desk.heard = ("", "", sentence)
                 said = self.call(to=to)
                 self.assertEqual(self.opened()[1], to if kept else "")
                 self.assertEqual("to write it there" in said, not kept)
                 self.assertIn(SENT, said)
+        self.desk.sentence = "Escribe a ana punto vega"          # Handy gives what comes after a pause apart
+        self.desk.sentence = "arroba example punto net"
+        self.assertNotIn("to write it there", self.call(to="ana.vega@example.net"))
 
     def test_nowhere(self):
         """No app, or Geary without an account: the text would be lost."""

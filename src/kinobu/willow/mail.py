@@ -19,6 +19,7 @@ LONGEST = 8000                                 # characters of its text
 ADDRESS = re.compile(r"[^\s@,;:?&=<>()\[\]\"\\%/]+@[\w-]+(\.[\w-]+)+")
 GEARY, PLACE = "org.gnome.Geary", "/org/gnome/Geary"
 SLOWEST = 8.0                                  # seconds that Geary is waited for
+BETWEEN = 2                                    # words that may go between two pieces of an address that is said aloud
 
 
 def link(to: str, subject: str, text: str) -> str:
@@ -28,25 +29,33 @@ def link(to: str, subject: str, text: str) -> str:
     return f"mailto:{quote(to, safe='@')}?subject={quote(subject, safe='')}&body={quote(lines, safe='')}"
 
 
-def said_whole(word: str, given: list[str]) -> bool:
-    """Whether it is one of these words, or several of them, one after the other: Handy joins and parts them as it likes."""
-    for start in range(len(given)):
+def pieces(text: str) -> list[str]:
+    """Its words, to be compared."""
+    return [plain(word) for word in re.findall(r"[^\W_]+", text)]
+
+
+def together(parts: list[str], given: list[str]) -> bool:
+    """Whether these were said one after the other, with no more than "punto", "arroba" or "guion bajo" between them."""
+    def spelt(word: str, place: int) -> int:
+        """Where the words that make this one end, from that place on, or 0: Handy joins and parts them as it likes."""
         joined = ""
-        for one in given[start:]:
-            joined += one
-            if joined == word:
-                return True
-            if not word.startswith(joined):
-                break
-    return False
+        while joined != word and word.startswith(joined) and place < len(given):
+            joined, place = joined + given[place], place + 1
+        return place if joined == word else 0
+    places = set(range(len(given)))
+    for part in parts:
+        ends = {spelt(part, place) for place in places} - {0}
+        places = {end + more for end in ends for more in range(BETWEEN + 1)}
+    return bool(places)
 
 
 def known(desk: "Desk", to: str) -> bool:
-    """Whether the address is of the person's: the words before its @, and those after it, were said ("ana punto vega
-    arroba…"), or are in what Willow remembers. One that the model or a page made up is not."""
-    given = [plain(word) for text in (*desk.heard, *memory.lines()) for word in re.findall(r"[^\W_]+", text)]
-    return all(said_whole(plain(part), given) or all(said_whole(plain(word), given) for word in re.findall(r"[^\W_]+", part))
-               for part in to.split("@"))
+    """Whether the address is of the person's: they said it whole ("ana punto vega arroba…"), or it is so in one of the things that
+    Willow remembers. One that the model or a page made up is not, nor one made of pieces ("luis", and somebody else's site)."""
+    name, _at, site = to.partition("@")
+    parts = pieces(name)
+    return bool(parts) and any(together([*begins, *pieces(site)], pieces(text)) for begins in (parts, ["".join(parts)])
+                               for text in (" ".join(desk.heard), *memory.lines()))
 
 
 def theirs() -> Gio.AppInfo:
@@ -96,7 +105,8 @@ def mail_new(desk: "Desk", subject: str, text: str, to: str = "") -> Plan:
         to = ""
 
     def run(_choice: str) -> Done:
-        """Nothing of it is seen in the list of processes: Geary is asked through D-Bus."""
+        """Geary is asked through D-Bus, so nothing of it is in the list of processes. Another app may get it in its command
+        line, as from any link: there is no other way for all of them."""
         try:
             if app.get_id() == f"{GEARY}.desktop":
                 wake()

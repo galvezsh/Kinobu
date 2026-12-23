@@ -55,6 +55,9 @@ types into a real terminal (for the VM).
   `KINOBU_TEST_HOME` (the script refuses to run without it), `KINOBU_NO_DOWNLOAD=1`; it applies
   themes, palettes, picks, Papirus' folders and sounds and checks what GNOME and the files got.
   The real `dconf dump /` is compared before and after; the test fails if it changed.
+- `tests/unit/test_willow_calendars.py` runs Willow's calendar over GNOME's own (Evolution Data Server) in the same way, with a
+  bus that has its two services and no other: no account of anybody's is reached. The other tests have pretend calendars
+  (`pretend_calendar.py`).
 - `tests/unit/test_apps.py`: the theme engine (validate, terminal contrast, stylesheets, own
   themes in a temp home), Wallhaven's query, Willow's links, `kinobu-do` refusals,
   `kinobu-launch user-setup`, the translations.

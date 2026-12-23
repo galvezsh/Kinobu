@@ -117,6 +117,13 @@ def last(start: datetime, days: int) -> datetime:
     return start + timedelta(days=days)
 
 
+def zone_name(text: str, name: str) -> str:
+    """The name of the zone that goes with an hour of it, as it is written, or ""."""
+    given = next((given for one, given, _said in own(text) if one == name), "")
+    m = re.search(r';TZID=(?:"([^"]*)"|([^;]*))', given)
+    return (m.group(1) or m.group(2) or "") if m else ""
+
+
 # --- An appointment that changes: whatever is not changed stays as it was written, its zone above all ------------------
 def zone_of(given: str) -> ZoneInfo | None:
     """The zone that goes with an hour, if it is one of those that are known by their place. Evolution writes a path

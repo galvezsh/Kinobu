@@ -41,6 +41,7 @@ class Done:
     outside: bool = False                      # it has words that are neither ours nor the person's
     pictures: tuple[bytes, ...] = ()           # JPEG, for the model to see
     what: str = ""                             # what was done, if it is not what the plan said
+    detail: str = ""                           # one line more under it, of what was not known before
     joins: bool = False                        # with the one before of the same tool and order, it is one thing to undo
 
 

@@ -4,7 +4,7 @@ one that talks to it: its library is loaded here, when somebody looks, and nothi
 import re
 import threading
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -74,8 +74,10 @@ class Calendars:
             self.registry = EDataServer.SourceRegistry.new_sync(None)
         except GLib.Error as why:
             raise Refused("GNOME's calendars do not answer. Nothing was done.") from why
-        self.sources = {source.get_uid(): source for source in self.registry.list_sources("Calendar")
-                        if self.registry.check_enabled(source)}
+        every = self.registry.list_sources("Calendar")
+        if not every:                          # there is always this computer's: nobody has answered
+            raise Refused("GNOME's calendars do not answer. Nothing was done.")
+        self.sources = {source.get_uid(): source for source in every if self.registry.check_enabled(source)}
 
     def all(self) -> list[Calendar]:
         """Every one that is on, in GNOME's order."""
@@ -149,22 +151,37 @@ class Calendars:
             self.client(calendar).remove_object_sync(uid, rid or None, kinds.ONLY_THIS if back else kinds.THIS if rid else kinds.ALL,
                                                      self.ecal.OperationFlags.DISABLE_ITIP_MESSAGE, stop)
 
+    def zone(self, calendar: Calendar, text: str, line: str = "DTSTART") -> object | None:
+        """The zone that an hour of an appointment says, as its calendar explains it: Outlook's have names of their own."""
+        with suppress(GLib.Error), self.within() as stop:
+            if name := ical.zone_name(text, line):
+                return self.client(calendar).get_timezone_sync(name, stop)[1]
+        return None
+
+    def lost(self, calendar: Calendar, text: str) -> bool:
+        """True if nobody explains its zone. GNOME shows it at that hour here, but would write it, changed, at that of UTC."""
+        return bool(ical.zone_name(text, "DTSTART")) and not self.zone(calendar, text)
+
+    def local(self, calendar: Calendar, at: object, text: str, line: str) -> datetime:
+        """An hour of an appointment, in this computer's. A day is the same one everywhere. GNOME gives the zone of one that is not
+        repeated only when it knows it by its place. With none (a ticket, a school's), it is that hour wherever one is."""
+        if at.is_date():
+            return datetime(at.get_year(), at.get_month(), at.get_day())
+        there = at.get_timezone() or (None if at.is_utc() else self.zone(calendar, text, line) or self.zone(calendar, text))
+        if there or at.is_utc():
+            return datetime.fromtimestamp(at.as_timet_with_zone(there))
+        return datetime(at.get_year(), at.get_month(), at.get_day(), at.get_hour(), at.get_minute(), at.get_second())
+
     def between(self, calendar: Calendar, start: datetime, end: datetime) -> list[Time]:
         """What there is in that time, the repeated ones opened out, each time where it was moved to. Not with
         `generate_instances_sync`, which gives a time that was moved where it was before (facts.md)."""
         found: list[Time] = []
 
-        def local(at: object) -> datetime:
-            """An hour of its own zone, in this computer's. A day is the same one everywhere."""
-            if at.is_date():
-                return datetime(at.get_year(), at.get_month(), at.get_day())
-            return datetime.fromtimestamp(at.as_timet_with_zone(at.get_timezone()))
-
         def came(comp: object, first: object, last: object, *_: object) -> bool:
             """One of them."""
-            rid = comp.get_recurrenceid()
+            rid, text = comp.get_recurrenceid(), comp.as_ical_string()
             found.append(Time(calendar, comp.get_uid(), rid.as_ical_string() if rid and not rid.is_null_time() else "",
-                              local(first), local(last), first.is_date(), comp.as_ical_string()))
+                              self.local(calendar, first, text, "DTSTART"), self.local(calendar, last, text, "DTEND"), first.is_date(), text))
             return True
         wide = start - MOVED, end + MOVED      # a time moved out of the range would be given inside, in its old place
         about = " ".join(f'(make-time "{ical.utc(at)}")' for at in wide)

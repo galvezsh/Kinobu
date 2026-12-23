@@ -5,7 +5,7 @@ import re
 import uuid
 from collections.abc import Callable
 from contextlib import suppress
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from gi.repository import GLib
@@ -35,10 +35,10 @@ def now() -> datetime:
 def moment(text: str) -> tuple[datetime, bool]:
     """A day or an hour as the model writes it, and whether it is only a day. An hour that the change of hour jumps
     over is the one after it."""
+    with suppress(ValueError):                 # as "20270131" too: taken for an hour, it would be midnight
+        return datetime.combine(date.fromisoformat(text.strip()), datetime.min.time()), True
     try:
-        whole = bool(re.fullmatch(r"\d{4}-\d\d-\d\d", text.strip()))
-        at = datetime.fromisoformat(text.strip())
-        return (at if whole else datetime.fromtimestamp(at.timestamp()).replace(second=0, microsecond=0)), whole
+        return datetime.fromtimestamp(datetime.fromisoformat(text.strip()).timestamp()).replace(second=0, microsecond=0), False
     except (ValueError, OverflowError, OSError):
         raise Refused(f"{text[:40]!a} is not a date: write it as 2027-01-31, or 2027-01-31T10:00. Nothing was done.") from None
 
@@ -259,9 +259,10 @@ def taking_out(calendar: Calendar, uid: str, wrote: list[str]) -> Callable[[], s
 
 
 def new(desk: "Desk", title: str, start: datetime, end: datetime, all_day: bool = False, repeated: str = "", notice: int | None = 0,
-        place: str = "", here: bool = False, short: bool = False, more: str = "") -> Plan:
-    """Something new in the calendar: an appointment, or a reminder. `more`: what else the model has to say."""
-    title = " ".join(title.split())[:200]
+        place: str = "", here: bool = False, short: bool = False, more: str = "", often: str = "") -> Plan:
+    """Something new in the calendar: an appointment, or a reminder. `more`: what else the model has to say; `often`: how it is
+    repeated, for its card."""
+    title, place = " ".join(title.split())[:200], " ".join(place.split())[:200]
     if not title:
         raise Refused("It needs its words. Nothing was done.")
     uid = str(uuid.uuid4())
@@ -283,7 +284,8 @@ def new(desk: "Desk", title: str, start: datetime, end: datetime, all_day: bool 
             f"its notice: {spoken(start + timedelta(minutes=(ical.MORNING if all_day else 0) - notice))}"
         name = named(desk, Time(target, uid, "", start, end, all_day, wrote[0]))
         return Done(f'Written in the calendar {target.called()}, id {name}: {lasts(start, end, all_day)}; {tells}.{more} Say the day of '
-                    "the week, the date, the hour and which calendar.", taking_out(target, uid, wrote))
+                    "the week, the date, the hour and which calendar.", taking_out(target, uid, wrote),
+                    detail=" · ".join(filter(None, (often, place, "" if target.here else target.name[:60]))))
     return Plan(run, what=title, detail=seen(start, end, all_day, notice, short), day=(f"{start:%b}".rstrip("."), str(start.day)))
 
 
@@ -299,7 +301,7 @@ def calendar_add(desk: "Desk", title: str, start: str, minutes: int = 0, all_day
     if not 0 <= minutes <= 60 * DAY or not -1 <= notice <= 60 * DAY:
         raise Refused("minutes and notice go from 0 to 86400 (60 days). Nothing was done.")
     last = ical.last(first, max(1, -(-minutes // DAY))) if all_day else later(first, minutes or HOUR)
-    repeated, more = "", ""
+    repeated, more, often = "", "", ""
     if until and not repeats:
         raise Refused("until is the last day of something repeated: repeats is missing. Nothing was done.")
     if repeats:
@@ -310,9 +312,10 @@ def calendar_add(desk: "Desk", title: str, start: str, minutes: int = 0, all_day
             raise Refused(f"{spoken(first, True)} is not from Monday to Friday. Nothing was done: begin on one that is.")
         repeated = ical.rule(repeats, end, all_day)
         more = f" Repeated: {repeats.replace('_', ' ')}{f', until {spoken(end, True)}' if end else ', with no end'}."
+        often = t(f"repeats_{repeats}") + (f" ({t('repeats_until').format(day=end.day, month=f'{end:%B}', year=end.year)})" if end else "")
         if repeats == "monthly" and first.day > 28:
             more += f" The months with no day {first.day} have none: say so."
-    return new(desk, title, first, last, all_day, repeated, None if notice < 0 else notice, place, here, more=more)
+    return new(desk, title, first, last, all_day, repeated, None if notice < 0 else notice, place, here, more=more, often=often)
 
 
 def remind(desk: "Desk", text: str, when: str = "", minutes: int = 0, here: bool = False) -> Plan:
@@ -352,6 +355,9 @@ def found(desk: "Desk", book: Calendars, name: str) -> tuple[Time, list[str]]:
         if any(map(ical.guests, texts)):
             raise Refused("It has guests, so it is also theirs: Willow does not change it. Nothing was done. Say so; the person can "
                           "change it in GNOME Calendar.")
+        if any(book.lost(time.calendar, text) for text in texts):
+            raise Refused("Its hour is in a zone that its calendar does not explain, so a change would leave it at another hour. Nothing was "
+                          "done. Say so; the person can change it in GNOME Calendar.")
         if not book.writes(time.calendar):
             raise Refused(f"Nobody can write in the calendar {time.calendar.called()} from here. Nothing was done.")
         if not book.reached(time.calendar):

@@ -742,6 +742,32 @@ class TestText(unittest.TestCase):
 class TestSeen(Base):
     """Its card."""
 
+    def test_all_of_it(self):
+        """What nobody would guess is there too: that it comes back, where it is, and the calendar if others may see it."""
+        self.put(FAMILY)
+        self.call("calendar_add", title="Doctor", start="2026-12-17T09:00", repeats="weekly", until="2027-06-29", place="Main  St\n3 " + "x" * 300)
+        first, second = self.desk.deeds[-1].detail.split("\n")
+        self.assertIn("09:00", first)
+        self.assertEqual(second, f"{agenda.t('repeats_weekly')} ({agenda.t('repeats_until').format(day=29, month='June', year=2027)}) · Main St 3 {'x' * 190} · family")
+        self.assertEqual(ical.words(self.only(FAMILY), "LOCATION"), "Main St 3 " + "x" * 190)
+        self.call("undo")
+        self.call("calendar_add", title="Doctor", start="2026-12-17T09:00", repeats="daily")
+        self.assertEqual(self.desk.deeds[-1].detail.split("\n")[1], f"{agenda.t('repeats_daily')} · family")
+        self.call("undo")
+        self.call("remind", text="Bins", minutes=20)       # of this computer, and once: nothing to add
+        self.assertNotIn("\n", self.desk.deeds[-1].detail)
+
+    def test_days(self):
+        """A day is a day however it is written, and not its midnight."""
+        for text in ("2027-01-31", "20270131", " 2027-W04-7 "):
+            self.assertEqual(agenda.moment(text), (datetime(2027, 1, 31), True), text)
+            self.assertIn("no hour", self.refused("calendar_add", title="x", start=text))
+        self.assertEqual(agenda.moment("2027-01-31T10:00:59"), (datetime(2027, 1, 31, 10), False))
+        self.assertEqual(agenda.moment("20270131T1000Z"), (datetime(2027, 1, 31, 11), False))
+        for text in ("", "tomorrow", "2027-02-30", "10:00", "9999-12-31T23:59-23:00"):
+            with self.assertRaisesRegex(tools.Refused, "is not a date"):
+                agenda.moment(text)
+
     def test_detail(self):
         """As the picture says it, in each kind."""
         start, end = datetime(2026, 12, 17, 10), datetime(2026, 12, 17, 10, 30)

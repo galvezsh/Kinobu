@@ -32,6 +32,9 @@ MORE = " Y por la tarde tengo que recoger a los niños a las cinco, que el coche
 SCENES = {
     "event": ("listening", "Apúntame una revisión con Marta el jueves a las diez", "Apuntado para este jueves a las diez.",
               lambda: willow_cards.result("Revisión con Marta", "Jueves, de 10:00 a 10:30 · te aviso 15 minutos antes", print, ("dic", "17"))),
+    "repeated": ("listening", "Apúntame la rehabilitación cada semana hasta junio, los jueves a las diez, en el centro de salud", "Apuntado.",
+                 lambda: willow_cards.result("Rehabilitación", "Jueves, de 10:00 a 11:00 · te aviso a su hora\n"
+                                             "Cada semana (hasta el 29 de junio de 2027) · Centro de Salud Sur · ana@example.org", print, ("dic", "17"))),
     "question": ("asking", "Ordena las fotos de Descargas por fecha", "Son 48 fotos en tres carpetas, por mes. ¿Las muevo?",
                  lambda: willow_cards.Question("Mover 48 fotos dentro de Descargas", PHOTOS, "Sí, muévelas", print)),
     "list": ("asking", "Tira las fotos movidas", "Son 14. ¿Las tiro?",

@@ -55,6 +55,11 @@ class Book:
         self.fails(calendar)
         return calendar.uid not in self.closed
 
+    def lost(self, calendar: Calendar, text: str) -> bool:
+        """All the zones are explained."""
+        self.fails(calendar)
+        return False
+
     def reached(self, calendar: Calendar) -> bool:
         """With its account."""
         return calendar.uid not in self.far

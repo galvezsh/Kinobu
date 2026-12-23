@@ -302,7 +302,7 @@ class Desk:
         if done.outside:
             self.outside = True
         if tool.level >= DO and tool.name != "undo" and not plan.only_looks:     # nor a look that had to ask
-            deed = Deed(tool.name, done.what or plan.what or plan.say, done.undo, "" if done.what else plan.detail,
+            deed = Deed(tool.name, done.what or plan.what or plan.say, done.undo, "" if done.what else "\n".join(filter(None, (plan.detail, shown(done.detail)))),
                         None if done.what else plan.day, self.turn)
             self.deeds.add(deed, done.joins)
             self.changed()
