@@ -58,7 +58,8 @@ shows the failures and the plan anyway).
    `versions/<v>` (temp + rename), else the self-update already did it; `current` → it. What a cut run left halfway of any version goes.
 3. Wrappers in `$PREFIX/bin` (core.md §2), 0755.
 4. Login entry `/etc/xdg/autostart/kinobu-user.desktop` (`$PREFIX/etc/xdg/autostart` for a
-   test prefix), from `files/apps/user-setup.desktop` (runs `kinobu-launch user-setup`).
+   test prefix), from `files/apps/user-setup.desktop` (runs `kinobu-launch user-setup`);
+   that login also puts on whole a theme that was cut half way (`look.applying`, in the state folder, is there while `theme.apply` works).
 
 ## apt — `enable_apt_v3`
 With x86-64-v3: `/etc/apt/apt.conf.d/99enable-amd64v3` = `APT::Architecture-Variants

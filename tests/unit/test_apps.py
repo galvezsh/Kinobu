@@ -427,6 +427,102 @@ class TestTheirThemes(InAnotherHome):
             self.assertIn("Inter", self.engine.font_families())
 
 
+class SlowShell:
+    """GNOME Shell, as it turns an extension off and on: it takes a while, and what comes meanwhile is lost."""
+
+    def __init__(self, off=0.5, enabled=True):
+        """How long it takes to turn it off, and how it is."""
+        self.off, self.enabled, self.active, self.now, self.busy_until = off, enabled, enabled, 0.0, None
+
+    def sleep(self, seconds):
+        """The time that the engine waits."""
+        self.now += seconds
+
+    def call(self, method, _reply):
+        """What it answers."""
+        if self.busy_until is not None and self.now >= self.busy_until:
+            self.active, self.busy_until = False, None
+        if method == "GetExtensionInfo":
+            return {"enabled": self.enabled, "state": 1.0 if self.active else 2.0}
+        self.enabled = method == "EnableExtension"
+        if self.enabled and self.busy_until is None:
+            self.active = True
+        elif not self.enabled and self.active and self.busy_until is None:
+            self.busy_until = self.now + self.off
+        return True
+
+
+class TestCutWhileItIsPutOn(InAnotherHome):
+    """A theme that is put on half way: nothing is left off, nor behind, and who comes next finishes it."""
+
+    def pause(self, shell, cut=False):
+        """The wallpapers' extension, stopped in that Shell."""
+        from gi.repository import Gio
+        paused = self.engine.PausedExtension("x@y", cut)
+        for patch in (mock.patch.object(Gio, "bus_get_sync", lambda *_: object()), mock.patch.object(time, "sleep", shell.sleep),
+                      mock.patch.object(time, "monotonic", lambda: shell.now), mock.patch.dict(os.environ),
+                      mock.patch.object(self.engine.PausedExtension, "call", shell.call)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        os.environ.pop("DCONF_PROFILE", None)
+        return paused
+
+    def test_it_is_on_again(self):
+        """Also with a GNOME that takes longer than anybody waits, and when something goes wrong in between."""
+        for off in (0.5, 5.0):
+            shell = SlowShell(off)
+            with self.pause(shell) as paused:
+                self.assertFalse(shell.enabled)
+            self.assertEqual((shell.enabled, shell.call("GetExtensionInfo", ""), paused.paused),
+                             (True, {"enabled": True, "state": 1.0}, False), off)
+        shell = SlowShell()
+        with self.assertRaises(ZeroDivisionError), self.pause(shell):
+            _ = 1 / 0
+        self.assertTrue(shell.enabled and shell.active)
+
+    def test_what_the_person_has_off(self):
+        """It stays off, unless the last one was cut: then it is off by that."""
+        for cut in (False, True):
+            shell = SlowShell(enabled=False)
+            with self.pause(shell, cut):
+                pass
+            self.assertEqual(shell.active, cut)
+
+    def test_the_next_one_knows(self):
+        """There is a mark while it is put on: it goes at the end."""
+        told, mark = [], Path(self.engine.APPLYING)
+        with mock.patch.object(self.engine, "hang_wallpapers", lambda _four, _quiet, cut: told.append((cut, mark.exists())) or []):
+            with mock.patch.object(self.engine, "write_look", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+                self.engine.apply("nord")
+            self.assertTrue(mark.exists())
+            for _again in range(2):
+                self.engine.apply("nord")
+        self.assertEqual((told, mark.exists()), ([(False, True), (True, True), (False, True)], False))
+
+    def test_folders_in_colour(self):
+        """A copy of Papirus' folders that was cut goes with the next one, whatever its colour is."""
+        base, icons = self.home / "Papirus", self.home / ".local/share/icons"
+        base.mkdir()
+        links = {f"16x16/places/{one}.svg": f"/x/{one}.svg" for one in ("a", "b", "c")}
+        real, made = os.symlink, []
+
+        def cut(target, path):
+            """The power goes at the second one."""
+            if made:
+                raise KeyboardInterrupt
+            made.append(path)
+            real(target, path)
+
+        with mock.patch.object(self.engine, "find_dir", lambda *_: str(base)), \
+                mock.patch.object(self.engine, "folder_links", lambda _base, colour: (links, {"16x16/places": {"Size": "16"}})):
+            with mock.patch.object(os, "symlink", cut), self.assertRaises(KeyboardInterrupt):
+                self.engine.coloured_folders("Papirus", "green")
+            self.assertEqual([one.name for one in icons.iterdir()], ["Papirus-kinobu-green.new"])
+            self.assertEqual(self.engine.coloured_folders("Papirus", "red"), "Papirus-kinobu-red")
+            self.assertEqual([one.name for one in icons.iterdir()], ["Papirus-kinobu-red"])
+            self.assertEqual(len(list((icons / "Papirus-kinobu-red/16x16/places").iterdir())), 3)
+
+
 class TestPicked(InAnotherHome):
     """What the person picked is never lost."""
 
@@ -1061,16 +1157,23 @@ class TestLaunch(unittest.TestCase):
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root)
         paths = mock.Mock(system_version=root / "sys", user_version=root / "user", removed=root / "removed",
-                          command=lambda n: Path("/usr/local/bin") / n)
+                          command=lambda n: Path("/nowhere/bin") / n)
         (root / "sys").write_text("0.5.0\n")
         (root / "user").write_text("0.5.0\n")
+        paths.state = root
         with mock.patch.object(launch.Paths, "installed", return_value=paths), \
                 mock.patch.object(launch, "terminal", return_value=0) as terminal:
-            launch.main(["user-setup"])
+            with mock.patch.object(launch.subprocess, "run") as ran:
+                launch.main(["user-setup"])
+                ran.assert_not_called()
+                (root / "look.applying").touch()                      # the session ended while a theme was put on
+                launch.main(["user-setup"])
+            (root / "look.applying").unlink()
+            self.assertEqual(ran.call_args.args[0], ["/nowhere/bin/kinobu-theme", "refresh"])
             terminal.assert_not_called()
             (root / "user").write_text("0.4.0\n")
             launch.main(["user-setup"])
-            terminal.assert_called_once_with("/usr/local/bin/kinobu", "user")
+            terminal.assert_called_once_with("/nowhere/bin/kinobu", "user")
             # `kinobu remove user`: this user's login is left alone (specs/remove/ AC16)
             (root / "removed").write_text("0.5.0\n")
             with mock.patch.object(launch.subprocess, "run") as ran, mock.patch.object(launch.os, "execvp") as played:

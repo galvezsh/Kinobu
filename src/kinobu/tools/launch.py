@@ -158,11 +158,13 @@ def sound(which: str) -> int:
 
 
 def user_setup() -> int:
-    """At every login: a user who is new, or behind the installed version, gets their part; one
-    who took Kinobu out (`kinobu remove user`) is left alone."""
+    """At every login: a user who is new, or behind the installed version, gets their part, and a theme that was cut half way (the
+    session ended, the power went) is put on whole; one who took Kinobu out (`kinobu remove user`) is left alone."""
     paths = Paths.installed()
     if paths.removed.is_file():
         return 0
+    if (paths.state / "look.applying").exists():
+        subprocess.run([str(paths.command("kinobu-theme")), "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
     def read(path: Path) -> str:
         """A version file, "" when missing."""

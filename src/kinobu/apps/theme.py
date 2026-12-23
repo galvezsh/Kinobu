@@ -608,24 +608,35 @@ class PausedExtension:
     GNOME Shell switches extensions off and on asynchronously (extensionSystem.js): an "on" sent
     before the "off" has finished is lost and the extension stays off (seen on 2026-11-19). So
     each step waits for GNOME to report the state, the extension gets a second before starting,
-    and its start is checked and tried once more; whatever happens it is never left off.
+    and its start is checked and tried once more. It is put on again whatever happens in between,
+    also when GNOME was slow to say that it was off; and when all of it is cut there, by who finishes
+    it (`cut`: the last one was cut, so one that is off is off by that).
     Nothing happens in the tests (their own settings database is not the one GNOME reads) or
     when the extension is not switched on."""
     ACTIVE, INACTIVE = 1, 2           # ExtensionState in GNOME Shell
 
-    def __init__(self, uuid):
-        self.uuid, self.bus, self.paused = uuid, None, False
+    def __init__(self, uuid, cut=False):
+        self.uuid, self.cut, self.bus, self.paused = uuid, cut, None, False
+
+    def __enter__(self):
+        """Off, if it is on."""
         if os.environ.get("DCONF_PROFILE"):
-            return
+            return self
         from gi.repository import Gio, GLib
         try:
             self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-            if not self.info().get("enabled"):
-                return
-            self.call("DisableExtension", "(b)")
-            self.paused = self.wait(self.INACTIVE)
+            self.paused = self.cut
+            if self.info().get("enabled"):
+                self.paused = True                     # from here on it may be off, whatever the answer is
+                self.call("DisableExtension", "(b)")
+                self.wait(self.INACTIVE)
         except GLib.Error:
-            self.paused = False
+            pass
+        return self
+
+    def __exit__(self, *_error):
+        """On again. `paused` stays when it did not start."""
+        self.paused = self.paused and not self.resume()
 
     def call(self, method, reply):
         from gi.repository import Gio, GLib
@@ -647,14 +658,12 @@ class PausedExtension:
 
     def resume(self):
         """Switches it on again and checks that it started (True)."""
-        if not self.bus or not self.paused:
-            return False
         import time
 
         from gi.repository import Gio, GLib
         Gio.Settings.sync()           # it must read the settings just written
         try:
-            for attempt in range(2):
+            for _again in range(2):
                 time.sleep(1.0)
                 self.call("EnableExtension", "(b)")
                 if self.wait(self.ACTIVE):
@@ -1142,14 +1151,14 @@ def coloured_folders(icons, colour, before=""):
         return icons   # a folder of the user's with that name: never touched
     if ours(folder) and read(os.path.join(folder, "index.theme")) == index:
         return name
-    # Made apart and swapped in whole: the one it replaces may be in use
+    # Made apart and swapped in whole: the one it replaces may be in use. Its index goes first, to be known if it is cut
     new, old = folder + ".new", folder + ".old"
     for leftover in (new, old):
         shutil.rmtree(leftover, ignore_errors=True)
+    write_if_changed(os.path.join(new, "index.theme"), index)
     for path, target in links.items():
         os.makedirs(os.path.join(new, os.path.dirname(path)), exist_ok=True)
         os.symlink(target, os.path.join(new, path))
-    write_if_changed(os.path.join(new, "index.theme"), index)
     if os.path.isdir(folder):
         os.rename(folder, old)
     os.rename(new, folder)
@@ -1169,6 +1178,7 @@ LOOK_HEADER = """# Your look: written by Seasons and kinobu-theme, read on every
 
 
 LOCK = os.path.join(STATE, "kinobu", "look.lock")
+APPLYING = os.path.join(STATE, "kinobu", "look.applying")      # there while a theme is put on: one that was cut is finished at the next login
 HOLDS = threading.local()
 
 
@@ -1497,6 +1507,8 @@ def apply(theme_id=None, palette=None, mode=None, quiet=False):
         # Everything is generated first, so a failing template changes nothing
         sheets = {"4.0": gtk4_css(theme, chosen), "3.0": gtk3_css(theme, seen)}
         terminal = terminal_palette(theme, chosen)
+        cut = os.path.exists(APPLYING)
+        write_if_changed(APPLYING, "")
         for version, css in sheets.items():
             sheet, theirs = (os.path.join(CONFIG, f"gtk-{version}", name) for name in (f"{APP_ID}.css", "gtk.css"))
             if theme_id or not os.path.exists(sheet):          # who took the block out of gtk.css has it so until they apply a theme
@@ -1504,11 +1516,12 @@ def apply(theme_id=None, palette=None, mode=None, quiet=False):
             write_if_changed(sheet, css)                       # the last one: a cut between them does not pass for that
         write_shell_css(theme, chosen, look["panels"] != "off")
         notes += dress_gnome(theme, seen, use, "" if theme_id else mode_now())
-        notes += hang_wallpapers(use["wallpapers"], quiet)
+        notes += hang_wallpapers(use["wallpapers"], quiet, cut)
         dress_terminal(theme, chosen, *terminal)
         from gi.repository import Gio
         Gio.Settings.sync()
         write_look(look)
+        os.unlink(APPLYING)
     return notes
 
 
@@ -1569,7 +1582,7 @@ def set_fonts(interface, use):
     return notes
 
 
-def hang_wallpapers(pictures, quiet):
+def hang_wallpapers(pictures, quiet, cut=False):
     """The four wallpapers, one per workspace and repeated in order on more; the first is also the desktop of both modes and the
     lock screen. Returns those that are not there."""
     from gi.repository import GLib
@@ -1584,21 +1597,28 @@ def hang_wallpapers(pictures, quiet):
         return notes if quiet else [*notes, "this theme has no wallpapers yet: kept the current ones"]
     uris = [four[i % WALL_SLOTS] for i in range(EXTENSION_SLOTS)]
     per_workspace = extension_settings(*WALLPAPERS_EXTENSION)
-    paused = None
-    if per_workspace and per_workspace.props.settings_schema.has_key("workspace-wallpapers"):
-        paused = PausedExtension(WALLPAPERS_EXTENSION[0])   # off while the wallpapers change
+    if not (per_workspace and per_workspace.props.settings_schema.has_key("workspace-wallpapers")):
+        first_wallpaper(background, uris[0])
+        return notes
+    with PausedExtension(WALLPAPERS_EXTENSION[0], cut) as paused:       # off while the wallpapers change
         old = per_workspace.get_strv("workspace-wallpapers")
         uris = [u or (old[i] if i < len(old) else "") for i, u in enumerate(uris)]
         per_workspace.set_value("workspace-wallpapers", GLib.Variant("as", uris))
-    if uris[0]:   # the first workspace is also the lock screen, and the desktop without the extension
-        background.set_string("picture-uri", uris[0])
-        background.set_string("picture-uri-dark", uris[0])
-        screensaver = settings("org.gnome.desktop.screensaver")
-        if screensaver:
-            screensaver.set_string("picture-uri", uris[0])
-    if paused and not paused.resume() and paused.paused:
+        first_wallpaper(background, uris[0])
+    if paused.paused:
         notes.append("the per-workspace wallpapers extension did not start again: sign out and in")
     return notes
+
+
+def first_wallpaper(background, uri):
+    """The first workspace's is also the lock screen's, and the desktop's without the extension."""
+    if not uri:
+        return
+    background.set_string("picture-uri", uri)
+    background.set_string("picture-uri-dark", uri)
+    screensaver = settings("org.gnome.desktop.screensaver")
+    if screensaver:
+        screensaver.set_string("picture-uri", uri)
 
 
 def dress_terminal(theme, pid, palette, palette_file):
