@@ -91,8 +91,9 @@ resuming (`fetch`). **Changes**: no Qwen3-TTS, no llama.cpp, no `VOICE_QWEN`; mo
 (Kokoro's release and Piper's Hugging Face files; values recorded in facts.md when first read).
 
 ## drivers — `install_drivers` · services — `configure_services`
-Unchanged: `ubuntu-drivers list/install`, reboot when packages changed, MOK note with Secure
-Boot. Services: the uinput udev rule, ydotool user service + retry drop-in, openvpn.service
+`ubuntu-drivers devices` says, for each device, every version that would do and the one it recommends: there is something to install only when a device with a
+recommended one has none of them (`list` gives up to ten for one card, and `install` puts one). Then `ubuntu-drivers install`, reboot, MOK note with Secure
+Boot. Optional: a driver that fails does not stop a setup. Services: the uinput udev rule, ydotool user service + retry drop-in, openvpn.service
 disabled. ModemManager is left as Ubuntu has it.
 
 ## shell (was "user") — `configure_user`, `update_user_files` (user.sh)
