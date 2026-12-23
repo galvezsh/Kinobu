@@ -100,11 +100,13 @@ class World:
             w(f"/usr/share/applications/{name}", "[Desktop Entry]\n")
         # What this person has had since before Kinobu
         w(f"{HOME}/.bashrc", "export MINE=1\n")
+        w("/etc/apt/trusted.gpg.d/ubuntu-keyring-2018-archive.gpg", "ubuntu's")
         w(f"{HOME}/.cache/gnome-software/theirs", "")
         w(f"{HOME}/.local/share/gnome-shell/extensions/mine@tester/metadata.json", "{}")
         self.m.sys.dconf.db.update({"/org/gnome/shell/enabled-extensions": "['mine@tester', 'ding@rastersoft.com']",
                                     "/org/gnome/desktop/interface/clock-format": "'12h'"})
         self.m.sys.apt.pkgs.update({"gimp": "3.0", "cloud-init": "25.4", "yelp": "49.0"})
+        self.m.sys.apt.brings["spotify-client"] = "/etc/apt/trusted.gpg.d/spotify-2027-01-01-A.gpg"
         net = self.m.sys.net
         for repo in catalogue.REPOS:
             net.data[repo.key_url] = repo.fingerprints[0].encode()

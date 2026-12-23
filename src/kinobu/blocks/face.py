@@ -60,7 +60,7 @@ def steps(ctx: Ctx):
         return
     yield Heading("Face unlock on the lock screen")
     yield replace(packages_step("face.packages", "What it needs is there", lambda c: [*catalogue.FACE_PACKAGES, "python3-pip"],
-                                lean=True, optional=True, failed="What face unlock needs could not be installed", hint=AGAIN),
+                                lean=True, optional=True, failed="What face unlock needs could not be installed", hint=AGAIN, whole=True),
                   program="face")
     verb = "updated" if ctx.sys.apt.installed(PACKAGE) else "installed"
     yield Step("face.package", "Face unlock is up to date",

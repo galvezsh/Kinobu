@@ -21,8 +21,28 @@ PROTECTED = ("ubuntu-desktop-minimal", "ubuntu-desktop", "ubuntu-minimal", "ubun
 OUT = {"not-installed", "config-files"}
 # What APT says of a source that has nothing for this Ubuntu, or that is not signed as it should: "E: … 'https://… name Release' …"
 NO_SOURCE = re.compile(r"E: [^\n]*?https?://([^/\s'’»”]+)")
+# A source whose key has ended or is not the one that signs it: only a warning for APT, and nothing of it is brought any more
+OLD_KEY = re.compile(r"W: [^\n]*?https?://([^/\s'’»”]+)[^\n]*(?:KEYSIG|NO_PUBKEY|BADSIG|KEYEXPIRED)")
 APT_GET = ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "-y", "-q", "-o", "DPkg::Lock::Timeout=600",
            "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+
+
+def sources_in(name: str, text: str) -> set[tuple[str, str]]:
+    """What a file of APT's sources has on: (address, suite)."""
+    if not name.endswith(".sources"):
+        lines = re.findall(r"^\s*deb(?:-src)?\s+(?:\[[^\]\n]*\]\s+)?(\S+)\s+(\S+)", text, re.M)
+        return {(address.rstrip("/"), suite) for address, suite in lines}
+    found = set()
+    for stanza in re.split(r"\n\s*\n", re.sub(r"^#.*\n?", "", text, flags=re.M)):
+        fields = {key.lower(): value.split() for key, value in re.findall(r"^([\w-]+):((?:.*)(?:\n[ \t].*)*)", stanza, re.M)}
+        if fields.get("enabled", ["yes"])[0:1] != ["no"]:
+            found |= {(address.rstrip("/"), suite) for address in fields.get("uris", []) for suite in fields.get("suites", [])}
+    return found
+
+
+def going(said: str) -> set[str]:
+    """The packages that an apt-get which only says what it would do (-s) would take out."""
+    return {line.split()[1] for line in said.splitlines() if line.startswith(("Remv ", "Purg "))}
 
 
 class Apt:
@@ -94,8 +114,11 @@ class Apt:
         that is down) does not stop the others: the lists of the rest are there, and what is missing is told where it is needed."""
         ui = self.proc.ui
         at, done = ui.log_end(), self.get("update", must=False)
-        if not done:
-            names = sorted({found[1] for line in ui.logged(at).splitlines() if (found := NO_SOURCE.match(line))})
+        names = sorted({found[1] for line in ui.logged(at).splitlines() if (found := NO_SOURCE.match(line) or OLD_KEY.match(line))})
+        if not done and not self.proc.ok(["apt-cache", "policy"]):
+            raise KinobuError(E_APT, f"Ubuntu cannot read its sources of programs{': ' + ', '.join(names[:3]) if names else ''}",
+                              "a file of /etc/apt/sources.list.d is wrong, and nothing is updated until it is put right: the log says which one")
+        if names or not done:
             ui.warn(f"Not every source of programs of this computer works{': ' + ', '.join(names[:3]) if names else ''}. What comes from it "
                     "is not updated; the rest is")
         self.fresh = True
@@ -121,6 +144,29 @@ class Apt:
             self.update()
             self.get("install", *args)
 
+    def that_fit(self, names: list[str], lean: bool = False, whole: bool = False) -> tuple[list[str], str]:
+        """The ones of these that can be put with what the computer has, without taking out what the person asked for, and why the
+        others cannot; nearly always all and "". APT puts all or none, and one that clashes (the Node.js of its maker has its own
+        npm) would leave out the rest. whole: they are one thing, all or none."""
+        self.wait_idle()
+        self.repair()
+        keep, lost, good = set(PROTECTED) | self.manual(), set(), []
+
+        def fit(some: list[str]) -> bool:
+            """APT can, and nothing of that goes."""
+            said = self.proc.run(["apt-get", "-s", "install", *(["--no-install-recommends"] if lean else []), *some],
+                                 capture=True, check=False, live=False, env={"LC_ALL": "C"})
+            lost.update(gone := going(said.out) & keep)
+            return said.ok and not gone
+
+        if fit(names):
+            return names, ""
+        for name in names if len(names) > 1 and not whole else []:
+            if fit([*good, name]):
+                good.append(name)
+        why = f"would take out {', '.join(sorted(lost))}" if lost else "cannot be put with what this computer has"
+        return good, f"{' '.join(name for name in names if name not in good)} {why}"
+
     def install(self, names: list[str], lean: bool = False) -> None:
         """Install packages (lean: without what they recommend)."""
         self._put(names, *(["--no-install-recommends"] if lean else []), *names)
@@ -142,8 +188,7 @@ class Apt:
 
     def simulate(self, *args: str) -> set[str]:
         """The packages an apt-get action would take out (nothing is done, no password)."""
-        said = self.proc.ask(["apt-get", "-s", *args], env={"LC_ALL": "C"})
-        return {line.split()[1] for line in said.splitlines() if line.startswith(("Remv ", "Purg "))}
+        return going(self.proc.ask(["apt-get", "-s", *args], env={"LC_ALL": "C"}))
 
     def beyond(self, names: list[str]) -> set[str]:
         """What purging these packages would also take and nobody asked for: packages the person installed, and
@@ -296,20 +341,20 @@ class Apt:
         return sorted(set(pkgs)) or ["the system"]
 
     # --- signing keys ---
-    def fingerprints(self, key_file: Path) -> list[str]:
-        """Fingerprints of the primary keys in a key file (armored or not)."""
+    def keys(self, key_file: Path) -> dict[str, bool]:
+        """The primary keys in a key file (armored or not): the fingerprint of each one, and whether it still counts (its
+        maker gives it an end, and it may have come)."""
         out = self.proc.out([*self.gpg(), "--show-keys", "--with-colons", "--with-fingerprint", str(key_file)])
-        prints, primary = [], False
+        found, good, primary = {}, False, False
         for line in out.splitlines():
-            kind = line.split(":")[0]
-            if kind == "pub":
-                primary = True
-            elif kind == "sub":
+            kind, *field = line.split(":")
+            if kind in ("pub", "sec"):
+                primary, good = True, field[0] not in ("e", "r") and not (field[5].isdigit() and int(field[5]) < time.time())
+            elif kind in ("sub", "ssb"):
                 primary = False
             elif kind == "fpr" and primary:
-                prints.append(line.split(":")[9].upper())
-                primary = False
-        return prints
+                found[field[8].upper()], primary = good, False
+        return found
 
     def gpg(self) -> list[str]:
         """gpg with a folder of its own that goes at the end: with the person's it would make them one (~/.gnupg)."""
@@ -318,17 +363,20 @@ class Apt:
         return ["gpg", "--homedir", str(home), "--batch"]
 
     def is_key(self, path: str, fingerprints: tuple[str, ...]) -> bool:
-        """True when there is a vendor's key at a path, and nothing else."""
-        found = self.fingerprints(self.files.p(path)) if self.files.is_file(path) else []
-        return bool(found) and set(found) <= {f.replace(" ", "").upper() for f in fingerprints}
+        """True when there is a vendor's key at a path that still counts, and nothing else."""
+        found = self.keys(self.files.p(path)) if self.files.is_file(path) else {}
+        return all(found.values()) and bool(found) and set(found) <= {f.replace(" ", "").upper() for f in fingerprints}
 
     def key_file(self, url: str, fingerprints: tuple[str, ...]) -> Path:
         """Download a signing key and check it is the vendor's (a pinned fingerprint); its temp path."""
         tmp = self.files.temp_file("key-" + str(abs(hash(url))))
         self.net.download(url, tmp)
         if not self.is_key(str(tmp), fingerprints):
-            found = ", ".join(self.fingerprints(self.files.p(tmp))) or "unreadable"
-            raise KinobuError(E_KEY, f"The signing key from {url} is not the expected one ({found})", "the vendor may have changed it")
+            found = self.keys(self.files.p(tmp))
+            if found and not all(found.values()):
+                raise KinobuError(E_KEY, f"The signing key from {url} has ended", "its maker has not put the next one there yet")
+            raise KinobuError(E_KEY, f"The signing key from {url} is not the expected one ({', '.join(found) or 'unreadable'})",
+                              "the vendor may have changed it")
         return tmp
 
     def key_bytes(self, key: Path, dest: str) -> bytes:

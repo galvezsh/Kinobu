@@ -10,7 +10,7 @@ import unittest
 from datetime import date
 from unittest import mock
 
-from kinobu import VERSION, adopt, blocks, cli, undo
+from kinobu import VERSION, adopt, blocks, catalogue, cli, undo
 from kinobu.blocks import apps, desktop, remove, services
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import Block, Change, Step
@@ -281,7 +281,8 @@ class TestEverythingIsWrittenDown(unittest.TestCase):
               if n.startswith("global:")))
         trees = self.names("tree") | {f"{home}.local/share/gnome-shell/extensions/{n}" for n in self.names("extension")}
         return (self.w.ctx.paths.own(path) or path in reasons or path in self.names("file", "link", "block", "json")
-                or any(path.startswith(tree + "/") for tree in trees))
+                or any(path.startswith(tree + "/") for tree in trees)
+                or any(repo.strays and path.startswith(repo.strays) for repo in catalogue.REPOS))  # what a maker's package leaves: it goes with it
 
     def test_everything_is_written_down(self):
         """Every difference is in the list or in Kinobu's own folders, and what was there before is not."""

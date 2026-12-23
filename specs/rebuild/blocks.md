@@ -63,10 +63,18 @@ configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs i
 **Changes**:
 - `apps.upgrade`: a source that has nothing for this Ubuntu (an old PPA of the person's, a maker that is down) is a warning that names it, and
   the rest is updated. Before `full-upgrade` it is simulated: when it would take out the desktop (`PROTECTED`) or a package that somebody asked for,
-  only what takes nothing out is put (`upgrade --with-new-pkgs`), with a warning. A simulation that fails counts as a no.
+  only what takes nothing out is put (`upgrade --with-new-pkgs`), with a warning. A simulation that fails counts as a no. Sources that APT cannot
+  even read (two files with another key for the same address) stop it, with their name; in an update this step is optional, so that one without
+  internet still renews the rest.
+- `packages_step`: before asking for them, one simulation (`apt.that_fit`): APT puts all or none, so when they clash with what the computer has, or
+  would take out something that the person asked for, they are tried one by one, and the ones that cannot be are a warning. `whole` (a maker's app,
+  face unlock): all or none. What no source has is a change and a warning, never "already installed". Ubuntu's `npm` is not asked for when there is
+  another one (the Node.js of its maker, nvm).
 - What is taken out (the purge, autoremove) is optional: a package that fails there does not stop a setup.
 - Repositories: each REPOS entry gets the pinned key fingerprint(s) (`apt.key_file`, AC11); the key that is there is looked at in the same way, so one
-  left empty by a power cut, or of before its maker changed it, is brought again.
+  left empty by a power cut, or of before its maker changed it, is brought again, in an update too (`apps.key.*`): a key that ended leaves its app
+  without updates, and for APT it is only a warning. A source that the person has already, in another file and on, is the one used, and Kinobu's is not
+  written (or goes): with another key for the same address APT reads no source of the computer.
   The fingerprints are looked up from the vendor's official page and recorded in facts.md with
   the date; a vendor that rotates keys gets a warning and its app is skipped.
 - Handy: the release's `.deb` asset is verified against the GitHub asset `digest` (sha256) when

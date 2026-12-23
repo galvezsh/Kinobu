@@ -4,6 +4,7 @@ import re
 from collections.abc import Callable
 
 from kinobu.engine.step import Change, Ctx, Step
+from kinobu.errors import E_APT, KinobuError
 from kinobu.paths import files_dir
 
 MARK = re.compile(r"@([A-Z][A-Z0-9_]*)@")
@@ -76,22 +77,32 @@ def setting(id: str, key: str, value: str | Callable[[Ctx], str], title: str, do
 
 
 def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], done: str = "",
-                  lean: bool = False, optional: bool = False, failed: str = "", hint: str = "", program: str = "") -> Step:
-    """APT packages installed (missing ones only; ones the repositories lack are a warning); lean: without the
-    ones they only recommend."""
+                  lean: bool = False, optional: bool = False, failed: str = "", hint: str = "", program: str = "", whole: bool = False) -> Step:
+    """APT packages installed (missing ones only); lean: without the ones they only recommend. The ones that no source has, or
+    that clash with what the computer has, are a warning and the rest are put; whole: they are one thing, and the step fails."""
+    left: set[str] = set()                                  # told already
+
+    def missing(ctx: Ctx) -> tuple[list[str], list[str]]:
+        """(the ones to install, the ones that no source has)."""
+        return ctx.sys.apt.missing([name for name in packages(ctx) if name not in left])
 
     def check(ctx: Ctx) -> Change | None:
-        """Missing installable packages → a change."""
-        todo, _ = ctx.sys.apt.missing(packages(ctx))
-        return Change(f"Install: {' '.join(todo)}") if todo else None
+        """What is not there → a change, also when no source has it: it must not pass for installed."""
+        todo, nobody = missing(ctx)
+        return Change(f"Install: {' '.join(todo + nobody)}") if todo or nobody else None
 
     def apply(ctx: Ctx) -> None:
-        """Install what is missing; report what the repositories do not have."""
-        todo, unavailable = ctx.sys.apt.missing(packages(ctx))
-        if unavailable:
-            ctx.ui.warn(f"Not available in the repositories: {' '.join(unavailable)}")
-        if todo:
-            ctx.sys.apt.install(todo, lean=lean)
+        """Install what can be; say what cannot."""
+        todo, nobody = missing(ctx)
+        fit, why = ctx.sys.apt.that_fit(todo, lean, whole) if todo else ([], "")
+        if fit:
+            ctx.sys.apt.install(fit, lean=lean)
+        why = "; ".join(filter(None, (why, f"no source of programs has {' '.join(nobody)}" if nobody else "")))
+        if why and (whole or todo and not fit):
+            raise KinobuError(E_APT, why, "the log has the reasons")
+        if why:
+            ctx.ui.warn(f"{why[0].upper()}{why[1:]}")
+        left.update({*todo, *nobody} - set(fit))
 
     return Step(id, title, check, apply, done=done or "Installed what was missing", root=True,
                 optional=optional, failed=failed, hint=hint, program=program)

@@ -171,6 +171,15 @@ def note_packages(ctx: Ctx, stayed: dict[str, str]) -> None:
             ctx.ui.report.stays.append(line)
 
 
+def remove_strays(ctx: Ctx, programs: set[str]) -> None:
+    """The keys that a maker's package leaves by itself, when it is out: no package owns them, and they count for every source."""
+    for repo in catalogue.REPOS:
+        folder, _, start = repo.strays.rpartition("/")
+        for name in ctx.sys.files.listdir(folder) if folder and repo.software in programs else []:
+            if name.startswith(start):
+                ctx.sys.files.remove(f"{folder}/{name}")
+
+
 def remove_packages(ctx: Ctx) -> None:
     """Purge them in one go. Handy is closed first, and so goes the entry it writes to open at login."""
     items = things(ctx, SYSTEM, ["apt"])
@@ -178,6 +187,7 @@ def remove_packages(ctx: Ctx) -> None:
         ctx.sys.proc.run(["pkill", "-x", "handy"], check=False, live=False)
         ctx.sys.files.remove_user(ctx.paths.home / HANDY_AUTOSTART)
     note_packages(ctx, ctx.sys.apt.remove([i.name for i in items], purge=True))
+    remove_strays(ctx, {i.program for i in items if not ctx.sys.apt.there(i.name)})
     for item in items:
         ctx.sys.ledger.drop(item)
 

@@ -11,6 +11,7 @@ from kinobu.blocks.common import packages_step, render
 from kinobu.check import os_release
 from kinobu.engine.step import UPDATE, Block, Change, Ctx, Heading, Note, Step
 from kinobu.errors import E_CHECKSUM, E_DOWNLOAD, KinobuError
+from kinobu.system.apt import sources_in
 
 # APT packages installed always (the rest is chosen in the menus)
 APT_PACKAGES = catalogue.base_packages()
@@ -48,18 +49,33 @@ def repo_source(ctx: Ctx, repo: catalogue.Repo) -> tuple[str, str]:
             render(f"apt/{repo.source}", CODENAME=os_release(ctx.sys, "UBUNTU_CODENAME")))
 
 
+def there_already(ctx: Ctx, repo: catalogue.Repo) -> str:
+    """The file where the person has this source, on, from before or by the maker's own instructions; "" without one. Two with
+    another key file for the same address, and APT does not read any source of the computer."""
+    path, text = repo_source(ctx, repo)
+    wanted, folder = sources_in(path, text), "/etc/apt/sources.list.d"
+    others = [f"{folder}/{name}" for name in ctx.sys.files.listdir(folder) if name.endswith((".list", ".sources"))]
+    return next((other for other in ["/etc/apt/sources.list", *others]
+                 if other != path and wanted & sources_in(other, ctx.sys.files.read_text(other))), "")
+
+
 def repo_step(repo: catalogue.Repo) -> Step:
     """A vendor repository: its key (checked by fingerprint) and its source file."""
 
     def check(ctx: Ctx) -> Change | None:
-        """The maker's key and the source as wanted."""
+        """The maker's key and the source as wanted, or the one that the person had and no other."""
         files, (path, text) = ctx.sys.files, repo_source(ctx, repo)
+        if there_already(ctx, repo):
+            return Change(f"{repo.name}'s source is the one you had") if files.exists(path) else None
         if files.read_text(path) == text and ctx.sys.apt.is_key(repo.keyring, repo.fingerprints):
             return None
         return Change(f"{repo.name} source added")
 
     def apply(ctx: Ctx) -> None:
         """Download and check the key, then write it and the source."""
+        if there_already(ctx, repo):
+            ctx.sys.files.remove(repo_source(ctx, repo)[0])
+            return
         key, files, (path, text) = ctx.sys.apt.key_file(repo.key_url, repo.fingerprints), ctx.sys.files, repo_source(ctx, repo)
         with files.noted("file", repo.keyring, user=False), files.noted("file", path, user=False):
             files.put(repo.keyring, ctx.sys.apt.key_bytes(key, repo.keyring))
@@ -68,6 +84,24 @@ def repo_step(repo: catalogue.Repo) -> Step:
     return Step(f"apps.repo.{repo.software}", repo.name, check, apply, optional=True, root=True,
                 program=repo.software, failed=f"The source of {repo.name} could not be added",
                 hint=f"{repo.name} will not be installed")
+
+
+def key_step(repo: catalogue.Repo) -> Step:
+    """In an update: the maker's key again when the one of Kinobu's source has ended, or is not one that this version knows. The
+    source stays as it is: the person may have turned it off."""
+
+    def check(ctx: Ctx) -> Change | None:
+        """The key that the source names, no good any more."""
+        named = repo.keyring in ctx.sys.files.read_text(repo_source(ctx, repo)[0])
+        return Change(f"The key of {repo.name}'s source is renewed") if named and not ctx.sys.apt.is_key(repo.keyring, repo.fingerprints) \
+            else None
+
+    def apply(ctx: Ctx) -> None:
+        """Download it, check it and write it."""
+        ctx.sys.files.put(repo.keyring, ctx.sys.apt.key_bytes(ctx.sys.apt.key_file(repo.key_url, repo.fingerprints), repo.keyring))
+
+    return Step(f"apps.key.{repo.software}", f"The key of {repo.name}'s source", check, apply, optional=True, root=True, program=repo.software,
+                failed=f"The key of {repo.name}'s source could not be renewed", hint=f"until then {repo.name} is not updated")
 
 
 # --- upgrade ---
@@ -81,11 +115,13 @@ def upgrade(ctx: Ctx) -> None:
 
 
 def wanted_packages(ctx: Ctx) -> list[str]:
-    """The base packages and the chosen apps' that Ubuntu has."""
+    """The base packages and the chosen apps' that Ubuntu has. Not its npm when there is another one: Node.js from its maker, or
+    from nvm, has its own."""
+    its_own = ctx.sys.proc.which("npm") and not ctx.sys.apt.installed("npm")
     theirs = {repo.software for repo in catalogue.REPOS}
     chosen = [s.source[4:] for s in catalogue.software()
               if s.id in ctx.chosen and s.source.startswith("apt:") and s.id not in theirs]
-    return APT_PACKAGES + [package for source in chosen for package in source.split()]
+    return [p for p in APT_PACKAGES if p != "npm" or not its_own] + [package for source in chosen for package in source.split()]
 
 
 def vendor_step(repo: catalogue.Repo) -> Step:
@@ -93,7 +129,7 @@ def vendor_step(repo: catalogue.Repo) -> Step:
     app = next(s for s in catalogue.software() if s.id == repo.software)
     return packages_step(f"apps.vendor.{app.id}", f"{app.name} already installed", lambda c: app.source[4:].split(),
                          done=f"{app.name} installed", optional=True, failed=f"{app.name} could not be installed",
-                         hint="run Kinobu again later", program=app.id)
+                         hint="run Kinobu again later", program=app.id, whole=True)
 
 
 # --- virtual machines ---
@@ -377,9 +413,14 @@ def steps(ctx: Ctx):
 
 def update_steps(ctx: Ctx):
     """Update what is installed: Ubuntu, snaps, Handy, GraalVM. No new apps (Handy when missing)."""
+    old = [step for step in map(key_step, catalogue.REPOS) if step.check(ctx)]
+    if old:
+        yield Heading("Keys of your apps' sources")
+        yield from old
     yield Heading("Updating Ubuntu (this can take a while)")
     yield Step("apps.upgrade", "Ubuntu is up to date", lambda c: Change("Ubuntu is up to date"), upgrade,
-               always=True, root=True)
+               always=True, root=True, optional=True, failed="Ubuntu could not be updated",
+               hint="the rest goes on; run it again with internet")
     yield Heading("Apps from the Snap Store")
     yield Step("apps.snap-refresh", "Up to date", lambda c: Change("Up to date"),
                lambda c: c.sys.snap_refresh(), always=True, optional=True, root=True,

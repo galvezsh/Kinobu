@@ -31,7 +31,7 @@ from kinobu.errors import (
 )
 from kinobu.paths import PYTHON
 from kinobu.system import camera
-from kinobu.system.apt import Apt
+from kinobu.system.apt import Apt, sources_in
 from kinobu.system.dconf import Dconf, from_gvariant, gv_string, gv_text, to_gvariant
 from kinobu.system.files import as_bytes, sha256_of
 from kinobu.system.proc import Result
@@ -933,6 +933,72 @@ class TestUpgrade(unittest.TestCase):
         self.assertIn("works: ppa.example, two.example.", self.m.sys.ui.report.warnings[0])
         with self.assertRaises(KinobuError):
             self.apt.get("install", "x")
+
+    def test_a_source_whose_key_has_ended(self):
+        """Only a warning for APT, which ends well (its own words, 2026-12-23): it is told, or its programs would stop being updated in silence."""
+        said = ("W: Se produjo un error durante la verificación de la firma. El repositorio no está actualizado… http://one.example stable InRelease: "
+                "Las siguientes firmas no fueron válidas: EXPKEYSIG 5384CE82BA52C83A Spotify\n"
+                "W: Failed to fetch https://down.example/dists/stable/InRelease  Unable to connect\n")
+        self.m.sys.proc.on("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", effect=lambda _: self.m.sys.ui.log(said))
+        self.apt.update()
+        self.assertEqual(len(self.m.sys.ui.report.warnings), 1)
+        self.assertIn("works: one.example.", self.m.sys.ui.report.warnings[0])
+
+    def test_sources_that_cannot_be_read(self):
+        """Two files with another key for the same address: APT reads none, so it is not said that the rest is updated."""
+        said = "E: Conflicting values set for option Signed-By regarding source https://two.example/ubuntu/ resolute: /a.asc != /b.gpg\n"
+        self.m.sys.proc.on("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", code=100, effect=lambda _: self.m.sys.ui.log(said))
+        self.m.sys.proc.on("apt-cache", "policy", code=100)
+        with self.assertRaisesRegex(KinobuError, "cannot read its sources of programs: two.example"):
+            self.apt.update()
+        self.assertEqual((self.apt.fresh, self.m.sys.ui.report.warnings), (False, []))
+
+    def test_what_fits(self):
+        """APT puts all or none: one that clashes does not leave out the rest, nor takes out what the person asked for."""
+        self.m.sys.proc.on("apt-mark", "showmanual", out="docker.io\ngimp\n")
+
+        def apt(*argv):
+            """An APT where npm clashes, and docker-ce takes out docker.io."""
+            names = [a for a in argv[3:] if not a.startswith("-")]
+            return (100, "") if "npm" in names else (0, "Remv docker.io [29]\nRemv libold [1]\n" if "docker-ce" in names else "Inst x\n")
+        self.m.sys.proc.handler = lambda argv: apt(*argv) if argv[:3] == ["apt-get", "-s", "install"] else None
+        for names, whole, wanted in (
+                (["git", "jq"], False, (["git", "jq"], "")),
+                (["git", "npm", "jq"], False, (["git", "jq"], "npm cannot be put with what this computer has")),
+                (["docker-ce", "docker-cli"], True, ([], "docker-ce docker-cli would take out docker.io")),
+                (["npm"], False, ([], "npm cannot be put with what this computer has"))):
+            with self.subTest(names):
+                self.assertEqual(self.apt.that_fit(names, whole=whole), wanted)
+        self.assertEqual(self.asked(), [])
+
+    def test_a_makers_keys(self):
+        """The primary ones and no other, as gpg tells them; one that ended (or was taken back) is not good, though it is the right one."""
+        def key(name, state="-", end=""):
+            """What gpg --with-colons says of one, with its second key."""
+            return (f"pub:{state}:4096:1:{name}:1763710715:{end}::-:::scSC::::::23::0:\nfpr:::::::::{name}:\nuid:-::::1::X::x <x@example.org>::::::::::0:\n"
+                    f"sub:-:4096:1:FF{name}:1763710715:{end}:::::e::::::23:\nfpr:::::::::FF{name}:\n")
+        self.m.write("/k.gpg", "x")
+        for said, good in ((key("AA"), True), (key("AA", end="4102444800"), True), (key("AA", "e", "1766472997"), False), (key("AA", end="1766472997"), False),
+                           (key("AA", "r"), False), (key("BB"), False), (key("AA") + key("BB"), False), ("", False)):
+            with self.subTest(said[:60]):
+                self.m.sys.proc.on("gpg", out=said)
+                self.assertEqual(self.apt.is_key("/k.gpg", ("A A",)), good)
+        self.assertFalse(self.apt.is_key("/none.gpg", ("AA",)))
+        for said, words in ((key("AA", "e", "1766472997"), "has ended"), (key("BB"), "is not the expected one .BB."), ("", "unreadable")):
+            self.m.sys.proc.on("gpg", out=said)
+            with self.assertRaisesRegex(KinobuError, words):
+                self.apt.key_file("https://keys.example/k.asc", ("AA",))
+
+    def test_what_a_file_of_sources_has(self):
+        """The addresses and the suites that are on, in its two formats."""
+        listed = ("# deb https://off.example stable main\ndeb [arch=amd64 signed-by=/k.gpg] https://a.example/debian/ stable main # its app\n"
+                  "deb-src https://b.example ./\n  deb https://c.example/x noble main\nnonsense\ndeb\n")
+        stanzas = ("# made by hand\nTypes: deb\nURIs: https://a.example/debian\n https://b.example/\nSuites: stable\n# a note\nComponents: main\n\n"
+                   "Enabled: no\nTypes: deb\nURIs: https://off.example\nSuites: stable\n\n\nenabled: yes\nuris: https://c.example/x\nsuites: noble resolute\n")
+        self.assertEqual(sources_in("/x.list", listed), {("https://a.example/debian", "stable"), ("https://b.example", "./"), ("https://c.example/x", "noble")})
+        self.assertEqual(sources_in("/x.sources", stanzas), {("https://a.example/debian", "stable"), ("https://b.example", "stable"),
+                                                             ("https://c.example/x", "noble"), ("https://c.example/x", "resolute")})
+        self.assertEqual(sources_in("/x.list", "") | sources_in("/x.sources", "\n\nEnabled\n"), set())
 
     def test_nothing_of_theirs_goes(self):
         """Every update, except when it would take out the desktop or what somebody asked for."""

@@ -37,6 +37,7 @@ class Repo:
     keyring: str
     source: str                      # file in files/apt/
     fingerprints: tuple[str, ...]    # primary keys accepted (facts.md: where each was checked)
+    strays: str = ""                 # how the keys begin that its package leaves by itself, trusted for every source
 
 
 @dataclass(frozen=True)
@@ -119,7 +120,8 @@ REPOS = (
     Repo("helium", "Helium", "https://raw.githubusercontent.com/imputnet/helium-linux/main/pubkey.asc",
          "/usr/share/keyrings/helium.gpg", "helium.list", ("BE677C1989D35EAB2C5F26C9351601AD01D6378E",)),
     Repo("spotify", "Spotify", "https://download.spotify.com/debian/pubkey_5384CE82BA52C83A.asc",
-         "/usr/share/keyrings/spotify.gpg", "spotify.list", ("E1096BCBFF6D418796DE78515384CE82BA52C83A",)),
+         "/usr/share/keyrings/spotify.gpg", "spotify.list", ("E1096BCBFF6D418796DE78515384CE82BA52C83A",),
+         "/etc/apt/trusted.gpg.d/spotify-"),
     Repo("vscode", "Visual Studio Code", "https://packages.microsoft.com/keys/microsoft.asc",
          "/usr/share/keyrings/microsoft.gpg", "vscode.sources", ("BC528686B50D79E339D3721CEB3E94ADBE1229CF",)),
     Repo("cursor", "Cursor", "https://downloads.cursor.com/keys/anysphere.asc",

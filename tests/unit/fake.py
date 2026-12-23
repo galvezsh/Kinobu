@@ -137,6 +137,7 @@ class FakeApt(Apt):
         self.left: dict[str, str] = {}           # taken out, with their settings still there
         self.unused: set[str] = set()            # what autoremove takes
         self.in_the_way: set[str] = set()        # what the updates would take out
+        self.brings: dict[str, str] = {}         # a package → a file that its script makes, which no package owns
 
     def lock_holder(self):
         """Nobody holds apt."""
@@ -151,6 +152,9 @@ class FakeApt(Apt):
                 name = Path(pkg).stem.split("_")[0] if pkg.endswith(".deb") else pkg
                 name = self.deb_names.get(name, name)
                 self.pkgs[name] = self.deb_versions.get(name, "1.0")
+                if name in self.brings:
+                    self.files.p(self.brings[name]).parent.mkdir(parents=True, exist_ok=True)
+                    self.files.p(self.brings[name]).write_text("x")
         elif args[0] in ("remove", "purge"):
             for pkg in self.simulate(*args):
                 self.pkgs.pop(pkg, None)
@@ -200,9 +204,10 @@ class FakeApt(Apt):
             return [int(x) for x in "".join(c if c.isdigit() or c == "." else "." for c in v).split(".") if x]
         return parts(a) >= parts(b)
 
-    def fingerprints(self, key_file: Path) -> list[str]:
-        """The fixture key's 'fingerprint' is its content, also once it is as APT wants it."""
-        return [key_file.read_text().strip().removeprefix("dearmored:")]
+    def keys(self, key_file: Path) -> dict[str, bool]:
+        """The fixture key's 'fingerprint' is its content, also once it is as APT wants it; one that has ended says so."""
+        name, _, ended = key_file.read_text().strip().removeprefix("dearmored:").partition(" ")
+        return {name: not ended}
 
 
 class FakeDconf(Dconf):

@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from kinobu import blocks, catalogue
+from kinobu import VERSION, blocks, catalogue
 from kinobu.blocks import apps, common, context, desktop, drivers, own, shell, shortcuts, voice
 from kinobu.check import Hardware, probe
 from kinobu.engine.runner import Runner
@@ -29,6 +29,15 @@ def run(world: World, mode: str | None = None, plan: bool = False) -> Runner:
     runner = Runner(ctx, blocks.for_mode(ctx.mode))
     runner.run()
     return runner
+
+
+def planned(world: World) -> list[str]:
+    """What a plan says that an install would do (what every run does, apart)."""
+    said: list[str] = []
+    with mock.patch.object(world.ctx.ui, "plan", said.append):
+        run(world, plan=True)
+    world.ctx.plan = False
+    return said
 
 
 def snapshot(world: World) -> dict[str, bytes]:
@@ -203,6 +212,94 @@ class TestApps(unittest.TestCase):
             run(self.w)
             self.assertEqual(self.w.m.real(spotify.keyring).read_text(), f"dearmored:{spotify.fingerprints[0]}")
         self.assertEqual(self.w.ctx.ui.report.warnings, [])
+
+    def test_a_key_that_ends(self):
+        """An update brings the maker's next one, or the app would stop being updated in silence. The source stays as the person left it."""
+        spotify = next(r for r in apps.catalogue.REPOS if r.software == "spotify")
+        source = self.w.m.real(f"/etc/apt/sources.list.d/{spotify.source}")
+        run(self.w)
+        source.write_text("# " + source.read_text())
+        for now in (f"dearmored:{spotify.fingerprints[0]} ended", "dearmored:0000"):
+            self.w.m.real(spotify.keyring).write_text(now)
+            run(self.w, UPDATE)
+            self.assertEqual(self.w.m.real(spotify.keyring).read_text(), f"dearmored:{spotify.fingerprints[0]}")
+        self.assertTrue(source.read_text().startswith("# "))
+        self.assertEqual(self.w.ctx.ui.report.warnings, [])
+        got = self.w.m.sys.net.got
+        got.clear()
+        run(self.w, UPDATE)
+        self.assertNotIn(spotify.key_url, got)
+        source.unlink()
+        self.w.m.real(spotify.keyring).unlink()
+        run(self.w, UPDATE)
+        self.assertNotIn(spotify.key_url, got)
+
+    def test_an_app_that_no_source_has(self):
+        """It is not told as installed: not in a plan, nor when its source has nothing for this Ubuntu."""
+        self.w.m.sys.apt.missing_from_repos = {"spotify-client", "eza"}
+        self.assertTrue(any("spotify-client" in line for line in planned(self.w)))
+        said = []
+        with mock.patch.object(self.w.ctx.ui, "ok", said.append):
+            run(self.w)
+        self.assertFalse([line for line in said if "Spotify" in line and "already" in line])
+        self.assertEqual(self.w.ctx.ui.report.warnings, ["Spotify could not be installed: no source of programs has spotify-client "
+                                                         "(run Kinobu again later)", "No source of programs has eza"])
+
+    def test_the_source_that_the_person_has(self):
+        """With another key for the same address APT would read no source at all: theirs is used, and Kinobu's goes if it is there."""
+        w = World(chosen={"docker", "vscode"})
+        self.addCleanup(w.close)
+        ours, theirs = (w.m.real(f"/etc/apt/sources.list.d/docker{end}") for end in (".sources", ".list"))
+        line = "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu resolute stable\n"
+        run(w)
+        self.assertTrue(ours.exists())
+        theirs.write_text(f"# {line}")
+        run(w)
+        self.assertTrue(ours.exists())
+        theirs.write_text(line)
+        for _again in range(2):
+            run(w)
+            self.assertEqual((ours.exists(), theirs.read_text()), (False, line))
+        self.assertTrue(w.m.real("/etc/apt/sources.list.d/vscode.sources").exists())
+        self.assertIn("docker-ce", w.m.sys.apt.pkgs)
+        self.assertEqual((w.ctx.ui.report.warnings, planned(w)), ([], []))
+
+    def test_node_from_its_maker(self):
+        """It has its own npm, and does not go with Ubuntu's: asking for that one would leave every program out, in every run."""
+        self.w.m.sys.apt.pkgs["nodejs"] = "24.24.0"
+        self.w.m.sys.proc.commands.add("npm")
+        run(self.w)
+        self.assertNotIn("npm", self.w.m.sys.apt.pkgs)
+        self.assertIn("ripgrep", self.w.m.sys.apt.pkgs)
+        self.assertEqual(self.w.ctx.ui.report.warnings, [])
+
+    def test_a_program_that_clashes(self):
+        """The rest is put; a maker's app that would take out what the person has is not."""
+        w = World(chosen={"docker"})
+        self.addCleanup(w.close)
+        w.m.sys.apt.pkgs["docker.io"] = "29"
+        answer = w.proc.handler
+
+        def apt(argv):
+            """An APT where eza clashes, and docker-ce takes out docker.io."""
+            if argv[:3] == ["apt-get", "-s", "install"]:
+                return (100, "") if "eza" in argv else (0, "Remv docker.io [29]\n" if "docker-ce" in argv else "")
+            return answer(argv)
+        w.proc.handler = apt
+        run(w)
+        self.assertEqual({"docker.io", "docker-ce", "eza", "ripgrep"} & set(w.m.sys.apt.pkgs), {"docker.io", "ripgrep"})
+        self.assertEqual([text.split(" (")[0] for text in w.ctx.ui.report.warnings], [
+            "Docker Engine could not be installed: docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin "
+            "would take out docker.io", "Eza cannot be put with what this computer has"])
+
+    def test_an_update_without_internet(self):
+        """What Ubuntu had pending cannot be brought: it is told, and the rest of the update goes on."""
+        run(self.w)
+        answer = self.w.proc.handler
+        self.w.proc.handler = lambda argv: (100, "") if argv[:2] == ["apt-get", "full-upgrade"] else answer(argv)
+        run(self.w, UPDATE)
+        self.assertIn("Ubuntu could not be updated", self.w.ctx.ui.report.warnings[0])
+        self.assertEqual(self.w.m.real("/usr/local/share/kinobu/version").read_text().strip(), VERSION)
 
     def test_a_makers_app_that_fails(self):
         """It is a warning and the rest is there; what Ubuntu has goes together, before."""
