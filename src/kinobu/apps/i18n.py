@@ -11,10 +11,11 @@ FOLDERS = (str(files_dir() / "i18n"),)
 
 
 def language() -> str:
-    """The desktop language as a two-letter code (en when unknown)."""
-    raw = (os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
-           or os.environ.get("LANG") or "en")
-    return re.split(r"[_.:@]", raw)[0] or "en"
+    """The desktop language as a two-letter code: of those that the person reads, in their order (`LANGUAGE`: "ca:es:en"), the first one that
+    Kinobu speaks; their first one if there is none (en when unknown)."""
+    raw = next((os.environ[v] for v in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(v)), "")
+    theirs = [code for one in raw.split(":") if (code := re.split(r"[_.@]", one)[0]) not in ("", "C", "POSIX")]
+    return next((code for code in theirs if any(os.path.isfile(os.path.join(folder, f"{code}.json")) for folder in FOLDERS)), theirs[0] if theirs else "en")
 
 
 def texts(section: str, lang: str | None = None) -> dict[str, str]:

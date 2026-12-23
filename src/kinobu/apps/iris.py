@@ -16,7 +16,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.paths import Paths  # noqa: E402
-from kinobu.system.camera import infrared  # noqa: E402
+from kinobu.system.camera import NO_PICTURE, infrared  # noqa: E402
 
 APP_ID = "os.kinobu.Iris"
 COMMAND = str(Paths.installed().command("kinobu-face"))
@@ -65,11 +65,12 @@ class Camera:
         """Let the camera go: only one program at a time can use it."""
         self.on.clear()
         if self.thread is not None:
-            self.thread.join(3)
+            self.thread.join(5)                 # one that gives nothing: two waits of 2 s (NO_PICTURE)
             self.thread = None
 
     def read(self, path: str, on: threading.Event) -> None:
         """The thread: a picture, a pause."""
+        os.environ.update(NO_PICTURE)
         import cv2
         camera, brightest = cv2.VideoCapture(path, cv2.CAP_V4L), 1.0
         while on.is_set():
@@ -122,7 +123,7 @@ class Window(Adw.ApplicationWindow):
         view = Adw.ToolbarView(content=self.pages)
         view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Iris", subtitle=t("subtitle"))))
         self.set_content(view)
-        self.connect("notify::suspended", lambda *_: self.look())
+        self.connect("notify::is-active", lambda *_: self.look())
         self.connect("close-request", self.on_close)
         self.timer = GLib.timeout_add_seconds(2, self.look)
         self.show_state()
@@ -170,11 +171,13 @@ class Window(Adw.ApplicationWindow):
         self.rows.set_sensitive(not self.working)
 
     def look(self) -> bool:
-        """Is there a camera? Its picture is shown while the window is seen and nobody else needs it."""
+        """Is there a camera? Its picture is shown while the window is the one in use: the lock screen needs the camera at once, and GNOME
+        says that a window is not seen three seconds later."""
         if self.working:
             return GLib.SOURCE_CONTINUE
-        if self.is_suspended():
+        if not self.is_active():
             self.camera.stop()
+            self.picture.set_paintable(None)
         elif self.camera.thread is None:
             path = infrared()
             self.pages.set_visible_child_name("face" if path else "none")

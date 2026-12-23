@@ -24,6 +24,7 @@ src/kinobu/
     dconf.py                dconf read/write/reset/dump/load, many changes as one (together), GVariant string arrays
     ledger.py               the list of what all of them did to the computer (../installed/)
     __init__.py             System: the parts above, snaps, units, groups, the default browser, npm's folder
+  sheet.py                  the keys as the person has them now, for Trail and Willow
   adopt.py, listing.py      the list rebuilt from the computer and kept true; `kinobu list`
   blocks/                   what to do, one module per block; each returns a Block
     kinobu.py  apt.py  apps.py  ai.py  voice.py  drivers.py  services.py  shell.py

@@ -31,7 +31,10 @@
     "gate_wait": "En attente de ta réponse dans Gate…",
     "outside": "Il demande à l'exécuter hors de son espace protégé, où il peut modifier tout ce qui est à vous :",
     "more": "La suite est plus bas",
-    "unsaid": "Il ne dit pas ce qu'il veut faire : regardez dans le terminal."
+    "unsaid": "Il ne dit pas ce qu'il veut faire : regardez dans le terminal.",
+    "part_off": "La partie de Kinobu dans GNOME est éteinte, et ceci ne marche pas sans elle",
+    "part_on": "L'activer",
+    "part_old": "La partie de Kinobu dans GNOME n'est pas encore faite pour cette version de GNOME"
   },
   "seasons": {
     "intro": "Choisis l'apparence de ton bureau. Un thème change tout à la fois : la couleur de tes applications, les icônes, le pointeur, les boutons des fenêtres, le terminal et les fonds d'écran. Chaque thème a ses palettes, sombres ou claires : choisis-en une avec les boutons ronds. Les applications ouvertes l'adoptent quand tu les rouvres.",
@@ -797,7 +800,7 @@
     "no_settings": "Les Paramètres de GNOME ne sont pas installés",
     "no_dictation": "Handy n'est pas installé : lance kinobu install dans un terminal pour l'ajouter",
     "no_agent": "Aucun agent n'est choisi : lance kinobu install dans un terminal et choisis-en un",
-    "no_marking": "Pour copier le texte de l'écran, ferme la session et reviens : la partie de Kinobu dans GNOME ne tourne pas",
+    "no_marking": "Le texte de l'écran ne peut pas être copié pour le moment : la partie de Kinobu dans GNOME ne tourne pas. Ouvre Echo, qui dit pourquoi",
     "reminder": "Rappel"
   }
 }

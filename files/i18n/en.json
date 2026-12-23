@@ -369,7 +369,10 @@
     "gate_wait": "Waiting for your answer in Gate…",
     "outside": "It asks to run it outside its sandbox, where it can change anything of yours:",
     "more": "There is more below",
-    "unsaid": "It does not say what it wants to do: look at it in the terminal."
+    "unsaid": "It does not say what it wants to do: look at it in the terminal.",
+    "part_off": "Kinobu's part in GNOME is off, and this does not work without it",
+    "part_on": "Turn it on",
+    "part_old": "Kinobu's part in GNOME is not made for this version of GNOME yet"
   },
   "seasons": {
     "intro": "Choose how your desktop looks. A theme changes everything at once: the colour of your apps, the icons, the cursor, the window buttons, the terminal and the wallpapers. Each theme has its palettes, dark or light: pick one with the round buttons. Apps that are open take it when you open them again.",
@@ -797,7 +800,7 @@
     "no_settings": "GNOME's Settings are not installed",
     "no_dictation": "Handy is not installed: run kinobu install in a terminal to add it",
     "no_agent": "No agent has been chosen: run kinobu install in a terminal and choose one",
-    "no_marking": "To copy the text of the screen, log out and in again: Kinobu's part in GNOME is not running",
+    "no_marking": "The text of the screen cannot be copied now: Kinobu's part in GNOME is not running. Open Echo, that says why",
     "reminder": "Reminder"
   }
 }

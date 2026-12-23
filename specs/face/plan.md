@@ -69,7 +69,8 @@ The eleven situations and a few more are in `test_face.py`, `TestGate`.
 - **No camera** (`infrared()` is `""`): `This computer has no infrared camera`, `Plug one in, like the ones made for Windows Hello, and it will appear here`. It looks again every two seconds while the window is open.
 - **No face**: the camera's picture in a circle, `Look at the camera`, the button `Add my face`, and below `Quicker than your password, not safer: someone very like you could open it. Your password always works.`
 - **With a face**: `Your face opens the lock screen`, the buttons `Try it`, `Add another look` (`With glasses, for example`), `Delete my face` (asks first).
-- The picture: OpenCV on `infrared()`, in a thread, 15 a second, as `Gdk.MemoryTexture`; it stops before `kinobu-face` runs (one program at a time can use the camera) and when the window is hidden.
+- The picture: OpenCV on `infrared()`, in a thread, 15 a second, as `Gdk.MemoryTexture`; it stops before `kinobu-face` runs (one program at a time can use the camera) and as soon as the window is not the one in use: the lock screen needs the camera at
+  once, and GNOME says that a window is hidden three seconds later (`SUSPEND_HIDDEN_TIMEOUT_S`, mutter 50). A camera that gives nothing is waited for 2 s (`NO_PICTURE`), as Howdy does.
 - The answers: `dark` → `The picture is too dark. Come closer, or the infrared light of this camera does not work in Linux`; `noface` → `I did not see a face: look straight at the camera`; `busy` → `Another app is using the camera: close it and try again`; `nocamera` → `I cannot find the infrared camera`.
 - Sprout shows it on a computer with the package, as it does the other apps.
 - The launcher has `TryExec` with the gate: without the package it is not in the app grid. The infrared light blinks, so the pictures much darker than the others are left out of the circle.

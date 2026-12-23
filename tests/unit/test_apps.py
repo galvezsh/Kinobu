@@ -5,6 +5,7 @@ import contextlib
 import http.server
 import importlib.util
 import io
+import itertools
 import json
 import os
 import re
@@ -24,9 +25,10 @@ from typing import ClassVar
 from unittest import mock
 
 from kinobu import run as launcher
-from kinobu.apps import theme, wallhaven
+from kinobu import sheet
+from kinobu.apps import shellext, theme, wallhaven
 from kinobu.apps.i18n import texts
-from kinobu.blocks import own
+from kinobu.blocks import own, shortcuts
 from kinobu.paths import ROOT, files_dir
 from kinobu.tools import do, launch
 
@@ -1223,16 +1225,78 @@ class TestRepair(unittest.TestCase):
             window.assert_called_once()
 
 
+class TestTheExtension(unittest.TestCase):
+    """Why Kinobu's part in GNOME does not work, for Ripple and Echo to say it."""
+
+    def test_why(self):
+        """By the state that GNOME gives; a new one is not known yet, and each reason has its text."""
+        for state, why in ((1.0, ""), (2.0, "part_off"), (3.0, "log_out"), (4.0, "part_old"), (6.0, "part_off"), (8.0, ""), (None, "log_out"), (99.0, "log_out")):
+            with mock.patch.object(shellext, "ask", return_value=({"state": state} if state else {},)):
+                self.assertEqual(shellext.problem(), why, state)
+        with mock.patch.object(shellext, "ask", side_effect=shellext.GLib.Error("nobody there")):
+            self.assertEqual(shellext.problem(), "log_out")
+        self.assertLess({"part_off", "part_old", "part_on"}, set(texts("notify")))
+
+    def test_on(self):
+        """Its own and GNOME's switch of them all: that one is off after GNOME went down."""
+        with mock.patch.object(shellext, "ask") as ask:
+            shellext.turn_on()
+        self.assertEqual([call.args[1] for call in ask.call_args_list], ["Set", "EnableExtension"])
+        self.assertEqual([one.unpack() for one in ask.call_args_list[0].args[2:]], ["org.gnome.Shell.Extensions", "UserExtensionsEnabled", True])
+
+
+class TestTheSheet(unittest.TestCase):
+    """The keys that Trail shows and Willow says: those of the person."""
+
+    def rows(self, **now):
+        """The sheet with GNOME's settings as Kinobu writes them, and these over them."""
+        values, number = {}, 0
+        for _group, accels, _action, target in shortcuts.SHORTCUTS:
+            if target.startswith("launch:"):
+                values.update({shortcuts.custom_path(number, which): [key] for which, key in enumerate(accels.split())})
+                number += 1
+            elif target:
+                values[target.rpartition("/")[2]] = accels.split()
+        values.update({shortcuts.custom_path(int(name[1:])) if name[0] == "n" else name.replace("_", "-"): keys for name, keys in now.items()})
+        listed = now.get("listed", [path for path in values if path.startswith("/")])
+
+        def get(_schema, key, path=None):
+            """GNOME's answer."""
+            return listed if key == "custom-keybindings" else values.get(path or key)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sheet.shutil, "which", return_value=now.get("handy", "/usr/bin/handy")):
+            file = Path(folder, "sheet.tsv")
+            file.write_text(shortcuts.cheat_sheet())
+            return file.read_text().splitlines(), ["\t".join(row) for row in sheet.rows(file, get)]
+
+    def test_as_kinobu_left_them(self):
+        """The very sheet; and the same when GNOME has none of those settings."""
+        whole, now = self.rows()
+        self.assertEqual(now, whole)
+        with mock.patch.object(sheet, "setting", return_value=None) as nothing, tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(sheet.shutil, "which", return_value="/usr/bin/handy"):
+            Path(folder, "sheet.tsv").write_text("\n".join(whole))
+            self.assertEqual(["\t".join(row) for row in sheet.rows(Path(folder, "sheet.tsv"), nothing)], whole)
+
+    def test_theirs(self):
+        """Another key, one that is taken out, one that is GNOME's own again, and an app that is not there."""
+        whole, now = self.rows(n0=["<Super>t"], n3=[""], mic_mute=["XF86AudioMicMute", "<Super>u"], toggle_quick_settings=[], handy=None)
+        self.assertEqual([row for row in now if row not in whole], ["Apps\tSuper + T\tTerminal (maximised)",
+                                                                     "Apps\tSuper + Shift + A\tAI agent in a terminal", "System\tSuper + U\tMute the microphone (on/off)"])
+        self.assertEqual([row.split("\t")[2] for row in whole if row.split("\t")[2] not in {one.split("\t")[2] for one in now}],
+                         ["Voice dictation (Handy)", "Quick settings menu"])
+
+
 class TestThatCannotOpen(unittest.TestCase):
     """What somebody opens with a key or its icon says it when it cannot: nobody reads what it writes."""
 
     def opened(self, name, begins, visible=False, seconds=0.0):
         """What it told, and how it ended (a fault, or its number). `begins`: what it does once it is found. `visible`: its window was there."""
         gtk = types.SimpleNamespace(Window=types.SimpleNamespace(get_toplevels=lambda: [mock.Mock(**{"get_visible.return_value": visible})]))
-        told, clock = [], iter((0.0, seconds))
+        told, clock = [], itertools.chain((0.0,), itertools.repeat(seconds))
         with mock.patch.object(launcher, "import_module", lambda _name: types.SimpleNamespace(main=lambda _args: begins())), \
                 mock.patch.object(sys, "argv", ["run.py", name]), mock.patch.object(sys, "excepthook", sys.excepthook), \
                 mock.patch("sys.stderr", io.StringIO()), mock.patch.dict(sys.modules, {"gi.repository.Gtk": gtk}), \
+                mock.patch.object(shellext.GLib, "timeout_add"), \
                 mock.patch.object(launcher, "monotonic", lambda: next(clock)), \
                 mock.patch.object(subprocess, "run", lambda argv, **_: told.append(argv)):
             try:

@@ -17,7 +17,7 @@ import gi  # noqa: E402
 
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gsk, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gsk, Gtk  # noqa: E402
 
 HOME = Path(os.environ["KINOBU_TEST_HOME"])
 
@@ -82,23 +82,26 @@ def inside(widget, kind):
 
 
 def by_keyboard(win):
-    """What the Tab key goes through, by its name."""
-    seen = []
+    """How many things the Tab key goes through, and how many of them are out at a side of the window."""
+    seen, out = [], 0
     win.set_focus(None)
     while win.child_focus(Gtk.DirectionType.TAB_FORWARD) and (has := win.get_focus()) not in seen and len(seen) < 40:
         seen.append(has)
-    return len(seen)
+        place = has.compute_bounds(win)[1]
+        out += place.get_x() < 0 or place.get_x() + place.get_width() > win.get_width()
+    return f"{len(seen)}, out of sight: {out}" if out else len(seen)
 
 
 def short(win):
-    """The least width that it needs, with letters of twice their size, of what it has."""
+    """Whether the least size that it needs, with letters of twice their size, is no more than what it has."""
     settings = Gtk.Settings.get_default()
     before = settings.props.gtk_xft_dpi
     settings.props.gtk_xft_dpi = 2 * 96 * 1024
     rest(0.05)
     least = win.get_first_child().measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    high = win.get_first_child().measure(Gtk.Orientation.VERTICAL, win.get_width())[0]
     settings.props.gtk_xft_dpi = before
-    return "fits" if least <= win.get_width() else f"does not fit: {least} of {win.get_width()}"
+    return "fits" if least <= win.get_width() and high <= win.get_height() else f"does not fit: {least}×{high} of {win.get_width()}×{win.get_height()}"
 
 
 def seen(app):
@@ -141,6 +144,8 @@ def ripple():
         win.scale.set_value(50)
         until(lambda: not win.waiting, "the speed")
         print("ripple, a speed:", kept.scroll_speed(), "log out:", win.later.get_visible())
+        wheel = [one.get_propagation_phase() for one in win.scale.observe_controllers() if isinstance(one, Gtk.EventControllerScroll)]
+        print("ripple, a wheel over the speed:", *{one.value_nick for one in wheel})
         win.scale.set_value(60)
         win.close()
         print("ripple, closed at once:", kept.scroll_speed(), kept.DROP_IN.is_file())
@@ -157,6 +162,13 @@ def echo():
         """What somebody does with it."""
         win = seen(app)
         draw(win, "echo")
+        for why in ("log_out", "part_off", "part_old", ""):
+            with mock.patch.object(app_module.shellext, "problem", return_value=why):
+                win.look()
+            print(f"echo, {why or 'it works'}:", win.banner.get_revealed() and win.banner.get_title(), "|", win.banner.get_button_label())
+        with mock.patch.object(app_module.shellext, "problem", return_value=""), mock.patch.object(app_module.shellext, "turn_on") as on:
+            win.banner.emit("button-clicked")
+        print("echo, turned on:", on.called)
         print("echo, big letters:", short(win), "| by keyboard:", by_keyboard(win))
         win.rows["disk"].set_active(False)
         win.rows["usb"].set_active(True)
@@ -187,6 +199,9 @@ def repair():
             rest(0.05)
             print(f"repair, {moment}:", [one.split("\n")[0] for one in words(win.page)], [one.get_label() for one in inside(win, Gtk.Button) if one.get_mapped() and one.get_label()])
             draw(win, f"repair-{moment}")
+        win.show_state("busy")
+        win.close()
+        print("repair, closed while it works:", win.get_visible())
         disks.there = False
         win.repairer.start()
         print("repair, gone:", words(win.page))
@@ -230,6 +245,8 @@ def iris():
     def use(app, _argv):
         """What somebody does with it."""
         win = seen(app)
+        used = {"now": True}
+        win.is_active = lambda: used["now"] and win.get_visible()        # nobody uses a window of Broadway
 
         def ended(action):
             """A press, and what it says at the end."""
@@ -258,18 +275,41 @@ def iris():
         state["sees"] = True
         win.look()
         until(lambda: win.picture.get_paintable() and not win.said.get_label(), "its picture, a third time")
+        used["now"] = False
+        win.notify("is-active")
+        print("iris, the screen is locked: the camera is", "on" if state["on"] else "off", win.picture.get_paintable())
+        used["now"] = True
+        win.notify("is-active")
+        until(win.picture.get_paintable, "its picture, back at the desktop")
         win.close()
-        print("iris, closed: the camera is", "on" if state["on"] else "off")
+        print("iris, closed: the camera is", "on" if state["on"] else "off", os.environ["OPENCV_VIDEOIO_V4L_SELECT_TIMEOUT"])
     with mock.patch.dict(sys.modules, cv2=cv2), mock.patch.object(app_module, "infrared", lambda: state["camera"]), \
             mock.patch.object(app_module, "has_face", lambda: state["face"]), mock.patch.object(app_module.subprocess, "run", command):
         opened(app_module.main, [], use)
+
+
+def half():
+    """A window that fails while it is made: its app ends and it is told, for a key that does nothing explains nothing."""
+    from kinobu import run as launcher
+    from kinobu.apps import choices, iris, repair, shellext
+    launcher.HALF, told, apps, run = 50, [], [], Adw.Application.run
+    sys.__excepthook__ = lambda _kind, fault, _where: print("half,", fault)
+    broken = mock.Mock(side_effect=ValueError("no more"))
+    with mock.patch.object(launcher, "tell", told.append), mock.patch.object(choices.Choices, "finish", broken), \
+            mock.patch.object(iris.Window, "face_page", broken), mock.patch.object(repair.Window, "show_state", broken), \
+            mock.patch.object(shellext, "problem", return_value=""), mock.patch.object(repair.Gio, "bus_get_sync"), \
+            mock.patch.object(Adw.Application, "run", lambda app, argv: (apps.append(app), run(app, argv))[1]), \
+            mock.patch.object(Gio.Application, "get_default", lambda: apps[-1]):        # each one is a program of its own
+        for name, args in (("ripple", []), ("echo", []), ("iris", []), ("repair", ["sdb1"])):
+            launcher.window(name, args)
+            print(f"half, {name}:", told)
 
 
 def trail():
     """Trail: the sheet with something odd in it; the same key again closes it."""
     from kinobu.apps import keys as app_module
     sheet = HOME / "sheet.tsv"
-    sheet.write_text("Windows\tSuper + Shift + F  or  Alt + F4\tFiles & <folders>\nnothing\n")
+    sheet.write_text("Windows\tSuper + Shift + F  or  Alt + F4\tFiles & <folders>\nnothing\nApps\tSuper + Space\tVoice dictation (Handy)\n")
 
     def use(app, _argv):
         """What somebody does with it."""
@@ -278,7 +318,7 @@ def trail():
         print("trail:", [one.replace("\u00a0", "_") for one in words(win)][-5:], "| big letters:", short(win), "| by keyboard:", by_keyboard(win))
         app.activate()
         print("trail, the key again:", app.get_windows())
-    with mock.patch.object(app_module, "SHEET", sheet):
+    with mock.patch.object(app_module.sheet, "SHEET", sheet), mock.patch.object(app_module.sheet.shutil, "which", return_value=None):
         opened(app_module.main, [], use)
 
 
@@ -300,7 +340,7 @@ def sprout():
         def there(page):
             """It gets to that page, and the buttons are its own."""
             until(lambda: win.carousel.get_position() == page, f"page {page}")
-            return back.get_sensitive(), forward.get_label()
+            return back.get_sensitive(), forward.get_label(), "out of sight" not in str(by_keyboard(win))
         draw(win, "sprout-first")
         print("sprout, big letters:", short(win), "| by keyboard:", by_keyboard(win))
         print("sprout, the colour of its words:", app_module.colour(mock.Mock(get_color=lambda: colour)))
@@ -576,6 +616,7 @@ def kept():
 def gate():
     """Gate with a short, a long and an enormous text: its size from the first moment, and what answers and what does not."""
     from kinobu.apps import gate as m
+    m.Adw.ApplicationWindow.add_tick_callback = lambda win, first, *_: first(win, None)       # nobody looks at Broadway: it has no frames
     app = Adw.Application(application_id="os.kinobu.Trial")
     app.register(None)
     for lines in (1, 8, 30, 3000):
@@ -593,6 +634,39 @@ def gate():
         print(f"gate, {lines} lines: whole: {said == text} its size at once: {box.get_height() == first} more below: {below.get_visible()}",
               "with the keyboard:", win.get_focus(), "too soon:", repr(win.answer))
         draw(win, f"gate-{lines}")
+        win.destroy()
+    m.QUIET = 100
+    # What is typed for another window: Tab, Tab, a letter, Enter
+    win = m.build(app, m.parse(["--agent=Claude Code", "--question=needs you", "--allow=Allow", "--deny=Deny", "--terminal=In terminal", "--countdown=%s s", "--detail=ls"]))
+    until(lambda: win.get_height() > 0, "gate")
+    rest(0.2)
+
+    def key(name, state=0):
+        """Pressed, as GTK does it after the window's own."""
+        code = Gdk.keyval_from_name(name)
+        if not win.on_key(None, code, 0, Gdk.ModifierType(state)) and name == "Tab":
+            win.child_focus(Gtk.DirectionType.TAB_FORWARD)
+        has = win.get_focus()
+        return has.get_label() if isinstance(has, Gtk.Button) else type(has).__name__
+    print("gate, by keyboard:", [key("Tab") for _ in range(5)], end=" ")
+    print("a letter:", key("d"), "Ctrl+C:", key("Tab"), key("c", Gdk.ModifierType.CONTROL_MASK), "Space:", key("space"))
+    allow = next(one for one in inside(win, Gtk.Button) if one.get_label() == "Allow")
+    allow.grab_focus()
+    key("d")
+    allow.emit("clicked")
+    print("gate, just after a letter:", repr(win.answer), end=" ")
+    rest(0.15)
+    allow.emit("clicked")
+    print("a moment later:", win.answer)
+    for name, text in (("tabs", "a" + "\t" * 50 + "b"), ("hexadecimal", "0123456789abcdef" * 1250), ("a carriage return", "")):
+        file = HOME / "asked.txt"
+        file.write_bytes(text.encode() or b"rm x\rls\r\nend")
+        began = time.monotonic()
+        args = m.parse(["--agent=Claude Code", "--question=needs you", "--allow=Allow", "--deny=Deny", "--countdown=%s s", f"--detail-file={file}"])
+        win = m.build(app, args)
+        until(lambda win=win: win.get_height() > 0, "gate")
+        rest(0.1)
+        print(f"gate, {name}: in time: {time.monotonic() - began < 2} its width: {win.get_width() < 700}", repr(args.detail) if not text else "")
         win.destroy()
 
 

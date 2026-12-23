@@ -31,7 +31,10 @@
     "gate_wait": "In attesa della tua risposta in Gate…",
     "outside": "Chiede di eseguirlo fuori dal suo spazio protetto, dove può cambiare qualsiasi cosa tua:",
     "more": "C'è altro più sotto",
-    "unsaid": "Non dice che cosa vuole fare: guardalo nel terminale."
+    "unsaid": "Non dice che cosa vuole fare: guardalo nel terminale.",
+    "part_off": "La parte di Kinobu in GNOME è spenta, e questo non funziona senza",
+    "part_on": "Accendila",
+    "part_old": "La parte di Kinobu in GNOME non è ancora fatta per questa versione di GNOME"
   },
   "seasons": {
     "intro": "Scegli come appare il tuo desktop. Un tema cambia tutto in una volta: il colore delle tue app, le icone, il puntatore, i pulsanti delle finestre, il terminale e gli sfondi. Ogni tema ha le sue palette, scure o chiare: scegline una con i pulsanti rotondi. Le app aperte lo adottano quando le riapri.",
@@ -797,7 +800,7 @@
     "no_settings": "Le Impostazioni di GNOME non sono installate",
     "no_dictation": "Handy non è installato: esegui kinobu install in un terminale per aggiungerlo",
     "no_agent": "Nessun agente è stato scelto: esegui kinobu install in un terminale e scegline uno",
-    "no_marking": "Per copiare il testo dello schermo, esci dalla sessione e rientra: la parte di Kinobu in GNOME non è in funzione",
+    "no_marking": "Ora non si può copiare il testo dello schermo: la parte di Kinobu in GNOME non è in funzione. Apri Echo, che dice perché",
     "reminder": "Promemoria"
   }
 }

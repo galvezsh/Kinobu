@@ -1,7 +1,7 @@
 # Echo, Kinobu's agent notices: kinobu-notify runs it in the background for every notice, and Willow for its own. It
 # sends the notification itself over D-Bus, so the header shows the agent's name with a small terminal icon (notify-send
 # cannot set that icon), and waits for a click to bring back the terminal the agent runs in (or Willow).
-# It ends when the notice is clicked or closed, or after four hours; told to end (SIGTERM: another notice comes in its
+# It ends when the notice is clicked or closed, or after a day; told to end (SIGTERM: another notice comes in its
 # place, or it was seen), it takes its notice away, which GNOME lets nobody else do.
 # Not tied to an app on purpose: GNOME removes an app's notices as soon as their sender leaves
 # the bus, and only notices without an app survive notify-send-style senders.
@@ -95,7 +95,7 @@ def main(argv=None):
 
     bus.signal_subscribe("org.freedesktop.Notifications", "org.freedesktop.Notifications", None,
                          "/org/freedesktop/Notifications", None, Gio.DBusSignalFlags.NONE, on_signal)
-    GLib.timeout_add_seconds(4 * 3600, loop.quit)
+    GLib.timeout_add_seconds(24 * 3600, loop.quit)      # an agent that is left working at night is looked at in the morning
     loop.run()
     if ended:
         try:

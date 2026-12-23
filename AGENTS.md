@@ -59,6 +59,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/willow/` | Willow without its windows (the talk, `talk.py`, that decides, and its parts; settings, prompt, Claude Code, hearing, speaking; its tools, the desk that decides which ask first, and the MCP server that brings the calls): no GTK, tested alone |
 | `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash`, `kinobu-face` |
 | `src/kinobu/unseen.py` | The signs of a text that nobody sees, or that turn it round: written as their number (`written`), or out (`without`) |
+| `src/kinobu/sheet.py` | The sheet of the keys, with those that the person has now: for Trail and for Willow, no window |
 | `src/kinobu/whole.py` | A file of the person's written whole or not at all: what the apps and Willow keep (the installer's own way is `system/files.py`) |
 | `src/kinobu/run.py` | What the `$PREFIX/bin` wrappers run: `run.py <tool or app> ARGS`. A window that cannot open is told by it, with a notice (`WINDOWS`) |
 | `src/kinobu/selfupdate.py` | `kinobu update`: the latest GitHub release, checked, unpacked, handed the run |
@@ -128,7 +129,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   an update must bring goes also in `ELSEWHERE` and in the block that uses it, with `packages_step`.
 - **A shortcut**: `SHORTCUTS` in `blocks/shortcuts.py`, at its end if it is a `launch:`, and keeping to the rule that Trail teaches (its comment); a `launch:<x>` also needs a case in
   `tools/launch.py`; a clash with a GNOME default goes in `RELEASES`; its text, as it is, in `trail` of `files/i18n/*.json`.
-- **A text or a language**: `files/i18n/<language>.json` (`en.json` has every key).
+- **A text or a language**: `files/i18n/<language>.json` (`en.json` has every key). Which one is used is said in one place, `i18n.language` (and `texts.js` in the extension): the first of the person's that Kinobu speaks.
 - **A block**: its module in `blocks/`, then `ORDER` and the modes in `blocks/__init__.py`.
 - **An agent**: `CATALOGUE` and `AGENT_TOOLS`, `blocks/ai.py`, `blocks/context.py`
   (`AGENTS`), its name in `tools/notify.py`, a row in `files/skills/kinobu-system/agents.md`.

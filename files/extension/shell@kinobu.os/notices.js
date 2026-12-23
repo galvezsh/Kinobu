@@ -24,6 +24,7 @@ const EVERY = 20, TIMES = 7;
 const USB_SETTLE = 5;       // seconds: a USB 3 device may show up at USB 2 speed first
 const USB_GONE = 10;        // seconds without it to call it unplugged: waking the computer up takes them all away and back
 const OPENS = 10;           // seconds GNOME has to open a drive by itself
+const EJECTS = 120e6;       // µs in which GNOME lets go of a drive, once it is asked to
 const UPOWER = 'org.freedesktop.UPower';
 const UDISKS = 'org.freedesktop.UDisks2';
 
@@ -251,7 +252,7 @@ export class Notices {
 
     // --- USB drives ---
     _watchDrives() {
-        this._ejecting = new Set();
+        this._ejecting = new Map();         // a folder → when GNOME was asked to let it go (it may say that it is in use)
         this._devices = new Map();          // a mounted folder → the device it was on
         this._opened = new Set();           // the devices that opened since they were plugged in
         this._closed = new Map();           // a drive that does not open → its notice
@@ -274,7 +275,7 @@ export class Notices {
                 this._later(OPENS, () => this._didItOpen(volume, device?.split('/').pop() ?? ''));
             },
             'volume-removed', (_monitor, volume) => this._closed.get(volume)?.destroy(),
-            'mount-pre-unmount', (_monitor, mount) => this._ejecting.add(mount.get_root().get_uri()),
+            'mount-pre-unmount', (_monitor, mount) => this._ejecting.set(mount.get_root().get_uri(), GLib.get_monotonic_time()),
             'mount-removed', (_monitor, mount) => this._gone(mount), this);
     }
 
@@ -283,7 +284,9 @@ export class Notices {
         const folder = mount.get_root().get_uri();
         const device = this._devices.get(folder);
         this._devices.delete(folder);
-        if (!this._ejecting.delete(folder) && device && !GLib.file_test(device, GLib.FileTest.EXISTS))
+        const ejected = GLib.get_monotonic_time() - (this._ejecting.get(folder) ?? -Infinity) < EJECTS;
+        this._ejecting.delete(folder);
+        if (!ejected && device && !GLib.file_test(device, GLib.FileTest.EXISTS))
             this._tell('unplugged', 'unplugged', 'drive-removable-media-symbolic', {name: mount.get_name()});
     }
 

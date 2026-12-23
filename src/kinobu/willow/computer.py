@@ -327,11 +327,11 @@ def key_find(_desk: "Desk", words: str) -> Plan:
     """The rows of Trail's list that have those words, or the whole list: it is short, and the model reads it."""
     def run(_choice: str) -> Done:
         """Those with more of the words, first."""
+        from kinobu import sheet  # the table of the keys comes with a good part of the installer
         try:
-            text = (Paths.installed().data / "shortcuts.tsv").read_text(encoding="utf-8")
+            rows = [" · ".join(row[1:]) for row in sheet.rows()]
         except OSError as error:
             raise Refused("There is no list of shortcuts on this computer.") from error
-        rows = [" · ".join(line.split("\t")[1:]) for line in text.splitlines() if line.count("\t") == 2]
         wanted = [plain(word) for word in words.split() if len(plain(word)) > 2]
         marks = {row: sum(word in plain(row) for word in wanted) for row in rows}
         found = sorted((row for row in rows if marks[row]), key=lambda row: -marks[row])

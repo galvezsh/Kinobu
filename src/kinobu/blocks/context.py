@@ -1,7 +1,6 @@
 """Block "context": the agents' skills (the system's, developing programs, the council), the read-only
 subagent, the note in their global instructions, the answer style and the notifications (hooks)."""
 
-import json
 import os
 import re
 
@@ -10,8 +9,7 @@ from kinobu.blocks.common import render, unless_out, user_file
 from kinobu.blocks.shortcuts import SHORTCUTS, pretty_all
 from kinobu.catalogue import AGENT_TOOLS
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
-from kinobu.paths import files_dir
-from kinobu.tools.notify import WAIT
+from kinobu.tools.notify import WAIT, t
 
 SKILLS = {   # skill → its files (files/skills/<skill>/)
     f"{APP_ID}-system": ("SKILL.md", "shortcuts.md", "software.md", "desktop.md", "look.md", "hardware.md", "agents.md"),
@@ -37,18 +35,6 @@ def user_language() -> str:
     """The user's language for the note: "Spanish (es_ES)"."""
     raw = locale()
     return f"{LANGUAGES.get(raw.split('_')[0], raw)} ({raw})"
-
-
-def notify_text(key: str) -> str:
-    """A text of the notices (files/i18n, "notify") in the user's language, English when missing."""
-    for code in (locale().split("_")[0], "en"):
-        try:
-            text = json.loads((files_dir() / "i18n" / f"{code}.json").read_text())["notify"].get(key)
-        except (OSError, KeyError, json.JSONDecodeError):
-            text = None
-        if text:
-            return text
-    return key
 
 
 def values(ctx: Ctx) -> dict[str, object]:
@@ -135,7 +121,7 @@ def hooks(c: Ctx) -> dict:
         "Notification": {"matcher": "idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
                          "hooks": [{"type": "command", "command": f"{n} claude waiting", "timeout": 10, "async": True}]},
         "PermissionRequest": {"hooks": [{"type": "command", "command": f"{n} claude permission", "timeout": WAIT + 15,
-                                         "statusMessage": notify_text("gate_wait")}]},
+                                         "statusMessage": t("gate_wait")}]},
         "SessionStart": {"matcher": "compact",
                          "hooks": [{"type": "command", "command": f"{n} claude compacted", "timeout": 5}]},
     }

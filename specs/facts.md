@@ -350,6 +350,13 @@ All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubun
 - **Of a use that is seen**: U+200D and U+FE0F inside an emoji ("👩‍💻"), U+200C and U+200D between letters of Persian or Hindi, the tags after 🏴 in three flags (England's, Scotland's, Wales's).
 - A language model reads them all: 128 signs of the tags (U+E0000 on) are ASCII one by one.
 
+## The extensions' states, and the language (2026-12-24)
+- `org.gnome.Shell.Extensions.GetExtensionInfo` on GNOME 50.1, tried in a session of nobody's: `state` 2 or 6 when it is off, by its own switch or by `disable-user-extensions`; `{}` for one that GNOME does not know yet. The
+  property `UserExtensionsEnabled` can be written, and `EnableExtension` then has it working in less than a second, with no new login.
+- `LANGUAGE` is a list in the person's order (`ca_ES:ca:es_ES:es:en`): GNOME takes the first one that each app has, and so does Kinobu since then (`i18n.language`, `texts.js`).
+- A `GtkLabel` does not cut a run of tabs, and needs their whole width; a word of 20,000 letters with no place to be cut takes it, or a `GtkTextView` with `WORD_CHAR`, 11 s. With `WrapMode.CHAR`, 0.1 s.
+- Only one started with `SUPPORTS_STARTUP_NOTIFICATION` and the display's launch context gets GNOME's leave to come to the front (`XDG_ACTIVATION_TOKEN`).
+
 ## Reading mail through GNOME's accounts (2026-12-22, read, not tried)
 - GNOME Online Accounts 3.58, introspected: a Google account has the interfaces `Mail` (`ImapSupported`, `ImapHost`, `ImapUserName`, `ImapUseSsl`, `ImapUseTls`) and `OAuth2Based` (`GetAccessToken() → token, seconds`). No token was asked for and no mail was read.
 - [Gmail's IMAP extensions](https://developers.google.com/workspace/gmail/imap/imap-extensions): `X-GM-EXT-1` in `CAPABILITY`; `UID SEARCH X-GM-RAW "…"` is the search of its web page; `X-GM-MSGID`, `X-GM-THRID`. The folders are known by their attribute in `LIST` (`\All`, `\Junk`, `\Trash`, `\Drafts`). It does not say how a quote is written inside `X-GM-RAW`.

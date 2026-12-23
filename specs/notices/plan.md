@@ -20,6 +20,10 @@ gave it (`take_away`; why, in facts.md).
   already told (the failing disks, the USB devices) is kept in variables of the module, which live until the session ends. Every
   timer and signal is undone in `destroy()`. A notice is given through `_tell(which, title, icon, values, options)`, where
   `options` is `{critical: boolean, clicked: () => void}`, both optional.
+- **Unplugged without ejecting it**: a drive that GNOME was asked to let go of in the last two minutes is not told. Longer ago it said that the drive was in use, and
+  the person went on with it (`mount-pre-unmount` comes before GNOME tries).
+- **When the extension does not work** Ripple and Echo say why (`shellext.problem`): log out and in for a new one; a button, "Turn it on", when it is off, which is also how GNOME
+  leaves all of them after going down; that it is not made for this GNOME.
 - **Sound (AC11)**: `sound: new MessageTray.Sound(null, 'dialog-warning')` in the notification. GNOME plays it with the banner and
   keeps it quiet with Do Not Disturb or with the alert sounds off. A critical notice is shown even with Do Not Disturb:
   then `_tell` gives it no sound.

@@ -13,7 +13,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
-from kinobu.apps import choices, shellext  # noqa: E402
+from kinobu.apps import choices  # noqa: E402
 from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.apps.ripple_settings import (  # noqa: E402
     FASTEST,
@@ -63,7 +63,7 @@ class Window(choices.Choices):
             self.page.add(self.scrolling())
         self.reset = Adw.ButtonRow(title=t("reset"))
         self.reset.connect("activated", lambda _r: self.keep(clear))
-        self.finish("mouse", t("no_touchpad") if not has_touchpad() else t("log_out") if not shellext.running() else "", self.reset)
+        self.finish("mouse", "" if has_touchpad() else t("no_touchpad"), self.reset)
 
     def scrolling(self) -> Adw.PreferencesGroup:
         """The slider of the scroll speed: it saves a moment after it stops, or with the window."""
@@ -75,6 +75,9 @@ class Window(choices.Choices):
         self.scale.set_draw_value(True)
         self.scale.set_value_pos(Gtk.PositionType.RIGHT)
         self.scale.update_property([Gtk.AccessibleProperty.LABEL], [t("scroll")])
+        for one in list(self.scale.observe_controllers()):
+            if isinstance(one, Gtk.EventControllerScroll):         # the page moves over it too, and the speed stays as it was
+                one.set_propagation_phase(Gtk.PropagationPhase.NONE)
         for side in ("top", "bottom", "start", "end"):
             getattr(self.scale, f"set_margin_{side}")(12)
         self.scale.connect("value-changed", self.on_scale)

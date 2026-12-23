@@ -181,9 +181,10 @@ def in_trash(path: Path, was: tuple) -> Path | None:
     """What was thrown away from there, in the trash: it is still the same one."""
     for trash in trashes(path):
         try:
-            for entry in os.scandir(trash / "files"):
-                if entry.inode() == was[1] and identity(Path(entry.path)) == was:
-                    return Path(entry.path)
+            with os.scandir(trash / "files") as there:
+                for entry in there:
+                    if entry.inode() == was[1] and identity(Path(entry.path)) == was:
+                        return Path(entry.path)
         except OSError:
             continue
     return None

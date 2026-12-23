@@ -48,6 +48,7 @@ class TestMemory(unittest.TestCase):
 
     def test_in_another_language(self):
         """Asked for in the language that they speak, no card either; in one that nobody was speaking, the card."""
+        self.desk.language = "es"
         self.assertIn("is kept", self.say("Remember that my doctor is Doctor Vega", text="my doctor is Doctor Vega"))
         self.assertEqual(len(self.cards), 1)
         self.desk.language = "en"

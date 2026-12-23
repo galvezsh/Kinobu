@@ -13,6 +13,7 @@ from unittest import mock
 
 from gi.repository import GdkPixbuf, GLib
 
+from kinobu import sheet
 from kinobu.apps import ripple_settings as ripple
 from kinobu.apps import theme as engine
 from kinobu.paths import files_dir
@@ -678,7 +679,7 @@ class TestComputer(Base):
         self.patch(do, "screenshot", shot)
         with mock.patch.object(computer, "t", lambda key: json.loads(
                 (files_dir() / "i18n/es.json").read_text())["voice"][key]):
-            self.desk.sentence = "¿Qué pone en la pantalla?"
+            self.desk.sentence, self.desk.language = "¿Qué pone en la pantalla?", "es"
             self.assertEqual(self.plan("screen").level, LOOK)
             done = self.desk.answer("screen", {}, threading.Event())
             self.desk.sentence = "Pon música"
@@ -708,6 +709,7 @@ class TestComputer(Base):
         (place / "secret.md").write_text("no")
         (place / "shortcuts.tsv").write_text("Apps\tSuper + E\tGestor de archivos\nApps\tImpr Pant\tCaptura de pantalla\n")
         self.patch(computer.Paths, "installed", lambda: mock.Mock(skills=place, data=place))
+        self.patch(sheet, "SHEET", place / "shortcuts.tsv")
         self.assertEqual((self.call("guide", name="look"), self.plan("guide", name="look").level), ("Themes", LOOK))
         for name in ("../secret", "/etc/passwd", "", "look.md"):
             self.assertIn("There are: look", self.refused("guide", name=name))

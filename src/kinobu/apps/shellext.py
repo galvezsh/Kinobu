@@ -1,26 +1,45 @@
-"""What the apps share with Kinobu's GNOME extension (files/extension): is it running, and the small JSON
+"""What the apps share with Kinobu's GNOME extension (files/extension): does it work, and the small JSON
 files in ~/.config/kinobu that the apps write and it follows."""
 
 import json
 import os
+import sys
 
 from gi.repository import Gio, GLib
 
 from kinobu import whole
 
 UUID = "shell@kinobu.os"
+EXTENSIONS = "org.gnome.Shell.Extensions"
+# GNOME Shell's ExtensionState: active, inactive, out of date, ready, going off, coming on
+STATES = {1: "", 2: "part_off", 4: "part_old", 6: "part_off", 7: "part_off", 8: ""}
 FOLDER = os.path.join(os.path.expanduser("~"), ".config", "kinobu")
 
 
-def running() -> bool:
-    """True when GNOME has the extension working (a new one starts at the next login)."""
+def ask(interface: str, method: str, *args: GLib.Variant) -> tuple:
+    """One of GNOME Shell's answers about its extensions."""
+    return Gio.bus_get_sync(Gio.BusType.SESSION).call_sync("org.gnome.Shell.Extensions", "/org/gnome/Shell/Extensions", interface, method,
+                                                           GLib.Variant.new_tuple(*args), None, 0, 2000, None).unpack()
+
+
+def problem() -> str:
+    """Why the extension does not work, by the name of its text: a new one, or one that failed, starts at the next login; one that is off
+    is turned on; one that is not made for this GNOME waits for another Kinobu. Nothing when it works."""
     try:
-        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-        info = bus.call_sync("org.gnome.Shell.Extensions", "/org/gnome/Shell/Extensions", "org.gnome.Shell.Extensions",
-                             "GetExtensionInfo", GLib.Variant("(s)", (UUID,)), None, 0, 2000, None).unpack()[0]
+        state = ask(EXTENSIONS, "GetExtensionInfo", GLib.Variant("s", UUID))[0].get("state")
     except GLib.Error:
-        return False
-    return info.get("state") == 1
+        return "log_out"
+    return STATES.get(state, "log_out")
+
+
+def turn_on() -> None:
+    """The extension, and all of them if GNOME has them off: it does so by itself when it went down."""
+    try:
+        ask("org.freedesktop.DBus.Properties", "Set", GLib.Variant("s", EXTENSIONS), GLib.Variant("s", "UserExtensionsEnabled"),
+            GLib.Variant("v", GLib.Variant("b", True)))
+        ask(EXTENSIONS, "EnableExtension", GLib.Variant("s", UUID))
+    except GLib.Error as error:
+        print(error.message, file=sys.stderr)
 
 
 def read(path: str) -> dict:

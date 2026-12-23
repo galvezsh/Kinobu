@@ -3,6 +3,7 @@ desktop language, its Python packages through uv)."""
 
 import os
 
+from kinobu.apps import i18n
 from kinobu.blocks.apps import handy_settings_step
 from kinobu.blocks.common import AGAIN, packages_step, render, system_file
 from kinobu.engine.step import USER, Block, Change, Ctx, Heading, Note, Step
@@ -34,8 +35,8 @@ PIPER = {   # language → voices (path on Hugging Face, SHA-256 of the .onnx an
 
 
 def language() -> str:
-    """The desktop language if Willow has voices for it, English otherwise."""
-    lang = os.environ.get("LANG", "").split("_")[0].split(".")[0]
+    """The language that Willow speaks here (its texts'), if it has voices for it; English otherwise."""
+    lang = i18n.language()
     return lang if lang in PIPER else "en"
 
 

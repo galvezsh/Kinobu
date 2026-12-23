@@ -1,16 +1,17 @@
-// The texts of Kinobu's apps, in the desktop's language over English. `part`: whose they are in files/i18n/*.json
+// The texts of Kinobu's apps, over English: in the first of the person's languages that Kinobu speaks. `part`: whose they are in files/i18n/*.json
 import GLib from 'gi://GLib';
 
+const read = (extension, language) => JSON.parse(new TextDecoder().decode(
+    GLib.file_get_contents(`${extension.path}/../../../kinobu/current/files/i18n/${language}.json`)[1]));
+
 export function texts(extension, part) {
-    const out = {};
-    for (const language of ['en', GLib.get_language_names()[0].split(/[_.@]/)[0]]) {
+    for (const name of [...GLib.get_language_names(), 'en']) {
         try {
-            const [, bytes] = GLib.file_get_contents(`${extension.path}/../../../kinobu/current/files/i18n/${language}.json`);
-            Object.assign(out, JSON.parse(new TextDecoder().decode(bytes))[part]);
+            return {...read(extension, 'en')[part], ...read(extension, name.split(/[_.@]/)[0])[part]};
         } catch {   // a language Kinobu does not speak
         }
     }
-    return out;
+    return {};
 }
 
 // One of Kinobu's commands, and the one that opens its windows and tools

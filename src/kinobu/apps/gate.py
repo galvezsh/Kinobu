@@ -3,6 +3,7 @@
 # in sight. It prints "allow" (or the number of one of its choices) or "deny"; closing it, Esc, "In terminal" or the countdown print nothing, so the agent's own
 # prompt in the terminal decides. "In terminal" also brings that terminal to the front. Every text comes translated from kinobu-notify.
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from kinobu.unseen import written
 
 HEIGHT = 220                                       # px of what is asked, at most
 SHORT = 4000                                       # letters: they fill that box more than four times over
+NO_BREAK = re.compile(r"\S{500}|\t{8}")            # a label would be as wide as those tabs, and seconds in finding where to cut such a word
+QUIET = 800                                        # ms in which no key or click that was on its way answers
 CSS = """
 window.kinobu-approve { border: 2px solid var(--accent-bg-color); border-radius: 15px; }
 .kinobu-approve .kinobu-icon { color: var(--accent-color); }
@@ -44,7 +47,7 @@ def parse(argv=None):
     p.add_argument("--choice", action="append", default=[])    # in place of "allow", a button each: it prints which, from 1
     args = p.parse_args(argv)
     if args.detail_file:                           # if it cannot be read, no window: a yes must be to the whole of it
-        args.detail = Path(args.detail_file).read_text(encoding="utf-8")
+        args.detail = Path(args.detail_file).read_bytes().decode()       # read as text, a carriage return would be the end of a line
     for name in ("project", "tool", "detail"):     # what others write: what cannot be seen in it is seen here
         setattr(args, name, written(getattr(args, name)))
     return args
@@ -57,13 +60,14 @@ def line(text, css, **kwargs):
 
 def whole(text, more):
     """All of it, in a box that has its size from the first moment: a `TextView` knows its own a second later, and the buttons
-    moved under the pointer. Only what is long goes in one, that fills the box whatever it says."""
-    if len(text) <= SHORT:
+    moved under the pointer. Only what is long goes in one, that fills the box whatever it says, and what a label cannot cut."""
+    unbroken = NO_BREAK.search(text)
+    if len(text) <= SHORT and not unbroken:
         return scrolled(line(text, ["monospace", "kinobu-detail"], xalign=0, selectable=True), HEIGHT, more)
-    view = Gtk.TextView(editable=False, cursor_visible=False, accepts_tab=False, wrap_mode=Gtk.WrapMode.WORD_CHAR,
+    view = Gtk.TextView(editable=False, cursor_visible=False, accepts_tab=False, wrap_mode=Gtk.WrapMode.CHAR if unbroken else Gtk.WrapMode.WORD_CHAR,
                         css_classes=["monospace", "kinobu-detail"])
     view.get_buffer().set_text(text)
-    return scrolled(view, HEIGHT, more, full=True)
+    return scrolled(view, HEIGHT, more, full=len(text) > SHORT)
 
 
 # Terminals that are GApplications: activated over D-Bus (as Echo's notices do)
@@ -133,6 +137,7 @@ def build(app, args):
 
     buttons = Gtk.Box(spacing=10, homogeneous=True, margin_top=4)
     yeses = [(label, str(number), "kinobu-allow") for number, label in enumerate(args.choice, 1)]
+    first = None                               # where the keyboard goes: the first one that allows nothing
     for label, answer, css in (*(yeses or [(args.allow, "allow", "kinobu-allow")]),
                                (args.terminal, "", "kinobu-terminal"),
                                (args.deny, "deny", "kinobu-deny")):
@@ -140,6 +145,7 @@ def build(app, args):
             continue
         button = Gtk.Button(label=label, css_classes=["pill", "kinobu-choice", css])
         button.connect("clicked", lambda _b, a=answer, c=css: finish(a, c == "kinobu-terminal"))
+        first = first or (button if css != "kinobu-allow" else None)
         buttons.append(button)
     box.append(buttons)
 
@@ -149,14 +155,36 @@ def build(app, args):
     view.set_content(box)
     win.set_content(view)
 
-    # The window takes the keyboard from whatever the user was doing. Two guards so a key or a
+    # The window takes the keyboard from whatever the user was doing. Three guards so a key or a
     # click already on its way never answers: no button starts with the focus (Space and Enter
-    # do nothing until Tab chooses one), and nothing counts during the first moment on screen,
-    # that begins when it is drawn: with the computer busy, later than when it is asked for.
-    ready = [False]
+    # do nothing until Tab chooses one); nothing counts during the first moment on screen,
+    # that begins when it is drawn: with the computer busy, later than when it is asked for; and
+    # who goes on typing takes the keyboard off the buttons, and begins that moment again.
+    ready_at = [float("inf")]
+
+    def wait_a_moment():
+        ready_at[0] = GLib.get_monotonic_time() + QUIET * 1000
+
+    def on_key(_keys, key, _code, state):
+        """Tab with nothing chosen yet, and what somebody types for another window."""
+        focus = win.get_focus()
+        if key == Gdk.KEY_Tab and focus is None and first:
+            first.grab_focus()
+            return True
+        letter = chr(Gdk.keyval_to_unicode(key))
+        typed = letter.isprintable() and not (letter == " " and focus) and not state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK)
+        if typed:
+            win.set_focus(None)
+            wait_a_moment()
+        return False
+
+    keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+    keys.connect("key-pressed", on_key)
+    win.add_controller(keys)
+    win.on_key = on_key                        # for the tests
 
     def finish(answer, to_terminal=False):
-        if not ready[0]:
+        if GLib.get_monotonic_time() < ready_at[0]:
             return
         win.answer = answer
         if to_terminal:
@@ -182,7 +210,7 @@ def build(app, args):
     win.present()
     win.set_focus(None)
     GLib.idle_add(lambda: win.set_focus(None) and False)
-    win.add_tick_callback(lambda *_: GLib.timeout_add(800, lambda: ready.__setitem__(0, True) and False) and GLib.SOURCE_REMOVE)
+    win.add_tick_callback(lambda *_: wait_a_moment() or GLib.SOURCE_REMOVE)
     return win
 
 

@@ -66,7 +66,7 @@ class Window(choices.Choices):
             self.rows[name] = row
         self.page.add(self.agents_group())
         self.page.add(group)
-        self.finish("notifications", "" if shellext.running() else t("log_out"))
+        self.finish("notifications", "")
 
     def agents_group(self) -> Adw.PreferencesGroup:
         """The switch of the agents' sounds, and each sound with Listen."""

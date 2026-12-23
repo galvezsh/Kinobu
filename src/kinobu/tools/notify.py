@@ -29,8 +29,10 @@ import subprocess
 import sys
 import tempfile
 import time
+from functools import cache
 from pathlib import Path
 
+from kinobu.apps.i18n import language, texts
 from kinobu.paths import ROOT, files_dir, runtime
 
 MIN_SECONDS = 20        # "finished" only for tasks that took at least this long
@@ -60,22 +62,12 @@ def env_int(name: str, default: int) -> int:
         return default
 
 
-def lang() -> str:
-    """The desktop language ("es")."""
-    raw = next((os.environ[v] for v in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(v)), "en")
-    return re.split(r"[_.:]", raw)[0] or "en"
+said = cache(texts)                            # each file is read once, for a window has nine of them
 
 
 def t(key: str) -> str:
     """A text of the notices in the desktop language, English when missing."""
-    for code in (lang(), "en"):
-        try:
-            text = json.loads((files_dir() / "i18n" / f"{code}.json").read_text())["notify"].get(key)
-        except (OSError, KeyError, ValueError):
-            text = None
-        if text:
-            return text
-    return key
+    return said("notify", language()).get(key, key)
 
 
 def short(text: str, limit: int = 180) -> str:

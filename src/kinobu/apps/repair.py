@@ -107,6 +107,8 @@ class Window(Adw.ApplicationWindow):
         view = Adw.ToolbarView(content=box)
         view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Echo", subtitle=T["title"])))
         self.set_content(view)
+        self.busy = False
+        self.connect("close-request", lambda _win: self.busy)      # half a repair is left to its end, that is to open the drive again
         self.repairer = Repairer(Gio.bus_get_sync(Gio.BusType.SYSTEM), device, self.show_state)
         self.show_state("ask" if self.repairer.drive else "gone")
 
@@ -118,7 +120,7 @@ class Window(Adw.ApplicationWindow):
 
     def show_state(self, state: str, folder: str = "") -> None:
         """ask, busy, done, failed or gone."""
-        self.folder = folder
+        self.folder, self.busy = folder, state == "busy"
         name = self.repairer.drive.name if self.repairer.drive else ""
         title, text = {
             "ask": (T["title"], f"{T['what'].format(name=name)}\n\n{T['note']}"),
@@ -141,8 +143,15 @@ class Window(Adw.ApplicationWindow):
 
     def on_open(self, _button: Gtk.Button) -> None:
         """The drive in Files, and this window is done."""
-        Gtk.FileLauncher(file=Gio.File.new_for_path(self.folder)).launch(self, None, lambda launcher, result: (
-            launcher.launch_finish(result), self.close()))
+        def opened(launcher: Gtk.FileLauncher, result: Gio.AsyncResult) -> None:
+            """If it did not open, the window stays."""
+            try:
+                launcher.launch_finish(result)
+            except GLib.Error as error:
+                print(error.message, file=sys.stderr)
+            else:
+                self.close()
+        Gtk.FileLauncher(file=Gio.File.new_for_path(self.folder)).launch(self, None, opened)
 
 
 def main(argv: list[str] | None = None) -> int:

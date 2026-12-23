@@ -75,6 +75,10 @@ class TestWindows(unittest.TestCase):
         out = windows("gate")
         for lines, more in ((1, False), (8, False), (30, True), (3000, True)):
             self.assertIn(f"gate, {lines} lines: whole: True its size at once: True more below: {more} with the keyboard: None too soon: ''\n", out)
+        for line in ("gate, by keyboard: ['In terminal', 'Deny', 'Label', 'Allow', 'In terminal'] a letter: NoneType Ctrl+C: In terminal In terminal Space: In terminal",
+                     "gate, just after a letter: '' a moment later: allow", "gate, tabs: in time: True its width: True ",
+                     "gate, hexadecimal: in time: True its width: True ", "gate, a carriage return: in time: True its width: True 'rm x⟨U+000D⟩ls\\nend'"):
+            self.assertIn(f"{line}\n", out)
         self.assertNotRegex(out, "markup|Traceback|CRITICAL")
 
     def test_the_small_ones(self):
@@ -85,6 +89,9 @@ class TestWindows(unittest.TestCase):
                      'ripple, the file: {"later": 1, "gestures": {"3-up": "explode", "5-up": "apps", "4-down": "lock", "4-up": "terminal", "3-sides": "windows"}}',
                      "ripple, what Willow did is seen: Terminal", "ripple, all of GNOME: {} 0 False",
                      "ripple, not kept: 0 ['It could not be saved: the disk may be full']", "ripple, a speed: 50 log out: True", "ripple, closed at once: 60 True",
+                     "ripple, a wheel over the speed: none", "echo, log_out: Log out and in once so that these notices start working. | None",
+                     "echo, part_off: Kinobu's part in GNOME is off, and this does not work without it | Turn it on",
+                     "echo, part_old: Kinobu's part in GNOME is not made for this version of GNOME yet | ", "echo, it works: False | ", "echo, turned on: True",
                      "echo, big letters: fits | by keyboard: 15", "echo, the file: {'off': ['of a newer one', 'disk'], 'agent_sounds': False}",
                      "echo, heard: agent-finished.oga",
                      "repair, big letters: fits | by keyboard: 3", "repair, failed: ['R&D <2026>', 'It could not be repaired here. Plug it into a Windows computer, open "
@@ -94,15 +101,19 @@ class TestWindows(unittest.TestCase):
                      "iris, not seen: ('Look at the camera', 'The picture is too dark. Come closer, or the infrared light of this camera does not work in Linux.')",
                      "iris, added: ('Your face opens the lock screen', 'Done: your face opens the lock screen. Try it with Super+L.') True",
                      "iris, deleted: True | what was asked, and the camera then: [('add', False), ('add', False), ('clear', False)]",
-                     "iris, closed: the camera is off",
+                     "iris, the screen is locked: the camera is off None", "iris, closed: the camera is off 2", "repair, closed while it works: True",
                      "trail: ['Windows', 'Files & <folders>', 'Super_+_Shift_+_F  or  Alt_+_F4', 'Trail', 'Keyboard shortcuts'] | big letters: fits | by keyboard: 5",
-                     "trail, the key again: []", "sprout, big letters: fits | by keyboard: 35", "sprout, the colour of its words: #ff8000",
+                     "trail, the key again: []", "sprout, big letters: fits | by keyboard: 2", "sprout, the colour of its words: #ff8000",
                      "sprout, Ubuntu's logo in a pack that has none: distributor-logo-symbolic", "sprout, at first: False Next True",
-                     "sprout, Next twice: (True, 'Next')", "sprout, one more than there are, before the last one is there: (True, 'Get started') True",
+                     "sprout, Next twice: (True, 'Next', True)", "sprout, one more than there are, before the last one is there: (True, 'Get started', True) True",
                      "sprout, its end: False False"):
             with self.subTest(line=line):
                 self.assertIn(f"{line}\n", out)
         self.assertNotRegex(out, "markup|Traceback|CRITICAL")
+
+    def test_half(self):
+        """Apart, for they have the names of the others: a window that fails while it is made is told, and its program ends."""
+        self.assertIn("half, repair: ['Ripple', 'Echo', 'Iris', 'Echo']\n", windows("half"))
 
     def test_willow(self):
         """The keyboard stays where it is, what is typed waits for whoever types it, and a question that is up is not another one."""

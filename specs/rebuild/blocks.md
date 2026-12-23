@@ -203,7 +203,8 @@ templates and the translations are no longer copied: the engine reads them from
 ## shortcuts — `configure_shortcuts` (shortcuts.sh)
 SHORTCUTS table, SHORTCUT_RELEASES, custom keybindings `kinobu-N`, `free_kinobu_keys`, the
 cheat sheet data `SYSTEM_DIR/data/shortcuts.tsv`, the welcome tour `.desktop`. One that the person changed stays theirs; one that they deleted or put
-back to GNOME's own (it is empty then) stays so in an update, and an install brings it again: it is the way back. **Change**:
+back to GNOME's own (it is empty then) stays so in an update, and an install brings it again: it is the way back. Trail and Willow say the keys
+that GNOME has now (`sheet.py`), and nothing of one that was taken out, nor of dictation without Handy. **Change**:
 stale `custom-keybindings/kinobu-N/` entries beyond the table are reset (`dconf reset -f`).
 
 ## context — `install_context` (context.sh)
@@ -225,7 +226,7 @@ App grid (install only, when desktop ran), welcome tour once after the first ins
 ## Carried-over decisions (AGENTS.md §6 of 0.3.3, still valid)
 Two layers (system + each user, no `/etc/skel`, no dconf system defaults); `kinobu user` for
 other users; quiet screen with the log; a failing agent installer warns; weather city from the
-time zone; the app grid's three folders; Gate's focus rule (no initial focus, 0.8 s); Willow's
+time zone; the app grid's three folders; Gate's focus rule (no initial focus, 0.8 s; the first Tab goes to what allows nothing, and a letter typed takes the keyboard off the buttons and begins the 0.8 s again); Willow's
 powers, `kinobu-do` as its only action command, no memory of the user; the agents' note short
 and the skills read on demand; the boot splash under the maker's logo, chosen by hand; session
 sounds drawn by code; themes as data (specs/themes.md); always installed: Python, Node.js,

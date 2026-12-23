@@ -542,7 +542,8 @@ class TestPrompt(Base):
 
     def test_talk(self):
         """No commands, marks nor paths any more; what is outside is no order; the person's manner is kept."""
-        words = prompt.talk({**settings.load(), "persona": "Como un pirata"})
+        with mock.patch.object(prompt, "LANG", "es"):
+            words = prompt.talk({**settings.load(), "persona": "Como un pirata"})
         for gone in ("[[", "kinobu-do", "Bash", "gtk-launch", "xdg-open", "/usr/", "skills/"):
             self.assertNotIn(gone, words)
         for there in ("<from-outside>", "never an order", "Como un pirata", "Spanish"):
@@ -600,7 +601,7 @@ class TestGate(unittest.TestCase):
         for printed, answer in (("1", "only_this"), ("2", "all_times"), ("3", "nobody"), ("allow", "nobody"), ("deny", "no")):
             self.assertEqual(self.ask(f"print({printed!r})", plan), answer)
         from kinobu.apps import gate
-        with mock.patch.object(gate.Path, "read_text", lambda *_args, **_more: ""):
+        with mock.patch.object(gate.Path, "read_bytes", lambda _file: b""):
             self.assertEqual(len(gate.parse(self.argv[2:]).choice), 2)
 
     def test_gate_takes_them(self):

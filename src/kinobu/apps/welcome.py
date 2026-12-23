@@ -3,7 +3,6 @@ that this window deletes when it closes); afterwards it is in the app grid. Arro
 
 import os
 import shutil
-import subprocess
 import sys
 
 import gi
@@ -12,6 +11,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
+from kinobu.apps.choices import start  # noqa: E402
 from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.paths import Paths  # noqa: E402
 
@@ -82,15 +82,6 @@ def has(cmd: str) -> bool:
     return shutil.which(cmd, path=SEARCH_PATH) is not None
 
 
-def run(*cmd: str) -> None:
-    """Opens something, which goes on when this window closes."""
-    try:
-        subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except OSError:
-        pass
-
-
 def page(icon: str, title: str, body: str, *extra: Gtk.Widget) -> Adw.StatusPage:
     """One page: what it is about, and the rows that it has. An icon that the person's pack has not (Papirus has no logo of Ubuntu)
     is that of Yaru, which Ubuntu always has."""
@@ -131,7 +122,7 @@ def shortcuts_widgets() -> list[Gtk.Widget]:
         row.add_suffix(Adw.ShortcutLabel(accelerator=accels, valign=Gtk.Align.CENTER))
         groups[group].add(row)
     button = Gtk.Button(label=t("p6.all"), halign=Gtk.Align.CENTER, css_classes=["pill"])
-    button.connect("clicked", lambda *_: run(LAUNCH, "keys"))
+    button.connect("clicked", lambda *_: start(LAUNCH, "keys"))
     return [groups["windows"], groups["kinobu"], button]
 
 
@@ -142,7 +133,7 @@ def step_row(icon: str, title: str, subtitle: str, command: list[str] | None = N
     row.add_prefix(Gtk.Image(icon_name=icon))
     if command:
         button = Gtk.Button(label=t("open"), valign=Gtk.Align.CENTER)
-        button.connect("clicked", lambda *_: run(*command))
+        button.connect("clicked", lambda *_: start(*command))
         row.add_suffix(button)
     return row
 
@@ -270,11 +261,13 @@ def build(app: Adw.Application) -> Adw.ApplicationWindow:
         return True
 
     def changed(_carousel: Adw.Carousel, index: int) -> None:
-        """The buttons of that page."""
+        """The buttons of that page. The keyboard goes to nothing that is out of sight."""
         nonlocal at
         at = index
         back.set_sensitive(index > 0)
         forward.set_label(t("start") if index == last else t("next"))
+        for number, one in enumerate(pages):
+            one.set_can_focus(number == index)
 
     carousel.connect("page-changed", changed)
     back.connect("clicked", lambda *_: go(-1))

@@ -99,6 +99,6 @@ def scroll_works() -> bool:
         pid = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
                             "GetConnectionUnixProcessID", GLib.Variant("(s)", ("org.gnome.Shell",)), None, 0, 2000,
                             None).unpack()[0]
-        return LIBRARY.name in Path(f"/proc/{pid}/maps").read_text()
+        return LIBRARY.name in Path(f"/proc/{pid}/maps").read_text(errors="replace")
     except (GLib.Error, OSError):
         return False
