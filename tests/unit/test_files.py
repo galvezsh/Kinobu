@@ -59,9 +59,13 @@ class TestTheirs(unittest.TestCase):
     def test_a_mark_that_is_missing(self):
         """Without the mark of its end, what comes after Kinobu's block is still the person's."""
         real = self.there(BASHRC, f"before\n{BEGIN}\nours\nafter\nmore\n".encode())
-        self.f.block(BASHRC, BEGIN, END, "ours\nnew")
-        self.assertEqual(real.read_text(), f"before\n{BEGIN}\nours\nnew\n{END}\nafter\nmore\n")
-        self.assertFalse(self.f.block(BASHRC, BEGIN, END, "ours\nnew"))
+        self.f.block(BASHRC, BEGIN, END, "ours")
+        self.assertEqual(real.read_text(), f"before\n{BEGIN}\nours\n{END}\nafter\nmore\n")
+        self.assertFalse(self.f.block(BASHRC, BEGIN, END, "ours"))
+        # Of another version: not one line of it goes, because half a statement would stop the shell there
+        real.write_text(f"{BEGIN}\nif true; then\n  a=1\nfi\nb=2\n")
+        self.f.block(BASHRC, BEGIN, END, "if true; then\n  a=2\nfi")
+        self.assertEqual(real.read_text(), f"{BEGIN}\nif true; then\n  a=2\nfi\n{END}\nif true; then\n  a=1\nfi\nb=2\n")
         # The same, twice in the file: the whole one is Kinobu's
         real.write_text(f"{BEGIN}\na\n{BEGIN}\nours\n{END}\nb\n")
         self.f.block(BASHRC, BEGIN, END, "ours")

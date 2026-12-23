@@ -38,7 +38,8 @@ def lines_of(text: str) -> list[str]:
 
 def marked(lines: list[str], begin: str, end: str, content: Iterable[str] = ()) -> list[tuple[int, int]]:
     """Where the marked blocks are: (its first line, the line after its last one). A begin whose end somebody took out is not
-    a block, because what comes after it may be the person's: with `content`, only its line and the ones that are still ours."""
+    a block, because what comes after it may be the person's: with `content`, its line and all of ours, or its line alone when
+    they are not the same any more (some of them would leave half a statement, and the shell reads no further)."""
     plain = [line.rstrip("\r\n") for line in lines]
     spans, ours = [], list(content)
     for at in (i for i, line in enumerate(plain) if line == begin):
@@ -46,10 +47,8 @@ def marked(lines: list[str], begin: str, end: str, content: Iterable[str] = ()) 
         if close < len(plain) and plain[close] == end:
             spans.append((at, close + 1))
         elif ours:
-            same = 0
-            while same < len(ours) and plain[at + 1 + same:at + 2 + same] == [ours[same]]:
-                same += 1
-            spans.append((at, at + 1 + same))
+            whole = plain[at + 1:at + 1 + len(ours)] == ours
+            spans.append((at, at + 1 + (len(ours) if whole else 0)))
     return spans
 
 
