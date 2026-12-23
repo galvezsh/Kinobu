@@ -6,7 +6,7 @@ import os
 import shutil
 import tarfile
 
-from kinobu import catalogue
+from kinobu import APP_ID, catalogue
 from kinobu.blocks.common import packages_step, render
 from kinobu.check import os_release
 from kinobu.engine.step import UPDATE, Block, Change, Ctx, Heading, Note, Step
@@ -275,13 +275,16 @@ def graal_installed(c: Ctx) -> bool:
 
 
 def install_graal(c: Ctx) -> None:
-    """Download, check, unpack beside the target, then move it into place whole."""
-    archive = c.sys.files.temp_file("graalvm.tar.gz")
+    """Download (a cut one goes on in the next run), check, unpack beside the target, then move it into place whole."""
+    archive = c.paths.home / ".cache" / APP_ID / f"graalvm-{GRAAL_VERSION}.tar.gz"
     c.sys.net.download(GRAAL_URL, archive, sha256=GRAAL_SHA256, resume=True)
     out = c.sys.files.temp_dir() / "graalvm"
     shutil.rmtree(out, ignore_errors=True)
-    with tarfile.open(c.sys.files.p(archive)) as tar:
-        tar.extractall(out, filter="tar")
+    try:
+        with tarfile.open(c.sys.files.p(archive)) as tar:
+            tar.extractall(out, filter="tar")
+    finally:
+        c.sys.files.remove_user(archive)
     tops = [p for p in out.iterdir() if p.is_dir()]
     if len(tops) != 1:
         raise KinobuError(E_CHECKSUM, "the GraalVM archive does not hold one folder")

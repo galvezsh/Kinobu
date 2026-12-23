@@ -162,10 +162,13 @@ calls, keeps files in a temp root, answers from fixtures). Rules:
 - **A file of the person's changed in place** (these two and what `kinobu remove` takes out of them; `change_theirs`): every byte that is not ours stays, also what is not UTF-8
   (`as_text`, `as_bytes`) and the ends of the lines; one that is there and cannot be read is `E-FILE`, never an empty one; a link of theirs stays a link and its file changes; the
   copy is as private as the file; a block whose end mark is missing takes nothing with it.
-- `net.download(url, dest, sha256=None, resume=False, live=True)` — curl with `-fsSL
+- `files.temp_dir()` — what is only for now, in `/var/tmp` (`/tmp` is memory, and an unpacked Java is a gigabyte of it); it goes after each step, and one that a
+  power cut left goes in a run of another day. `files.beside(path)` — for a command that makes a folder of the user's by itself (`git clone`): next to its place,
+  and there only whole and on the disk.
+- `net.download(url, dest, sha256=None, resume=False)` — curl with `-q --proto =https -fsSL
   --connect-timeout 20 --speed-limit 10240 --speed-time 60 --retry 3 --retry-delay 5
-  --retry-connrefused` (proven in 0.3.3); `.part` + rename; resume `-C -`, error 33 → restart;
-  SHA-256 checked before the rename; mismatch → `KinobuError(E-CHECKSUM)`.
+  --retry-connrefused` (proven in 0.3.3); without the person's `~/.curlrc` and never without HTTPS, also where a site sends it; `.part` + rename; resume `-C -`,
+  errors 33 and 22 (416: it had arrived whole) → restart; SHA-256 checked and the disk waited for before the rename; mismatch → `KinobuError(E-CHECKSUM)`.
 - `net.get_json(url)` — small API calls (GitHub, extensions.gnome.org), same timeouts.
 - `apt.there(package)` is not `apt.installed(package)`: one that a cut left unpacked or half configured is there, and `apt.repair` ends it before anything else is
   asked of APT; the list of what was installed keeps it.

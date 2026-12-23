@@ -248,6 +248,84 @@ class TestApps(unittest.TestCase):
         self.assertFalse({"Claude", "Ollama", "commit"} & set(apps.HANDY_WORDS), "they would change ordinary words")
 
 
+class TestCutHalfway(unittest.TestCase):
+    """What a power cut left by halves is never taken for whole (AC4)."""
+
+    def setUp(self):
+        """A desktop with Kinobu, and nothing chosen."""
+        self.w = World(chosen=set())
+        self.addCleanup(self.w.close)
+        self.omb = self.w.home(".oh-my-bash")
+
+    def clones(self):
+        """The times Oh My Bash was brought."""
+        return len(self.w.proc.ran("git", "clone"))
+
+    def test_oh_my_bash(self):
+        """A clone without its file goes and comes again; a folder that is something else is the person's; nobody is asked for a password."""
+        (self.omb / ".git").mkdir(parents=True)
+        run(self.w)
+        self.assertTrue((self.omb / "oh-my-bash.sh").is_file())
+        self.assertFalse((self.omb / ".git").exists())
+        run(self.w)
+        self.assertEqual(self.clones(), 1)
+        (self.omb / "oh-my-bash.sh").unlink()
+        (self.omb / "mine").write_text("x")
+        run(self.w)
+        self.assertEqual((self.omb / "mine").read_text(), "x")
+        self.assertIn("Oh My Bash could not be installed", self.w.ctx.ui.report.warnings[-1])
+
+    def test_a_clone_that_fails(self):
+        """Nothing takes its place, and what it left goes the next time."""
+        answer = self.w.proc.handler
+
+        def cut(argv):
+            """The network goes out in the middle."""
+            if argv[:2] == ["git", "clone"]:
+                Path(argv[-1], ".git").mkdir(parents=True)
+                return (128, "")
+            return answer(argv)
+        self.w.proc.handler = cut
+        run(self.w)
+        self.assertFalse(self.omb.exists())
+        self.assertIsNone(self.w.m.sys.ledger.find("tree", "/home/tester/.oh-my-bash"))
+        self.w.proc.handler = answer
+        run(self.w)
+        self.assertEqual([p.name for p in self.w.home().glob(".oh-my-bash*")], [".oh-my-bash"])
+
+    def test_an_extension(self):
+        """Its folder with its files empty: GNOME would not load it, for ever."""
+        run(self.w)
+        uuid = desktop.EGO_EXTENSIONS[0]
+        real = self.w.m.real(str(desktop.extension_folder(self.w.ctx, uuid) / "metadata.json"))
+        real.write_text("")
+        run(self.w)
+        self.assertTrue(real.read_text())
+
+    def test_java_goes_on(self):
+        """What was downloaded stays for the next run, and goes once it is installed."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        cache, asked = w.home(".cache/kinobu"), []
+        download = w.m.sys.net.download
+
+        def cut(url, dest, **how):
+            """The person stops it halfway."""
+            if url == apps.GRAAL_URL:
+                asked.append((dest.name, how["resume"]))
+                w.m.real(f"{dest}.part").parent.mkdir(parents=True, exist_ok=True)
+                w.m.real(f"{dest}.part").write_bytes(b"half")
+                raise KinobuError("E-TEST", "cut")
+            download(url, dest, **how)
+        with mock.patch.object(w.m.sys.net, "download", cut):
+            run(w)
+        name = f"graalvm-{apps.GRAAL_VERSION}.tar.gz"
+        self.assertEqual((asked, [p.name for p in cache.iterdir()]), ([(name, True)], [f"{name}.part"]))
+        run(w)
+        self.assertTrue(w.m.real(f"{apps.JAVA_DIR}/bin/java").is_file())
+        self.assertFalse((cache / name).exists())
+
+
 class TestDrivers(unittest.TestCase):
     """What Ubuntu recommends for the hardware: one for each device."""
 
@@ -289,6 +367,19 @@ class TestVoice(unittest.TestCase):
             w.m.write("/home/tester/.config/kinobu/voice.json", text)
             run(w)
             self.assertEqual(json.loads(w.m.real("/home/tester/.config/kinobu/voice.json").read_text())["engine"], engine)
+
+    def test_a_model_that_was_cut(self):
+        """One that a power cut left empty or by halves is brought again; one that is whole, not."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        run(w)
+        self.assertEqual(set(voice.SIZES), {*voice.KOKORO, *(f"{v.rsplit('/')[-1]}.onnx" for vs in voice.PIPER.values() for v, _ in vs)})
+        names = [*voice.KOKORO, f"{voice.PIPER[voice.language()][0][0].rsplit('/')[-1]}.onnx.json"]
+        for name in names:
+            w.m.real(f"{voice.models(w.ctx)}/{name}").write_bytes(b"" if name.endswith("json") else b"fix")
+        w.m.sys.net.got.clear()
+        run(w)
+        self.assertEqual(sorted(url.rsplit("/", 1)[-1] for url in w.m.sys.net.got if "releases/download/model" in url or "piper" in url), sorted(names))
 
     def test_language(self):
         """Voices exist for the languages offered; others fall back to English."""

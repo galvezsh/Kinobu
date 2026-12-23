@@ -283,7 +283,7 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
 
     ui.banner(VERSION, paths_mod.files_dir() / "branding" / "wordmark.txt",
               paths_mod.files_dir() / "branding" / "taglines.txt")
-    fails = requirements(ui, system, paths, user_mode)
+    fails = requirements(ui, system, paths, user_mode, offline=mode == UPDATE)
     hw = probe(system)
     show_hardware(ui, hw)
     ready = verdict(ui, fails)

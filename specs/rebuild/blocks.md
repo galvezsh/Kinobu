@@ -34,7 +34,8 @@ agents) is offered, and every step marked `root` is skipped.
 Same checks and texts: regular user (not root), administrator rights (sudo/admin group; in a
 user mode: Kinobu installed instead), Ubuntu 26.04 (other Ubuntu = warning), amd64, a GNOME
 session (XDG_CURRENT_DESKTOP has GNOME and WAYLAND_DISPLAY or DISPLAY), free space ≥ 25 GB
-(5 once Kinobu is there, for an update or a setup that was cut; not in user modes), internet (TCP 443/80 to Ubuntu's servers, 3 s each, any of four).
+(5 once Kinobu is there, for an update or a setup that was cut; not in user modes), internet (TCP 443/80 to Ubuntu's servers, 3 s each, any of four; an `update` goes on
+without it: what is installed is applied again, AC16).
 Hardware facts: x86-64-v3 (`/lib64/ld-linux-x86-64.so.2 --help`), KVM (`/dev/kvm`, vmx/svm),
 discrete GPU (`lspci` + `NVIDIA|Radeon (RX|Pro)|Arc`), Secure Boot (`mokutil --sb-state`).
 **Change**: `plan` and `check` run it too; `plan` does not stop on a failed requirement (it
@@ -77,7 +78,7 @@ configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs i
   add a duplicate source). Prefer the second if no duplicate appears.
 - LM Studio `.deb`: the vendor publishes no checksum (re-check at porting time): check the
   package name with `dpkg-deb -f` (one that cannot be read is not installed).
-- GraalVM: `GRAAL_SHA256` comes from Oracle's `<url>.sha256` file, fetched and compared (and the
+- GraalVM: downloaded to `~/.cache/kinobu/`, where a download that was cut goes on in the next run; the archive goes once it is unpacked. `GRAAL_SHA256` comes from Oracle's `<url>.sha256` file, fetched and compared (and the
   value pinned in the code once read; facts.md).
 - After the upgrade: `apt.reboot_required()` → `need_reboot("system updates (new kernel)")`.
 - Update form (`update_applications`): upgrade, snap refresh, Handy (configure only when new),
@@ -93,7 +94,7 @@ default agent file `~/.config/kinobu/agent`. Update form: `claude update`, Ollam
 Kokoro model and voices, Piper voices of the desktop language (en otherwise), `willow.py
 --prepare` (uv: Python 3.12 + kokoro-onnx + piper-tts in uv's cache), `voice.json` created
 with `"engine": "kokoro"` when missing, the `.desktop` and icon (system run). Downloads keep
-resuming (`fetch`). **Changes**: no Qwen3-TTS, no llama.cpp, no `VOICE_QWEN`; model files get pinned SHA-256s
+resuming (`fetch`); a model that is there with another size than its own (`SIZES`) was cut, and is brought again. **Changes**: no Qwen3-TTS, no llama.cpp, no `VOICE_QWEN`; model files get pinned SHA-256s
 (Kokoro's release and Piper's Hugging Face files; values recorded in facts.md when first read).
 
 ## drivers — `install_drivers` · services — `configure_services`
@@ -103,7 +104,8 @@ Boot. Optional: a driver that fails does not stop a setup. Services: the uinput 
 disabled. ModemManager is left as Ubuntu has it.
 
 ## shell (was "user") — `configure_user`, `update_user_files` (user.sh)
-Oh My Bash cloned (never its installer), the Nerd Font (pinned SHA-256), the `~/.bashrc`
+Oh My Bash cloned (never its installer; without the person's settings of git, which could send it to another address, and with no question that nobody
+would see; a clone that was cut goes and comes again), the Nerd Font (pinned SHA-256), the `~/.bashrc`
 managed block (`files/shell/bashrc.sh`), fastfetch (a config without the "Managed by" line is
 the user's), Ptyxis font + palette profile + `restore-session false`, VS Code terminal font
 (only when unset), JetBrains terminal font (product-info.json rules), the account picture

@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
@@ -18,6 +19,8 @@ from kinobu import APP_ID
 from kinobu.errors import E_FILE, KinobuError
 from kinobu.system.ledger import Ledger, merge
 from kinobu.system.proc import Proc
+
+BIG_TMP, DAY = "/var/tmp", 86400
 
 
 def as_text(raw: bytes) -> str:
@@ -99,9 +102,15 @@ class Files:
         return self.root / path.relative_to("/")
 
     def temp_dir(self) -> Path:
-        """The run's own temporary folder (created on first use, removed by the runner)."""
+        """The folder for what is only for now (created on first use, removed after each step). On the disk: /tmp is memory, and
+        an unpacked Java is a gigabyte of it."""
         if self.tmp is None:
-            self.tmp = Path(tempfile.mkdtemp(prefix=f"{APP_ID}-"))
+            base = BIG_TMP if self.root == Path("/") and os.access(BIG_TMP, os.W_OK) else None
+            for left in Path(base).glob(f"{APP_ID}-*") if base else ():            # a power cut left it there
+                with suppress(OSError):
+                    if left.lstat().st_uid == os.getuid() and time.time() - left.lstat().st_mtime > DAY:
+                        shutil.rmtree(left)
+            self.tmp = Path(tempfile.mkdtemp(prefix=f"{APP_ID}-", dir=base))
         return self.tmp
 
     def temp_file(self, name: str) -> Path:
@@ -127,6 +136,11 @@ class Files:
     def is_file(self, path: str | Path) -> bool:
         """True for a file."""
         return self.p(path).is_file()
+
+    def size(self, path: str | Path) -> int:
+        """How many bytes a file has, 0 when there is none."""
+        real = self.p(path)
+        return real.stat().st_size if real.is_file() else 0
 
     def is_link(self, path: str | Path) -> bool:
         """True for a symbolic link."""
@@ -193,6 +207,18 @@ class Files:
         before = self._before(path)
         yield
         self._note(kind, path, before, user)
+
+    @contextmanager
+    def beside(self, path: str | Path) -> Iterator[Path]:
+        """Around a command that makes a folder of the user's by itself: it makes it next to its place, and it only takes it when
+        it is whole and on the disk, or one that was cut would be taken for good. It is written down then."""
+        real = self.p(path)
+        new = real.with_name(real.name + ".new")
+        shutil.rmtree(new, ignore_errors=True)
+        with self.noted("tree", path, user=True):
+            yield new
+            self.on_disk(new)
+            os.replace(new, real)
 
     def _forget(self, path: str | Path) -> None:
         """A path Kinobu removed leaves the list."""

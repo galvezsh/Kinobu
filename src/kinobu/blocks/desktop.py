@@ -111,10 +111,11 @@ def extension_step(uuid: str) -> Step:
         archive = c.sys.files.temp_file(f"{uuid}.zip")
         c.sys.net.download(f"https://extensions.gnome.org{url}", archive)
         c.sys.proc.run(["gnome-extensions", "install", "--force", str(c.sys.files.p(archive))], live=False)
+        c.sys.files.on_disk(extension_folder(c, uuid))
         c.sys.ledger.record("extension", uuid, user=True)
         c.ui.report.need_reboot("new GNOME extensions (logging out is enough)")
 
-    return Step(f"desktop.ext.{uuid}", uuid, lambda c: None if c.sys.files.is_dir(extension_folder(c, uuid)) else
+    return Step(f"desktop.ext.{uuid}", uuid, lambda c: None if c.sys.files.size(extension_folder(c, uuid) / "metadata.json") else
                 Change(f"{uuid} installed"), apply, optional=True, program="extensions",
                 failed=f"{uuid} could not be installed",
                 hint="try again later")

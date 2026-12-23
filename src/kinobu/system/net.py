@@ -2,17 +2,19 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from kinobu.errors import E_CHECKSUM, E_DOWNLOAD, KinobuError
 from kinobu.system.files import Files
 from kinobu.system.proc import Proc
 
-# Fails on HTTP errors, gives up on a connection that never answers or stalls (under 10 KB/s for
+# Without the person's ~/.curlrc (an "insecure" of years ago would count for what root installs), and never without HTTPS,
+# wherever a site sends it. Fails on HTTP errors, gives up on a connection that never answers or stalls (under 10 KB/s for
 # a minute, as after a cut in the internet) instead of hanging, and tries again three times.
-CURL = ["curl", "-fsSL", "--connect-timeout", "20", "--speed-limit", "10240", "--speed-time", "60",
+CURL = ["curl", "-q", "--proto", "=https", "-fsSL", "--connect-timeout", "20", "--speed-limit", "10240", "--speed-time", "60",
         "--retry", "3", "--retry-delay", "5", "--retry-connrefused"]
-CANNOT_RESUME = 33
+HTTP_ERROR, CANNOT_RESUME = 22, 33
 
 
 def sha256_of(path: Path) -> str:
@@ -35,15 +37,17 @@ class Net:
     def download(self, url: str, dest: str | Path, sha256: str | None = None, resume: bool = False) -> None:
         """Download to dest through dest.part; with resume a cut download goes on from where it stopped.
 
-        A SHA-256, when given, is checked before the file takes its name.
+        A SHA-256, when given, is checked before the file takes its name, and the disk has it by then: after a power cut
+        one that is there is whole.
         """
         real = self.files.p(dest)
         part = real.with_name(real.name + ".part")
         real.parent.mkdir(parents=True, exist_ok=True)
         if not resume:
             part.unlink(missing_ok=True)
+        had = resume and part.exists()
         code = self._curl(url, part, resume)
-        if code == CANNOT_RESUME:
+        if had and code in (HTTP_ERROR, CANNOT_RESUME):       # the site cannot go on from there, or it had arrived whole
             part.unlink(missing_ok=True)
             code = self._curl(url, part, False)
         if code != 0:
@@ -52,6 +56,8 @@ class Net:
         if sha256 and sha256_of(part) != sha256.lower():
             part.unlink(missing_ok=True)
             raise KinobuError(E_CHECKSUM, f"{url} did not match its checksum: it was not used")
+        with open(part, "rb") as f:
+            os.fsync(f.fileno())
         part.replace(real)
 
     def _curl(self, url: str, part: Path, resume: bool) -> int:

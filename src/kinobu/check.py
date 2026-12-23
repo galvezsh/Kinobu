@@ -79,9 +79,10 @@ def free_gb(sys: System) -> int:
 
 
 def requirements(ui: Ui, sys: System, paths: Paths, user_mode: bool, is_online=online,
-                 light: bool = False) -> list[str]:
+                 light: bool = False, offline: bool = False) -> list[str]:
     """Print the requirements; return the reasons that stop the setup (empty when all is in order). light, for
-    taking Kinobu out: neither disk space nor internet, nor a Kinobu on the computer."""
+    taking Kinobu out: neither disk space nor internet, nor a Kinobu on the computer. offline, for an update: it can go without
+    internet, which may be what has to be mended."""
     fails: list[str] = []
     ui.section("System")
     user = os.environ.get("USER") or os.environ.get("LOGNAME") or "you"
@@ -146,6 +147,8 @@ def requirements(ui: Ui, sys: System, paths: Paths, user_mode: bool, is_online=o
 
     if is_online():
         ui.line_ok("Internet connection")
+    elif offline:
+        ui.line_warn("Internet connection", "none: what is installed is applied again")
     else:
         ui.line_fail("Internet connection", "Ubuntu's servers cannot be reached")
         fails.append("Connect to the internet and try again.")

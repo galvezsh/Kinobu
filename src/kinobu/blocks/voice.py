@@ -16,6 +16,10 @@ KOKORO = {
     "kokoro-v1.0.onnx": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
     "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
 }
+SIZES = {   # one of another size was cut before Kinobu waited for the disk (0.6.4): it is brought again
+    "kokoro-v1.0.onnx": 325505369, "voices-v1.0.bin": 28214398, "es_ES-davefx-medium.onnx": 63221984,
+    "en_US-joe-medium.onnx": 63221984, "en_US-kristin-medium.onnx": 63531379,
+}
 PIPER = {   # language → voices (path on Hugging Face, SHA-256 of the .onnx); only free licences
     "es": [("es/es_ES/davefx/medium/es_ES-davefx-medium",
             "d2c9224e122321aac3c33343957fff4d0f465226cb74c66b0f520ca3f8c0dd07")],
@@ -44,8 +48,12 @@ def model_step(name: str, url: str, sha256: str | None) -> Step:
         """Where it goes."""
         return f"{models(c)}/{name}"
 
-    return Step(f"voice.model.{name}", f"{name} is there",
-                lambda c: None if c.sys.files.is_file(path(c)) else Change(f"{name} downloaded"),
+    def whole(c: Ctx) -> bool:
+        """There, and all of it."""
+        size = c.sys.files.size(path(c))
+        return size == SIZES.get(name, size) and size > 0
+
+    return Step(f"voice.model.{name}", f"{name} is there", lambda c: None if whole(c) else Change(f"{name} downloaded"),
                 lambda c: c.sys.net.download(url, path(c), sha256=sha256, resume=True), optional=True,
                 failed=f"{name} could not be downloaded", hint="kinobu update tries again")
 

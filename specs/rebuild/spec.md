@@ -86,8 +86,10 @@ Safety
   that software with a warning. Exceptions, accepted by the owner: Google Chrome's and LM
   Studio's `.deb` files have no published checksum (they change in place); they are installed
   only when `dpkg-deb` reads the expected package name, and Chrome's then comes from Google's
-  signed repository on later updates. The vendors' installers (Claude Code, Ollama) are run as
-  the user from the vendor's HTTPS site, as the vendors document (Ollama's uses sudo itself).
+  signed repository on later updates. The vendors' installers (Claude Code, Ollama, uv) are run as
+  the user from the vendor's HTTPS site, as the vendors document (Ollama's uses sudo itself). Oh My Bash
+  (which updates itself later) and GNOME's extensions (which GNOME updates) come from GitHub and
+  extensions.gnome.org, also only by HTTPS: neither publishes a checksum.
 - AC12: No secret, e-mail or personal data in requests, logs or the repository.
 - AC13: Kinobu never touches disks, partitions or the boot loader, never adds the user to the
   docker or libvirt groups, and never changes the agents' permission settings (the one exception:

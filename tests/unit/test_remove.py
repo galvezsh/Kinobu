@@ -382,6 +382,19 @@ class TestRequirements(unittest.TestCase):
             self.assertEqual(fails, [])
             self.assertTrue(check.requirements(sys.ui, sys, world.ctx.paths, True, lambda: False))
 
+    def test_an_update_without_internet(self):
+        """It goes on: what is installed is applied again, which may be what mends the network. An install does not."""
+        world = World()
+        self.addCleanup(world.close)
+        world.proc.on("dpkg", out="amd64\n")
+        world.proc.on("id", out="tester sudo\n")
+        sys, env = world.ctx.sys, {"XDG_CURRENT_DESKTOP": "ubuntu:GNOME", "WAYLAND_DISPLAY": "wayland-0"}
+        world.m.write("/etc/os-release", "ID=ubuntu\nVERSION_ID=26.04\n")
+        with mock.patch.dict("os.environ", env), mock.patch.object(check, "free_gb", lambda sys: 99):
+            for offline in (True, False):
+                fails = check.requirements(sys.ui, sys, world.ctx.paths, False, lambda: False, offline=offline)
+                self.assertEqual(len(fails), 0 if offline else 1)
+
 
 if __name__ == "__main__":
     unittest.main()

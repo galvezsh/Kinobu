@@ -154,6 +154,7 @@ class Runner:
             finally:                                  # cut or failed: what was done is in the list
                 ctx.sys.ledger.program = ""
                 ctx.sys.ledger.save()
+                ctx.sys.files.cleanup()
             self.changed += 1
             self.applied.append((step.id, step.always))
             if not step.always:

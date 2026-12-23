@@ -10,11 +10,12 @@ import zipfile
 from pathlib import Path
 
 from kinobu import catalogue, face
-from kinobu.blocks import apps, desktop, look, remove, shell
+from kinobu.blocks import apps, desktop, look, remove, shell, voice
 from kinobu.check import Hardware
 from kinobu.engine.step import INSTALL
 from tests.unit.fake import HOME, Machine
 
+voice.SIZES.update(dict.fromkeys(voice.SIZES, len(b"fixture")))      # what a pretend download holds
 # A device as `ubuntu-drivers devices` shows it: several versions would do, one is recommended and one comes with Ubuntu
 DEVICE = """== /sys/devices/pci0000:00/0000:01:00.0 ==
 modalias : pci:v000010DEd00002560sv00001043sd0000118Cbc03sc00i00
@@ -98,6 +99,7 @@ class World:
             w(f"/usr/share/applications/{name}", "[Desktop Entry]\n")
         # What this person has had since before Kinobu
         w(f"{HOME}/.bashrc", "export MINE=1\n")
+        w(f"{HOME}/.cache/gnome-software/theirs", "")
         w(f"{HOME}/.local/share/gnome-shell/extensions/mine@tester/metadata.json", "{}")
         self.m.sys.dconf.db.update({"/org/gnome/shell/enabled-extensions": "['mine@tester', 'ding@rastersoft.com']",
                                     "/org/gnome/desktop/interface/clock-format": "'12h'"})
@@ -169,7 +171,7 @@ class World:
             return (0, WEATHER + "\n")
         if cmd == "gnome-extensions":
             uuid = Path(rest[-1]).name.removesuffix(".zip")
-            self.home(".local/share/gnome-shell/extensions", uuid).mkdir(parents=True, exist_ok=True)
+            self.m.write(f"{HOME}/.local/share/gnome-shell/extensions/{uuid}/metadata.json", "{}")
             return (0, "")
         if cmd == "fc-list":
             return (0, shell.NERD_FONT_FAMILY + "\n" if self.fonts else "Ubuntu Sans\n")

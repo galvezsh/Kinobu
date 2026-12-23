@@ -11,8 +11,13 @@ from kinobu.blocks.apps import JAVA_DIR
 from kinobu.blocks.common import packages_step, render, user_file
 from kinobu.blocks.services import ydotool_retry
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
+from kinobu.errors import E_FILE, KinobuError
 
 # Shell: Oh My Bash + a Nerd Font for its icons
+OMB_URL = "https://github.com/ohmybash/oh-my-bash.git"
+# Without the person's settings of git (another address, no certificates) nor questions: git asks on the terminal by itself, and
+# nobody would see it
+GIT_ALONE = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
 OMB_THEME = "powerbash10k"
 OMB_PLUGINS = ["git"]
 OMB_COMPLETIONS = ["git", "ssh"]
@@ -40,11 +45,14 @@ ACCOUNTS = "org.freedesktop.Accounts"
 
 # --- Oh My Bash and the font ---
 def clone_omb(c: Ctx) -> None:
-    """Clone it into ~/.oh-my-bash."""
+    """Clone it into ~/.oh-my-bash. One that a cut left halfway goes first (git refuses a folder that is there)."""
     folder = c.paths.home / ".oh-my-bash"
-    with c.sys.files.noted("tree", folder, user=True):
-        c.sys.proc.run(["git", "clone", "--depth", "1", "https://github.com/ohmybash/oh-my-bash.git",
-                        str(c.sys.files.p(folder))])
+    if c.sys.files.exists(folder / ".git"):
+        c.sys.files.remove_user(folder)
+    elif c.sys.files.exists(folder):
+        raise KinobuError(E_FILE, "there is a ~/.oh-my-bash that is something else")
+    with c.sys.files.beside(folder) as new:
+        c.sys.proc.run(["git", "clone", "--depth", "1", OMB_URL, str(new)], env=GIT_ALONE)
 
 
 def omb_step() -> Step:
