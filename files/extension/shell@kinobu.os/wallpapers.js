@@ -15,10 +15,12 @@ import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension
 import {BackgroundManager} from 'resource:///org/gnome/shell/ui/background.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Workspace} from 'resource:///org/gnome/shell/ui/workspace.js';
+import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 
 import {byNearness, isPick, keptOf, wallpaperOf, wallpapersOf, withPick} from './rules.js';
 import {Watch} from './watch.js';
 
+const ORIGINAL = 'workspace-wallpapers@jonathan.aljl.eu';
 const SCHEMA = 'org.gnome.desktop.background';
 const PICTURE = ['picture-uri', 'picture-uri-dark'];
 const AROUND = ['picture-options', 'primary-color', 'secondary-color', 'color-shading-type'];   // what else a wallpaper is made of
@@ -193,10 +195,15 @@ class Pictures {
         return this._leaving.size > 0;
     }
 
+    // None is of use any more
+    clear() {
+        [...this._there.keys()].forEach(key => this._leave(key));
+    }
+
     // Whoever is still drawing one goes on with it
     destroy() {
         Main.layoutManager.disconnectObject(this);
-        [...this._there.keys()].forEach(key => this._leave(key));
+        this.clear();
         for (const old of [...this._leaving]) {
             if (!this._end(old))
                 old.connectObject('loaded', () => this._end(old), this);
@@ -230,6 +237,7 @@ function workspaceAround(actor) {
 
 const here = () => global.workspace_manager.get_active_workspace_index();
 const sliding = () => Boolean(Main.wm._workspaceAnimation?._switchData);
+const originalIsOn = () => Main.extensionManager.lookup(ORIGINAL)?.state === ExtensionState.ACTIVE;
 
 // The class of GNOME's wallpapers, which it does not give, and those that it has now. Asked with one that nobody sees: at a login the
 // extensions may start before the desktop has its own
@@ -270,6 +278,7 @@ export class EachWallpaper {
         this._picking = new Later(PICKED, () => this._pick());
         this._watch = new Watch(LIST, file => this._use(contentsOf(file)));
         this._take();
+        this._aside = originalIsOn();
         this._pictures.told = {
             loaded: bad => this._loaded(bad),
             changed: () => {        // its file may be gone
@@ -324,7 +333,24 @@ export class EachWallpaper {
         });
     }
 
+    // The extension that this one took after, turned on by the person, is in charge while it runs. It writes in the very pictures that are on
+    // the screen: those of here are read again after it. A lock turns off both, and that says nothing
+    _giveWay() {
+        if (Main.sessionMode.isLocked || this._aside === originalIsOn())
+            return;
+        this._aside = !this._aside;
+        this._pictures.clear();
+        this._picking.stop();
+        this._pickedIn = null;
+        this._wrote = this._written;
+        this._again(true);
+    }
+
     _follow() {
+        Main.extensionManager.connectObject('extension-state-changed', (_manager, {uuid}) => {
+            if (uuid === ORIGINAL)
+                this._giveWay();
+        }, this);
         this._settings.connectObject('changed', (_settings, key) => {
             if (PICTURE.includes(key)) {
                 this._pickedIn ??= here();
@@ -392,15 +418,16 @@ export class EachWallpaper {
         return here();
     }
 
-    get _onlyColour() {
-        return this._settings.get_enum('picture-options') === GDesktopEnums.BackgroundStyle.NONE;
+    // GNOME draws only a colour, or somebody else is in charge
+    get _none() {
+        return this._aside || this._settings.get_enum('picture-options') === GDesktopEnums.BackgroundStyle.NONE;
     }
 
     // The picture for who draws one, or null for GNOME's own. A screen without workspaces keeps that of the first
     _wanted(manager, monitor) {
         try {
             const still = this._mutter.get_boolean('workspaces-only-on-primary') && monitor !== Main.layoutManager.primaryIndex;
-            const uri = this._onlyColour ? '' : this._addressOf(still ? 0 : this._placeOf(this._managers.get(manager)));
+            const uri = this._none ? '' : this._addressOf(still ? 0 : this._placeOf(this._managers.get(manager)));
             return uri ? this._pictures.get(uri, monitor) : null;
         } catch (e) {       // a desktop with GNOME's wallpaper, and not without any
             console.error(`Kinobu: the wallpaper of a workspace: ${e}`);
@@ -440,7 +467,7 @@ export class EachWallpaper {
 
     get _kept() {
         const places = byNearness(global.workspace_manager.get_n_workspaces(), here());
-        return this._onlyColour ? [] : keptOf(places.map(place => this._addressOf(place)), this._pictures.sizes, this._room);
+        return this._none ? [] : keptOf(places.map(place => this._addressOf(place)), this._pictures.sizes, this._room);
     }
 
     // One after another: each stops the desktop for a moment when it goes to the card
@@ -484,7 +511,7 @@ export class EachWallpaper {
     _write() {
         this._pick();       // one was chosen, and GNOME has not said it yet
         const pair = [false, true].map(dark => this._addressOf(here(), dark));
-        if (!pair[0] || pair.every((uri, i) => uri === this._wrote[i]))
+        if (this._aside || !pair[0] || pair.every((uri, i) => uri === this._wrote[i]))
             return;
         this._wrote = pair;
         const both = new Gio.Settings({schema_id: SCHEMA});     // at once: whoever follows them hears of it one time
@@ -500,7 +527,7 @@ export class EachWallpaper {
         this._picking.stop();
         this._pickedIn = null;
         this._wrote = now;
-        if (!pick)
+        if (!pick || this._aside)
             return;
         const file = this._watch.target;
         let list = null;
@@ -509,6 +536,8 @@ export class EachWallpaper {
         } catch {}
         if (!(list instanceof Object) || Array.isArray(list))
             list = {};
+        if (list.off)
+            return;
         // A path, which GNOME takes too, written as an address
         const addresses = now.map(uri => uri && Gio.File.new_for_commandline_arg(uri).get_uri());
         const text = `${JSON.stringify({...list, each: withPick(list.each, place, addresses)})}\n`;
@@ -523,6 +552,7 @@ export class EachWallpaper {
 
     destroy() {
         this._picking.hurry();
+        Main.extensionManager.disconnectObject(this);
         this._settings.disconnectObject(this);
         this._interface.disconnectObject(this);
         this._mutter.disconnectObject(this);

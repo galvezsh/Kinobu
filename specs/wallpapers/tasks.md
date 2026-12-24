@@ -9,7 +9,7 @@ In order; each one leaves `bash tests/run` green and is one signed commit. Read 
   - Files: `wallpapers.js` (new), `extension.js`, `metadata.json` (`"wallpapers": true`), `tests/desktop/scenes/wallpapers.sh` and `tests/desktop/wallpapers.py` (new); `specs/wallpapers/prototype.js` goes
   - Does: plan.md §4
   - Check: the scene, with one screen and with `KINOBU_SCREENS="1280x800 1600x900"`: a list of four, seen on the desktop, in each frame of a slide by keys and in the overview; one changed by `gsettings` stays on its workspace; a pair; a timed one; a workspace that goes; a broken file; `picture-options` at `none`; the extension off and on. No `JS ERROR` nor `Unhandled` in `shell.log`
-- [ ] W3: It steps aside (AC6, AC5's `off`) `[high]`
+- [x] W3: It steps aside (AC6, AC5's `off`) `[high]`
   - Files: `wallpapers.js`, the scene
   - Does: plan.md §5, 7
   - Check: the scene with the old extension's folder: turned on, it is in charge; turned off, Kinobu's again; and a lock in each of the two

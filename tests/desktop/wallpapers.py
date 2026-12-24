@@ -4,6 +4,7 @@ import json
 import os
 import re
 import struct
+import subprocess
 import time
 import zlib
 from pathlib import Path
@@ -11,7 +12,8 @@ from pathlib import Path
 from gi.repository import Gio, GLib
 
 LIST = Path(GLib.get_user_state_dir(), "kinobu", "wallpapers.json")
-EXTENSION, EACH = "shell@kinobu.os", "Main.extensionManager.lookup('shell@kinobu.os').stateObj._parts.find(p => p.constructor.name === 'EachWallpaper')"
+EXTENSION, ORIGINAL = "shell@kinobu.os", "workspace-wallpapers@jonathan.aljl.eu"
+EACH = "Main.extensionManager.lookup('shell@kinobu.os').stateObj._parts.find(p => p.constructor.name === 'EachWallpaper')"
 COLOURS = {"red": (200, 40, 40), "green": (40, 170, 60), "blue": (40, 70, 200), "yellow": (210, 190, 40), "day": (90, 220, 230), "night": (90, 20, 110),
            "olive": (110, 110, 30), "gnome": (250, 250, 250)}
 FOUR = ["red", "green", "blue", "yellow"]
@@ -190,7 +192,13 @@ def files(t: Trial, there: dict[str, str]) -> None:
     for rubbish in ("", "{", "7", "[]", '{"each": 7}'):
         write(rubbish)
         look(f"a list that is {rubbish!r}", (t.desk(1), t.slide(1)), (screens("GNOME"), f"GNOME GNOME GNOME GNOME: {t.setting()[0]}"))
+    write(four, off=True)
+    t.wait("return W.go(1)")
+    look("who does not want it has GNOME's own", (t.desk(1), t.slide(2)), (screens("GNOME"), f"GNOME GNOME GNOME GNOME: {t.setting()[0]}"))
+    t.pick(there["olive"])
+    look("and what they choose is everywhere", (t.desk(1), t.slide(2), written()), (screens("GNOME"), "GNOME GNOME GNOME GNOME: olive", FOUR))
     write(four)
+    look("wanted again", (t.desk(1), t.slide(2)), (screens("green"), "red green blue yellow: blue"))
 
 
 def chosen(t: Trial, there: dict[str, str]) -> None:
@@ -283,6 +291,43 @@ def moves(t: Trial, there: dict[str, str]) -> None:
     everywhere(t, "on again", FOUR)
 
 
+def aside(t: Trial, there: dict[str, str]) -> None:
+    """Who turns on the extension that it took after: that one is in charge while it is on."""
+    others, was = ["blue", "yellow", "day", "green"], t.about["shell"]["enabled-extensions"]
+    write([there[one] for one in FOUR])
+    if json.loads(t.js(f"Boolean(Main.extensionManager.lookup('{ORIGINAL}'))")) is False:
+        print("BAD  without the other extension: KINOBU_EXTENSIONS")
+        return
+
+    def theirs(what: str) -> None:
+        """Each workspace with that of the other extension, on the desktop and in a slide."""
+        desk, slides = [], []
+        for place in range(4):
+            t.wait(f"return W.go({place}, 700)")
+            desk.append(colour(t.wait("return W.colour()")))
+            slides.append(t.slide(place).split(": ")[1])
+        look(what, (desk, slides, t.setting()[0], written()), (others, others, others[3], FOUR))
+    subprocess.run(["dconf", "write", "/org/gnome/shell/extensions/workspace-wallpapers/workspace-wallpapers", str([there[one] for one in others])], check=True)
+    t.wait("return W.go(1)")
+    t.set("shell", enabled_extensions=[*was, ORIGINAL])
+    time.sleep(1.5)
+    theirs("the other extension, turned on, is in charge")
+    time.sleep(4)
+    look("and no picture is kept here", t.js(f"[...{EACH}._pictures._there.keys(), ...{EACH}._pictures._leaving].length"), "0")
+    t.wait("await W.go(2); return W.lock()")
+    theirs("after a lock too")
+    t.pick(there["olive"])
+    t.wait("await W.go(0); return W.go(3)")
+    look("what is chosen is for it", (colour(t.wait("return W.colour()")), written()), ("olive", FOUR))
+    t.set("shell", enabled_extensions=was)
+    time.sleep(1.5)
+    everywhere(t, "turned off, Kinobu's again", FOUR)
+    t.wait("await W.go(2); return W.lock()")
+    look("and after a lock", (t.desk(), t.slide(1), t.setting()[0]), (screens("blue"), "red green blue yellow: green", "blue"))
+    t.set("shell", enabled_extensions=[*was, ORIGINAL])
+    look("turned on once more", colour(t.wait("await W.wait(1500); return W.colour()")), "day")
+
+
 def screens(name: str) -> str:
     """That picture on all the screens."""
     return " ".join([name] * len(SCREENS))
@@ -320,7 +365,7 @@ if __name__ == "__main__":
     trial.set("mutter", workspaces_only_on_primary=False)
     trial.set("shell", enabled_extensions=[*trial.about["shell"]["enabled-extensions"], EXTENSION])
     time.sleep(2)
-    PARTS = {"list": the_list, "files": files, "chosen": chosen, "moves": moves}
+    PARTS = {"list": the_list, "files": files, "chosen": chosen, "moves": moves, "aside": aside}
     for part in os.environ.get("KINOBU_PARTS", "").split() or PARTS:
         PARTS[part](trial, ADDRESSES)
     print("END")

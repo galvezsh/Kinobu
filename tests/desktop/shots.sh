@@ -9,7 +9,7 @@
 #     shot NAME          save OUT_DIR/NAME.png
 #     js CODE            run JavaScript inside this GNOME Shell (to open a panel, for example)
 #     $KINOBU            the repository; the session's HOME is a fresh temporary folder
-#   Kinobu's own extension is there, off: gnome-extensions enable shell@kinobu.os
+#   Kinobu's own extension is there, off: gnome-extensions enable shell@kinobu.os. KINOBU_EXTENSIONS: the folders of others, to have them too
 #
 # Why it is safe: the fake home is set BEFORE dbus-run-session, so the bus and every service it
 # starts (dconf-service among them) use it. With a private bus alone, dconf-service inherits the
@@ -75,6 +75,7 @@ fake=$(mktemp -d) run=$(mktemp -d)   # the runtime folder apart, or Files lists 
 ext="$fake/.local/share/gnome-shell/extensions/shots@kinobu.test"
 mkdir -p "$ext"
 cp -R "$KINOBU/files/extension/shell@kinobu.os" "${ext%/*}/"
+for one in ${KINOBU_EXTENSIONS:-}; do cp -R "$one" "${ext%/*}/"; done
 # Ptyxis starts each shell in a scope of the user's service manager: only that is shared
 ln -s "$XDG_RUNTIME_DIR/systemd" "$run/systemd"
 cat >"$ext/metadata.json" <<'EOF'
