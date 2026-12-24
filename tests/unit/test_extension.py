@@ -2,6 +2,7 @@
 
 import ctypes
 import json
+import math
 import shutil
 import subprocess
 import unittest
@@ -54,7 +55,7 @@ class TestRules(unittest.TestCase):
         self.node.stdin.flush()
         answer = json.loads(self.node.stdout.readline())
         self.assertNotIn("fault", answer, answer.get("fault"))
-        return answer["gave"]
+        return answer.get("gave")                               # nothing at all is not written in JSON
 
     def test_drains(self):
         """Only when every reading says that the battery goes down; a charger that fills it slowly is not told."""
@@ -253,6 +254,43 @@ class TestRules(unittest.TestCase):
             xkb.xkb_keymap_unref(keymap)
         xkb.xkb_context_unref(context)
         return seen
+
+    def test_pinch_of(self):
+        """The way of the hand says which of the two it is; inside the overview, only what follows it, whichever way it goes."""
+        mine = {"4-pinch": "apps", "4-spread": "desktop", "4-up": "lock"}
+        apps, desktop = {"action": "apps", "way": 1, "goal": 2}, {"action": "desktop", "way": -1, "goal": 0}
+        self.assertEqual([self.call("pinchOf", mine, closed, False) for closed in (0.5, -0.5)], [apps, desktop])
+        self.assertEqual([self.call("pinchOf", mine, closed, True) for closed in (0.5, -0.5)], [apps, apps])
+        turned = {"4-pinch": "lock", "4-spread": "overview"}
+        self.assertEqual(self.call("pinchOf", turned, 0.5, True), {"action": "overview", "way": -1, "goal": 1})
+        self.assertEqual(self.call("pinchOf", {"4-pinch": "overview", "4-spread": "apps"}, -0.5, True), {"action": "overview", "way": 1, "goal": 1})
+        for slots, closed, inside in (({"4-up": "apps"}, 0.5, False), ({"4-pinch": "apps"}, -0.5, False), ({"4-spread": "desktop"}, -0.5, True),
+                                      (mine, 0, False), ({}, 0.5, True)):
+            self.assertIsNone(self.call("pinchOf", slots, closed, inside), slots)
+
+    def test_pinch_starts(self):
+        """A brush does nothing: three quarters of the hand, or one and a third, for what is done once; before that, what follows it."""
+        def closed(scale):
+            return -math.log2(scale)
+        self.assertEqual([self.call("pinchStarts", closed(scale), False) for scale in (0.8, 0.74, 1.3, 1.34)], [False, True, False, True])
+        self.assertEqual([self.call("pinchStarts", closed(scale), True) for scale in (0.95, 0.9, 1.05, 1.1)], [False, True, False, True])
+
+    def test_pinch_place(self):
+        """It begins where the overview is, without a jump, follows the hand to its goal and no further, and back to the desktop."""
+        apps, windows = {"way": 1, "goal": 2}, {"way": 1, "goal": 1}
+        for hand, what, closed, place in (((0, 0), apps, 0.12, 0), ((0, 0), apps, 0.62, 1.2), ((0, 0), apps, 3, 2), ((0, 0), apps, -1, 0),
+                                          ((0, 0), windows, 3, 1), ((2, 2), apps, -0.62, 0.8), ((2, 2), apps, 1, 2), ((2, 2), apps, -3, 0),
+                                          ((1, 1), apps, 3, 2), ((2, 2), windows, 1, 2), ((0, 0), {"way": -1, "goal": 2}, -0.62, 1.2)):
+            with self.subTest(hand=hand, what=what, closed=closed):
+                self.assertAlmostEqual(self.call("pinchPlace", {"from": hand[0], "back": hand[1]}, what, closed), place)
+
+    def test_pinch_end(self):
+        """More than half a place goes on, less goes back, and the end is the end. A movement that was half way counts by where it went."""
+        for start, back, place, goal, end in ((0, 0, 0.4, 2, 0), (0, 0, 0.6, 2, 2), (0, 0, 2, 2, 2), (0, 0, 0, 2, 0), (2, 2, 1.6, 2, 2), (2, 2, 1.4, 2, 0),
+                                              (1, 1, 1.4, 2, 1), (1, 1, 1.6, 2, 2), (1, 1, 0.4, 2, 0), (0, 0, 0.6, 1, 1), (2, 2, 2, 1, 2),
+                                              (0.3, 2, 0, 2, 0), (0.3, 0, 0.9, 2, 2), (1.7, 2, 2, 2, 2), (1.4, 1, 1.4, 1, 1)):
+            with self.subTest(start=start, back=back, place=place, goal=goal):
+                self.assertEqual(self.call("pinchEnd", {"from": start, "back": back, "place": place}, {"goal": goal}), end)
 
     def test_area_of(self):
         """The screen's text: from any corner to the opposite one, whole and inside the stage; a click is not an area."""

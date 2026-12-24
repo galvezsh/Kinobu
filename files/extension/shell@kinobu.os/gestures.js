@@ -1,4 +1,4 @@
-// Touchpad swipes with 3 and 4 fingers: what Ripple wrote in ~/.config/kinobu/ripple.json.
+// Touchpad swipes with 3 and 4 fingers, and the hand that closes and opens (pinch.js): what Ripple wrote in ~/.config/kinobu/ripple.json.
 // GNOME's own swipes (change workspace, overview) keep their animation that follows the fingers: those
 // events are let through untouched. Any other action takes the swipe before GNOME sees it.
 import Clutter from 'gi://Clutter';
@@ -9,6 +9,7 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ACTIONS, PAIRS} from './actions.js';
+import {Pinch} from './pinch.js';
 import {launcher} from './texts.js';
 import {Watch} from './watch.js';
 
@@ -24,6 +25,7 @@ export class Gestures {
         this._launcher = launcher(extension);
         this._slots = {};
         this._swipe = null;
+        this._pinch = new Pinch(this._launcher);
         this._touchpad = new Gio.Settings({schema_id: 'org.gnome.desktop.peripherals.touchpad'});
         this._watch = new Watch([GLib.get_user_config_dir(), 'kinobu', 'ripple.json'], file => this._read(file));
         this._id = global.stage.connect('captured-event::touchpad', (_stage, event) => this._event(event));
@@ -32,6 +34,7 @@ export class Gestures {
     destroy() {
         global.stage.disconnect(this._id);
         this._watch.destroy();
+        this._pinch.destroy();
     }
 
     _read(file) {
@@ -50,6 +53,8 @@ export class Gestures {
     }
 
     _event(event) {
+        if (event.type() === Clutter.EventType.TOUCHPAD_PINCH)
+            return this._pinch.event(event, this._slots);
         if (event.type() !== Clutter.EventType.TOUCHPAD_SWIPE)
             return Clutter.EVENT_PROPAGATE;
         const phase = event.get_gesture_phase();

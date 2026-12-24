@@ -86,7 +86,7 @@ without `.git` or `CONTEXT.md`; with `KINOBU_VM_VERSION=X.Y.Z` the copy says it 
 session environment over `ssh -tt`, answered by `tests/vm/answer.py`: Enter at questions and
 menus, the password at sudo's prompt; the output kept in `last-run.log`), `shot FILE.png`.
 Hardware it does not have, as root in the VM: `tests/vm/touchpad.py 3:-40:0` swipes on a touchpad made with
-`/dev/uinput` (Ripple); `tests/vm/upower.py`, with `upower.service` masked, is a battery and a charger that say
+`/dev/uinput` (Ripple), and `p4:1:0.4` closes the thumb and three fingers; `tests/vm/upower.py`, with `upower.service` masked, is a battery and a charger that say
 what they are told (Echo); `tests/vm/fakeusb.py fast|usb2|hub|billboard`, left running, is a USB device that
 `tests/vm/attachusb.py` plugs in (after `modprobe vhci_hcd`; Echo's slow port). A USB drive is a raw image plugged in with
 `virsh attach-device`; an NTFS one with the dirty bit set is a drive pulled out of Windows. QEMU's `nvme` device with
@@ -125,6 +125,7 @@ Runs (each from its snapshot; the log copied back to the host for review):
    deleted → `kinobu rollback`; again with a syntax error in the newer `cli.py`.
 9. Willow and the calendar: `bash tests/vm/willow.sh account`, then `calendar` (written, changed, each thing undone), and `notices MINUTES` with `came`. The extension's door with real windows: `here` (this tree in the place of what is installed, and a restart), then `files` (found with GNOME's index, and read), `changes` (moved, renamed, thrown away, with two more disks), `projects` (opened in a real terminal, with a made-up Claude Code), `windows` (Willow's tools for the windows and the text), `door`.
 10. The keys: `python3 ~/kinobu/tests/vm/shortcuts.py [terminal]` in the session. The text of the screen: `tests/vm/screen_text.py 1`, then `1.25`, `leaving` and, with Tesseract taken out, `missing`.
-11. Face unlock: `bash tests/vm/face.sh camera`, then `kinobu install`, which finds the pretend camera, and
+11. The hand on the touchpad: `bash tests/vm/pinch.sh [PART...]` (each criterion of specs/pinch, two minutes; every line `ok`), after `lock.sh prepare`.
+12. Face unlock: `bash tests/vm/face.sh camera`, then `kinobu install`, which finds the pretend camera, and
    `bash tests/vm/face.sh checks`. When `REVISION` (`face.py`) has gone up, from the version before too, with a face added (`face.sh root 'howdy -U tester add -y Collins'`): updated,
    the face is still there and opens; and back again with `kinobu rollback`. The camera has to be put again after each start.

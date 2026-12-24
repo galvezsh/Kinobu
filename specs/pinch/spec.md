@@ -14,7 +14,7 @@ It reaches GNOME as `TOUCHPAD_PINCH` of four fingers, nothing uses it, and it wa
 
 ## Acceptance criteria
 - AC1: Ripple has a group more, "Thumb and three fingers", with two rows: "Closing them" and "Opening them". Each offers "Nothing" (GNOME's own) and the actions of "Up" and "Down" now. It works as soon as it is chosen.
-- AC2: With "All the apps" or "Activities overview" chosen, the overview **follows the hand** and, when it is let go, ends in the nearer side. Cancelled, it goes back to where it was.
+- AC2: With "All the apps" or "Activities overview" chosen, the overview **follows the hand** and, when it is let go, ends in the nearer side. ~~Cancelled, it goes back to where it was.~~ A hand that leaves finger by finger is let go too (see "What the trials changed").
 - AC3: Inside the overview, the same gesture goes on to its end and the contrary one closes it, following the hand too. With any other action chosen, a pinch does nothing there.
 - AC4: Any other action happens once in each pinch, when the hand has closed to three quarters or opened to one and a third; a brush does nothing.
 - AC5: "Show the desktop" twice brings the windows back, as with the swipe.
@@ -32,19 +32,26 @@ It reaches GNOME as `TOUCHPAD_PINCH` of four fingers, nothing uses it, and it wa
 - **`apps/ripple_settings.py`**: `SLOTS`, slot → what it offers, is the one list for Ripple, Willow and the tests, in place of `FINGERS` × `WAYS`. The two new ones offer what `down` does.
 - **`gestures.js`**: `_event` gives `TOUCHPAD_PINCH` of four fingers to `Pinch` (new, `pinch.js`), only with one of the two slots chosen. As with the swipes, the beginning and the end always reach GNOME; what is in between, only if it is not ours.
 - **`pinch.js`**, with *c* = −log₂ of `get_gesture_pinch_scale()` (closing is more than 0; for `4-spread` the sign is turned):
-  - `apps` and `overview` follow the hand from *c* 0.12 on: `Main.overview._gestureBegin(tracker)`, `_gestureUpdate(tracker, place)` and `_gestureEnd(tracker, 250, goal)`, where `tracker` is an object with `confirmSwipe`, which gives the place where it is and the one to go back to; place = from + *c* × 2.4, between 0 and the goal (2 the app grid, 1 the overview). Let go: the goal if it moved more than half a place, and if not, back. If one of the three is not a function, the action is done as any other.
+  - `apps` and `overview` follow the hand from *c* 0.12 on: `Main.overview._gestureBegin(tracker)`, `_gestureUpdate(tracker, place)` and `_gestureEnd(tracker, 250, goal)`, where `tracker` is an object with `confirmSwipe`, which gives the place where it is and the one to go back to; place = from + (*c* − 0.12) × 2.4, between 0 and the goal (2 the app grid, 1 the overview). Let go: the goal if it moved more than half a place, and if not, back. If one of the three is not a function, the action is done as any other.
   - The rest: `ACTIONS` of `actions.js`, once, at a scale of 0.75 or 1.33.
   - Where it is allowed: `Main.actionMode` `NORMAL`, or `OVERVIEW` for AC3. If both slots have `apps` or `overview`, inside the overview `4-pinch` is the one that counts.
   - The sums (the place, the goal, whether it acts) are functions of `rules.js`. The figures are for a pretend hand: the author's own sets the last ones (P4).
 - **Texts** (six languages): the group, the two rows, "Nothing", and two that change: `intro` ("…when you swipe, close or open your fingers…") and `overview_note` ("…except closing and opening the hand").
 - **Willow**: `gesture` takes the slots of `SLOTS`; its line in the tool `setting` names `4-pinch` and `4-spread`. A tool's text changes: the evals are run again.
 
+## What the trials changed (2026-12-25, the test VM)
+- **Cancelled is let go.** libinput cancels a pinch when its fingers leave more than a tenth of a second one after another, which hands do: going back would take the apps away from who had just opened them. GNOME's own swipe does the same. Who changes their mind opens the hand again, as before. **To be confirmed by the author** with their hand (P4).
+- **No jump at the beginning**: the place counts from the 0.12 where it starts to follow. As it was written it would have begun at 0.29.
+- `_gestureUpdate` takes no heed of 0, and an overview that has not begun to show throws when it is ended: the least place that it is given is 0.001.
+- Whether one is inside the overview is looked at when the hand has moved enough, and not when it lands: a second pinch often begins while the first one's overview is still closing.
+- With a menu, a dialog or the lock screen, GNOME keeps the touchpad for them and the extension does not even hear of it; it asks all the same.
+
 ## Tasks
 - [x] P1: `SLOTS`, Ripple, the texts, `GESTURES` of `blocks/own.py` (AC1, AC8, AC10)
   - Check: `test_apps.py`, `test_blocks.py` (a first time has them, an update does not), `test_windows.py` with a picture of the window
-- [ ] P2: `pinch.js`, `gestures.js`, the rules and their tests (AC2 to AC7) `[high]`
+- [x] P2: `pinch.js`, `gestures.js`, the rules and their tests (AC2 to AC7) `[high]`
   - Does too: `tests/vm/touchpad.py` learns to pinch (`p4:1.3:0.45`, from `drafts/pinch/pinchpad.py`)
-  - Check: in the test VM, each criterion with the pretend touchpad, and the swipes of before
+  - Check: in the test VM, each criterion with the pretend touchpad, and the swipes of before: `bash tests/vm/pinch.sh`
 - [ ] P3: Willow (AC9): `settings_tools.py`, `test_willow_tools.py`, a case more in `tests/evals/willow.py`; `python3 tests/evals/willow.py automatic`
 - [ ] P4: The author's hand: whether it follows well, does not start by itself and does not get in the way of the swipes; the figures are set with it
 - [ ] P5: The documents: README, `SKILL.md` and `desktop.md` of the skill, daily-use/spec.md (I1 says that the pinches were not taken), willow/plan.md, facts.md

@@ -149,6 +149,37 @@ export function hasLatin(layout) {
         : !/^(ar|ber|cyrillic.*|geo|mon_.*|rus?|tib.*|ug)$/.test(variant);
 }
 
+// --- the hand that closes and opens on the touchpad ---
+// `closed`: how much it has closed, in halves: 1 is half as open, -1 twice as much. The figures are to be tried with a real hand
+const GOALS = {overview: 1, apps: 2};       // their places in the overview's own line, where 0 is the desktop
+const SOON = 0.12, ENOUGH = Math.log2(4 / 3), PACE = 2.4, HALF = 0.5;
+
+// What such a hand does, by what is chosen for each gesture: `way` is 1 if closing it takes there and -1 if opening it does, and `goal` the
+// place of what follows the hand. Inside the overview there is only that, whichever way the hand goes. Undefined when it is nothing
+export function pinchOf(slots, closed, inside) {
+    return [['4-pinch', 1], ['4-spread', -1]].map(([slot, way]) => ({action: slots[slot], way, goal: GOALS[slots[slot]] ?? 0}))
+        .find(one => inside ? one.goal : one.action && one.way * closed > 0);
+}
+
+// Whether it has moved enough: soon for what follows it, that can be taken back, and later for what is done and is done
+export function pinchStarts(closed, follows) {
+    return Math.abs(closed) >= (follows ? SOON : ENOUGH);
+}
+
+// Where the overview is with the hand like that. `from` is where it was, and `back` where it was going to or stood
+export function pinchPlace({from, back}, {way, goal}, closed) {
+    const moved = Math.max(Math.abs(closed) - SOON, 0) * Math.sign(closed) * way * PACE;
+    return Math.max(0, Math.min(from + moved, Math.max(from, back, goal)));
+}
+
+// Where it goes when the hand is let go: on, if it had moved more than half a place or there was no more, and if not back
+export function pinchEnd({from, back, place}, {goal}) {
+    const top = Math.max(goal, back);
+    if (place <= 0 || place - from < -HALF)
+        return 0;
+    return place >= top || place - from > HALF ? top : back;
+}
+
 // --- the text of the screen ---
 const LEAST = 8, WORDS = 80;        // px on a side; letters of a text that a notice shows
 

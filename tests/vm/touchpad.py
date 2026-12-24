@@ -2,10 +2,13 @@
 """A touchpad that does not exist, for the test VM (as root there: it needs /dev/uinput). GNOME takes it as a
 real one, so Ripple's gestures are tested from the fingers to the window.
 
-Usage: touchpad.py MOVE...   each MOVE is FINGERS:DX:DY in millimetres (3:-40:0 three fingers to the left), or
-                             a pause in seconds (0.5). Prints nothing; the device goes away at the end."""
+Usage: touchpad.py MOVE...   each MOVE is FINGERS:DX:DY in millimetres (3:-40:0 three fingers to the left),
+                             pFINGERS:OPENING:OPENING... a hand that closes or opens (p4:1.3:0.45, the thumb and three; p4:1.3:0.7:1.3, there
+                             and back; P4: its fingers leave one by one), or a pause in seconds (0.5).
+Prints nothing; the device goes away at the end."""
 
 import fcntl
+import math
 import os
 import struct
 import sys
@@ -47,29 +50,49 @@ class Touchpad:
         for kind, code, value in (*events, (EV_SYN, 0, 0)):
             os.write(self.fd, struct.pack("<qqHHi", 0, 0, kind, code, value))
 
+    def touch(self, places: list[tuple[float, float]], down: bool = False) -> None:
+        """Every finger in its place, in millimetres; `down`: they have just come."""
+        report = [(EV_KEY, BTN_TOUCH, 1), (EV_KEY, TOOLS[len(places)], 1)] if down else []
+        for i, (x, y) in enumerate(places):
+            report.append((EV_ABS, SLOT, i))
+            if down:
+                self.touches += 1
+                report.append((EV_ABS, TRACKING, self.touches))
+            now = round(x * RESOLUTION), round(y * RESOLUTION)
+            report += [(EV_ABS, MT_X, now[0]), (EV_ABS, MT_Y, now[1])]
+            if i == 0:
+                report += [(EV_ABS, ABS_X, now[0]), (EV_ABS, ABS_Y, now[1])]
+        self.send(*report)
+        time.sleep(0.012)
+
+    def lift(self, fingers: int, one_by_one: bool = False) -> None:
+        """They leave: at once, or as those of a hand without hurry."""
+        for left in range(fingers - 1, -1, -1) if one_by_one else [0]:
+            gone = [left] if one_by_one else range(fingers)
+            now = [(EV_KEY, TOOLS[left], 1)] if left else [(EV_KEY, BTN_TOUCH, 0)]
+            self.send(*(event for i in gone for event in ((EV_ABS, SLOT, i), (EV_ABS, TRACKING, -1))),
+                      (EV_KEY, TOOLS[left + 1 if one_by_one else fingers], 0), *now)
+            time.sleep(0.15 if one_by_one else 0)
+        time.sleep(0.6)
+
     def swipe(self, fingers: int, dx: float, dy: float) -> None:
         """Fingers down, moved at a hand's pace, up."""
-        place = [((WIDTH / 2 - dx / 2 + (i - (fingers - 1) / 2) * 18) * RESOLUTION, (HEIGHT / 2 - dy / 2) * RESOLUTION)
-                 for i in range(fingers)]
         steps = max(8, int((abs(dx) + abs(dy)) / 2))
         for step in range(steps + 1):
-            report = []
-            for i, (x, y) in enumerate(place):
-                report.append((EV_ABS, SLOT, i))
-                if step == 0:
-                    self.touches += 1
-                    report.append((EV_ABS, TRACKING, self.touches))
-                now = (round(x + dx * RESOLUTION * step / steps), round(y + dy * RESOLUTION * step / steps))
-                report += [(EV_ABS, MT_X, now[0]), (EV_ABS, MT_Y, now[1])]
-                if i == 0:
-                    report += [(EV_ABS, ABS_X, now[0]), (EV_ABS, ABS_Y, now[1])]
-            if step == 0:
-                report += [(EV_KEY, BTN_TOUCH, 1), (EV_KEY, TOOLS[fingers], 1)]
-            self.send(*report)
-            time.sleep(0.012)
-        up = [event for i in range(fingers) for event in ((EV_ABS, SLOT, i), (EV_ABS, TRACKING, -1))]
-        self.send(*up, (EV_KEY, BTN_TOUCH, 0), (EV_KEY, TOOLS[fingers], 0))
-        time.sleep(0.6)
+            gone = step / steps - 0.5
+            self.touch([(WIDTH / 2 + (i - (fingers - 1) / 2) * 18 + dx * gone, HEIGHT / 2 + dy * gone) for i in range(fingers)], step == 0)
+        self.lift(fingers)
+
+    def pinch(self, fingers: int, openings: list[float], one_by_one: bool) -> None:
+        """A thumb below and the others above it in an arc (or one, across): from each opening of the hand to the next, 1 being the usual one."""
+        arc = [math.pi * i / (fingers - 2) for i in range(fingers - 1)] if fingers > 2 else []
+        hand = [(-6, 20), *((-22 * math.cos(at), -13 - 5 * math.sin(at)) for at in arc)] if arc else [(-16, 9), (16, -9)]
+        steps = 30
+        for step in range(steps * (len(openings) - 1) + 1):
+            part = min(step // steps, len(openings) - 2)
+            size = openings[part] + (openings[part + 1] - openings[part]) * (step - part * steps) / steps
+            self.touch([(WIDTH / 2 + x * size, HEIGHT * 0.52 + y * size) for x, y in hand], step == 0)
+        self.lift(fingers, one_by_one)
 
     def close(self) -> None:
         """Take it away."""
@@ -82,7 +105,10 @@ def main() -> None:
     pad = Touchpad()
     try:
         for move in sys.argv[1:]:
-            if ":" in move:
+            if move[0] in "pP":
+                fingers, *openings = move[1:].split(":")
+                pad.pinch(int(fingers), [float(one) for one in openings], move[0] == "P")
+            elif ":" in move:
                 fingers, dx, dy = move.split(":")
                 pad.swipe(int(fingers), float(dx), float(dy))
             else:
