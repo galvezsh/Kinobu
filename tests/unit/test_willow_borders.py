@@ -8,7 +8,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from kinobu.apps import theme
+from kinobu import look
 from kinobu.paths import Paths
 from kinobu.willow import claude, memory, projects, server, settings, talk
 from kinobu.willow.mind import TOOLS
@@ -18,7 +18,7 @@ from . import NOBODY, Reached
 ROOT = Path(__file__).resolve().parents[2]
 WILLOW, APPS = ROOT / "src/kinobu/willow", ROOT / "src/kinobu/apps"
 WINDOWS = {"Gtk", "Gdk", "Adw"}
-OF_APPS = {"i18n", "theme", "ripple_settings"}             # what willow/ may use of kinobu.apps
+OF_APPS = {"i18n", "ripple_settings"}                      # what willow/ may use of kinobu.apps
 # Words of Claude Code's: its flags, its messages, its tools. "initialize" is MCP's too, and is of the server
 CLAUDE = re.compile(r"--(mcp-config|strict-mcp-config|output-format|input-format|system-prompt-file|setting-sources|tools|model|effort"
                     r"|permission-prompt-tool|disable-slash-commands|no-session-persistence|include-partial-messages|continue|resume)"
@@ -31,7 +31,7 @@ ROW = re.compile(r"^\| `(\w+)` \|[^|]*\| ([1-4])\b", re.M)
 
 
 def imports(code: str) -> set[str]:
-    """All that a module brings, whole: "kinobu.apps.theme"."""
+    """All that a module brings, whole: "kinobu.apps.gate"."""
     brought = set()
     for node in ast.walk(ast.parse(code)):
         if isinstance(node, ast.Import):
@@ -112,7 +112,7 @@ class TestBorders(unittest.TestCase):
         """willow/ has no window in it, nor the apps'."""
         for file in WILLOW.glob("*.py"):
             self.assertEqual(windows(file.read_text()), set(), file.name)
-        self.assertEqual(windows("from gi.repository import GLib, Gtk\nfrom kinobu.apps import theme, gate\nimport kinobu.apps.i18n"),
+        self.assertEqual(windows("from gi.repository import GLib, Gtk\nfrom kinobu.apps import i18n, gate\nimport kinobu.apps.i18n"),
                          {"gi.repository.Gtk", "kinobu.apps.gate"})
 
     def test_claude_code(self):
@@ -132,7 +132,7 @@ class TestBorders(unittest.TestCase):
     def test_nothing_of_the_person(self):
         """No test reaches the settings, the memory nor the money of whoever runs it (tests/unit/__init__.py): one of them once left
         the author's Willow without its voice."""
-        for place in (settings.CONFIG, memory.PLACE, claude.Spent.path(), server.folder(), claude.folder(), talk.folder(), theme.LOOK_FILE, Path.home()):
+        for place in (settings.CONFIG, memory.PLACE, claude.Spent.path(), server.folder(), claude.folder(), talk.folder(), look.LOOK_FILE, Path.home()):
             self.assertTrue(Path(place).is_relative_to(NOBODY), place)
         self.assertEqual((claude.program(), projects.agent_path()), (None, None))
         self.assertEqual([os.environ.get(name) for name in ("DISPLAY", "WAYLAND_DISPLAY")], [None, None])

@@ -13,7 +13,7 @@ TOOLS = {
     "do": "kinobu.tools.do",
     "login-screen": "kinobu.tools.login_screen",
     "boot-splash": "kinobu.tools.boot_splash",
-    "theme": "kinobu.apps.theme",
+    "theme": "kinobu.look.command",
     "seasons": "kinobu.apps.seasons",
     "echo": "kinobu.apps.echo",
     "repair": "kinobu.apps.repair",

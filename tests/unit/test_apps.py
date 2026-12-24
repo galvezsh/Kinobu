@@ -1,9 +1,9 @@
 """Kinobu's apps and commands: the theme engine, Willow's helpers, kinobu-do, kinobu-launch, the texts.
 Nothing here touches the desktop: themes are applied in test_desktop.py, on a private session."""
 
+import ast
 import contextlib
 import http.server
-import importlib.util
 import io
 import itertools
 import json
@@ -26,12 +26,14 @@ from unittest import mock
 
 from kinobu import run as launcher
 from kinobu import sheet
-from kinobu.apps import shellext, theme, wallhaven
+from kinobu.apps import shellext, wallhaven
 from kinobu.apps.i18n import texts
 from kinobu.blocks import own, shortcuts
 from kinobu.paths import ROOT, files_dir
 from kinobu.tools import do, launch
+from tests.unit.engine import PARTS, fresh, loaded
 
+theme = loaded()
 RUN = [sys.executable, "-I", "-X", "utf8", str(ROOT / "src" / "kinobu" / "run.py")]
 I18N = files_dir() / "i18n"
 
@@ -50,6 +52,18 @@ class TestThemes(unittest.TestCase):
     def test_factory_themes_valid(self):
         """Every factory theme is valid and reads well (contrast)."""
         self.assertEqual(run_tool("theme", "validate", "--strict").returncode, 0)
+
+    def test_its_parts(self):
+        """No window in the engine, and none of its parts asks for one that is below it."""
+        above = {"left", "shellcss"}
+        for part in PARTS:
+            tree = ast.parse((ROOT / f"src/kinobu/look/{part}.py").read_text())
+            brought = [(node.module, {one.name for one in node.names}) for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
+            for module, names in brought:
+                if module.startswith("kinobu.look"):
+                    self.assertLessEqual({module.removeprefix("kinobu.look.")} if module != "kinobu.look" else names, above, part)
+                self.assertFalse(names & {"Gtk", "Gdk", "Adw"}, part)
+            above.add(part)
 
     def test_terminal_colours_read(self):
         """Every palette's terminal colours read on its background (4.5)."""
@@ -247,7 +261,7 @@ class TestShellCss(unittest.TestCase):
 
     def test_recoloured(self):
         """Greys become steps between the theme's background and text; the rest stays."""
-        from kinobu.apps import shellcss
+        from kinobu.look import shellcss
         done = dict(shellcss.rules(shellcss.recolour(SHEET, self.COLOURS)))
         self.assertEqual(done[".popup-menu-content"], [("background-color", "#101820")])     # and no size
         message = dict(done[".message"])
@@ -273,13 +287,13 @@ class TestShellCss(unittest.TestCase):
 
     def test_unknown_sheet(self):
         """A style sheet it does not know gives nothing: GNOME's look stays whole."""
-        from kinobu.apps import shellcss
+        from kinobu.look import shellcss
         self.assertEqual(shellcss.recolour(".other { color: white; }", self.COLOURS), "")
         self.assertEqual(shellcss.recolour("", self.COLOURS), "")
 
     def test_text_reads(self):
         """Every factory palette keeps its text readable on GNOME's lightest surfaces."""
-        from kinobu.apps import shellcss
+        from kinobu.look import shellcss
         for dark in (True, False):
             sheet = shellcss.installed(dark)
             if not sheet:
@@ -340,9 +354,7 @@ class InAnotherHome(unittest.TestCase):
         patch = mock.patch.dict(os.environ, {"HOME": str(self.home), "KINOBU_NO_DOWNLOAD": "1"})
         patch.start()
         self.addCleanup(patch.stop)
-        spec = importlib.util.spec_from_file_location("theme_in_another_home", theme.__file__)
-        self.engine = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.engine)
+        self.engine = fresh()
         self.engine.settings = lambda _schema: None
         self.engine.extension_settings = lambda *_place: None
         self.engine.PASSING = (f"{self.disk}/",)
@@ -457,7 +469,7 @@ class TestTheirThemes(InAnotherHome):
 
     def test_said_in_their_language(self):
         """Each sentence of the engine is in every language, with the same holes; and the engine has each one that it says."""
-        source = Path(theme.__file__).read_text()
+        source = "".join(file.read_text() for file in (ROOT / "src/kinobu/look").glob("*.py"))
         self.assertEqual(set(re.findall(r'say\("(\w+)"', source)), set(self.engine.SENTENCES))
         for file in I18N.glob("*.json"):
             said = json.loads(file.read_text())["look"]

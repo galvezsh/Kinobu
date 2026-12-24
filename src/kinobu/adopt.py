@@ -8,13 +8,13 @@ from collections.abc import Callable
 from pathlib import Path
 
 from kinobu import APP_ID, NAME, VERSION, catalogue, ollama
-from kinobu.apps.theme import SETTINGS_KEYS
 from kinobu.blocks import ai, apt, branding, context, desktop, look, own, services, shell, shortcuts
 from kinobu.blocks import kinobu as kinobu_block
 from kinobu.blocks.apps import door_files, repo_source
 from kinobu.blocks.common import render
 from kinobu.engine.step import Ctx
 from kinobu.errors import KinobuError
+from kinobu.look.base import SETTINGS_KEYS
 from kinobu.system.dconf import SHARED, from_gvariant, ini_values
 from kinobu.system.ledger import OUT, SYSTEM, Item, once
 

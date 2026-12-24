@@ -15,13 +15,14 @@ from gi.repository import GdkPixbuf, GLib
 
 from kinobu import sheet
 from kinobu.apps import ripple_settings as ripple
-from kinobu.apps import theme as engine
 from kinobu.paths import files_dir
 from kinobu.tools import do
 from kinobu.willow import claude, computer, files, projects, settings_tools, tools
 from kinobu.willow.desk import Desk
 from kinobu.willow.tools import ASK, DO, LOOK
+from tests.unit.engine import loaded
 
+engine = loaded()
 BACKGROUND = do.background                     # the real one: the tests put a pretend one in its place
 
 

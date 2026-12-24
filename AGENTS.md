@@ -55,7 +55,8 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/face.py`, `blocks/face.py`, `files/face/` | Face unlock (Iris): Howdy repacked on the computer as `kinobu-face`, with its own PAM profile |
 | `src/kinobu/catalogue.py` | The software menus (data) and the vendors' sources with their key fingerprints |
 | `src/kinobu/ollama.py` | Ollama put, renewed and served without its installer |
-| `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo, Iris), the theme engine and the reader of the screen's text (`screen_text.py`: no window) |
+| `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo, Iris) and the reader of the screen's text (`screen_text.py`: no window). A big one is in several files: `seasons_*.py`, `willow_*.py` |
+| `src/kinobu/look/` | The theme engine and `kinobu-theme` (`command.py`), without a window: a module for each part, none asks for one that is below it, and what the apps use is in its `__init__.py`. In a test, `tests/unit/engine.py` has them all as one |
 | `src/kinobu/willow/` | Willow without its windows (the talk, `talk.py`, that decides, and its parts; settings, prompt, Claude Code, hearing, speaking; its tools, the desk that decides which ask first, and the MCP server that brings the calls): no GTK, tested alone |
 | `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash`, `kinobu-face` |
 | `src/kinobu/unseen.py` | The signs of a text that nobody sees, or that turn it round: written as their number (`written`), or out (`without`) |

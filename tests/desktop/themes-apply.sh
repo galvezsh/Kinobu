@@ -214,7 +214,7 @@ import sys
 import threading
 
 sys.path.insert(0, "src")
-from kinobu.apps import theme
+from kinobu import look as theme
 from kinobu.tools import do
 from kinobu.willow import settings_tools, tools
 from kinobu.willow.desk import Desk

@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING, Any
 
 from gi.repository import Gio
 
+from kinobu import look as engine
 from kinobu.apps import ripple_settings as ripple
-from kinobu.apps import theme as engine
 from kinobu.apps.i18n import texts
 from kinobu.tools import do
 from kinobu.willow import documents

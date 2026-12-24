@@ -9,7 +9,7 @@ Part of [spec.md](spec.md). Names, signatures, order and texts here are decided.
 | `src/kinobu/blocks/remove.py` (new) | `BLOCKS`: the steps, with the same engine as an install |
 | `src/kinobu/system/apt.py` | `simulate`, `remove` with its guard, `autoremove` |
 | `src/kinobu/system/files.py` | `without_block(path, begin, end) -> str`, `prune_made(path, made) -> None` |
-| `src/kinobu/apps/theme.py` | `kinobu-theme remove` and `kinobu-theme own` |
+| `src/kinobu/look/command.py` | `kinobu-theme remove` and `kinobu-theme own` |
 | `src/kinobu/tools/launch.py` | `user_setup()` and `sound()` do nothing with the mark |
 | `src/kinobu/{cli,check}.py`, `engine/step.py`, `ui/term.py` | The command, the modes `REMOVE = "remove"` and `REMOVE_USER = "remove-user"`, `Report.stays` |
 
@@ -113,7 +113,7 @@ def autoremove(self) -> None                         # nothing when simulate("au
 `remove`: `go` = the names installed. While `beyond(go)` is not empty: each name whose own `beyond([name])` is not empty leaves `go` with one of those packages as the reason; when none has one by itself, the last name of `go` leaves. Then one `apt-get purge` (or `remove`) with what is left.
 The install's own `remove_unneeded` uses it too, so Kinobu can never take a metapackage again. A package that stays: `<name>: <package> needs it`.
 
-## The look (`apps/theme.py`)
+## The look (`look/command.py`)
 - `kinobu-theme own`: one path per line: the folders of `USER_THEMES`; the files of `WALLPAPERS_DIR` but `wallhaven-<id>.*` with an id that a factory theme names (`theme_wallhaven`, both modes); the files under `OWN_SOUNDS`.
 - `kinobu-theme remove`: only files, never settings: `gtk-{4,3}.0/kinobu.css` and the block in each `gtk.css` (the file goes when only blank text is left); the links named in `icon-links` and `cursor-links` that are links; `~/.icons/default/index.theme` with Kinobu's mark; the folders of
   `~/.local/share/icons` for which `ours()` is true; `palettes/kinobu-*.palette`; and the folders it leaves empty among `~/.icons/default`, `~/.icons`, `palettes`.

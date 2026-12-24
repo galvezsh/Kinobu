@@ -111,7 +111,7 @@ ledger.program = step.program
 try: step.apply(ctx)
 finally: ledger.program = ""; ledger.save()
 ```
-- The look: `look.apply` records first, for every key of `theme.SETTINGS_KEYS` (new constant in `apps/theme.py`: the dconf keys the engine writes) that is not in the list, a `setting` with `look: true`, `was` = its value
+- The look: `look.apply` records first, for every key of `theme.SETTINGS_KEYS` (new constant in `look/base.py`: the dconf keys the engine writes) that is not in the list, a `setting` with `look: true`, `was` = its value
   now and no `now`. The keys: `/org/gnome/desktop/interface/` + `color-scheme accent-color gtk-theme icon-theme cursor-theme font-name document-font-name monospace-font-name`;
   `/org/gnome/desktop/wm/preferences/button-layout`; `/org/gnome/desktop/background/` + `picture-uri picture-uri-dark picture-options`; `/org/gnome/desktop/screensaver/` + `picture-uri picture-options`; `/org/gnome/Ptyxis/interface-style`;
   `/org/gnome/shell/extensions/workspace-wallpapers/workspace-wallpapers`; `/org/gnome/shell/extensions/blur-my-shell/popup/preserve-shell-theme`. The palette of each terminal profile is not recorded (../remove/plan.md); the profile itself is, as a

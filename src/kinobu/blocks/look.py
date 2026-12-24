@@ -8,10 +8,10 @@ import zipfile
 from pathlib import Path
 
 from kinobu import APP_ID
-from kinobu.apps.theme import SETTINGS_KEYS
 from kinobu.blocks.common import AGAIN, render, system_file
 from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
 from kinobu.errors import E_CHECKSUM, KinobuError
+from kinobu.look.base import SETTINGS_KEYS
 
 THEME = "kinobu"                    # the theme a new user starts with; Seasons changes it
 # Packs not in Ubuntu's archive that ship ready-made: (name, URL, SHA-256, folders "path[:installed name]")

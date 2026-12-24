@@ -499,8 +499,9 @@ def turned(path, width, height):
 
 def seasons():
     """Seasons with things of the person's that are not right, each page, a second call, and a theme put on."""
+    from kinobu import look as engine
     from kinobu.apps import seasons as app_module
-    from kinobu.apps import theme as engine
+    from kinobu.apps import seasons_drawn as drawn
     nord = Path(engine.SYSTEM_THEMES, "nord/theme.toml").read_text()
     for name, text in (("wrong", nord.replace('name = "Nord"', "name = 3")), ("ended", nord.replace('"nord"', '"nord\\u0000"')), ("rock", nord.replace('"Nord"', '"Rock & <Roll>"'))):
         folder = Path(engine.USER_THEMES, name)
@@ -539,8 +540,8 @@ def seasons():
             win.stack.set_visible_child_name("wallpapers")
             for card in (here, broken):
                 card.canvas.queue_draw()
-            until(lambda: len(app_module.PICTURES.there) == 2, "the photo")
-            read = app_module.PICTURES.there
+            until(lambda: len(drawn.PICTURES.there) == 2, "the photo")
+            read = drawn.PICTURES.there
             print("a photo that was turned:", read[str(photo)].get_width(), read[str(photo)].get_height(), "one that is gone:", read[broken.path])
             ask(["seasons"])
             pages.append(win.stack.get_visible_child_name())
@@ -557,8 +558,9 @@ def seasons():
 
 def pressed():
     """Seasons: each control that is a switch or a number is pressed once, and stays as it was put; and what others change is seen."""
+    from kinobu import look as engine
     from kinobu.apps import seasons as app_module
-    from kinobu.apps import theme as engine
+    from kinobu.apps import seasons_wallpapers as walls
     from kinobu.apps import wallhaven
     engine.apply("nord")
     bell = HOME / "bell.ogg"
@@ -627,7 +629,7 @@ def pressed():
         there = {"id": "slow", "resolution": "1x1", "url": "", "thumb": ""}
         with mock.patch.object(wallhaven, "search", lambda *_args: ([], None)), \
                 mock.patch.object(wallhaven, "download", lambda one, _to: str(second) if one["id"] == "quick" else slow.wait(20) and str(HOME / "first.png")):
-            finder = app_module.WallhavenWindow(win)
+            finder = walls.WallhavenWindow(win)
             finder.present()
             asked.clear()
             finder.use(there, 0)
@@ -651,8 +653,9 @@ def pressed():
 def kept():
     """Seasons: what was edited is not lost, a cut in the connection has a way on, and it can be used with the keyboard, with a screen
     reader and in a small screen."""
+    from kinobu import look as engine
     from kinobu.apps import seasons as app_module
-    from kinobu.apps import theme as engine
+    from kinobu.apps import seasons_wallpapers as walls
     from kinobu.apps import wallhaven
     engine.apply("nord")
     mine = Path(engine.USER_THEMES, engine.new_theme("nord", "Mine " + "of a very long name " * 4))
@@ -719,20 +722,20 @@ def kept():
             return said
         with mock.patch.object(wallhaven, "search", search), mock.patch.object(wallhaven, "thumbnail", mock.Mock(side_effect=cut)), \
                 mock.patch.object(wallhaven, "full", mock.Mock(side_effect=cut)):
-            finder = app_module.WallhavenWindow(win)
+            finder = walls.WallhavenWindow(win)
             finder.present()
             until(lambda: not finder.busy and len(answers) == 3, "the first answer")
             print("cut:", finder.stack.get_visible_child_name(), finder.again.get_visible(), end=" ")
             finder.again.emit("clicked")
             until(lambda: not finder.busy and len(answers) == 2, "the second")
-            print("again:", finder.stack.get_visible_child_name(), len(inside(finder.grid, app_module.WallhavenCard)), end=" ")
+            print("again:", finder.stack.get_visible_child_name(), len(inside(finder.grid, walls.WallhavenCard)), end=" ")
             finder.more.emit("clicked")
             until(lambda: not finder.busy and len(answers) == 1, "the third")
             print("more, cut:", finder.more.get_visible(), end=" ")
             finder.more.emit("clicked")
             until(lambda: not finder.busy and not answers, "the last")
-            print("again:", len(inside(finder.grid, app_module.WallhavenCard)), finder.more.get_visible())
-            picture = inside(finder.grid, app_module.WallhavenCard)[0].get_first_child()
+            print("again:", len(inside(finder.grid, walls.WallhavenCard)), finder.more.get_visible())
+            picture = inside(finder.grid, walls.WallhavenCard)[0].get_first_child()
             print("a picture, by the keyboard:", picture.get_focusable(), end=" ")
             picture.emit("clicked")
             large = finder.get_visible_dialog()

@@ -405,7 +405,7 @@ class TestRemoval(Seldom):
         def line(name: str, number: str, home: str) -> str:
             """As getent says it."""
             return f"{name}:x:{number}:{number}::{home}:/bin/bash\n"
-        self.proc.on("getent", out=line("me", "1000", HOME) + line("first", "1000", "/home/first") + line("last", "59999", "/home/last") + line("service", "999", "/a")
+        self.proc.on("getent", out=line("me", "1000", HOME) + line("first", "1000", "/home/ana") + line("last", "59999", "/home/luis") + line("service", "999", "/a")
                      + line("nobody", "60000", "/b") + line("odd", "x", "/c") + "short:x:1001:1:/d\n")
         self.assertEqual(removal.others(self.ctx), ["first", "last"])
         self.assertEqual([root for argv, root in self.proc.calls if argv[0] == "test"], [True, True])
