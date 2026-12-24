@@ -1,7 +1,7 @@
 # The wallpaper of each workspace — tasks
 In order; each one leaves `bash tests/run` green and is one signed commit. Read [spec.md](spec.md) and [plan.md](plan.md) first.
 
-- [ ] W1: The rules (AC2, AC9, AC13)
+- [x] W1: The rules (AC2, AC9, AC13)
   - Files: `files/extension/shell@kinobu.os/rules.js`, `tests/unit/test_extension.py`
   - Does: the six functions of plan.md §3
   - Check: `test_extension.py`: a list that is missing, broken, a number, of 13 places, with an address of the net, of a file that is gone, a pair, a pair with one bad; a workspace without a picture; the three answers of `isPick`; what fits with room for one, for all and for none

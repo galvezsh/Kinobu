@@ -1,4 +1,4 @@
-// The decisions of notices.js, apart from GNOME so that the tests run them (tests/unit/test_extension.py).
+// The decisions of the rest of the extension, apart from GNOME so that the tests run them (tests/unit/test_extension.py).
 
 const DISCHARGING = 2;      // UPower's state of a battery
 
@@ -168,4 +168,66 @@ export function tooSmall([, , width, height]) {
 export function firstWords(text) {
     const letters = [...text.replace(/\s+/g, ' ').trim()];
     return letters.length > WORDS ? `${letters.slice(0, WORDS).join('').trimEnd()}…` : letters.join('');
+}
+
+// --- the wallpaper of each workspace ---
+const PLACES = 12;                  // workspaces with one of their own: the engine's EXTENSION_SLOTS
+
+// The list of the file as it can be used: for each workspace its two addresses, by day and by night. What is not a file of this
+// computer that is there counts as none, and the good one of two is both. Empty with a file that says nothing, or that says `off`
+export function wallpapersOf(text, isThere) {
+    let list = null;
+    try {
+        list = JSON.parse(text);
+    } catch {}
+    if (!Array.isArray(list?.each) || list.off)
+        return [];
+    const good = uri => typeof uri === 'string' && uri.startsWith('file:///') && isThere(uri) ? uri : '';
+    return list.each.slice(0, PLACES).map(one => {
+        const [day, night] = [one].flat().map(good);
+        return [day || night || '', night || day || ''];
+    });
+}
+
+// The address for a workspace; without one of its own, that of the first that has it. '' when none has
+export function wallpaperOf(pairs, place, dark) {
+    const pair = pairs[place]?.[0] ? pairs[place] : pairs.find(([day]) => day);
+    return pair?.[dark ? 1 : 0] ?? '';
+}
+
+// Whether GNOME's two addresses are what the person has just chosen: neither what was last written there by us nor what that workspace has
+export function isPick(now, wrote, pair) {
+    return ![wrote, pair].some(known => known?.[0] === now[0] && known?.[1] === now[1]);
+}
+
+// What the file has for each workspace, with that one changed. The rest stays as it is written, also what cannot be used today
+export function withPick(each, place, [day, night]) {
+    const list = Array.isArray(each) ? [...each] : [];
+    if (place >= PLACES)
+        return list;
+    while (list.length < place)
+        list.push('');
+    list[place] = day === night ? day : [day, night];
+    return list;
+}
+
+// The workspaces, the nearest to this one first
+export function byNearness(count, here) {
+    return [...Array(count).keys()].sort((a, b) => Math.abs(a - here) - Math.abs(b - here));
+}
+
+// Which pictures are kept ready, of those of the workspaces in that order: while they fit in `room`, and the first always. One whose
+// size is not known yet is the last of them: nobody can say what fits after it until it is read
+export function keptOf(addresses, sizes, room) {
+    const kept = [];
+    let taken = 0;
+    for (const uri of new Set(addresses.filter(one => one))) {
+        taken += sizes[uri] ?? 0;
+        if (kept.length && (taken > room || !(uri in sizes) && taken === room))
+            break;
+        kept.push(uri);
+        if (!(uri in sizes))
+            break;
+    }
+    return kept;
 }

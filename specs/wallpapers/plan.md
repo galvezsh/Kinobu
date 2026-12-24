@@ -22,9 +22,9 @@ Read [spec.md](spec.md) first. GNOME's side was read in GNOME Shell and mutter 5
 | `wallpapersOf(text, isThere)` | The list as it can be used: twelve pairs at most, `[light, dark]`. Not JSON, not a list, or `off`: `[]`. An address counts if it is a text that begins with `file:///` and `isThere(uri)`; of a pair with one bad, the good one is both; with none, `["", ""]` |
 | `wallpaperOf(pairs, place, dark)` | The address of a workspace; without one, that of the first place that has it; `""` if there is none |
 | `isPick(now, wrote, pair)` | Whether `now` (the two keys of GNOME) is the person's: neither what this part wrote last nor what that workspace has |
-| `withPick(each, place, now)` | The raw list with that place changed: `now[0]` alone if both are the same; the places that are missing before it, `""` |
+| `withPick(each, place, now)` | The raw list with that place changed: `now[0]` alone if both are the same; the places that are missing before it, `""`. A 13th workspace has no place: the list as it was |
 | `byNearness(count, here)` | The workspaces, the nearest first: `(4, 2)` → 2, 1, 3, 0 |
-| `keptOf(addresses, sizes, room)` | Which ones stay ready: in that order while they fit, the first always. One whose size is not known yet stops it there: it is the next one to be read |
+| `keptOf(addresses, sizes, room)` | Which ones stay ready: in that order while they fit, the first always; nothing after the first that does not fit, and one that is twice counts once. `sizes` is an object, address → bytes. One whose size is not known yet is the last of them, for nobody knows what fits after it: so the next one to be read is the first of these that is not in memory. The timed ones (`.xml`) are not asked about |
 
 `isThere`: `Gio.File.new_for_uri(uri)` has a `get_path()` and `query_file_type(NONE)` is `REGULAR`. It is asked only when the list is read.
 

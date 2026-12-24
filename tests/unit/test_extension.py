@@ -16,6 +16,22 @@ RULES = files_dir() / "extension" / "shell@kinobu.os" / "rules.js"
 USB3 = "05 0f 16 00 02 07 10 02 02 00 00 00 0a 10 03 00 0e 00 01 0a ff 07"
 USB2 = "05 0f 0c 00 01 07 10 02 02 00 00 00"
 
+# One Node for all the calls, for each one takes a tenth of a second to start: a line for each call, and a line with what it gave or with its fault
+CALLS = """
+import {createInterface} from 'node:readline';
+const rules = await import(process.argv[1]);
+for await (const line of createInterface({input: process.stdin})) {
+    const [name, args, then] = JSON.parse(line);
+    let answer;
+    try {
+        answer = {gave: rules[name](...args, ...eval(`[${then}]`))};
+    } catch (error) {
+        answer = {fault: `${error.stack}`};
+    }
+    console.log(JSON.stringify(answer));
+}
+"""
+
 
 def bos(text: str) -> list[int]:
     """The bytes of a dump."""
@@ -26,13 +42,19 @@ def bos(text: str) -> list[int]:
 class TestRules(unittest.TestCase):
     """rules.js, one call at a time."""
 
-    def call(self, function: str, *args):
-        """The result of one function."""
-        script = (f"import {{{function}}} from {json.dumps(RULES.as_uri())};"
-                  f"console.log(JSON.stringify({function}(...{json.dumps(args)})));")
-        done = subprocess.run(["node", "--input-type=module", "--no-warnings", "-e", script], capture_output=True,
-                              text=True, check=True)
-        return json.loads(done.stdout)
+    @classmethod
+    def setUpClass(cls):
+        """The Node that answers all of them."""
+        cls.node = cls.enterClassContext(subprocess.Popen(["node", "--input-type=module", "--no-warnings", "-e", CALLS, RULES.as_uri()],
+                                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8"))
+
+    def call(self, function: str, *args, then: str = ""):
+        """The result of one function. `then`: one more argument, as it is written in JavaScript."""
+        self.node.stdin.write(json.dumps([function, args, then]) + "\n")
+        self.node.stdin.flush()
+        answer = json.loads(self.node.stdout.readline())
+        self.assertNotIn("fault", answer, answer.get("fault"))
+        return answer["gave"]
 
     def test_drains(self):
         """Only when every reading says that the battery goes down; a charger that fills it slowly is not told."""
@@ -253,6 +275,66 @@ class TestRules(unittest.TestCase):
         for written, before, there in (("uno\ndos", "antes uno\ndos", True), ("uno\ndos", "dos", True), ("uno", "uno y más", False), ("uno", "", False),
                                        ("uno", None, True), ("a  b", "x a\u00a0b", True), ("uno", "otra cosa", False), ("", "x", True)):
             self.assertEqual(self.call("stillThere", written, "nada", before), there, (written, before))
+
+    def wallpapers(self, text: str | None) -> list:
+        """The list of a file with that text; what is called "gone" is not there."""
+        return self.call("wallpapersOf", text, then="uri => !uri.includes('gone')")
+
+    def test_wallpapers_of(self):
+        """Two addresses for each workspace, twelve at most; what is not a file of this computer that is there counts as none."""
+        a, b, none = "file:///a.jpg", "file:///b.jpg", ["", ""]
+        for one, pair in ((a, [a, a]), ([a, b], [a, b]), ([a, "file:///gone.jpg"], [a, a]), (["https://x.org/a.jpg", b], [b, b]), ([a], [a, a]),
+                          ("", none), ("file:///gone.jpg", none), ("https://x.org/a.jpg", none), ("file://server/a.jpg", none), ("/a.jpg", none),
+                          (7, none), (None, none), ({"day": a}, none), ([], none), ([7, None], none), ([[a], b], [b, b])):
+            self.assertEqual(self.wallpapers(json.dumps({"each": [one, b]})), [pair, [b, b]], one)
+        self.assertEqual(self.wallpapers(json.dumps({"each": [a] * 13, "off": False, "later": 1})), [[a, a]] * 12)
+
+    def test_no_wallpapers(self):
+        """A file that is missing, broken or of another kind, or that says that the person does not want it: none, and nothing fails."""
+        a = "file:///a.jpg"
+        for text in (None, "", "{", "7", "null", '"each"', json.dumps([a]), "{}", '{"each": 7}', '{"each": null}', json.dumps({"each": {"0": a}}),
+                     json.dumps({"each": a}), '{"each": []}', json.dumps({"each": [a], "off": True})):
+            self.assertEqual(self.wallpapers(text), [], text)
+
+    def test_wallpaper_of(self):
+        """That of the workspace, in its mode; without one, that of the first that has it."""
+        pairs = [["", ""], ["b", "b"], ["c", "d"], ["", ""]]
+        for place, dark, uri in ((1, False, "b"), (2, False, "c"), (2, True, "d"), (0, False, "b"), (3, True, "b"), (9, True, "b")):
+            self.assertEqual(self.call("wallpaperOf", pairs, place, dark), uri, (place, dark))
+        self.assertEqual(self.call("wallpaperOf", [["c", "d"]], 1, True), "d")
+        for nothing in ([], [["", ""]]):
+            self.assertEqual(self.call("wallpaperOf", nothing, 0, False), "")
+
+    def test_is_pick(self):
+        """A picture is the person's when neither Kinobu wrote it nor the workspace has it already."""
+        wrote, pair = ["a", "a"], ["c", "d"]
+        for now, pick in ((["a", "a"], False), (["c", "d"], False), (["b", "b"], True), (["c", "c"], True), (["a", "d"], True), (["d", "c"], True)):
+            self.assertEqual(self.call("isPick", now, wrote, pair), pick, now)
+        self.assertTrue(self.call("isPick", ["a", "a"], None, None))       # nothing written yet, and a workspace out of the list
+
+    def test_with_pick(self):
+        """It changes that place alone: the rest stays as it was written, and those that are missing before it are empty."""
+        gone = ["file:///gone.jpg", ["a", "b"], 7]
+        for each, place, now, after in ((gone, 1, ["c", "c"], [gone[0], "c", 7]), (gone, 0, ["c", "d"], [["c", "d"], ["a", "b"], 7]),
+                                        (["a"], 3, ["c", "c"], ["a", "", "", "c"]), (["a"], 1, ["c", "c"], ["a", "c"]), (None, 1, ["c", "c"], ["", "c"]),
+                                        ({"0": "a"}, 0, ["c", "c"], ["c"]), (["a"] * 12, 11, ["c", "c"], ["a"] * 11 + ["c"]), (["a"], 12, ["c", "c"], ["a"])):
+            self.assertEqual(self.call("withPick", each, place, now), after, (each, place))
+
+    def test_by_nearness(self):
+        """The workspace in use, and out from it."""
+        for count, here, order in ((4, 2, [2, 1, 3, 0]), (4, 0, [0, 1, 2, 3]), (4, 3, [3, 2, 1, 0]), (1, 0, [0])):
+            self.assertEqual(self.call("byNearness", count, here), order)
+
+    def test_kept_of(self):
+        """The nearest pictures while they fit, the first always, each one counted once; one of an unknown size is the next to be read."""
+        sizes = dict.fromkeys("abcd", 5120 * 2880 * 4 * 4 / 3)
+        one = sizes["a"]
+        for addresses, room, kept in (("abcd", 256 * 1024 ** 2, "abc"), ("abcd", one * 4, "abcd"), ("abcd", one * 4 - 1, "abc"), ("abcd", one, "a"),
+                                      ("abcd", 0, "a"), ("aabac", one * 2, "ab"), ("ababac", one * 3, "abc"), ("axbc", one * 4, "ax"), ("axbc", one, "a"),
+                                      ("xab", 0, "x"), ("", one, "")):
+            self.assertEqual(self.call("keptOf", list(addresses), sizes, room), list(kept), (addresses, room))
+        self.assertEqual(self.call("keptOf", ["", "a", ""], sizes, one), ["a"])
+        self.assertEqual(self.call("keptOf", ["a", "b", "c"], {"a": 5, "b": 9, "c": 1}, 7), ["a"])      # not a farther one because it is small
 
 
 class TestDoor(unittest.TestCase):
