@@ -22,7 +22,7 @@ A theme changes the whole look of the computer in one step: light or dark mode, 
 | Exact app colours (GTK 4, libadwaita and GTK 3) | Three CSS layers (§5): libadwaita's colour variables set from the theme, Kinobu's details, touches per app | When each app opens (verified: no live reload) |
 | Icons | `icon-theme`: Yaru (follows the accent) or an installed pack | Yes |
 | Cursor | `cursor-theme` | Yes (some apps on restart) |
-| Wallpapers, four (one per workspace, repeated in order on more), and the lock screen | The `workspace-wallpapers` extension (its list filled to 12), `picture-uri`, `picture-uri-dark` and the screensaver key; the theme's pictures come from Wallhaven | Yes |
+| Wallpapers, four (one per workspace, repeated in order on more) | `~/.local/state/kinobu/wallpapers.json` (filled to 12), which Kinobu's own extension draws ([wallpapers/](wallpapers/spec.md)); without it, `picture-uri` and `picture-uri-dark`. The lock screen shows that of the workspace in use (GNOME 50 does not look at the screensaver key, which is written all the same). The theme's pictures come from Wallhaven | Yes |
 | Terminal (Ptyxis) | The profile's `palette`: one of the ~200 palettes Ptyxis ships, or one generated from the theme; its colours made legible on its background (4.5 for red to cyan, 7 for the text) | Yes |
 | Prompt (Oh My Bash) | Uses the terminal's ANSI colours, so it follows the palette | Yes |
 | fastfetch and Kinobu's own terminal output | The theme's accent for each mode, made legible on the terminal's background, in `~/.local/state/kinobu/terminal-{dark,light}` (read by `ff` in `bashrc.sh` and by `ui/term.py`; GNOME's accent without them) | Next command |

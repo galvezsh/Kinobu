@@ -107,4 +107,4 @@ To undo only one thing (what you take out, or change, stays so in the updates; `
 
 - **[specs/](specs/)**: how Kinobu is designed and why, and the facts it relies on.
 - **[AGENTS.md](AGENTS.md)**: how the code is organised and tested, for contributors and AI agents.
-- **[Licence](LICENSE)**: GNU AGPL-3.0-or-later.
+- **[Licence](LICENSE)**: GNU AGPL-3.0-or-later. One file of Kinobu's GNOME extension is GPL-3.0-or-later: `wallpapers.js`, the wallpaper of each workspace, which takes after [workspace-wallpapers](https://github.com/jonathan-lambrechts/gnome-workspace-wallpapers), by Jonathan Lambrechts (GPL-2.0-or-later).

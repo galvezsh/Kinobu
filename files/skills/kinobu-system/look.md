@@ -47,11 +47,13 @@ kinobu-theme delete my-nord                  # to the Trash (not the theme in us
 
 ## Wallpapers
 
-Four, one per workspace (repeated in order on more), kept by the workspace-wallpapers extension.
-A theme's come from Wallhaven into `~/.local/share/kinobu/wallpapers`. Change them with
-`kinobu-theme pick wallpaper`: never set `org.gnome.desktop.background picture-uri` while the
-extension runs, it takes that as the pick for the workspace on screen. A picture on a USB stick, in a
-phone or in a network folder is copied there too.
+Four, one per workspace (repeated in order on more), drawn by @APP_NAME@'s extension `shell@kinobu.os` from
+`~/.local/state/kinobu/wallpapers.json` (`{"each": [address, ...]}`; an address may be two, for light and dark; `"off": true`: one
+for all). A theme's come from Wallhaven into `~/.local/share/kinobu/wallpapers`. Change them with
+`kinobu-theme pick wallpaper N PATH`, or `pick wallpapers PATH` for all: do not write that file nor
+`org.gnome.desktop.background picture-uri`, which the extension takes as the pick for the workspace on screen
+and writes itself as the workspace changes. A picture on a USB stick, in a phone or in a network folder is copied there too.
+Whoever turns on the extension workspace-wallpapers has that one in charge.
 
 ## Terminal colours
 

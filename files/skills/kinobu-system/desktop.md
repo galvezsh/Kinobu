@@ -38,7 +38,7 @@ gnome-extensions prefs <uuid>
 ```
 
 The ones that @APP_NAME@ brings: Caffeine (its button in the quick settings keeps the screen on), clipboard-indicator, desktop-cube,
-CoverflowAltTab, blur-my-shell, workspace-wallpapers and weatheroclock.
+CoverflowAltTab, blur-my-shell and weatheroclock; and its own, `shell@kinobu.os` (the theme in GNOME's panels, the gestures, a wallpaper for each workspace).
 
 Touchpad gestures with 3 and 4 fingers: Ripple writes `~/.config/kinobu/ripple.json`
 (`{"gestures": {"3-sides": "windows", "4-up": "desktop"}}`; a missing one is GNOME's own; `nothing` does nothing) and the

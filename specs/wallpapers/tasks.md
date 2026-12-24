@@ -21,9 +21,9 @@ In order; each one leaves `bash tests/run` green and is one signed commit. Read 
   - Files: `blocks/own.py`, `blocks/desktop.py`, `rollback.py`, `cli.py`, `adopt.py`, `tests/unit/test_blocks.py` (a line in `TestTakenOut`), `test_rollback.py`, `test_remove.py`
   - Does: plan.md §7
   - Check: an update from 0.7.0 with it on, off and never there; a second update changes nothing; back, and again; a removal
-- [ ] W6: In the test VM, from `v070` (AC1 to AC14)
+- [x] W6: In the test VM, from `v070` (AC1 to AC14)
   - An update, and logging in from another workspace than the first: the four pictures, the slide halfway and the overview, beside those of before; swipes of three with `tests/vm/touchpad.py`; Blur my Shell's bar after three locks
   - A theme from the third workspace, with its time; a pick with GNOME's Settings; the stops, the writes and the memory with `drafts/wallpapers/` (`w.sh`, `lib.js`), beside those of facts.md
   - `lock.sh calm`, `fast` and `odd`; a rollback and the update again; `kinobu remove`; a first install from `clean`
-- [ ] W7: The documents: `look.md` and `desktop.md` of the skill, README (the licence), AGENTS.md (the layout), themes.md (its row of the wallpapers: the lock shows that of the workspace in use), facts.md, trust.md (the list: broken, or with an address of the net), quick-lock's D1, rebuild/blocks.md
+- [x] W7: The documents: `look.md` and `desktop.md` of the skill, README (the licence), AGENTS.md (the layout), themes.md (its row of the wallpapers: the lock shows that of the workspace in use), facts.md, trust.md (the list: broken, or with an address of the net), quick-lock's D1, rebuild/blocks.md
 - [ ] W8: The author, on both computers: the slide by keys and by fingers, a pick in GNOME's Settings, a suspend, above all with an NVIDIA card, and the memory of GNOME Shell after a day

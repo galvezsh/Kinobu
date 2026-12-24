@@ -63,7 +63,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/whole.py` | A file of the person's written whole or not at all: what the apps and Willow keep (the installer's own way is `system/files.py`) |
 | `src/kinobu/run.py` | What the `$PREFIX/bin` wrappers run: `run.py <tool or app> ARGS`. A window that cannot open is told by it, with a notice (`WINDOWS`) |
 | `src/kinobu/selfupdate.py` | `kinobu update`: the latest GitHub release, checked, unpacked, handed the run |
-| `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels, its other mode when "Dark Style" is pressed (`modes.js`), Ripple's gestures, Echo's notices about the computer, the blur behind Desktop Cube kept in place, a quicker lock and unlock, the marking of the screen's text (`marker.js`), Willow's capsule in its place and its door to GNOME, with the windows and the text), installed for every user |
+| `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels, its other mode when "Dark Style" is pressed (`modes.js`), Ripple's gestures, Echo's notices about the computer, the blur behind Desktop Cube kept in place, a quicker lock and unlock, a wallpaper for each workspace (`wallpapers.js`, with its rules in `rules.js`), the marking of the screen's text (`marker.js`), Willow's capsule in its place and its door to GNOME, with the windows and the text), installed for every user |
 | `files/scroll/` | The small C library behind Ripple's scroll speed, built on the user's computer |
 | `files/` | Static files, read in place from the active version or rendered (`@NAME@` marks only in text files) |
 | `tools/` | Generators of the branding (logo, wordmark, splash frames, login background, the session's and the agents' sounds) and `release.py` |
@@ -169,7 +169,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   what somebody does in each app is a function of `tests/desktop/windows.py`, which can also leave pictures of it in a folder. A new window, or a fault of one, goes there.
 - **Looking at the desktop**: `bash tests/desktop/shots.sh SCENE OUT_DIR` runs a headless GNOME
   Shell with a fake home and takes screenshots (`tests/desktop/scenes/`). Willow's capsule in each of its moments, with nothing real behind:
-  `scenes/willow.sh`, or `python3 tests/desktop/willow_scene.py SCENE` on any desktop. What the extension does with the person's text, when it goes wrong: `scenes/hands.sh`; GNOME's "Dark Style": `scenes/dark-style.sh`. With Ubuntu's dock on two screens: `KINOBU_SCREENS="1280x800 1600x900"` and
+  `scenes/willow.sh`, or `python3 tests/desktop/willow_scene.py SCENE` on any desktop. What the extension does with the person's text, when it goes wrong: `scenes/hands.sh`; GNOME's "Dark Style": `scenes/dark-style.sh`. The wallpaper of each workspace: `scenes/wallpapers.sh` (its `wallpapers.txt`, every line `ok` and the last `END`; its parts at once, with `KINOBU_PARTS`, a minute). With another extension: its folder in `KINOBU_EXTENSIONS`. With Ubuntu's dock on two screens: `KINOBU_SCREENS="1280x800 1600x900"` and
   `scenes/willow-dock.sh` (its `places.txt`). How quick and how light Willow is: `scenes/willow-figures.sh` (its
   `figures.txt`; `KINOBU_LEAKS=100` opens and closes it so many times first), to be compared before and after a change inside.
 - **A clean computer**: the test VM of testing.md §5 (Ubuntu's own ISO, autoinstall, snapshots).

@@ -53,6 +53,7 @@ What is unpacked goes through `filter="data"` (GraalVM, pinned: `"tar"`). What i
 | A theme of others (`theme.toml`) | CSS and the terminal's palette | Read as data; a colour is `#RRGGBB` or it is refused; a name gives no path |
 | The name of a USB drive, a disk, a device | Notices and one window | Escaped; the repair takes only letters and figures, and looks at the drive again |
 | The person's own files (`look.toml`, `ripple.json`…) | The apps and the extension | Broken, empty or of another kind: the values of the beginning |
+| The list of the wallpapers (`wallpapers.json`) | GNOME Shell, which opens each picture at every login | Only files of this computer that are there: an address of the net counts as none. Broken, or a file that is not a picture: GNOME's own, or the first that there is |
 
 ## Left open, and known
 - `ydotool`, with which Handy types, lets any program of the person's write and click in any window, Gate's too.
