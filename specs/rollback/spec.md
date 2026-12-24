@@ -37,7 +37,7 @@ When an update of Kinobu goes wrong, one command brings back the Kinobu from bef
 - D4: The version left is remembered (`data/skipped`) until it is installed again on purpose or a newer one arrives.
 
 - D5 (2026-12-24): The older version looks itself at what it wants (`finish.newer`), and what the newer one wrote down has the number of the newer one. The versions before 0.7.0 went by that number alone, and the list was made to suit them: it went in 0.7.1, with
-  `ROLLBACK_FROM` at 0.7.0 ([../cleanup-070/](../cleanup-070/spec.md)).
+  `ROLLBACK_FROM` at 0.7.0 ([../cleanup-070/](../cleanup-070/spec.md)). One thing that only the newer one wrote down goes though this one wants it: a group it put somebody in (`adm`). The next update puts them in again.
 
 ## Open questions
 None.

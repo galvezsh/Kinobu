@@ -103,25 +103,25 @@ A change in the extension passes `tests/vm/lock.sh` before it is accepted: `prep
 crashed the shell) and `fast` with 100, 250, 500, 1000 and 2000 ms, each next to the version before. Every extension must be running
 with its stylesheet, the stylesheets in the same order, and no complaint at the end. A session that was broken stays so:
 `restart` between trials.
-Snapshots: `clean` (fresh desktop, autologin, ssh), `v040` (Kinobu 0.4.0, commit `49de3cb`), `v050` (0.5.0 installed on `clean`).
+Snapshots: `clean` (fresh desktop, autologin, ssh), `v070` (Kinobu 0.7.0), `v064` (0.6.4, too old for an update since 0.7.1), `v040` (0.4.0, commit `49de3cb`: only through 0.7.0, commit `47551c3`).
 Runs (each from its snapshot; the log copied back to the host for review):
 1. clean, whose lists of packages are weeks old, as in an Ubuntu that nobody has updated (a 404 at the first `apt-get install`, on 2026-12-19: since then the lists are brought and it is tried again) → `kinobu install` (default software) → reboot → `kinobu plan` shows no changes but the
    always-steps; the login screen, the boot splash, the session sounds, Willow's window open.
-2. `v040` → this version's `kinobu update` (run from the pushed tree) → no warnings, the look is
-   kept, `kinobu plan` clean.
+2. `v070` → this version's `kinobu update` (run from the pushed tree) → no warnings, the look is
+   kept, `kinobu plan` clean; `kinobu rollback`, and again. `v064` → refused, with nothing changed.
 3. clean + install → a second user created → their login runs `kinobu user` → their part set.
 4. clean with the desktop in English → install.
 5. Fault injection: cut the network during a download (`virsh domif-setlink … down`), then run
    again → resumes; kill the run during apt → `kinobu install` again finishes.
 6. Login-screen fail-safe: replace Yaru's gresource with a changed copy and reboot → rebuilt;
    make the build fail (remove `glib-compile-resources`) and reboot → Ubuntu's login screen.
-7. `v050` → `kinobu remove`: the default answers, everything ticked (`KINOBU_VM_TICK=all`), as a second user
+7. An install on `clean` → `kinobu remove`: the default answers, everything ticked (`KINOBU_VM_TICK=all`), as a second user
    (`remove user`), and with the power cut while APT removes (`virsh destroy`), then again → compare the packages, the
    settings (`dconf dump /`) and `grep -ril kinobu` with `clean`. After a `push`, `sync` in the VM before cutting the
    power: a copy that is not on the disk yet comes back as empty files.
    The session goes on while it works: at the end `vm.sh shot` shows the time of now and the VM turns off when asked (facts.md, "GNOME Shell 50.1 can stop").
    Try it also with Sprout open and every extension running, as an install leaves them.
-8. `v050` → an update to a copy with another version (`KINOBU_VM_VERSION`) and one more shortcut and file → the route out
+8. `v070` → an update to a copy with another version (`KINOBU_VM_VERSION`) and one more shortcut and file → the route out
    deleted → `kinobu rollback`; again with a syntax error in the newer `cli.py`.
 9. Willow and the calendar: `bash tests/vm/willow.sh account`, then `calendar` (written, changed, each thing undone), and `notices MINUTES` with `came`. The extension's door with real windows: `here` (this tree in the place of what is installed, and a restart), then `files` (found with GNOME's index, and read), `changes` (moved, renamed, thrown away, with two more disks), `projects` (opened in a real terminal, with a made-up Claude Code), `windows` (Willow's tools for the windows and the text), `door`.
 10. The keys: `python3 ~/kinobu/tests/vm/shortcuts.py [terminal]` in the session. The text of the screen: `tests/vm/screen_text.py 1`, then `1.25`, `leaving` and, with Tesseract taken out, `missing`.

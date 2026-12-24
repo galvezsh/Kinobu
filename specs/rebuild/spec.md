@@ -1,7 +1,8 @@
 # Kinobu rebuild — requirements
 Status: approved (owner, 2026-12-11). Architecture: [core.md](core.md). Blocks: [blocks.md](blocks.md).
 Tests: [testing.md](testing.md). Work order: [tasks.md](tasks.md). Facts: [../facts.md](../facts.md).
-What only served the step from 0.3.3 (AC17, D4) was taken out in 0.5.0: [../cleanup/](../cleanup/spec.md).
+What only served the step from 0.3.3 (AC17, D4) was taken out in 0.5.0: [../cleanup/](../cleanup/spec.md);
+what served the versions before 0.7.0, in 0.7.1: [../cleanup-070/](../cleanup-070/spec.md).
 
 ## Goal
 One command turns a fresh Ubuntu 26.04 LTS desktop (GNOME on Wayland, amd64) into Kinobu's

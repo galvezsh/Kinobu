@@ -10,6 +10,7 @@ from kinobu.blocks import kinobu as kinobu_block
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, RESTORE, UPDATE, USER_UPDATE, Block
 from kinobu.errors import KinobuError
+from kinobu.system.ledger import KINDS, SYSTEM, USER
 from tests.unit.fake import HOME
 from tests.unit.test_remove import run, state_of
 from tests.unit.world import World
@@ -46,9 +47,8 @@ class RollbackTest(unittest.TestCase):
 class TestGoingBack(RollbackTest):
     """The older version's part."""
 
-    def test_restore(self):
-        """What only the newer one added goes, its program stays and is named, nothing is downloaded."""
-        run(self.w, RESTORE)
+    def as_before(self) -> set[str]:
+        """The files, the services and the settings are what they were with this version; the packages that there are besides."""
         after = state_of(self.w)
         lists = {str(self.paths.system_list), str(self.paths.user_list), str(self.paths.skipped)}
         for what in ("files", "units", "settings"):
@@ -56,13 +56,27 @@ class TestGoingBack(RollbackTest):
             if what == "files":
                 mine, then = ({p: t for p, t in s.items() if p not in lists and not p.endswith(".ini")} for s in (mine, then))
             self.assertEqual(mine, then, what)
-        self.assertEqual(after["packages"] - self.before["packages"], {"new-program"})
+        return after["packages"] - self.before["packages"]
+
+    def test_restore(self):
+        """What only the newer one added goes, its program stays and is named, nothing is downloaded."""
+        run(self.w, RESTORE)
+        self.assertEqual(self.as_before(), {"new-program"})
         self.assertIn(f"Kinobu {NEW} also installed new-program: they stay", self.sys.output())
         self.assertEqual([i.name for i in self.ledger.items("future")], ["something"])
         self.assertEqual(self.sys.net.got, [])
         self.assertEqual(self.sys.proc.ran("apt-get"), [])
         self.assertEqual(self.files.read_text(self.paths.skipped), f"{NEW}\n")
         self.assertEqual(self.sys.ui.report.warnings, [])
+
+    def test_what_the_newer_one_wrote_down_first(self):
+        """A program added with it keeps what it lives on, and a user who began with it their part: this one wants them too. (Not a
+        group that it put somebody in: the next update does it again.)"""
+        for item in self.ledger.items(*KINDS[SYSTEM] - {"group"}, *KINDS[USER]):
+            item.version = NEW
+        self.ledger.save()
+        run(self.w, RESTORE)
+        self.as_before()
 
     def test_what_the_person_changed_stays(self):
         """As in a removal."""
