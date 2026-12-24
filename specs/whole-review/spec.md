@@ -31,7 +31,7 @@ trial that it needs: faults and vulnerabilities found and corrected, the code li
 - What is the author's to try: their voice, their face, their accounts, two real screens, a real suspend.
 
 ## Decisions
-- D1: In a branch of its own, `review`, from `dev`; the author merges it once they have tried it. `dev` goes on working meanwhile. Version 0.6.5.
+- D1: In a branch of its own, `review`, from `dev`; the author merges it once they have tried it. `dev` goes on working meanwhile. Version 0.7.0 (it was 0.6.5 while it lasted, and so in the messages of its commits: the author named it on 2026-12-24, for how much has changed).
 - D2: What can lose data or open the computer goes first, then what fails for everybody, then what is slow, then what is only ugly: if the time ends, what is missing is what matters least.
 - D3: Each part is read twice, by two that do not know what the other found: whoever does the review, and a reader apart that only reads. What only one of them saw is proved like the rest.
 - D4: A weakness is not told in the repository before it is corrected; its commit says what is right now, not how to use what was wrong.

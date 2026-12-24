@@ -36,8 +36,8 @@ When an update of Kinobu goes wrong, one command brings back the Kinobu from bef
   be read back says so in its spec, and its version refuses to go back with a plain message.
 - D4: The version left is remembered (`data/skipped`) until it is installed again on purpose or a newer one arrives.
 
-- D5 (2026-12-24): The versions before 0.6.5 take out all that has a number above their own but the programs, so with one of them kept beside this one (`rollback.by_number`) the list gives its number, and not this version's, to what the person would lose: what a program added with this version lives on
-  (its source and key, its door, its service, the browser chosen), and the whole part of a user who begins with this version. What this version put back after the person had taken it out keeps the number that it had. From 0.6.5 on, the older version looks itself at what it wants (`finish.newer`), and this goes when `ROLLBACK_FROM` is 0.6.5.
+- D5 (2026-12-24): The versions before 0.7.0 take out all that has a number above their own but the programs, so with one of them kept beside this one (`rollback.by_number`) the list gives its number, and not this version's, to what the person would lose: what a program added with this version lives on
+  (its source and key, its door, its service, the browser chosen), and the whole part of a user who begins with this version. What this version put back after the person had taken it out keeps the number that it had. From 0.7.0 on, the older version looks itself at what it wants (`finish.newer`), and this goes when `ROLLBACK_FROM` is 0.7.0.
   What cannot be mended in them: back at 0.6.4 or before, Iris's icon and the terminal's font in VS Code come back with the next update or install, and somebody with face unlock has a warning in each update, after some minutes (it wants its own revision of the package, and APT does not go back): their face goes on working.
 
 ## Open questions

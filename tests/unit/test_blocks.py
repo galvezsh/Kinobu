@@ -621,7 +621,7 @@ class TestDrivers(unittest.TestCase):
         w = World(chosen=set())
         self.addCleanup(w.close)
         w.drivers = ["nvidia-driver-595"]
-        w.ctx.sys.ledger.open(w.ctx.paths, "0.6.5", writing=True)
+        w.ctx.sys.ledger.open(w.ctx.paths, "0.7.0", writing=True)
         answer, written = w.m.sys.proc.handler, []
 
         def handle(argv: list[str]) -> tuple[int, str]:
@@ -696,7 +696,7 @@ class TestWhatEachOneSees(unittest.TestCase):
         self.addCleanup(w.close)
         w.proc.on("id", "-nG", out="ana users")
         self.assertEqual(self.seen(w, "check")[0], False)                       # not set up yet: somebody who may has to do it
-        w.m.write(str(w.ctx.paths.system_version), "0.6.5\n")
+        w.m.write(str(w.ctx.paths.system_version), "0.7.0\n")
         self.assertEqual(self.seen(w, "check")[0], True)
         self.assertEqual(self.seen(w, "plan")[:2], (True, USER))
         w.m.sys.files.system_writes = True
@@ -709,7 +709,7 @@ class TestWhatEachOneSees(unittest.TestCase):
         self.addCleanup(w.close)
         w.proc.on("id", "-nG", out="tester adm sudo")
         for path in (w.ctx.paths.system_version, w.ctx.paths.user_version):
-            w.m.write(str(path), "0.6.5\n")
+            w.m.write(str(path), "0.7.0\n")
         w.m.sys.apt.pkgs["vlc"] = "3"
         _own, mode, said = self.seen(w, "plan")
         self.assertEqual((mode, "Your software" in said), (UPDATE, False))

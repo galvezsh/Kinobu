@@ -126,4 +126,5 @@ Runs (each from its snapshot; the log copied back to the host for review):
 9. Willow and the calendar: `bash tests/vm/willow.sh account`, then `calendar` (written, changed, each thing undone), and `notices MINUTES` with `came`. The extension's door with real windows: `here` (this tree in the place of what is installed, and a restart), then `files` (found with GNOME's index, and read), `changes` (moved, renamed, thrown away, with two more disks), `projects` (opened in a real terminal, with a made-up Claude Code), `windows` (Willow's tools for the windows and the text), `door`.
 10. The keys: `python3 ~/kinobu/tests/vm/shortcuts.py [terminal]` in the session. The text of the screen: `tests/vm/screen_text.py 1`, then `1.25`, `leaving` and, with Tesseract taken out, `missing`.
 11. Face unlock: `bash tests/vm/face.sh camera`, then `kinobu install`, which finds the pretend camera, and
-   `bash tests/vm/face.sh checks`.
+   `bash tests/vm/face.sh checks`. When `REVISION` (`face.py`) has gone up, from the version before too, with a face added (`face.sh root 'howdy -U tester add -y Collins'`): updated,
+   the face is still there and opens; and back again with `kinobu rollback`. The camera has to be put again after each start.

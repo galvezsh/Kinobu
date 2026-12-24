@@ -712,9 +712,9 @@ class TestMenus(unittest.TestCase):
     def test_another_install(self):
         """It comes with what is there and what was chosen and could not be put; not with what was refused, nor with what they took out."""
         ctx, files = self.m.ctx, self.m.sys.files
-        ctx.sys.ledger.open(ctx.paths, "0.6.5", writing=True)
+        ctx.sys.ledger.open(ctx.paths, "0.7.0", writing=True)
         for path in (ctx.paths.system_version, ctx.paths.user_version):
-            self.m.write(str(path), "0.6.5\n")
+            self.m.write(str(path), "0.7.0\n")
         self.assertEqual(menus.preselected(ctx), set())
         self.m.sys.apt.pkgs.update({"google-chrome-stable": "1", "vlc": "3"})             # vlc, by themselves
         self.m.sys.proc.commands.update({"snap", "claude"})

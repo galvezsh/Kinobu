@@ -143,7 +143,7 @@ class TestSelfUpdate(unittest.TestCase):
         """They compare as numbers; what is not one is before them all."""
         order = ("nonsense", "0.3.10", "0.4.0", "0.9.9", "0.10.0")
         self.assertEqual(sorted(reversed(order), key=selfupdate.as_tuple), list(order))
-        self.assertEqual([selfupdate.as_tuple(one) for one in ("0.6", "0.6.5.new", "1.0.0-rc1", "")], [()] * 4)
+        self.assertEqual([selfupdate.as_tuple(one) for one in ("0.6", "0.7.0.new", "1.0.0-rc1", "")], [()] * 4)
 
     def test_no_release_yet(self):
         """GitHub says that there is none: this one is the latest, and nothing is wrong."""

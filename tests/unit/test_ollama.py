@@ -34,7 +34,7 @@ class TestOllama(unittest.TestCase):
         self.w = World(chosen={"ollama"})
         self.addCleanup(self.w.close)
         self.m, self.net, self.files = self.w.m, self.w.m.sys.net, self.w.m.sys.files
-        self.m.sys.ledger.open(self.w.ctx.paths, "0.6.5", writing=True)
+        self.m.sys.ledger.open(self.w.ctx.paths, "0.7.0", writing=True)
 
     def run_ai(self, mode: str = INSTALL) -> list[str]:
         """The block of the AI tools alone, and its warnings."""

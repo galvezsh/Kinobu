@@ -131,7 +131,7 @@ What the install takes out goes through it too, so Kinobu can never take a metap
 ## Versions and docs
 facts.md, "Taking Kinobu out" (2026-12-12): each vendor's own instructions, what `purge`, `snap remove` and `unmask` do, and a real removal in the test VM.
 
-## Since 0.6.5 (2026-12-23, the whole review)
+## Since 0.7.0 (2026-12-23, the whole review)
 - **What a step puts back leaves the list once GNOME has it**: the settings reach GNOME at the end of the step, so a run that is cut before does them again (`put_back`).
 - **What is the person's inside a folder of Kinobu's keeps it whole** (`shell.theirs_in`): something of theirs in Oh My Bash (`git status` says it), a font that is not Kinobu's next to the terminal's. The end says so.
 - **Kinobu's hooks are known by what they run**, wherever the person has them now and whatever they changed in them; a hook of theirs stays, also in a group of Kinobu's.

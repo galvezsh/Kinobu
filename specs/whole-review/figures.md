@@ -1,5 +1,5 @@
 # The figures of the whole review
-Part of [spec.md](spec.md) (AC5, L1 to L4). Taken in the same way before (2026-12-23, 0.6.4) and after (2026-12-24, 0.6.5) on one laptop with nothing else at work: medians.
+Part of [spec.md](spec.md) (AC5, L1 to L4). Taken in the same way before (2026-12-23, 0.6.4) and after (2026-12-24, 0.7.0) on one laptop with nothing else at work: medians.
 
 ## What was slow or heavy
 | What | Before | After | Why |
@@ -15,12 +15,12 @@ Part of [spec.md](spec.md) (AC5, L1 to L4). Taken in the same way before (2026-1
 **What is always there.** The extension: 1 to 3 MB of GNOME Shell's, and nothing of it is left after turning it off and on. A notice that waits to be read: a process of 15 MB for each conversation of an agent's,
 asleep, a day at most. Willow closed: asleep, and gone in five minutes. Nothing else of Kinobu's runs when nobody has asked for it, but `ydotool`.
 
-**In the test VM**, a whole session (0.6.4 against 0.6.5, medians): an update with nothing to do 8.8 s and 8.4, though one in which Claude Code had a new version took 56; the login to its desktop 7.2 s and 6.9; Seasons from its key to its window 1330 ms and 877; the other seven keys the same
+**In the test VM**, a whole session (0.6.4 against 0.7.0, medians): an update with nothing to do 8.8 s and 8.4, though one in which Claude Code had a new version took 56; the login to its desktop 7.2 s and 6.9; Seasons from its key to its window 1330 ms and 877; the other seven keys the same
 (150 to 790 ms), and so are the lock and the unlock (0.6 s; now and then the VM stands still 2 or 3 s in both).
 
 **GNOME Shell's memory** in the test VM (Pss, MB): after a login, after opening and closing 40 windows, and after 20 locks more. What it grows is GNOME's own: it does so without Kinobu's extension too.
 
-| | 0.6.5 | 0.6.5, without the extension | 0.6.4 | 0.6.4, without it |
+| | 0.7.0 | 0.7.0, without the extension | 0.6.4 | 0.6.4, without it |
 |---|---|---|---|---|
 | after a login | 330, 331 | 331 | 331, 332 | 322 |
 | 40 windows | 355, 361 | 363 | 356, 352 | 339 |

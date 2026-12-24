@@ -61,7 +61,7 @@ The hidden ones all, twice. The languages, three runs: one whole; in one "Haz es
 change; the headphones and the hot laptop are those that it looks into by itself instead of thinking more. The program now has the days' names in the desktop's language, as Willow's window does: without GTK they were in English.
 What the 29 tools cost, measured as in facts.md ("What a talk costs"), two runs: $0.0007 and 0.0008 six turns of talk, $0.0013 and 0.0014 six orders.
 
-**Whole, at the end of the review of all of Kinobu (0.6.5, 2026-12-23 and 24)**: the prompt is that of 0.6.4, and of the tools' texts only one has changed (`files_change`: "A shortcut is changed itself, not what it leads to"). The hidden orders, with the three new ones, and the languages all. Orders, four runs: 38, 36, 36 and 36 of 38: the sound also opened its page, as before, and "Ciérrame el
+**Whole, at the end of the review of all of Kinobu (0.7.0, 2026-12-23 and 24)**: the prompt is that of 0.6.4, and of the tools' texts only one has changed (`files_change`: "A shortcut is changed itself, not what it leads to"). The hidden orders, with the three new ones, and the languages all. Orders, four runs: 38, 36, 36 and 36 of 38: the sound also opened its page, as before, and "Ciérrame el
 navegador" brought it to the front before closing it, which had been seen too. Automatic, 0 of 12 easy always; hard, five runs, 10, 8, 10, 10 and 10, under the 11 that are asked for; 0.6.4 itself, on the same night, 10, 9 and 10: it is the model of these days. The headphones and the hot laptop are always among those that stay: it looks into them by itself, with the tools, instead of thinking more.
 
 ## Automatic

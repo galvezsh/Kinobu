@@ -11,7 +11,7 @@ from kinobu.system import System
 from kinobu.ui.term import Ui
 
 ROLLBACK_FROM = "0.5.0"                  # the first version that can be gone back to
-LOOKS_FROM = "0.6.5"                     # and the first that looks at what it takes out then: the ones before go by its number alone
+LOOKS_FROM = "0.7.0"                     # and the first that looks at what it takes out then: the ones before go by its number alone
 UNFINISHED = "unfinished"                # the second line of data/skipped while the older version works
 
 

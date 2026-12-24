@@ -111,7 +111,7 @@ class TestGoingBack(RollbackTest):
 
 
 class TestByNumber(unittest.TestCase):
-    """Going back to a version that takes out all that has a number above its own, programs' things too (the ones before 0.6.5)."""
+    """Going back to a version that takes out all that has a number above its own, programs' things too (the ones before 0.7.0)."""
 
     def setUp(self):
         """This version over an older one, on a computer with no programs of the menu."""
@@ -151,10 +151,10 @@ class TestByNumber(unittest.TestCase):
         self.assertGreater(len(self.ledger.lists["user"]), 10)
 
     def test_one_that_looks(self):
-        """With 0.6.5 or later the numbers are the true ones: it looks at what it wants itself."""
+        """With 0.7.0 or later the numbers are the true ones: it looks at what it wants itself."""
         with mock.patch.object(rollback, "VERSION", NEW):
             self.assertEqual(rollback.by_number(self.w.ctx.sys, self.paths), "")
-            for name, says in (("0.6.4", "0.6.4"), ("0.5.0", "0.6.4"), ("9.0.1", "0.6.4"), ("0.6.5", "")):
+            for name, says in (("0.6.4", "0.6.4"), ("0.5.0", "0.6.4"), ("9.0.1", "0.6.4"), ("0.7.0", "")):
                 self.w.m.write(f"{self.paths.versions}/{name}/kinobu", "")
                 self.assertEqual(rollback.by_number(self.w.ctx.sys, self.paths), says)
 
