@@ -63,6 +63,13 @@ def main() -> int:
     def places() -> list:
         """Where both are."""
         return [(one["place"], one["maximized"]) for one in (window(TEXT.name), window("Ptyxis"))]
+
+    def at_rest() -> bool:
+        """Nothing moves: a window that nearly fills the screen is maximized by GNOME a moment after it opens."""
+        now = places()
+        time.sleep(0.5)
+        return places() == now
+    soon(at_rest)
     was = places()
     desk.sentence = "The editor on the left and the terminal on the right"
     said = call("window", window=TEXT.name, do="left"), call("window", window="terminal", do="right")
