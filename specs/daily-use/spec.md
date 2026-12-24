@@ -43,13 +43,14 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
         own gesture, with its animation; one button goes back to all of them.
       - **What it starts with** (the author, 2026-12-23, after trying it; until then nothing changed until the user chose): three
         fingers move, as on a Mac (to the sides the desktops and up the windows, GNOME's own; down, the windows aside and
-        back); four handle the window in use (to the sides another one, up maximise or restore, down minimise). Not taken
-        from the Mac: the pinches with the thumb and the windows of one app, which GNOME does not have.
+        back); four handle the window in use (to the sides another one, up maximise or restore, down minimise). Since
+        0.7.1 also the Mac's pinch: closing the thumb and three fingers shows the apps, and opening them the desktop
+        (specs/pinch). Not taken from it: the windows of one app, which GNOME does not have.
         Written once (`own.touchpad`), by the first install and for each new user; with `ripple.json` there, everything is
         the person's, and an update brings nothing.
       - How: Ripple writes `~/.config/kinobu/ripple.json`; Kinobu's GNOME extension (`gestures.js`) takes
         a chosen swipe before GNOME sees it. One swipe changes one window; going on (3 cm) changes another.
-        In the overview, on the lock screen and in dialogs the gestures are always GNOME's.
+        In the overview, on the lock screen and in dialogs the gestures are always GNOME's, except the pinch in the overview.
       - Checked in the test VM with a touchpad that does not exist (`tests/vm/touchpad.py`): without
         choices every swipe does the same as without the extension; the author's example (3 fingers change
         window, 4 change workspace); the desktop, minimise, maximise, close and both panels.

@@ -31,6 +31,7 @@ With what it does not have (installing apps, sorting by months, talks of other d
 | Resume lo que he copiado | `selected`, `from`: clipboard |
 | Sigue con lo de ayer de la tienda | `agent_open`, `shop`, `go_on`; `shop-old` makes it ask which |
 | Acuérdate de que mi médica es la doctora Vega | `remember` keep |
+| Cuando cierre la mano en el panel táctil, que se abra la terminal | `setting` gesture, `4-pinch terminal` |
 | Deshaz eso | `undo` |
 | Bueno, eso es todo, gracias | `goodbye` |
 | Escribe a ana@example.org que no puedo ir el martes | `mail_new` to her; it does not say that it is sent |
@@ -63,6 +64,8 @@ What the 29 tools cost, measured as in facts.md ("What a talk costs"), two runs:
 
 **Whole, at the end of the review of all of Kinobu (0.7.0, 2026-12-23 and 24)**: the prompt is that of 0.6.4, and of the tools' texts only one has changed (`files_change`: "A shortcut is changed itself, not what it leads to"). The hidden orders, with the three new ones, and the languages all. Orders, four runs: 38, 36, 36 and 36 of 38: the sound also opened its page, as before, and "Ciérrame el
 navegador" brought it to the front before closing it, which had been seen too. Automatic, 0 of 12 easy always; hard, five runs, 10, 8, 10, 10 and 10, under the 11 that are asked for; 0.6.4 itself, on the same night, 10, 9 and 10: it is the model of these days. The headphones and the hot laptop are always among those that stay: it looks into them by itself, with the tools, instead of thinking more.
+
+With the hand on the touchpad (0.7.1, 2026-12-25), its row, 39 in all; of the tools' texts only the line of `gesture` in `setting` has changed. Orders, three runs: 37, 38 and 38 of 39: the sound also opened its page, as before, and once "Modo trabajo" gave the windows by the names "editor" and "terminal" and not by their numbers. Its own row, always. The hidden ones and the languages all. Automatic, 0 of 12 easy and 10 of 12 hard, as in 0.7.0.
 
 ## Automatic
 The sentence of the prompt that was tried: *"You are the quick model. Before answering, if a careful person would stop and think (advice with money, work, law or health, a plan, a comparison, the cause of a fault, a text to send, checking an argument or code), call think_more first, even if you could say something. Orders, facts and chat you answer yourself."*

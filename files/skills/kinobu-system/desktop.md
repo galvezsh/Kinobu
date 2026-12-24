@@ -40,11 +40,12 @@ gnome-extensions prefs <uuid>
 The ones that @APP_NAME@ brings: Caffeine (its button in the quick settings keeps the screen on), clipboard-indicator, desktop-cube,
 CoverflowAltTab, blur-my-shell and weatheroclock; and its own, `shell@kinobu.os` (the theme in GNOME's panels, the gestures, a wallpaper for each workspace).
 
-Touchpad gestures with 3 and 4 fingers: Ripple writes `~/.config/kinobu/ripple.json`
+Touchpad gestures with 3 and 4 fingers, and with the thumb and three as they close (`4-pinch`) or open (`4-spread`): Ripple writes `~/.config/kinobu/ripple.json`
 (`{"gestures": {"3-sides": "windows", "4-up": "desktop"}}`; a missing one is GNOME's own; `nothing` does nothing) and the
-extension `shell@kinobu.os` follows it at once. For up and down also `overview`, `apps`, `maximise`, `minimise`, `close`, `notifications`,
-`quick-settings`, `screenshot`, `lock`, `play`, `terminal`, `browser`, `agent` and `willow`; for the sides, `windows` or `tracks`. A new user starts with three fingers down `desktop`, four to the sides
-`windows`, up `maximise`, down `minimise`, and with the scroll at 50 (on a computer with a touchpad). The scroll speed (`~/.config/kinobu/scroll-speed`, a
+extension `shell@kinobu.os` follows it at once. For up, down and those two also `overview`, `apps`, `maximise`, `minimise`, `close`, `notifications`,
+`quick-settings`, `screenshot`, `lock`, `play`, `terminal`, `browser`, `agent` and `willow`; for the sides, `windows` or `tracks`. With `apps` or `overview`
+in `4-pinch` or `4-spread`, GNOME follows the hand, and inside the overview the contrary gesture closes it. A new user starts with three fingers down `desktop`, four to the sides
+`windows`, up `maximise`, down `minimise`, closing the hand `apps`, opening it `desktop`, and with the scroll at 50 (on a computer with a touchpad). The scroll speed (`~/.config/kinobu/scroll-speed`, a
 percentage of GNOME's) needs a library in GNOME Shell, loaded by
 `~/.config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf` from the next login on; without
 that file GNOME Shell starts as Ubuntu ships it.

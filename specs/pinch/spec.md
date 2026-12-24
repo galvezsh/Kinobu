@@ -1,5 +1,5 @@
 # The Mac's pinch: the thumb and three fingers
-Status: **agreed** by the author (2026-12-24), for 0.7.1, the last of its three parts, after [../cleanup-070/](../cleanup-070/spec.md) and [../wallpapers/](../wallpapers/spec.md). Small: the plan and the tasks are here.
+Status: **built** and tried in the test VM (2026-12-25; agreed by the author on 2026-12-24), for 0.7.1, the last of its three parts, after [../cleanup-070/](../cleanup-070/spec.md) and [../wallpapers/](../wallpapers/spec.md). Small: the plan and the tasks are here.
 
 ## Goal
 Closing the thumb and three fingers on the touchpad shows all the apps, and opening them shows the desktop, as on a Mac. Both are chosen in Ripple, as the swipes.
@@ -52,6 +52,6 @@ It reaches GNOME as `TOUCHPAD_PINCH` of four fingers, nothing uses it, and it wa
 - [x] P2: `pinch.js`, `gestures.js`, the rules and their tests (AC2 to AC7) `[high]`
   - Does too: `tests/vm/touchpad.py` learns to pinch (`p4:1.3:0.45`, from `drafts/pinch/pinchpad.py`)
   - Check: in the test VM, each criterion with the pretend touchpad, and the swipes of before: `bash tests/vm/pinch.sh`
-- [ ] P3: Willow (AC9): `settings_tools.py`, `test_willow_tools.py`, a case more in `tests/evals/willow.py`; `python3 tests/evals/willow.py automatic`
+- [x] P3: Willow (AC9): `settings_tools.py`, `test_willow_tools.py`, a case more in `tests/evals/willow.py`; `python3 tests/evals/willow.py automatic`
 - [ ] P4: The author's hand: whether it follows well, does not start by itself and does not get in the way of the swipes; the figures are set with it
-- [ ] P5: The documents: README, `SKILL.md` and `desktop.md` of the skill, daily-use/spec.md (I1 says that the pinches were not taken), willow/plan.md, facts.md
+- [x] P5: The documents: README, `SKILL.md` and `desktop.md` of the skill, daily-use/spec.md (I1 says that the pinches were not taken), willow/plan.md, facts.md

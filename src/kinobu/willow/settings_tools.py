@@ -424,8 +424,8 @@ TOOLS = (
          "bluetooth on or off; style dark or light; theme its name and, if said, its palette (with a wrong one you get the "
          "list); wallpaper the whole path of a picture; icons the pack's name; font a name and, if said, its size; wallpaper, "
          "icons and font also theme, to go back to the theme's own; power_mode power-saver, balanced or performance; "
-         "scroll_speed 25 to 200 (100 is the usual); gesture what a touchpad swipe does, as 3-up apps "
-         "(3 or 4 fingers; sides, up or down; with a wrong one you get the list).",
+         "scroll_speed 25 to 200 (100 is the usual); gesture what one of the touchpad does, as 3-up apps "
+         "(3 or 4 fingers; sides, up or down; also 4-pinch, closing the hand, and 4-spread, opening it; with a wrong one you get the list).",
          takes(("name", "value"), name={"type": "string", "enum": list(SETTINGS)}, value=WORDS), DO, setting),
     Tool("settings_open", "Open a page of GNOME's Settings, or of Seasons, where the look is chosen by eye "
          f"({', '.join(do.SEASONS_PAGES)}).",

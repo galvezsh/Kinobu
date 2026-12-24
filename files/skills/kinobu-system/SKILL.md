@@ -45,7 +45,7 @@ Open them with `@LAUNCHER@ <command>`.
 | Sprout | the welcome tour (Super+F1) | `welcome` |
 | Trail | the shortcuts on screen (Super+K) | `keys` |
 | Seasons | themes, icons, cursors, fonts and wallpapers | `themes` |
-| Ripple | touchpad swipes with three or four fingers, and the scroll speed | `gestures` |
+| Ripple | touchpad gestures (three or four fingers), and the scroll speed | `gestures` |
 | Willow | the voice assistant (Super+Shift+Space) | `voice` |
 | Echo | the agents' notifications and the computer's (charger, disk, USB) | `notices` |
 | Iris | face unlock (infrared) | `face` |

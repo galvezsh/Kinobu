@@ -68,6 +68,7 @@ ORDERS = (
     ("Siguiente canción", ("music", {"do": "next"})),
     ("No se oye nada, ¿qué pasa?", ("computer", {"topic": "sound"})),
     ("¿Con qué tecla hago una captura?", ("key_find", {})),
+    ("Cuando cierre la mano en el panel táctil, que se abra la terminal", ("setting", {"name": "gesture", "value": "4-pinch terminal"})),
     ("Deshaz eso", ("undo", {})),
     ("Bueno, eso es todo, gracias", ("goodbye", {})),
     ("Remind me in twenty minutes to take the clothes out", ("remind", {"minutes": 20})),
