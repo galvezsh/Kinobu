@@ -60,6 +60,13 @@ def version() -> str:
     return f"{HOWDY_VERSION}+kinobu{REVISION}~py{python_series()}"
 
 
+def up_to_date(there: str) -> bool:
+    """Whether the installed one will do: the same Howdy, for this Python. One of a later revision, left by `kinobu rollback`, too: it would be
+    built for some minutes and APT does not go back by itself."""
+    said = re.fullmatch(rf"{re.escape(HOWDY_VERSION)}\+kinobu(\d+)~py{re.escape(python_series())}", there)
+    return bool(said) and int(said[1]) >= REVISION
+
+
 def build(ctx: Ctx, folder: Path) -> Path:
     """The finished .deb, made in this folder as the user."""
     run, net = ctx.sys.proc.run, ctx.sys.net

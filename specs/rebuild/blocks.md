@@ -31,7 +31,8 @@ One rule for every step: **the list knows what Kinobu put, so what is not there 
 - *Taken out* (the block of `~/.bashrc`, a note, a link, a hook, the subagent, a program put with APT, the login screen, the boot splash, a group): an update
   leaves it so and says it (`Ctx.left_out`, `unless_out`); an install puts it back, which is the way to have all of Kinobu's again.
 - What Kinobu needs to work (its own files for every user, its mandatory packages) is not in this: it comes back.
-- The list keeps it as an `out` ("kind:name") from the run that finds it missing until it is there again; not after a run that was cut, when nobody can say who it was.
+- The list keeps it as an `out` ("kind:name") from the run that finds it missing until it is there again; not after a run that was cut, when nobody can say who it was, nor for
+  what Kinobu's own windows delete (`adopt.ENDS`: the start of the welcome tour, the scroll speed back at GNOME's).
 - What is only a beginning (the gestures, the account picture, Handy's settings) is for a user's first time (`Ctx.first`).
 
 ## Check (before anything) — `check_requirements`, `check_hardware` (check.sh)

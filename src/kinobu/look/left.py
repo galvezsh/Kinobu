@@ -16,7 +16,7 @@ class Left:
     def __init__(self, file: str, again: bool, picked: Collection[str | int] = ()) -> None:
         """`again`: the look that is in use, and not another one: only then is anything the person's. `picked`: what they have just
         chosen in Seasons goes over what they chose before in GNOME: the names of its settings, and the places in a list."""
-        self.file, self.again, self.picked = file, again, picked
+        self.file, self.again, self.picked = file, again, set(picked)
         self.before: dict[str, Any] = {}       # nothing: a look of a Kinobu that did not write it down, and nothing is taken for theirs
         with suppress(OSError, ValueError):
             said = json.loads(Path(file).read_text(encoding="utf-8"))

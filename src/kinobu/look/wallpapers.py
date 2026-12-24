@@ -227,6 +227,8 @@ def hang_wallpapers(pictures, left, quiet, cut=False):
     uris = left.each(per_workspace.props.path + EACH_WALLPAPER, old, uris)
     if uris == [*old, *[""] * EXTENSION_SLOTS][:EXTENSION_SLOTS] and background.get_string("picture-uri") in uris and not cut:
         lock_screen(uris[0], left)                             # the same: it is not turned off for nothing
+        if uris[0]:
+            seen_at_all(background, left)
         return notes
     with PausedExtension(WALLPAPERS_EXTENSION[0], cut) as paused:       # off while the wallpapers change
         per_workspace.set_strv(EACH_WALLPAPER, uris)
@@ -249,9 +251,10 @@ def first_wallpaper(background, uri, left, each=()):
 
 
 def seen_at_all(place, left):
-    """Who had a plain colour behind (GNOME Tweaks) would not see the theme's picture; how it fills the screen is theirs."""
+    """Who has a plain colour behind (GNOME Tweaks) would not see the picture of the theme, or the one, that they have just put on. If they
+    have not, as in an update, the colour is theirs; and how a picture fills the screen, always."""
     way = place.get_string("picture-options")
-    left.put(place, "picture-options", "zoom" if way == "none" else way)
+    left.put(place, "picture-options", "zoom" if way == "none" and (not left.again or left.picked & {*PICTURE_KEYS}) else way)
 
 
 def lock_screen(uri, left):

@@ -268,12 +268,14 @@ def shortcuts_step() -> Step:
 
 
 # --- the welcome tour ---
+WELCOME = f".config/autostart/{APP_ID}-welcome.desktop"      # in the home folder
+
+
 def welcome_once(ctx: Ctx):
     """After the first setup the tour opens once: now when nothing needs a restart, at the next login
     otherwise (an autostart entry the window deletes when it is closed)."""
     yield Heading("Welcome tour")
-    autostart = ctx.paths.home / ".config/autostart" / f"{APP_ID}-welcome.desktop"
-    yield user_file("shortcuts.welcome-once", str(autostart),
+    yield user_file("shortcuts.welcome-once", str(ctx.paths.home / WELCOME),
                     lambda c: render("apps/welcome-autostart.desktop", LAUNCHER=c.paths.command("kinobu-launch")),
                     "The welcome tour opens once", done="The welcome tour opens once")
 

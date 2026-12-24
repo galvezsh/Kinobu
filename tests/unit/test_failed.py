@@ -9,6 +9,7 @@ from kinobu.blocks.common import AGAIN, LATER
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, UPDATE, USER, USER_UPDATE, Step
 from kinobu.errors import E_DOWNLOAD, KinobuError
+from tests.unit.fake import HOME
 from tests.unit.test_blocks import run
 from tests.unit.test_remove import EVERYTHING
 from tests.unit.test_remove import run as run_listed
@@ -41,6 +42,7 @@ class TestWhatFailed(unittest.TestCase):
         with mock.patch.object(Runner, "step", look):
             for mode in (INSTALL, UPDATE, USER, USER_UPDATE):
                 run_listed(self.w, mode, menu)
+                self.w.m.write(f"{HOME}/.oh-my-bash/.git/HEAD", "ref: refs/heads/master\n")      # as git leaves it
             run_listed(self.w, REMOVE, menu | EVERYTHING)
             other = World()
             self.addCleanup(other.close)
@@ -56,6 +58,9 @@ class TestWhatFailed(unittest.TestCase):
             with self.subTest(step=where):
                 self.assertRegex(step.failed, r"^\S.* could not be .*[^.]$")
                 self.assertEqual([words for words in GOOD_NEWS if words in step.failed.lower()], [])
+        ids = {mode: {where.split()[1] for where in steps if where.split()[0] == mode} for mode in (INSTALL, UPDATE)}
+        self.assertIn("shell.omb.update", ids[UPDATE] - ids[INSTALL])
+        self.assertEqual([one for one in ids[UPDATE] - ids[INSTALL] if LATER in steps[f"{UPDATE} {one}"].hint], [])
 
     def test_who_tries_again(self):
         """On a day when nothing can be downloaded, each warning names the command that brings it, and that one does."""

@@ -18,6 +18,7 @@ import os
 import shutil
 import subprocess
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 from kinobu.paths import files_dir
@@ -94,6 +95,8 @@ def use(if_needed: bool) -> int:
         build(new)
     except OSError as error:
         shutil.rmtree(new, ignore_errors=True)
+        with suppress(OSError):
+            TARGET.mkdir(exist_ok=True)                # nobody took it out: with its folder there, the next update tries again
         say(str(error))
         return 1
     for path in (new, *new.iterdir()):

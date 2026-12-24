@@ -23,7 +23,7 @@ Part of [spec.md](spec.md). Names, signatures and data here are decided.
    "program": "", "was": null, "now": "false"}
 ]}
 ```
-`version`: the Kinobu that **first** added it. `date`: that day, `""` when rebuilt. An item is found by `(kind, name)`.
+`version`: the Kinobu that **first** added it (or the older one kept beside it: [../rollback/spec.md](../rollback/spec.md), D5). `date`: that day, `""` when rebuilt. An item is found by `(kind, name)`.
 
 | kind | name | Besides | List | Recorded by | Gone from the computer when |
 |---|---|---|---|---|---|

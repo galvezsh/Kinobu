@@ -186,9 +186,16 @@ class TestLists(unittest.TestCase):
         self.assertTrue(self.ledger.undone("apt", "vlc"))
         self.ledger.record("apt", "vlc", user=False)
         self.assertEqual((self.ledger.undone("apt", "vlc"), len(self.ledger.items())), (False, 2))
+        self.ledger.prune(lambda item: item.name == "vlc")
+        self.ledger.version = "9.0.0"
+        self.assertEqual(self.ledger.record("apt", "vlc", user=False).version, "0.5.0")        # the first that put it
         self.ledger.cut["system"] = "a run"
         self.ledger.prune(lambda item: item.name == "vlc")           # it may be that run that did not put it
         self.assertFalse(self.ledger.undone("apt", "vlc"))
+        del self.ledger.cut["system"]
+        self.ledger.record("file", "/home/ana/tour", user=True)
+        self.ledger.prune(lambda item: item.name == "/home/ana/tour", ["/home/ana/tour"])      # it had ended: nobody took it out
+        self.assertFalse(self.ledger.undone("file", "/home/ana/tour"))
         self.ledger.forget("system")
         self.ledger.record("apt", "gimp", user=False)
         self.ledger.save()

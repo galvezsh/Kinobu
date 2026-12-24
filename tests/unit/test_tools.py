@@ -238,6 +238,10 @@ class TestBootSplash(unittest.TestCase):
         ran.clear()
         stuck.append(True)                     # the disk is full: Ubuntu's list still names it, and it is not taken from under it
         self.assertEqual((tool("--remove"), ran, target.is_dir()), (1, [], True))
+        shutil.rmtree(target)
+        with mock.patch.object(boot_splash, "build", side_effect=OSError("the disk is full")):
+            self.assertEqual((tool(), ran, list(target.iterdir())), (1, [], []))                # its folder says that nobody took it out
+        self.assertEqual((tool("--if-needed"), len(ran)), (0, 1))
 
 
 class TestDoBefore(unittest.TestCase):

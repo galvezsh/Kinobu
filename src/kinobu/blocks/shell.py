@@ -90,7 +90,7 @@ def omb_renewed(ctx: Ctx) -> Step | None:
     if head != "ref: refs/heads/master":
         return None
     return Step("shell.omb.update", "Oh My Bash is up to date", lambda c: Change("Oh My Bash is up to date"), renew_omb, always=True, optional=True,
-                failed="Oh My Bash could not be brought up to date", hint=LATER)
+                failed="Oh My Bash could not be updated", hint=AGAIN)
 
 
 def font_installed(c: Ctx) -> bool:

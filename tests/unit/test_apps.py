@@ -731,8 +731,13 @@ class TestLeft(InAnotherHome):
             self.engine.hang_wallpapers(pictures, left, True)
             left.save()
             return len(stopped)
-        self.assertEqual((hang(again=False), hang()), (1, 1))
-        self.assertEqual([one.get_string("picture-options") for one in (back, lock)], ["zoom", "scaled"])       # it was a plain colour
+        self.assertEqual((hang(), back.get_string("picture-options")), (1, "none"))      # the first update that writes notes: the colour is theirs
+        for how in ({"picked": {"picture-uri", "picture-uri-dark", 0}}, {"again": False}):                      # until they put on one, or a theme
+            back.set_string("picture-options", "none")
+            hang(**how)
+            self.assertEqual([one.get_string("picture-options") for one in (back, lock)], ["zoom", "scaled"])
+        stopped[1:] = []
+        self.assertEqual(hang(), 1)
         back.set_string("picture-options", "none")
         hang()
         self.assertEqual(back.get_string("picture-options"), "none")                                            # they want it so

@@ -11,6 +11,7 @@ from kinobu.system import System
 from kinobu.ui.term import Ui
 
 ROLLBACK_FROM = "0.5.0"                  # the first version that can be gone back to
+LOOKS_FROM = "0.6.5"                     # and the first that looks at what it takes out then: the ones before go by its number alone
 UNFINISHED = "unfinished"                # the second line of data/skipped while the older version works
 
 
@@ -56,6 +57,13 @@ def target(system: System, paths: Paths) -> str:
         return VERSION
     older = [n for n in system.files.listdir(paths.versions) if () < as_tuple(n) < as_tuple(now)]
     return max(older, key=as_tuple, default="")
+
+
+def by_number(system: System, paths: Paths) -> str:
+    """The version from before this one, when it is one that takes out all that has a number above its own; "" if not. With
+    ROLLBACK_FROM at LOOKS_FROM this goes, and what the list does with it (`Ledger.number`)."""
+    older = max((n for n in system.files.listdir(paths.versions) if () < as_tuple(n) < as_tuple(VERSION)), key=as_tuple, default="")
+    return older if as_tuple(older) < as_tuple(LOOKS_FROM) else ""
 
 
 def way_back(system: System, paths: Paths) -> str:

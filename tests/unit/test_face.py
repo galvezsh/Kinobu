@@ -103,6 +103,10 @@ class TestPackage(FaceTest):
         self.apt.pkgs["kinobu-face"] = "3.0.2+kinobu1~py3.13"
         run(self.w, UPDATE, set())
         self.assertTrue(self.built())
+        # One of a newer Kinobu, after a rollback: APT would not go back to this one
+        self.apt.pkgs["kinobu-face"] = face.version().replace(f"kinobu{face.REVISION}", f"kinobu{face.REVISION + 1}")
+        run(self.w, UPDATE, set())
+        self.assertFalse(self.built())
         # Ubuntu's new Python made APT take it out: it comes back
         del self.apt.pkgs["kinobu-face"]
         self.apt.left["kinobu-face"] = "3.0.2+kinobu1~py3.13"

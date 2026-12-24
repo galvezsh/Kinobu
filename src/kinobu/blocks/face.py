@@ -6,7 +6,7 @@ from dataclasses import replace
 from kinobu import catalogue
 from kinobu.blocks.common import AGAIN, LATER, packages_step, render, system_file
 from kinobu.engine.step import INSTALL, RESTORE, Block, Change, Ctx, Heading, Note, Step
-from kinobu.face import DARKNESS, PACKAGE, build, python_series, version
+from kinobu.face import DARKNESS, PACKAGE, build, python_series, up_to_date
 from kinobu.system.files import sha256_of
 
 CONFIG = "/etc/howdy/config.ini"
@@ -68,7 +68,7 @@ def steps(ctx: Ctx):
                   program="face")
     verb = "updated" if ctx.sys.apt.installed(PACKAGE) else "installed"
     yield Step("face.package", "Face unlock is up to date",
-               lambda c: None if c.sys.apt.version(PACKAGE) == version() else
+               lambda c: None if up_to_date(c.sys.apt.version(PACKAGE)) else
                Change("Face unlock built and installed (some minutes)"), install, optional=True, root=True, hint=again(ctx),
                failed=f"Face unlock could not be {verb}",
                program="face", done="Face unlock installed: it does nothing until a face is added" if ctx.mode == INSTALL else

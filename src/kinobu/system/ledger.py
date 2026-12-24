@@ -4,7 +4,7 @@ and readable by everyone, and one for each user. The rest of system/ writes it d
 import json
 import signal
 import threading
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -29,6 +29,7 @@ KINDS = {
 }
 SCOPES = {SYSTEM: ("system", "global"), USER: ("user",)}      # of the units in each
 FOR_ALL = ("ollama",)                                         # the tools that are for the whole computer
+BROUGHT = ("apt", "snap", "tool", "extension")                # programs themselves; the rest of a program is what it lives on
 SHAPES = {**dict.fromkeys(("version", "date", "program", "made", "sha256", "target", "begin", "end"), str),
           **dict.fromkeys(("sure", "there", "created", "unset", "look"), bool), "keys": dict, "added": list, "taken": list}
 
@@ -153,6 +154,7 @@ class Ledger:
         self.program = ""                                # the running step's program (the Runner sets it)
         self.paths: Paths | None = None
         self.version = ""
+        self.older, self.first = "", False               # see `number`
         self.writing = False
         self.lists: dict[str, dict[tuple[str, str], Item]] = {SYSTEM: {}, USER: {}}
         self.saved: dict[str, str | None] = {SYSTEM: None, USER: None}     # the text of each file
@@ -215,15 +217,22 @@ class Ledger:
         if self.paths is None or self.silent:
             return None
         items = self.lists[USER if user else SYSTEM]
-        items.pop((OUT, f"{kind}:{name}"), None)
+        out = items.pop((OUT, f"{kind}:{name}"), None)
         item = items.get((kind, name))
         if item is None:
-            item = Item(kind, name, self.version, date.today().isoformat(), program=program or self.program,
-                        data=dict(data))
+            whose = program or self.program
+            version = out.version if out else self.number(kind, whose, user)
+            item = Item(kind, name, version, date.today().isoformat(), program=whose, data=dict(data))
             items[(kind, name)] = item
         else:
             item.data.update({k: v for k, v in data.items() if k not in FIRST_TIME or k not in item.data})
         return item
+
+    def number(self, kind: str, program: str, user: bool) -> str:
+        """The version that a new thing is written down with: this one. With an `older` one to go back to, that takes out all that has a
+        number above its own (rollback.by_number), it is that one's for what the person would lose: what a program lives on (its source,
+        its door, its service), and the whole part of a user who begins with this version."""
+        return self.older if self.older and (user and self.first or program and kind not in BROUGHT) else self.version
 
     @contextmanager
     def quiet(self) -> Iterator[None]:
@@ -266,14 +275,15 @@ class Ledger:
             if items.get((item.kind, item.name)) is item:
                 del items[(item.kind, item.name)]
 
-    def prune(self, gone: Callable[[Item], bool]) -> None:
+    def prune(self, gone: Callable[[Item], bool], ended: Collection[str] = ()) -> None:
         """Take off what is no longer on the computer. It was not Kinobu, which takes it off as it does it: the list keeps that
-        somebody took it out, until it is there again. After a run that was cut nobody knows who it was."""
+        somebody took it out, until it is there again. After a run that was cut nobody knows who it was, and what had `ended` (its
+        names) nobody took out."""
         for item in self.items():
             if gone(item):
                 part = self.part(item)
                 self.drop(item)
-                if item.kind != OUT and part not in self.cut:
+                if item.kind != OUT and part not in self.cut and item.name not in ended:
                     out = item.taken_out()
                     self.lists[part][(OUT, out.name)] = out
 
