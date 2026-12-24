@@ -19,7 +19,7 @@ In order; each one leaves `bash tests/run` green and is one signed commit.
 - [x] C1: The version is 0.7.1, and a computer older than 0.7.0 is stopped (AC1)
   - Files: `src/kinobu/__init__.py`, `cli.py` (`check_not_too_old`), `README.md` (the version's line), `tests/unit/test_core.py`
   - Does: `VERSION = "0.7.1"` (going back is not possible between two with the same number, so it is raised at the beginning); `UPDATES_FROM = "0.7.0"`; `LAST_0_4` becomes `LAST_0_7`, the whole hash of `47551c3`, the last commit of 0.7.0 that is on GitHub; the message says 0.7.0 with it
-- [ ] C2: What the list did for the versions that went by their number goes (AC3) `[high]`
+- [x] C2: What the list did for the versions that went by their number goes (AC3) `[high]`
   - Files: `rollback.py` (`ROLLBACK_FROM = "0.7.0"`; `LOOKS_FROM` and `by_number` go), `system/ledger.py` (`older`, `first` and `number` go: an item's version is `self.version`), `adopt.py` (`open_list` does not set them, nor import it), `tests/unit/test_rollback.py`
   - `ctx.first` is another thing, and stays
 - [ ] C3: `user_themes_step` and `USER_THEME` go from `blocks/own.py`, with their tests in `test_blocks.py`; `USER_THEMES` stays: `adopt.py` and `undo.py` use it

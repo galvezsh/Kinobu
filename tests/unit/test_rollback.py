@@ -7,13 +7,9 @@ from unittest import mock
 
 from kinobu import VERSION, cli, rollback
 from kinobu.blocks import kinobu as kinobu_block
-from kinobu.blocks import shell
-from kinobu.blocks.apps import door_files
 from kinobu.engine.runner import Runner
-from kinobu.engine.step import INSTALL, RESTORE, UPDATE, USER, USER_UPDATE, Block
+from kinobu.engine.step import INSTALL, RESTORE, UPDATE, USER_UPDATE, Block
 from kinobu.errors import KinobuError
-from kinobu.selfupdate import as_tuple
-from kinobu.system.ledger import BROUGHT
 from tests.unit.fake import HOME
 from tests.unit.test_remove import run, state_of
 from tests.unit.world import World
@@ -108,55 +104,6 @@ class TestGoingBack(RollbackTest):
         self.files.put(self.paths.skipped, f"{VERSION}\n")
         run(self.w, INSTALL)
         self.assertFalse(self.files.exists(self.paths.skipped))
-
-
-class TestByNumber(unittest.TestCase):
-    """Going back to a version that takes out all that has a number above its own, programs' things too (the ones before 0.7.0)."""
-
-    def setUp(self):
-        """This version over an older one, on a computer with no programs of the menu."""
-        self.w = World()
-        self.addCleanup(self.w.close)
-        self.paths, self.ledger = self.w.ctx.paths, self.w.ctx.sys.ledger
-        self.menu = set(self.w.ctx.chosen)
-
-    def after(self, older: str, mode: str = INSTALL) -> set[tuple[str, str]]:
-        """What the older one would take out after a run of this one."""
-        self.w.m.write(f"{self.paths.versions}/{older}/kinobu", "")
-        run(self.w, mode, self.menu)
-        return {(i.kind, i.name) for part in ("system", "user") for i in self.ledger.lists[part].values()
-                if i.kind not in BROUGHT and as_tuple(i.version) > as_tuple(older)}
-
-    def test_what_a_program_lives_on(self):
-        """Its source, its key, its door and its service stay with it."""
-        run(self.w, INSTALL, set())
-        for item in self.ledger.items():
-            item.version = "0.6.4"
-        self.ledger.save()
-        gone = self.after("0.6.4")
-        there = {i.name for i in self.ledger.items("file", "unit")}
-        for name in (*map(str, door_files(self.w.ctx)), "system:ollama.service", "/etc/apt/sources.list.d/docker.sources"):
-            self.assertIn(name, there)
-        # Kinobu's own go, and an install brings them: Iris in the app grid, and the terminal's font in VS Code
-        self.assertEqual({name for _, name in gone if "Iris" not in name}, {f"{HOME}/{shell.VSCODE_SETTINGS}"})
-        self.assertEqual({i.version for i in self.ledger.items("apt") if i.program == "docker"}, {VERSION})      # its end names them
-
-    def test_a_user_who_begins_with_this_one(self):
-        """The whole of their part would go at their next login."""
-        run(self.w, INSTALL)
-        for path in (self.paths.user_version, self.paths.user_list):
-            self.w.ctx.sys.files.remove_user(path)
-        self.ledger.lists["user"].clear()
-        self.assertEqual({one for one in self.after("0.6.4", USER) if self.ledger.lists["user"].get(one)}, set())
-        self.assertGreater(len(self.ledger.lists["user"]), 10)
-
-    def test_one_that_looks(self):
-        """With 0.7.0 or later the numbers are the true ones: it looks at what it wants itself."""
-        with mock.patch.object(rollback, "VERSION", NEW):
-            self.assertEqual(rollback.by_number(self.w.ctx.sys, self.paths), "")
-            for name, says in (("0.6.4", "0.6.4"), ("0.5.0", "0.6.4"), ("9.0.1", "0.6.4"), ("0.7.0", "")):
-                self.w.m.write(f"{self.paths.versions}/{name}/kinobu", "")
-                self.assertEqual(rollback.by_number(self.w.ctx.sys, self.paths), says)
 
 
 class Handed(Exception):

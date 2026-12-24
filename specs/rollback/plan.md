@@ -15,7 +15,7 @@ Part of [spec.md](spec.md). Names, order and texts here are decided.
 ## Interfaces
 ```python
 # rollback.py
-ROLLBACK_FROM = "0.5.0"                                   # the first version that can be gone back to
+ROLLBACK_FROM = "0.7.0"                                   # the first version that can be gone back to
 def target(system: System, paths: Paths) -> str           # "" when there is none
 def show(ui: Ui, active: str, to: str) -> None
 def switch(system: System, paths: Paths, active: str, to: str, execv=os.execv) -> None

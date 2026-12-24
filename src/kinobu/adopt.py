@@ -15,7 +15,6 @@ from kinobu.blocks.common import render
 from kinobu.engine.step import Ctx
 from kinobu.errors import KinobuError
 from kinobu.look.base import SETTINGS_KEYS
-from kinobu.rollback import by_number
 from kinobu.system.dconf import SHARED, from_gvariant, ini_values
 from kinobu.system.ledger import OUT, SYSTEM, Item, once
 
@@ -29,7 +28,6 @@ def open_list(ctx: Ctx, writing: bool) -> set[str]:
     ones; one whose list cannot be read is not fresh, though its first install was cut before it set a version down."""
     ledger = ctx.sys.ledger
     missing = ledger.open(ctx.paths, VERSION, writing)
-    ledger.older, ledger.first = by_number(ctx.sys, ctx.paths), ctx.first
     rebuilt = {part for part in missing if part in ledger.broken or ctx.sys.files.is_file(version_file(ctx, part))}
     for part in sorted(rebuilt):
         ledger.lists[part].update(found(ctx, part))
