@@ -286,6 +286,26 @@ class TestShellCss(unittest.TestCase):
         with mock.patch.object(theme, "extension_settings", return_value=None):
             theme.blur_keeps_theme(True)                                        # not installed: nothing to do
 
+    def test_folders_can_be_read(self):
+        """The folders that Blur my Shell leaves in its light style follow the theme, once: any other choice, and a later one, stays."""
+        base = "org.gnome.shell.extensions.blur-my-shell"
+        name = "/org/gnome/shell/extensions/blur-my-shell/appfolder/style-dialogs"
+        reset, old = [mock.call.reset("style-dialogs")], [mock.call.set_int("style-dialogs", 1)]
+        for version, style, before, done in ((15, 0, {}, reset), (12, 0, {}, reset), (15, 1, {}, []), (15, None, {}, []),
+                                             (4, None, {}, old), (4, 3, {}, []), (15, 0, {name: "by itself"}, [])):
+            with self.subTest(version=version, style=style, before=before):
+                blur, folders, left = mock.Mock(), mock.Mock(), mock.Mock(before=before, now=dict(before))
+                blur.get_int.return_value = version
+                folders.get_int.return_value, folders.get_user_value.return_value = 2 if style is None else style, style
+                folders.props.path = name.rpartition("/")[0] + "/"
+                with mock.patch.object(theme, "extension_settings", side_effect=lambda _, one, b=blur, f=folders: {
+                        base: b, f"{base}.appfolder": f}[one]):
+                    theme.folders_can_be_read(left)
+                self.assertEqual([one for one in folders.mock_calls if one[0] in ("reset", "set_int")], done)
+                self.assertEqual(left.now, {name: "by itself"})
+        with mock.patch.object(theme, "extension_settings", return_value=None):
+            theme.folders_can_be_read(mock.Mock(before={}))                     # not installed: nothing to do
+
     def test_unknown_sheet(self):
         """A style sheet it does not know gives nothing: GNOME's look stays whole."""
         from kinobu.look import shellcss

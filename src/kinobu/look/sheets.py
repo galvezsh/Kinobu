@@ -90,6 +90,25 @@ def blur_keeps_theme(wanted):
             popup.reset("preserve-shell-theme")
 
 
+def folders_can_be_read(left):
+    """Blur my Shell 80 leaves the folders of the app grid in its light style for good when it converts its old settings, at its first
+    start (its issue 1384): their names are black over a dark theme. By itself it follows the theme. Only once (`left`): a light style
+    that comes later is the person's."""
+    schema = BLUR_EXTENSION[1].rpartition(".")[0]
+    blur, folders = (extension_settings(BLUR_EXTENSION[0], one) for one in (schema, f"{schema}.appfolder"))
+    if not blur or not folders or not folders.props.settings_schema.has_key("style-dialogs"):
+        return
+    name = folders.props.path + "style-dialogs"
+    if name in left.before:
+        return
+    if blur.get_int("settings-version") >= BLUR_CONVERTED:
+        if folders.get_int("style-dialogs") == BLUR_LIGHT:
+            folders.reset("style-dialogs")
+    elif folders.get_user_value("style-dialogs") is None:
+        folders.set_int("style-dialogs", BLUR_OLD_STYLE)
+    left.now[name] = "by itself"
+
+
 def import_block(gtk_css):
     """Adds Kinobu's managed block to gtk.css (the user's own CSS around it is kept). OSError when it cannot be read: it is not empty."""
     try:
@@ -105,6 +124,8 @@ def import_block(gtk_css):
 
 
 BLUR_EXTENSION = ("blur-my-shell@aunetx", "org.gnome.shell.extensions.blur-my-shell.popup")
+BLUR_CONVERTED = 12                      # its settings-version since which 0 is the light style of the folders, and 2 by itself
+BLUR_LIGHT, BLUR_OLD_STYLE = 0, 1        # and the number of before that it converts into "by itself"
 
 
 def without_import(gtk_css):

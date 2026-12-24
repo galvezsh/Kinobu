@@ -33,7 +33,7 @@ from kinobu.look.packs import (
     link_into_home,
     not_there,
 )
-from kinobu.look.sheets import gtk3_css, gtk4_css, import_block, write_shell_css
+from kinobu.look.sheets import folders_can_be_read, gtk3_css, gtk4_css, import_block, write_shell_css
 from kinobu.look.terminal import dress_terminal, terminal_palette
 from kinobu.look.themes import folder_colour, gnome_accent, load, mode_of, pair_of, resolve, validate
 from kinobu.look.wallpapers import (
@@ -148,6 +148,7 @@ def apply(theme_id=None, palette=None, mode=None, quiet=False, picked=None):
         write_look(look)                                       # what is finished at the next login, if this is cut, is what was chosen
         notes += dress_apps(sheets, bool(theme_id))
         write_shell_css(theme, chosen, look["panels"] != "off")
+        folders_can_be_read(left)
         notes += dress_gnome(theme, seen, use, now, left)
         notes += hang_wallpapers(use["wallpapers"], left, quiet or bool(wallpapers_to_download(theme, seen)), cut)
         dress_terminal(theme, chosen, *terminal, left)
