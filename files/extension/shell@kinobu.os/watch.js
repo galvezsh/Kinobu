@@ -48,6 +48,11 @@ export class Watch {
             this._monitors.push(this._follow(target));
     }
 
+    // The file itself: where the link takes, if it is one
+    get target() {
+        return this._target ?? this._file;
+    }
+
     destroy() {
         this._monitors.forEach(monitor => monitor.cancel());
         this._monitors = [];

@@ -1,7 +1,8 @@
 {
   "uuid": "shell@kinobu.os",
   "name": "Kinobu",
-  "description": "The theme's colours in GNOME's panels, as chosen in Seasons, the touchpad gestures chosen in Ripple and the notices about the computer chosen in Echo. Installed by Kinobu.",
+  "description": "The theme's colours in GNOME's panels, as chosen in Seasons, the wallpaper of each workspace, the touchpad gestures chosen in Ripple and the notices about the computer chosen in Echo. Installed by Kinobu.",
   "url": "https://github.com/galvezsh/Kinobu",
-  "shell-version": ["50"]
+  "shell-version": ["50"],
+  "wallpapers": true
 }

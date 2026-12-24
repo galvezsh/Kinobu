@@ -6,6 +6,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {BothModes} from './modes.js';
 import {CubeCover} from './cube.js';
 import {Door} from './door.js';
+import {EachWallpaper} from './wallpapers.js';
 import {Gestures} from './gestures.js';
 import {Marker} from './marker.js';
 import {Notices} from './notices.js';
@@ -15,7 +16,7 @@ import {QuickLock} from './restyle.js';
 export default class Kinobu extends Extension {
     enable() {
         this._parts = [];
-        for (const Part of [PanelColours, BothModes, Gestures, Notices, CubeCover, QuickLock, Door, Marker]) {
+        for (const Part of [PanelColours, BothModes, Gestures, Notices, CubeCover, EachWallpaper, QuickLock, Door, Marker]) {
             try {
                 this._parts.push(new Part(this));
             } catch (e) {   // one part failing must not take the others with it

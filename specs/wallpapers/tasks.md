@@ -5,13 +5,13 @@ In order; each one leaves `bash tests/run` green and is one signed commit. Read 
   - Files: `files/extension/shell@kinobu.os/rules.js`, `tests/unit/test_extension.py`
   - Does: the six functions of plan.md §3
   - Check: `test_extension.py`: a list that is missing, broken, a number, of 13 places, with an address of the net, of a file that is gone, a pair, a pair with one bad; a workspace without a picture; the three answers of `isPick`; what fits with room for one, for all and for none
-- [ ] W2: The part, from the prototype (AC1, AC2, AC9, AC12 to AC14) `[high]`
-  - Files: `wallpapers.js` (new), `extension.js`, `metadata.json` (`"wallpapers": true`), `tests/desktop/scenes/wallpapers.sh` (new); `specs/wallpapers/prototype.js` goes
-  - Does: plan.md §4, and 1 and 3 to 9 of §5
+- [x] W2: The part, from the prototype (AC1, AC2, AC9, AC12 to AC14) `[high]`
+  - Files: `wallpapers.js` (new), `extension.js`, `metadata.json` (`"wallpapers": true`), `tests/desktop/scenes/wallpapers.sh` and `tests/desktop/wallpapers.py` (new); `specs/wallpapers/prototype.js` goes
+  - Does: plan.md §4
   - Check: the scene, with one screen and with `KINOBU_SCREENS="1280x800 1600x900"`: a list of four, seen on the desktop, in each frame of a slide by keys and in the overview; one changed by `gsettings` stays on its workspace; a pair; a timed one; a workspace that goes; a broken file; `picture-options` at `none`; the extension off and on. No `JS ERROR` nor `Unhandled` in `shell.log`
 - [ ] W3: It steps aside (AC6, AC5's `off`) `[high]`
   - Files: `wallpapers.js`, the scene
-  - Does: plan.md §5, 2
+  - Does: plan.md §5, 7
   - Check: the scene with the old extension's folder: turned on, it is in charge; turned off, Kinobu's again; and a lock in each of the two
 - [ ] W4: The engine and Willow's `worn` (AC3, AC5)
   - Files: `look/wallpapers.py`, `look/left.py`, `look/dress.py`, `look/choice.py`, `look/base.py`, `look/__init__.py`, `willow/settings_tools.py`, `files/i18n/*.json`, `tests/unit/test_apps.py`, `tests/unit/test_willow_tools.py`
