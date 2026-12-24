@@ -15,6 +15,9 @@ Part of [spec.md](spec.md) (AC5, L1 to L4). Taken in the same way before (2026-1
 **What is always there.** The extension: 1 to 3 MB of GNOME Shell's, and nothing of it is left after turning it off and on. A notice that waits to be read: a process of 15 MB for each conversation of an agent's,
 asleep, a day at most. Willow closed: asleep, and gone in five minutes. Nothing else of Kinobu's runs when nobody has asked for it, but `ydotool`.
 
+**In the test VM**, a whole session (0.6.4 against 0.6.5, medians): an update with nothing to do 8.8 s and 8.4, though one in which Claude Code had a new version took 56; the login to its desktop 7.2 s and 6.9; Seasons from its key to its window 1330 ms and 877; the other seven keys the same
+(150 to 790 ms), and so are the lock and the unlock (0.6 s; now and then the VM stands still 2 or 3 s in both).
+
 ## What another language would give (L4)
 The smallest window of libadwaita, which only says "Hello", in a GNOME with no screen; what is above it in an app of Kinobu's is its own window and what it reads.
 
