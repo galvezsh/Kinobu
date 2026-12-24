@@ -60,7 +60,8 @@ notify-send --app-name="Claude Code" --icon=utilities-terminal "✅ <project fol
 A small window (Super+Shift+Space) that listens, or takes what is typed on it, and answers aloud in the language it is spoken to.
 
 - **Using it.** The same key, or the button beside the microphone, stops it; Esc and its cross close it, always; Delete erases what it
-  has heard so far; dragging moves it. Closed while it works, it ends and tells it in a notice. The talk is forgotten after five minutes.
+  has heard so far; dragging moves it. Closed while it works, it ends and tells it in a notice. The talk is
+  forgotten five minutes after it is closed.
 - **What it is.** Claude Code headless, with a small model and a prompt of its own: none of its settings, hooks, skills or memory, and no
   shell, only its own tools.
 - **What it does.** Looks at the computer, the screen, these guides and the web; opens apps, pages and folders; changes the sound, the

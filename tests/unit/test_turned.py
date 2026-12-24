@@ -351,6 +351,19 @@ class TestSettings(Seldom):
             self.fails(E_COMMAND, dconf.read, "/a/b/c")
             os.environ["DCONF_PROFILE"] = "/x"
             self.assertEqual(dconf.read("/a/b/c"), "5")
+            del os.environ["DCONF_PROFILE"]
+            self.fails(E_COMMAND, dconf.read, "/a/b/c")
+            self.m.write("/etc/dconf/profile/user", "service-db:keyfile/user")          # the settings are in another place
+            self.assertEqual(dconf.read("/a/b/c"), "5")
+
+    def test_no_dconf(self):
+        """Another Ubuntu has the settings and not the program: nothing is said of them, and the check goes on to say what is wrong."""
+        self.m.write(f"{HOME}/.config/dconf/user", "x")
+        dconf = Dconf(self.proc, self.m.sys.ledger)
+        self.proc.on("dconf", code=127)
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": f"{HOME}/.config"}):
+            os.environ.pop("DCONF_PROFILE", None)
+            self.assertEqual(dconf.read("/a/b/c"), "")
 
     def test_theirs(self):
         """A key that they emptied is theirs only for who asks for that."""

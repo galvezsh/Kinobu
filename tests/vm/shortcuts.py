@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 failed = 0
 
@@ -40,6 +41,12 @@ def front() -> str:
 def notices() -> str:
     """What the notices on the list say."""
     return js("Main.messageTray.getSources().flatMap(s => s.notifications.map(n => n.body)).join(' | ')")
+
+
+def said_that(key: str) -> bool:
+    """True when a notice says one of the launcher's texts, in any of Kinobu's languages."""
+    files = (Path(__file__).parents[2] / "files" / "i18n").glob("*.json")
+    return any(json.loads(file.read_text(encoding="utf-8")).get("launch", {}).get(key, "\0") in notices() for file in files)
 
 
 def setting(schema: str, key: str) -> str:
@@ -125,12 +132,12 @@ def main() -> int:
     press("files", (*app, "f"), lambda: "Nautilus" in windows())
     keys("Super_L", "w")
     press("the browser", (*app, "b"), lambda: windows().strip())
-    press("the agent, or its notice", (*app, "a"), lambda: "Ptyxis" in windows() or "agent" in notices())
-    for what, key, kind in (("mail", "e", "x-scheme-handler/mailto"), ("the calendar", "c", "text/calendar"),
-                            ("music", "m", "audio/mpeg"), ("text", "n", "text/plain")):
+    press("the agent, or its notice", (*app, "a"), lambda: "Ptyxis" in windows() or said_that("no_agent"))
+    for what, key, kind, text in (("mail", "e", "x-scheme-handler/mailto", "no_mail"), ("the calendar", "c", "text/calendar", "no_calendar"),
+                                  ("music", "m", "audio/mpeg", "no_music"), ("text", "n", "text/plain", "no_editor")):
         entry = default(kind)
         press(f"{what}: {entry or 'no app, so a notice'}", (*app, key),
-              (lambda: windows().strip()) if entry else (lambda: "no app" in notices()))
+              (lambda: windows().strip()) if entry else (lambda text=text: said_that(text)))
     for what, key in (("sound", "a"), ("bluetooth", "b"), ("network", "n"), ("display", "d"), ("power", "p")):
         press(f"Settings: {what}", (*page, key), lambda what=what: "Settings" in windows() and what in setting("org.gnome.Settings", "last-panel"))
     press("Seasons", (*page, "t"), lambda: "os.kinobu.Themes" in windows())

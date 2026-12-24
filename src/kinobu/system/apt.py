@@ -291,9 +291,10 @@ class Apt:
         now = tuple(map(self.files.stamp, STATUS))
         if now != self.seen or not all(now):
             told: dict[str, set[str]] = {}
-            for line in self.proc.ask(["dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n"]).splitlines():
-                name, _, state = line.partition(" ")
-                told.setdefault(name, set()).add(state)
+            for line in self.proc.ask(["dpkg-query", "-W", "-f=${Package}:${Architecture} ${db:Status-Status}\\n"]).splitlines():
+                name, _, state = line.partition(" ")                    # APT says "steam-libs:i386" of one that is not of this computer's kind
+                for one in {name, name.partition(":")[0]}:
+                    told.setdefault(one, set()).add(state)
             self.told, self.seen = told, now
         return self.told.get(package, set())
 
@@ -308,7 +309,7 @@ class Apt:
     def all_there(self) -> set[str]:
         """Every package on the computer, the ones left halfway too."""
         self.states("")
-        return {name for name, states in self.told.items() if states - OUT}
+        return {name for name, states in self.told.items() if states - OUT and ":" not in name}
 
     def manual(self) -> set[str]:
         """The packages someone asked for (APT marks as automatic the ones Ubuntu's installer and the

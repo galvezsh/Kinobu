@@ -6,9 +6,10 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from kinobu.errors import E_COMMAND, KinobuError
 from kinobu.paths import PYTHON
 from kinobu.system.ledger import Ledger, merge
-from kinobu.system.proc import Proc
+from kinobu.system.proc import NOT_FOUND, Proc
 
 # Lists Kinobu shares with the user: only the items it adds and takes out are written down
 SHARED = ("/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions",
@@ -72,8 +73,14 @@ def ini_values(text: str) -> dict[str, str]:
 
 
 def database() -> Path:
-    """The file with the person's settings."""
+    """The file with the person's settings, where nobody has told dconf another place."""
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "dconf" / "user"
+
+
+def profiles() -> list[str]:
+    """Where dconf would be told of another place, or of more than one: a computer that a company or a school manages (dconf(7))."""
+    data = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    return [f"/run/dconf/user/{os.getuid()}", "/etc/dconf/profile/user", *(f"{folder}/dconf/profile/user" for folder in data.split(":") if folder.startswith("/"))]
 
 
 class Dconf:
@@ -97,12 +104,19 @@ class Dconf:
 
     def _read(self, key: str) -> str:
         """What is in the database: all of it is asked for at once, and again only when somebody has written in it (a new file takes
-        its place each time). One by one, a run waits for it two hundred times."""
-        now = () if "DCONF_PROFILE" in os.environ else self.ledger.files.stamp(database())
+        its place each time). One by one, a run waits for it two hundred times. Without the program there is nothing to say, which the
+        check of the computer has to be able to tell."""
+        files = self.ledger.files
+        now = () if "DCONF_PROFILE" in os.environ or any(map(files.exists, profiles())) else files.stamp(database())
         if not now:
             return self.proc.out(["dconf", "read", key]).strip()
         if now != self.seen:
-            self.values, self.seen = ini_values(self.dump("/", must=True)), now
+            said = self.proc.run(["dconf", "dump", "/"], capture=True, live=False, check=False)
+            if said.code == NOT_FOUND:
+                return ""
+            if not said.ok:
+                raise KinobuError(E_COMMAND, "GNOME's settings cannot be read", "the log says why")
+            self.values, self.seen = ini_values(said.out), now
         return self.values.get(key, "")
 
     @contextmanager

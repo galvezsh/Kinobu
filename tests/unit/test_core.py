@@ -938,11 +938,15 @@ class TestAptRepair(unittest.TestCase):
                                    ("unpacked", True, False), ("half-configured", True, False), ("config-files", False, False),
                                    ("not-installed", False, False), ("", False, False)):
             with self.subTest(said):
-                self.m.sys.proc.on("dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n", out="".join(f"x {one}\n" for one in said.split()))
+                self.m.sys.proc.on("dpkg-query", "-W", "-f=${Package}:${Architecture} ${db:Status-Status}\\n", out="".join(f"x {one}\n" for one in said.split()))
                 self.assertEqual((self.apt.there("x"), self.apt.installed("x")), (there, whole))
-        self.m.sys.proc.on("dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n",
+        self.m.sys.proc.on("dpkg-query", "-W", "-f=${Package}:${Architecture} ${db:Status-Status}\\n",
                            out="a installed\nb unpacked\nc config-files\nd not-installed\n")
         self.assertEqual(self.apt.all_there(), {"a", "b"})
+        self.m.sys.proc.on("dpkg-query", "-W", "-f=${Package}:${Architecture} ${db:Status-Status}\\n",
+                           out="a:amd64 installed\nb:i386 installed\nc:amd64 config-files\nc:i386 unpacked\n")
+        self.assertEqual({one for one in ("a", "a:i386", "b", "b:i386", "c", "c:amd64", "c:i386") if self.apt.there(one)}, {"a", "b", "b:i386", "c", "c:i386"})
+        self.assertEqual(self.apt.all_there(), {"a", "b", "c"})
 
     def test_cut_while_it_installs(self):
         """What was left halfway stays written down; what did not arrive, not."""

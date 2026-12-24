@@ -802,6 +802,20 @@ class TestTerminal(unittest.TestCase):
             self.assertNotIn("not found", errors, gone)
         self.assertNotIn("not found", self.ask([])[1])
 
+    def test_what_was_theirs(self):
+        """Oh My Bash changes what a terminal always did: that comes back, and as the person had it above Kinobu's part."""
+        omb = "set -o noclobber\nCDPATH=.:~\nalias cd='cd -v' wget='wget -c'\n"
+        said = "shopt -po noclobber; echo \"${CDPATH-none}\"; alias cd wget 2>/dev/null; declare -p kinobu_was 2>/dev/null"
+        for theirs, wanted in (("", ["set +o noclobber", "none"]),
+                               ("set -o noclobber; CDPATH=/srv; alias cd='pushd'", ["set -o noclobber", "/srv", "alias cd='pushd'"])):
+            with self.subTest(theirs), tempfile.TemporaryDirectory() as home:
+                (Path(home) / ".oh-my-bash").mkdir()
+                (Path(home) / ".oh-my-bash/oh-my-bash.sh").write_text(omb)
+                (Path(home) / "block").write_text(shell.bashrc_block())
+                done = subprocess.run(["/bin/bash", "--norc", "-ic", f"{theirs}\nsource ~/block\n{said}"], capture_output=True, text=True, check=False,
+                                      cwd=home, stdin=subprocess.DEVNULL, start_new_session=True, env={"HOME": home, "PATH": "/nowhere", "LC_ALL": "C"})
+                self.assertEqual(done.stdout.splitlines(), wanted, done.stderr)
+
     def test_which_java(self):
         """The one of now; the one of before when that one could not be downloaded; and none that is not there."""
         with tempfile.TemporaryDirectory() as folder:

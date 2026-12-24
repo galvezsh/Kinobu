@@ -14,6 +14,8 @@ from typing import IO
 from kinobu.errors import E_COMMAND, E_SUDO, KinobuError
 from kinobu.ui.term import Ui
 
+NOT_FOUND = 127                          # the exit code, as a shell's, of a program that is not on this computer
+
 
 @dataclass(frozen=True)
 class Result:
@@ -64,7 +66,7 @@ class Proc:
                     self.ui.log(wrong.rstrip("\n"))
                 result = Result(p.returncode, said or "")
         except FileNotFoundError as e:
-            result = Result(127, "")
+            result = Result(NOT_FOUND, "")
             self.ui.log(f"  (not found: {e.filename})")
         except OSError as e:
             result = Result(126, "")

@@ -102,7 +102,7 @@ def choice(self, what: str) -> str                     # "browser": xdg-settings
 - `Apt.remove`: `gone` = `all_there()` before − after, recorded.
 - `Files`: in each writing method, before writing: `was_there = exists(path)`, `made = self._first_missing(parent)`; after: `record`. `edit_json(path, change, record=True)`: compares the old and the new data, going down
   through objects (`"hooks.Stop"`), and records each key that differs. Handy's settings use `record=False`: they are Handy's.
-- `Dconf.load(folder, text)` writes key by key with `write()`. `ini_values` moves from `blocks/desktop.py` to `system/dconf.py`. `reset(path)` takes the items under it off the list.
+- `ini_values` moves from `blocks/desktop.py` to `system/dconf.py`. `reset(path)` takes the items under it off the list.
 
 ```python
 # engine/step.py
