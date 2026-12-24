@@ -1,7 +1,7 @@
 # Games: the tasks
 In order; each leaves the tests green. What and why: [spec.md](spec.md). How: [plan.md](plan.md).
 
-- [ ] T0: The folder of `workspace-wallpapers` goes (left off by 0.7.1 for a rollback: [../wallpapers/spec.md](../wallpapers/spec.md))
+- [ ] T0: The folder of `workspace-wallpapers` goes (left off by 0.7.1 for a rollback: [../wallpapers/plan.md](../wallpapers/plan.md), §7)
   - Does: only once each of the author's computers says 0.7.1. A step of `own`, with the folder, its line in the list and its setting, unless the person has it on; what 0.7.1 does to come from and to go back to an older one goes too, and `UPDATES_FROM` and `ROLLBACK_FROM` become 0.7.1.
   - Check: from a `v071` of the test VM: an update, a rollback to 0.7.1 and the update again; with it on, it stays.
 - [ ] T1: The second source of Valve's keys (AC8)

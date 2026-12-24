@@ -51,7 +51,6 @@ The big step of Willow: [willow/](willow/spec.md).
 
 ## Look
 
-- [ ] The wallpapers kept ready ([wallpapers/](wallpapers/spec.md)) in copies of the size of the screen: a picture of 5120x2880 takes 59 MB, one of 1920x1200, 9. Only if the memory is missed in a computer with little (2026-12-24).
 - [ ] Later for your own themes, if they are missed: the terminal's own colours, a new palette in a theme, and the theme's own icons, cursor, fonts and wallpapers in the editor (decided on 2026-11-19 to leave them in Seasons' tabs, where they are the user's over any theme; `theme.toml` already takes them by hand).
 
 ## Willow, the voice assistant

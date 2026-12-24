@@ -1,5 +1,5 @@
 # The Mac's pinch: the thumb and three fingers
-Status: **agreed** by the author (2026-12-24), for 0.7.1, after [../wallpapers/](../wallpapers/spec.md). Small: the plan and the tasks are here.
+Status: **agreed** by the author (2026-12-24), for 0.7.1, the last of its three parts, after [../cleanup-070/](../cleanup-070/spec.md) and [../wallpapers/](../wallpapers/spec.md). Small: the plan and the tasks are here.
 
 ## Goal
 Closing the thumb and three fingers on the touchpad shows all the apps, and opening them shows the desktop, as on a Mac. Both are chosen in Ripple, as the swipes.
