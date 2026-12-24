@@ -21,7 +21,7 @@ from kinobu.look.base import (
     read,
     unlink,
 )
-from kinobu.look.choice import LOOK_FILE, SOUND_KEYS, current, look_to_change
+from kinobu.look.choice import LOOK_FILE, MODE, SOUND_KEYS, alone, current, look_to_change
 from kinobu.look.colours import COLOURS, MODES
 from kinobu.look.dress import apply, pick
 from kinobu.look.own import BUTTON_LAYOUTS, delete_theme, new_theme, set_buttons, set_colours
@@ -60,28 +60,30 @@ def own_files():
 def remove_files():
     """Takes out the files of the look that are outside Kinobu's own folders: the CSS, the links in the home
     folder, the coloured folders and the terminal's palettes. GNOME's settings are not touched, and what is
-    the user's stays as it is."""
-    for version in ("gtk-4.0", "gtk-3.0"):
-        unlink(os.path.join(CONFIG, version, f"{APP_ID}.css"))
-        without_import(os.path.join(CONFIG, version, "gtk.css"))
-    icons, home_icons = os.path.join(DATA, "icons"), os.path.join(HOME, ".icons")
-    for record, folder in ((LINKS_FILE, icons), (CURSOR_LINKS_FILE, home_icons)):
-        for name in read(record).splitlines() if os.path.isfile(record) else []:
-            link = os.path.join(folder, name.strip())
-            if os.path.dirname(link) == folder and os.path.islink(link):
-                os.unlink(link)
-    default = os.path.join(home_icons, "default", "index.theme")
-    if os.path.isfile(default) and CURSOR_MARK in read(default):
-        os.unlink(default)
-    for name in files_in(icons):
-        if ours(os.path.join(icons, name)) and not os.path.islink(os.path.join(icons, name)):
-            shutil.rmtree(os.path.join(icons, name))
-    for name in files_in(PTYXIS_PALETTES):
-        if name.startswith(f"{APP_ID}-") and name.endswith(".palette"):
-            unlink(os.path.join(PTYXIS_PALETTES, name))
-    for folder in (os.path.dirname(default), home_icons, PTYXIS_PALETTES):
-        if os.path.isdir(folder) and not os.path.islink(folder) and not os.listdir(folder):
-            os.rmdir(folder)
+    the user's stays as it is. Whoever is putting a theme on ends first, and nobody is asked for the other mode any more (modes.js)."""
+    with alone():
+        unlink(MODE)
+        for version in ("gtk-4.0", "gtk-3.0"):
+            unlink(os.path.join(CONFIG, version, f"{APP_ID}.css"))
+            without_import(os.path.join(CONFIG, version, "gtk.css"))
+        icons, home_icons = os.path.join(DATA, "icons"), os.path.join(HOME, ".icons")
+        for record, folder in ((LINKS_FILE, icons), (CURSOR_LINKS_FILE, home_icons)):
+            for name in read(record).splitlines() if os.path.isfile(record) else []:
+                link = os.path.join(folder, name.strip())
+                if os.path.dirname(link) == folder and os.path.islink(link):
+                    os.unlink(link)
+        default = os.path.join(home_icons, "default", "index.theme")
+        if os.path.isfile(default) and CURSOR_MARK in read(default):
+            os.unlink(default)
+        for name in files_in(icons):
+            if ours(os.path.join(icons, name)) and not os.path.islink(os.path.join(icons, name)):
+                shutil.rmtree(os.path.join(icons, name))
+        for name in files_in(PTYXIS_PALETTES):
+            if name.startswith(f"{APP_ID}-") and name.endswith(".palette"):
+                unlink(os.path.join(PTYXIS_PALETTES, name))
+        for folder in (os.path.dirname(default), home_icons, PTYXIS_PALETTES):
+            if os.path.isdir(folder) and not os.path.islink(folder) and not os.listdir(folder):
+                os.rmdir(folder)
 
 
 def typed(picture):

@@ -55,7 +55,7 @@ Question: `Press Enter to take it out, or Q to leave everything as it is.`
 
 | Block | Steps, in order |
 |---|---|
-| 1 `Your desktop` *user* | `remove.extensions`: the shared lists of extensions. `remove.settings`: every other `setting`. `remove.palettes`: the terminal's (below). **Each of the three reaches GNOME as one change** (`Dconf.together`; the risk below). `remove.units`: `user:` units. `remove.choices`: browser, npm. `remove.scroll`: deletes `~/.config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf` and its folder when empty, then `systemctl --user daemon-reload` |
+| 1 `Your desktop` *user* | `remove.mode`: the note of the mode that is dressed (`look.mode`) goes first, or Kinobu's extension, which GNOME takes a while to turn off, would take the settings that go back for "Dark Style" and put the theme on again (seen in the VM, 2026-12-24). `remove.extensions`: the shared lists of extensions. `remove.settings`: every other `setting`. `remove.palettes`: the terminal's (below). **Each of the three reaches GNOME as one change** (`Dconf.together`; the risk below). `remove.units`: `user:` units. `remove.choices`: browser, npm. `remove.scroll`: deletes `~/.config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf` and its folder when empty, then `systemctl --user daemon-reload` |
 | 2 `Your files` *user* | `remove.look` (`always`): `theme remove`. `remove.shell`: the block of `~/.bashrc`. `remove.agents`: the block and the JSON of Claude Code, the links, the subagent. `remove.files`: the rest of the user's list (`json`, `file`, `tree`, `link`, `extension`). `remove.tools`: `claude`, `uv` |
 | 3 `Programs` | `remove.packages`, `remove.unused` (`always`): APT. `remove.snaps`: one by one, `optional`. `remove.ollama` |
 | 4 `The computer` | `remove.login`: while `login_dir` or `/usr/share/gdm/dconf/95-kinobu-login` is there, `login-screen --remove`. `remove.boot`: while `/usr/share/plymouth/themes/kinobu` is there, `boot-splash --remove`. `remove.system-units`: `system:` and `global:` units. `remove.groups`. `remove.system-files`: `file`, `tree` and `link` of the system's list but the ones under `paths.bin`; then `systemctl daemon-reload` and, if the udev rule went, `udevadm control --reload-rules` |
@@ -115,7 +115,7 @@ What the install takes out goes through it too, so Kinobu can never take a metap
 
 ## The look (`look/command.py`)
 - `kinobu-theme own`: one path per line: the folders of `USER_THEMES`; the files of `WALLPAPERS_DIR` but `wallhaven-<id>.*` with an id that a factory theme names (`theme_wallhaven`, both modes); the files under `OWN_SOUNDS`.
-- `kinobu-theme remove`: only files, never settings: `gtk-{4,3}.0/kinobu.css` and the block in each `gtk.css` (the file goes when only blank text is left); the links named in `icon-links` and `cursor-links` that are links; `~/.icons/default/index.theme` with Kinobu's mark; the folders of
+- `kinobu-theme remove`: only files, never settings, when nobody is putting a theme on (`alone`): `gtk-{4,3}.0/kinobu.css` and the block in each `gtk.css` (the file goes when only blank text is left); the links named in `icon-links` and `cursor-links` that are links; `~/.icons/default/index.theme` with Kinobu's mark; the folders of
   `~/.local/share/icons` for which `ours()` is true; `palettes/kinobu-*.palette`; and the folders it leaves empty among `~/.icons/default`, `~/.icons`, `palettes`.
 
 ## Risks

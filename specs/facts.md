@@ -366,6 +366,7 @@ All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubun
 - LibreOffice Calc offers a picture with each copy of cells (`sc/source/ui/app/transobj.cxx`); a browser's picture comes with `text/html`. KeePassXC and others mark what they copy with `x-kde-passwordManagerHint`.
 - A `GtkTextView` undoes together what was pasted and what had been typed just before it, if no space or new line begins it.
 - Only one started with `SUPPORTS_STARTUP_NOTIFICATION` and the display's launch context gets GNOME's leave to come to the front (`XDG_ACTIVATION_TOKEN`).
+- **A custom shortcut that is deleted in GNOME's Settings** (`cc_keyboard_manager_remove_custom_shortcut` in `panels/keyboard/cc-keyboard-manager.c`, 50.0, read): its `name`, `command` and `binding` are reset, and its path goes out of `custom-keybindings`. So a path with no `binding` is one that they took out (`shortcuts.theirs`).
 
 ## Reading mail through GNOME's accounts (2026-12-22, read, not tried)
 - GNOME Online Accounts 3.58, introspected: a Google account has the interfaces `Mail` (`ImapSupported`, `ImapHost`, `ImapUserName`, `ImapUseSsl`, `ImapUseTls`) and `OAuth2Based` (`GetAccessToken() → token, seconds`). No token was asked for and no mail was read.

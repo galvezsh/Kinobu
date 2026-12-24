@@ -88,7 +88,12 @@ def tool(ctx: Ctx, name: str, *args: str, root: bool = False, check: bool = True
 # --- 1: the desktop ---
 def desktop_steps(ctx: Ctx):
     """GNOME's settings, the user's services, the browser and npm's folder. The extensions first, so that none answers to
-    what goes back; and everything in as few changes as can be (Dconf.together)."""
+    what goes back; and everything in as few changes as can be (Dconf.together). Before them, the note of the mode that is
+    dressed: GNOME takes its time to turn them off, and Kinobu's would take the settings that go back for its "Dark Style",
+    pressed, and put the theme on again (modes.js)."""
+    mode = ctx.paths.state / "look.mode"
+    yield Step("remove.mode", "The theme follows GNOME's mode no more", lambda c: Change("The theme follows GNOME's mode no more")
+               if c.sys.files.exists(mode) else None, lambda c: c.sys.files.remove_user(mode))
     yield part_step("remove.extensions", "GNOME's list of extensions as it was",
                     lambda c: things(c, USER, ["setting"], lambda i: i.name in desktop.EXTENSION_KEYS))
     yield part_step("remove.settings", "GNOME's settings as they were",

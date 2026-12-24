@@ -20,6 +20,7 @@ import tomllib
 import types
 import unittest
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import ClassVar
 from unittest import mock
@@ -935,7 +936,13 @@ class TestPicked(InAnotherHome):
             self.assertEqual((css.is_symlink(), css.read_bytes()), (shared, theirs))
         real.write_bytes(b"")                      # nothing but the block in it
         self.engine.apply("kinobu")
-        self.engine.remove_files()
+        self.assertTrue(os.path.exists(self.engine.MODE))
+        with ThreadPoolExecutor() as pool:
+            with self.engine.alone():              # a theme is being put on: it ends first
+                going = pool.submit(self.engine.remove_files)
+                self.assertRaises(TimeoutError, going.result, 0.2)
+            going.result(5)
+        self.assertFalse(os.path.exists(self.engine.MODE))
         self.assertTrue(css.is_symlink() and real.exists())
 
     def test_own_sound(self):
