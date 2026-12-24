@@ -151,8 +151,15 @@ def extensions_step() -> Step:
         return None if not differs(c) else Change(f"{len(SYSTEM_EXTENSIONS) + len(EGO_EXTENSIONS) + 1} extensions enabled")
 
     def apply(c: Ctx) -> None:
-        """Write the ones that are not as wanted."""
-        c.sys.dconf.write_all({key: "@as []" if value == "[]" else value for key, value in differs(c).items()})
+        """Write the ones that are not as wanted. The list of those that are off goes first and alone, and GNOME is asked something, which
+        it answers when it has turned them off: with both lists changed at once it does so twice at the same time, and one of the others
+        stays broken until the next login (facts.md)."""
+        changes = {key: "@as []" if value == "[]" else value for key, value in differs(c).items()}
+        if off := {key: changes.pop(key) for key in EXTENSION_KEYS[1:2] if key in changes}:
+            c.sys.dconf.write_all(off)
+            c.sys.proc.run(["gdbus", "call", "--session", "--timeout", "10", "--dest", "org.gnome.Shell.Extensions", "--object-path",
+                            "/org/gnome/Shell/Extensions", "--method", "org.gnome.Shell.Extensions.ListExtensions"], live=False, check=False)
+        c.sys.dconf.write_all(changes)
 
     return Step("desktop.extensions", "Extensions enabled", check, apply)
 

@@ -140,7 +140,7 @@ ydotool retry (for a new user too), and the font when Ptyxis names it and it is 
 
 ## desktop — `configure_desktop` (desktop.sh), without the look
 Extensions (EGO download for the GNOME Shell major + Ubuntu's own; merged with the user's
-enabled/disabled lists; Ubuntu's two searches in the app grid turned off, `OFF_EXTENSIONS`), dconf.ini (clock, weather city from the time zone, by `zone.tab`, that has them all
+enabled/disabled lists; Ubuntu's two searches in the app grid turned off, `OFF_EXTENSIONS`; the list of those that are off is written first and alone, facts.md), dconf.ini (clock, weather city from the time zone, by `zone.tab`, that has them all
 (`zone1970.tab` lacks Amsterdam, Stockholm and 104 more), workspaces, power,
 files), dock favourites (installed ones only), Geary in the background. A setting or a dock the user
 changed after Kinobu set it stays theirs in another install (`Dconf.theirs`, from the list of what was done).

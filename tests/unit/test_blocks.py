@@ -1138,6 +1138,23 @@ class TestTakenOut(unittest.TestCase):
         self.assertEqual(set(self.there().values()), {True}, self.there())
         self.assertEqual(w.m.sys.ledger.items("out"), [])
 
+    def test_one_list_of_extensions_and_then_the_other(self):
+        """GNOME turns off what goes off, and ends, before the other list changes: with both at once it breaks one of the rest."""
+        w = World(chosen=set())                    # it has never turned one off
+        self.addCleanup(w.close)
+        dconf, order, out = w.m.sys.dconf, [], {*desktop.OFF_EXTENSIONS}
+        on, off, _all = desktop.EXTENSION_KEYS
+        dconf.db.update({on: to_gvariant([*desktop.OFF_EXTENSIONS, "theirs@x"]), off: "@as []"})
+        change, gdbus = dconf._change, w.gdbus
+        with mock.patch.object(dconf, "_change", lambda changes: order.append({*changes} & {on, off}) or change(changes)), \
+                mock.patch.object(w, "gdbus", lambda rest: order.append("asked") or gdbus(rest)):
+            step = desktop.extensions_step()
+            self.assertIsNotNone(step.check(w.ctx))
+            step.apply(w.ctx)
+        self.assertIsNone(step.check(w.ctx))
+        self.assertEqual(order, [{off}, "asked", {on}])
+        self.assertEqual((out & {*from_gvariant(dconf.db[on])}, {*from_gvariant(dconf.db[off])}), (set(), out))
+
     def test_what_they_have_in_another_way(self):
         """Neither an update nor another install changes it."""
         w, db = self.w, self.w.m.sys.dconf.db

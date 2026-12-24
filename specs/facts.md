@@ -366,6 +366,8 @@ All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubun
 - LibreOffice Calc offers a picture with each copy of cells (`sc/source/ui/app/transobj.cxx`); a browser's picture comes with `text/html`. KeePassXC and others mark what they copy with `x-kde-passwordManagerHint`.
 - A `GtkTextView` undoes together what was pasted and what had been typed just before it, if no space or new line begins it.
 - Only one started with `SUPPORTS_STARTUP_NOTIFICATION` and the display's launch context gets GNOME's leave to come to the front (`XDG_ACTIVATION_TOKEN`).
+- **`enabled-extensions` and `disabled-extensions` changed at once break an extension** (GNOME Shell 50.1, tried twice of twice in the VM): `_onEnabledExtensionsChanged` runs for each of the two keys and waits in the middle, so both turn off what goes off and turn on again what is behind it; `drive-menu`
+  was left in `ERROR` ("Extension point conflict") until the next login. One key, and the other when GNOME has answered something (`ListExtensions`): no error, in either order.
 - **A custom shortcut that is deleted in GNOME's Settings** (`cc_keyboard_manager_remove_custom_shortcut` in `panels/keyboard/cc-keyboard-manager.c`, 50.0, read): its `name`, `command` and `binding` are reset, and its path goes out of `custom-keybindings`. So a path with no `binding` is one that they took out (`shortcuts.theirs`).
 
 ## Reading mail through GNOME's accounts (2026-12-22, read, not tried)
