@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import signal
 import struct
 import subprocess
 import time
@@ -347,6 +348,22 @@ def two(t: Trial) -> None:
     t.set("mutter", workspaces_only_on_primary=False)
 
 
+def ends(t: Trial, there: dict[str, str]) -> None:
+    """The session ends on the third workspace. GNOME will begin the next one on the first, with the picture that is written: the first's."""
+    write([there[one] for one in FOUR])
+    t.wait("return W.go(2)")
+    time.sleep(2.6)
+    look("before the end, GNOME's setting is that of the workspace in use", t.setting(), ["blue", "blue"])
+    def ask(what: str) -> object:
+        """About GNOME Shell, to its bus."""
+        return t.bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", what,
+                                GLib.Variant("(s)", ("org.gnome.Shell",)), None, 0, 3000, None)[0]
+    os.kill(ask("GetConnectionUnixProcessID"), signal.SIGTERM)
+    while ask("NameHasOwner"):
+        time.sleep(0.1)
+    look("after it, that of the first", t.setting(), ["red", "red"])
+
+
 if __name__ == "__main__":
     PICTURES = Path.home() / "Pictures of the trial"
     PICTURES.mkdir()
@@ -365,7 +382,6 @@ if __name__ == "__main__":
     trial.set("mutter", workspaces_only_on_primary=False)
     trial.set("shell", enabled_extensions=[*trial.about["shell"]["enabled-extensions"], EXTENSION])
     time.sleep(2)
-    PARTS = {"list": the_list, "files": files, "chosen": chosen, "moves": moves, "aside": aside}
+    PARTS = {"list": the_list, "files": files, "chosen": chosen, "moves": moves, "aside": aside, "ends": ends}
     for part in os.environ.get("KINOBU_PARTS", "").split() or PARTS:
         PARTS[part](trial, ADDRESSES)
-    print("END")

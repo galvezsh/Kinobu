@@ -394,6 +394,7 @@ All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubun
 - A hundred changes of workspace: 200 writes in the settings (22 KB of dconf's file each) against one of both keys.
 - **Writing in a setting the value that it has gives no signal**, neither with `gsettings` nor with `dconf write`.
 - GNOME keeps one timed wallpaper (`.xml`) for each name of schema (`BackgroundCache._animations`): two at once with the same name would show the last one.
+- **GNOME Shell says `shutdown` (of `global`) as it ends**, also by SIGTERM, and a setting written there reaches the disk with `Gio.Settings.sync()`.
 - Blur my Shell has `unlock-dialog` among its modes and stays on through a lock; `shell@kinobu.os` does not.
 - The test VM starts with GNOME's animations off (it has no card): `St.Settings.get().uninhibit_animations()` before looking at a slide.
 

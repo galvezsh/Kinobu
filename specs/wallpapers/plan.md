@@ -55,6 +55,7 @@ Its first lines: `SPDX-License-Identifier: GPL-3.0-or-later`, and that the idea 
 | A screen comes or goes | GNOME makes its managers again, and they ask by the changed function. The timed ones of a screen that is gone go |
 | The screen is locked | GNOME turns this extension off, and Blur my Shell not. The setting is written now if it was waiting; the changes to GNOME go; **the pictures and who draws them wait in a variable of the module**, and nobody is touched. The lock's own wallpaper asks GNOME, which finds the picture in memory |
 | It is unlocked | It starts with what was waiting: 0.5 ms, nothing is read |
+| The session ends (`shutdown` of `global`) | The setting is written with the pair of the first workspace, where the next one begins |
 | It is turned off for good | The setting is written now; its changes go; all those known make their actor again, now with GNOME's; the pictures are let go |
 
 Second screens with workspaces only on the first (`workspaces-only-on-primary`): that of the first workspace.
@@ -70,6 +71,7 @@ Second screens with workspaces only on the first (`workspaces-only-on-primary`):
 6. GIO looks for a folder that is missing only every few seconds: the first list of all, in a home without `~/.local/state/kinobu`, is seen late. Kinobu always leaves that folder.
 7. **It steps aside** (AC6) while `workspace-wallpapers@jonathan.aljl.eu` is `ACTIVE` (`extension-state-changed`): whoever draws a wallpaper is given GNOME's own, and nothing is written nor taken for a pick. That extension writes in the very `Background` that is on the screen (`set_file`), so ours are let go and read again after it. Our changes to GNOME are never taken out while it runs: they are one over the other. A lock turns off both, which says nothing: without that, the setting was written with our list just before the lock.
    `off` in the list is no list, and a pick is not written in it.
+8. **At the login GNOME begins on the first workspace with the picture that is in its setting**, and the extensions start some 0.9 s later: whoever had logged out from the third saw that one, and then the first's. So at the end of the session (`shutdown` of `global`) the first's is written there, and `Gio.Settings.sync()` waits for it.
 
 ## 6. The engine (`look/`)
 - `look/wallpapers.py`: `LIST`, the file; `the_list()`, as it is written (`{}`: missing, broken or something else); `each_wallpaper() -> list`, its places (`[]` with `off` too); `write_list(said)`, whole and only if it is another; `each_is_on() -> bool`. `PausedExtension` and all that was of the extension of before went, with the text `extension_off` (six languages).

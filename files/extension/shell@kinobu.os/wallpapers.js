@@ -361,6 +361,11 @@ export class EachWallpaper {
         }, this);
         this._interface.connectObject('changed::color-scheme', () => this._again(false), this);
         this._mutter.connectObject('changed::workspaces-only-on-primary', () => this._again(true), this);
+        // The next login begins on the first workspace, and GNOME with the picture that is written here: another one would be seen for a second
+        global.connectObject('shutdown', () => {
+            this._write(0);
+            Gio.Settings.sync();
+        }, this);
         const moved = () => this._again(true);
         global.workspace_manager.connectObject('workspace-switched', moved, 'workspaces-reordered', moved, 'notify::n-workspaces', moved, this);
     }
@@ -508,9 +513,9 @@ export class EachWallpaper {
         return PICTURE.map(key => this._settings.get_string(key));
     }
 
-    _write() {
+    _write(place = here()) {
         this._pick();       // one was chosen, and GNOME has not said it yet
-        const pair = [false, true].map(dark => this._addressOf(here(), dark));
+        const pair = [false, true].map(dark => this._addressOf(place, dark));
         if (this._aside || !pair[0] || pair.every((uri, i) => uri === this._wrote[i]))
             return;
         this._wrote = pair;
@@ -557,6 +562,7 @@ export class EachWallpaper {
         this._interface.disconnectObject(this);
         this._mutter.disconnectObject(this);
         global.workspace_manager.disconnectObject(this);
+        global.disconnectObject(this);
         this._watch.destroy();
         this._reading.stop();
         if (this._resting.waiting)
