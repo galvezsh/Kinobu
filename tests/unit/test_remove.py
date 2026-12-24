@@ -13,6 +13,7 @@ from kinobu.blocks import desktop, remove, services
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, USER, USER_UPDATE, Block
 from kinobu.errors import KinobuError
+from kinobu.look.wallpapers import EACH, ORIGINAL
 from kinobu.willow import memory
 from tests.unit.fake import HOME
 from tests.unit.world import World
@@ -120,6 +121,19 @@ class TestEverything(RemoveTest):
         with mock.patch.object(self.sys.dconf, "_change", lambda change: there.append(self.files.exists(note)) or real(change)):
             run(self.w, REMOVE, self.menu | EVERYTHING)
         self.assertEqual(set(there), {False})
+        self.same_as_before()
+
+    def test_the_wallpaper_of_each_workspace(self):
+        """The list goes with Kinobu, and so does the other extension that did it before 0.7.1, with its setting (AC8 of specs/wallpapers)."""
+        ledger = self.sys.ledger
+        self.files.put_user(f"{STATE}wallpapers.json", '{"each": []}')
+        self.w.m.write(str(desktop.extension_folder(self.w.ctx, ORIGINAL) / "metadata.json"), "{}")
+        self.sys.dconf.db[EACH] = "['file:///one.jpg']"
+        ledger.record("extension", ORIGINAL, user=True, program="extensions")
+        ledger.record("setting", EACH, user=True, look=True, was=None)
+        ledger.save()
+        run(self.w, REMOVE, self.menu | EVERYTHING)
+        self.assertFalse(self.files.exists(f"{STATE}wallpapers.json"))
         self.same_as_before()
 
     def test_the_terminal_colours(self):

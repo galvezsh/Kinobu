@@ -15,6 +15,8 @@ from kinobu.blocks import apps, desktop, remove, services
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import Block, Change, Step
 from kinobu.errors import E_APT, KinobuError
+from kinobu.look.wallpapers import EACH, ORIGINAL
+from kinobu.system.dconf import from_gvariant, to_gvariant
 from kinobu.system.ledger import Ledger, merge
 from tests.unit.fake import Machine
 from tests.unit.world import World
@@ -607,6 +609,18 @@ class TestKinobuList(unittest.TestCase):
                      "/org/gnome/desktop/interface/clock-format '12h' → '24h'", "dynamic-workspaces (not set) → false",
                      "enabled-extensions + ubuntu-dock@ubuntu.com"):
             self.assertIn(part, text)
+
+    def test_what_only_an_older_one_put(self):
+        """The list made again on a computer that had the other extension of the wallpapers: it is known as Kinobu's, to go with it."""
+        self.install()
+        ctx = self.w.ctx
+        enabled = "/org/gnome/shell/enabled-extensions"
+        self.w.m.write(str(desktop.extension_folder(ctx, ORIGINAL) / "metadata.json"), "{}")
+        db = self.w.m.sys.dconf.db
+        db[EACH], db[enabled] = "['file:///one.jpg']", to_gvariant([*from_gvariant(db[enabled]), ORIGINAL])
+        there = adopt.found(ctx, "user")
+        self.assertEqual((there["extension", ORIGINAL].program, there["setting", EACH].data), ("extensions", {"look": True, "was": None}))
+        self.assertIn(ORIGINAL, there["setting", enabled].data["added"])
 
     def test_without_the_list(self):
         """A computer that comes from 0.4.0: the list it would make, and a note that says so."""

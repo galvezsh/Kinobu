@@ -15,6 +15,7 @@ from kinobu.blocks.common import render
 from kinobu.engine.step import Ctx
 from kinobu.errors import KinobuError
 from kinobu.look.base import SETTINGS_KEYS
+from kinobu.look.wallpapers import EACH, ORIGINAL
 from kinobu.system.dconf import SHARED, from_gvariant, ini_values
 from kinobu.system.ledger import OUT, SYSTEM, Item, once
 
@@ -277,7 +278,7 @@ def user_programs(ctx: Ctx, add: Adder) -> None:
     for tool in (*catalogue.AGENT_TOOLS, "uv"):
         if ai.has(ctx, tool):
             add("tool", tool, sure=False, program=tool)
-    for uuid in desktop.EGO_EXTENSIONS:
+    for uuid in (*desktop.EGO_EXTENSIONS, ORIGINAL):                # that one, by a Kinobu before 0.7.1
         if ctx.sys.files.is_dir(desktop.extension_folder(ctx, uuid)):
             add("extension", uuid, sure=False, program="extensions")
     for folder in (ctx.paths.home / ".oh-my-bash", ctx.paths.home / shell.FONT_FOLDER):
@@ -308,7 +309,7 @@ def kinobus(key: str, item: str) -> bool:
     """True for an item Kinobu puts in (or takes out of) a list it shares with the user."""
     if key.endswith("-extensions"):
         return item in (*desktop.SYSTEM_EXTENSIONS, *desktop.EGO_EXTENSIONS, *desktop.OFF_EXTENSIONS, own.OWN_EXTENSION,
-                        own.USER_THEMES)
+                        own.USER_THEMES, ORIGINAL)
     if key.endswith("/custom-keybindings"):
         return f"/{APP_ID}-" in item
     return item in [folder[0] for folder in desktop.APP_FOLDERS]
@@ -332,6 +333,6 @@ def user_settings(ctx: Ctx, add: Adder, cut: str) -> None:
         elif was != now:
             program = "geary" if key == desktop.GEARY_KEY else ""
             add("setting", key, program=program, was=was or None, now=now or None)
-    for key in SETTINGS_KEYS:
+    for key in (*SETTINGS_KEYS, EACH):
         if before.get(key, "") != read(key):
             add("setting", key, look=True, was=before.get(key) or None)

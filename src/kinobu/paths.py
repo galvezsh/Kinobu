@@ -184,6 +184,11 @@ class Paths:
         return self.config / "software"
 
     @property
+    def wallpapers(self) -> Path:
+        """The wallpaper of each workspace (look/wallpapers.py)."""
+        return self.state / "wallpapers.json"
+
+    @property
     def user_version(self) -> Path:
         """The Kinobu version this user's part is at (compared at login)."""
         return self.config / "version"

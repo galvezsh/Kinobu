@@ -17,7 +17,7 @@ In order; each one leaves `bash tests/run` green and is one signed commit. Read 
   - Files: `look/wallpapers.py`, `look/left.py`, `look/dress.py`, `look/choice.py`, `look/base.py`, `look/__init__.py`, `willow/settings_tools.py`, `files/i18n/*.json`, `tests/unit/test_apps.py`, `tests/unit/test_willow_tools.py`
   - Does: plan.md §6
   - Check: `bash tests/run`. `test_the_wallpapers` with the file in place of `Place("/each/")`, with the part on and not on; `TestCutWhileItIsPutOn` keeps what is not of `PausedExtension` (`test_it_is_on_again` and `test_what_the_person_has_off` go)
-- [ ] W5: The update, the first install and going back (AC4 to AC8, AC10) `[high]`
+- [x] W5: The update, the first install and going back (AC4 to AC8, AC10) `[high]`
   - Files: `blocks/own.py`, `blocks/desktop.py`, `rollback.py`, `cli.py`, `adopt.py`, `tests/unit/test_blocks.py` (a line in `TestTakenOut`), `test_rollback.py`, `test_remove.py`
   - Does: plan.md §7
   - Check: an update from 0.7.0 with it on, off and never there; a second update changes nothing; back, and again; a removal

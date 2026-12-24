@@ -29,6 +29,7 @@ from kinobu.check import Hardware, probe
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, UPDATE, USER, USER_UPDATE
 from kinobu.errors import KinobuError
+from kinobu.look.wallpapers import EACH, ORIGINAL
 from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
 from kinobu.tools.boot_splash import TARGET as SPLASH
@@ -1196,6 +1197,84 @@ class TestTakenOut(unittest.TestCase):
                 self.assertFalse(w.home(path).exists(), (mode, path))
             self.assertFalse(w.m.real("/var/lib/AccountsService/icons/tester").exists(), mode)
         self.assertEqual(w.ctx.ui.report.warnings, [])
+
+    def with_the_other_one(self, on: bool = True, disabled: bool = False, folder: bool = True) -> Path:
+        """As 0.7.0 left it: another extension puts the wallpaper of each workspace. Where Kinobu's list of them goes."""
+        db, dconf, ledger = self.w.m.sys.dconf.db, self.w.m.sys.dconf, self.w.m.sys.ledger
+        file = self.w.m.real(self.w.ctx.paths.wallpapers)
+        file.unlink(missing_ok=True)
+        there = self.w.m.real(desktop.extension_folder(self.w.ctx, ORIGINAL))
+        shutil.rmtree(there, ignore_errors=True)
+        if folder:
+            self.w.m.write(str(desktop.extension_folder(self.w.ctx, ORIGINAL) / "metadata.json"), "{}")
+        self.run_as(UPDATE)                                      # with the list open: it is written down there as an install does
+        ledger.record("extension", ORIGINAL, user=True, program="extensions")
+        dconf.write(own.ENABLED, to_gvariant([one for one in from_gvariant(db[own.ENABLED]) if one != ORIGINAL] + [ORIGINAL] * on))
+        ledger.save()
+        db[own.DISABLED] = to_gvariant([ORIGINAL] * disabled)
+        db[EACH] = "['file:///one.jpg', '', 'file:///three.jpg']"
+        self.w.m.write(str(self.w.ctx.paths.user_version), "0.7.0\n")
+        return file
+
+    def test_the_wallpaper_of_each_workspace(self):
+        """Kinobu's own extension takes the pictures of the other one, once; whoever had that one off has one everywhere. It is not taken off
+        again from who turns it on afterwards."""
+        db, each = self.w.m.sys.dconf.db, ["file:///one.jpg", "", "file:///three.jpg"]
+        for how, wanted in (({}, {"each": each}), ({"on": False}, {"each": each, "off": True}), ({"disabled": True}, {"each": each, "off": True})):
+            file = self.with_the_other_one(**how)
+            enabled = [one for one in from_gvariant(db[own.ENABLED]) if one != ORIGINAL]
+            self.run_as(UPDATE)
+            self.assertEqual((json.loads(file.read_text()), from_gvariant(db[own.ENABLED])), (wanted, enabled), how)
+            self.assertIn("file:///one.jpg", db[EACH])                                    # for who goes back
+            self.assertTrue(self.w.m.sys.files.exists(desktop.extension_folder(self.w.ctx, ORIGINAL)))
+            before = file.read_bytes(), dict(db)
+            self.run_as(UPDATE)
+            self.assertEqual((file.read_bytes(), dict(db)), before)
+        db[own.ENABLED] = to_gvariant([*enabled, ORIGINAL])
+        for mode in (UPDATE, INSTALL):
+            self.run_as(mode)
+            self.assertEqual(from_gvariant(db[own.ENABLED])[-1], ORIGINAL, mode)
+
+    def test_the_wallpapers_without_the_other_one(self):
+        """Its folder is not there: it was never brought (no internet that day), and Kinobu's puts one on each; or they took it out, and it
+        is as if it were off."""
+        for known in (False, True):
+            file = self.with_the_other_one()
+            ledger = self.w.m.sys.ledger
+            if not known:
+                ledger.drop(ledger.find("extension", ORIGINAL))
+                ledger.save()
+            shutil.rmtree(self.w.m.real(desktop.extension_folder(self.w.ctx, ORIGINAL)))
+            self.run_as(UPDATE)
+            self.assertIs(json.loads(file.read_text()).get("off", False), known)
+            for item in ledger.items("out"):
+                ledger.drop(item)
+
+    def test_the_wallpapers_cut(self):
+        """The power goes before the other one is off, or before the list is on the disk: the next update ends it."""
+        file = self.with_the_other_one()
+        dconf, db = self.w.m.sys.dconf, self.w.m.sys.dconf.db
+        for written in ("", '{"each": ["file:///mine.jpg"]}'):
+            file.write_text(written)
+            self.w.m.write(str(self.w.ctx.paths.user_version), "0.7.0\n")
+            db[own.ENABLED] = to_gvariant([*(one for one in from_gvariant(db[own.ENABLED]) if one != ORIGINAL), ORIGINAL])
+            self.run_as(UPDATE)
+            self.assertNotIn(ORIGINAL, from_gvariant(db[own.ENABLED]))
+            self.assertEqual(json.loads(file.read_text())["each"], ["file:///mine.jpg"] if written else ["file:///one.jpg", "", "file:///three.jpg"])
+        self.with_the_other_one()
+        with mock.patch.object(dconf, "write", side_effect=KinobuError("E-TEST", "no")):
+            step = own.wallpapers_step(self.w.ctx)
+            self.assertRaises(KinobuError, step.apply, self.w.ctx)
+        self.assertIsNotNone(step.check(self.w.ctx))
+        self.assertTrue(step.optional)
+
+    def test_a_first_install_has_not_the_other_one(self):
+        """It is not asked for, nor on, nor in the list; and there is nothing to be taken from it."""
+        w = self.w
+        self.assertEqual([url for url in w.m.sys.net.got if "workspace-wallpapers" in url], [])
+        self.assertNotIn(ORIGINAL, from_gvariant(w.m.sys.dconf.db[own.ENABLED]))
+        self.assertIsNone(w.m.sys.ledger.find("extension", ORIGINAL))
+        self.assertFalse(w.m.sys.files.exists(w.ctx.paths.wallpapers))
 
     def test_after_a_cut(self):
         """A run that dies leaves in the list what it was about to put: that is not something that the person took out."""

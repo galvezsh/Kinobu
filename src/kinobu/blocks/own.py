@@ -1,4 +1,4 @@
-"""Block "own": Ripple, Echo and the text of the screen, and what Kinobu puts inside GNOME Shell for them and for the theme. It runs in
+"""Block "own": Ripple, Echo and the text of the screen, and what Kinobu puts inside GNOME Shell for them and for the look. It runs in
 updates too, unlike "desktop", whose settings are the user's after the first install."""
 
 import hashlib
@@ -8,7 +8,9 @@ from pathlib import Path
 from kinobu import catalogue
 from kinobu.blocks.common import AGAIN, packages_step, render, system_file
 from kinobu.engine.step import INSTALL, USER, Block, Change, Ctx, Note, Step
+from kinobu.look.wallpapers import EACH, ORIGINAL
 from kinobu.paths import files_dir
+from kinobu.selfupdate import as_tuple
 from kinobu.system.dconf import from_gvariant, to_gvariant
 
 OWN_EXTENSION = "shell@kinobu.os"          # files/extension: the panels' colours, the gestures, the notices, the screen's text
@@ -105,7 +107,7 @@ def keys(_: Ctx) -> list[str]:
 def enable_step(ctx: Ctx) -> Step | Note:
     """The extension turned on, unless the user turned it off."""
     if ctx.sys.dconf.undone(ENABLED, OWN_EXTENSION) or OWN_EXTENSION in from_gvariant(ctx.sys.dconf.read(DISABLED)):
-        return Note("Kinobu's GNOME extension is off, as you left it: Ripple, Echo's notices about the computer and the theme in GNOME's panels need it")
+        return Note("Kinobu's GNOME extension is off, as you left it: Ripple, Echo's notices about the computer, the theme in GNOME's panels and a wallpaper for each workspace need it")
 
     def check(c: Ctx) -> Change | None:
         """Not in the list → a change."""
@@ -118,6 +120,31 @@ def enable_step(ctx: Ctx) -> Step | Note:
     return Step("own.enabled", "Kinobu's GNOME extension is on", check, apply)
 
 
+def wallpapers_step(ctx: Ctx) -> Step:
+    """The wallpaper of each workspace, which until 0.7.0 was of another extension: Kinobu's own takes the pictures that there were, or one for
+    all when they had that one off. The other one goes off, and stays where it is with its list, for who goes back (rollback.py). Only for a
+    user of a Kinobu of before (`steps`): whoever turns the other one on later has it so."""
+    file = ctx.paths.wallpapers
+
+    def check(c: Ctx) -> Change | None:
+        """The pictures are not taken yet, or the other extension is still on → a change."""
+        done = c.sys.files.size(file) and ORIGINAL not in from_gvariant(c.sys.dconf.read(ENABLED))
+        return None if done else Change("Kinobu's GNOME extension takes care of the wallpaper of each workspace")
+
+    def apply(c: Ctx) -> None:
+        """The list first, on the disk: without the other one, it is what there is."""
+        enabled, disabled = (from_gvariant(c.sys.dconf.read(key)) for key in (ENABLED, DISABLED))
+        if not c.sys.files.size(file):
+            off = ORIGINAL not in enabled or ORIGINAL in disabled or c.sys.ledger.undone("extension", ORIGINAL)
+            said = {"each": from_gvariant(c.sys.dconf.read(EACH)), **({"off": True} if off else {})}
+            c.sys.files.put_lasting(file, json.dumps(said) + "\n", 0o644, user=True)
+        if ORIGINAL in enabled:
+            c.sys.dconf.write(ENABLED, to_gvariant([uuid for uuid in enabled if uuid != ORIGINAL]))
+
+    return Step("own.wallpapers", "The wallpaper of each workspace", check, apply, optional=True,
+                failed="The wallpaper of each workspace could not be kept", hint="choose them again in Seasons")
+
+
 def steps(ctx: Ctx):
     """The block's steps."""
     # Tells the extension when a USB device is plugged in (Echo). Here and not in "apps": updates must bring it too
@@ -127,6 +154,8 @@ def steps(ctx: Ctx):
                         lean=True, optional=True, failed="What reads the text of the screen could not be installed", hint=AGAIN)
     yield own_extension_step(ctx)
     yield enable_step(ctx)
+    if () < as_tuple(ctx.sys.files.read_text(ctx.paths.user_version).strip()) < (0, 7, 1):
+        yield wallpapers_step(ctx)
     yield scroll_step(ctx)
     if ctx.mode in (INSTALL, USER) and ctx.first:
         yield touchpad_step(ctx)

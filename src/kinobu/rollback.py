@@ -5,9 +5,11 @@ import os
 
 from kinobu import NAME, VERSION
 from kinobu.errors import E_NO_VERSION, KinobuError
+from kinobu.look.wallpapers import EACH, ORIGINAL, both, places
 from kinobu.paths import Paths, installed_prefix
 from kinobu.selfupdate import as_tuple
 from kinobu.system import System
+from kinobu.system.dconf import from_gvariant, gv_text, to_gvariant
 from kinobu.ui.term import Ui
 
 ROLLBACK_FROM = "0.7.0"                  # the first version that can be gone back to
@@ -85,10 +87,32 @@ def show(ui: Ui, now: str, to: str) -> None:
     ui.write()
 
 
+def wallpapers_back(system: System, paths: Paths) -> None:
+    """The wallpaper of each workspace, given back to the extension that a Kinobu before 0.7.1 used for it: its list, with one picture for who
+    had a pair, and it is on again, unless they wanted one for all. The file goes last: the next update takes the pictures from there again."""
+    if not system.files.is_file(paths.wallpapers):
+        return
+    said, dconf = system.files.read_object(paths.wallpapers) or {}, system.dconf
+    if not said.get("off"):
+        night = gv_text(dconf.read("/org/gnome/desktop/interface/color-scheme")) == "prefer-dark"
+        if each := [both(place)[night] for place in places(said)]:
+            dconf.write(EACH, to_gvariant(each))
+        for key, wanted in (("/org/gnome/shell/disabled-extensions", False), ("/org/gnome/shell/enabled-extensions", True)):
+            there = from_gvariant(dconf.read(key))
+            if (ORIGINAL in there) != wanted:
+                dconf.write(key, to_gvariant([*there, ORIGINAL] if wanted else [uuid for uuid in there if uuid != ORIGINAL]))
+    system.files.remove_user(paths.wallpapers)
+
+
 def switch(system: System, paths: Paths, now: str, to: str, execv=os.execv) -> None:
     """Make the older version the active one and let it carry on. In this order, a cut at any point is finished
     by running `kinobu rollback` again."""
     system.proc.sudo_start()
+    if as_tuple(to) < (0, 7, 1):
+        try:
+            wallpapers_back(system, paths)
+        except (KinobuError, OSError):       # nobody stays in a version that they want to leave for this
+            system.ui.warn("The wallpaper of each workspace could not be put back: choose them again in Seasons")
     system.files.put_lasting(paths.skipped, f"{now}\n{UNFINISHED}\n", 0o644, user=False)
     system.files.link(f"versions/{to}", paths.current)
     system.files.put_lasting(paths.system_version, to + "\n", 0o644, user=False)

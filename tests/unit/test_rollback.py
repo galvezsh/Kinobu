@@ -2,14 +2,17 @@
 (specs/rollback/)."""
 
 import contextlib
+import json
 import unittest
 from unittest import mock
 
 from kinobu import VERSION, cli, rollback
 from kinobu.blocks import kinobu as kinobu_block
+from kinobu.blocks import own
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, RESTORE, UPDATE, USER_UPDATE, Block
 from kinobu.errors import KinobuError
+from kinobu.look.wallpapers import EACH, ORIGINAL
 from kinobu.system.ledger import KINDS, SYSTEM, USER
 from tests.unit.fake import HOME
 from tests.unit.test_remove import run, state_of
@@ -199,6 +202,41 @@ class TestSwitching(unittest.TestCase):
         self.execv.assert_called_once_with("/bin/sh", ["sh", f"{self.paths.versions}/{VERSION}/kinobu", "update",
                                                        "--restore"])
         self.assertEqual(rollback.active(self.sys, self.paths), VERSION)
+
+    def test_the_wallpapers(self):
+        """To one that has another extension for them: its list and its place go back to it, and the file goes last (AC7 of
+        specs/wallpapers). To one that has Kinobu's own, nothing of it is touched."""
+        db, file, scheme = self.sys.dconf.db, self.paths.wallpapers, "/org/gnome/desktop/interface/color-scheme"
+        pair = ["file:///day.jpg", "file:///night.jpg"]
+
+        def back(said, to="0.7.0", **settings):
+            """What there is after it: the list of the other one, whether it is on, and whether the file is there."""
+            db.clear()
+            db.update({own.ENABLED: "['a@b']", own.DISABLED: f"['c@d', '{ORIGINAL}']", EACH: "['file:///old.jpg']", **settings})
+            self.w.m.write(str(file), said)
+            with self.assertRaises(Handed):
+                rollback.switch(self.sys, self.paths, VERSION, to, execv=self.execv)
+            return db.get(EACH), ORIGINAL in db[own.ENABLED] and ORIGINAL not in db[own.DISABLED], self.files.exists(file)
+        whole = json.dumps({"each": [pair, "file:///two's.jpg", ""]})
+        self.assertEqual(back(whole), ("""['file:///day.jpg', "file:///two's.jpg", '']""", True, False))
+        self.assertEqual(back(whole, **{scheme: "'prefer-dark'"}), ("""['file:///night.jpg', "file:///two's.jpg", '']""", True, False))
+        self.assertEqual(db[own.ENABLED], f"['a@b', '{ORIGINAL}']")
+        self.assertEqual(back('{"each": ["file:///new.jpg"], "off": true}'), ("['file:///old.jpg']", False, False))
+        self.assertEqual(back("{"), ("['file:///old.jpg']", True, False))
+        self.assertEqual(back(whole, "0.7.1"), ("['file:///old.jpg']", False, True))
+        self.files.remove_user(file)
+        with self.assertRaises(Handed):                          # nobody had it: nothing is done
+            rollback.switch(self.sys, self.paths, VERSION, "0.7.0", execv=self.execv)
+        self.assertEqual((db[EACH], self.sys.ui.report.warnings), ("['file:///old.jpg']", []))
+
+    def test_the_wallpapers_cannot_go_back(self):
+        """It is said, the pictures are still in their file, and the way back goes on."""
+        self.w.m.write(str(self.paths.wallpapers), '{"each": ["file:///new.jpg"]}')
+        with mock.patch.object(self.sys.dconf, "write", side_effect=KinobuError("E-TEST", "no")), self.assertRaises(Handed):
+            rollback.switch(self.sys, self.paths, VERSION, "0.7.0", execv=self.execv)
+        self.assertIn("choose them again in Seasons", self.sys.output())
+        self.assertTrue(self.files.exists(self.paths.wallpapers))
+        self.assertEqual(rollback.linked(self.sys, self.paths), "0.7.0")
 
     def test_cut_after_each_write(self):
         """Cut after each write and run again by the version `current` names: the same end (AC9)."""

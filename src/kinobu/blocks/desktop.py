@@ -12,7 +12,6 @@ EGO_EXTENSIONS = (                  # downloaded from extensions.gnome.org
     "desktop-cube@schneegans.github.com",
     "CoverflowAltTab@palatis.blogspot.com",
     "blur-my-shell@aunetx",
-    "workspace-wallpapers@jonathan.aljl.eu",
     "weatheroclock@CleoMenezesJr.github.io",
 )
 SYSTEM_EXTENSIONS = (               # shipped with Ubuntu / gnome-shell-extensions
