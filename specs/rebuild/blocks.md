@@ -1,8 +1,6 @@
 # Kinobu rebuild — the blocks
-Part of [spec.md](spec.md). Each block keeps the behaviour of 0.3.3 unless a **Change** says
-otherwise. The reference for every step is the Bash function named in brackets: read it with
-`git show 49cf62a:lib/<file>.sh` (the last Bash version, 0.3.3). Texts on screen: reuse
-0.3.3's wording (plain English for people new to Linux).
+Part of [spec.md](spec.md): what each block does, and why it is so. The code says the rest: a module of `blocks/` for each one. A **Change**
+is what is not as it was in Bash (0.3.3), whose functions are named beside each title: `git show 49cf62a:lib/<file>.sh`.
 
 ## Order and modes
 | Block | install | update | user (first) | user (update) | 0.3.3 function |
@@ -23,11 +21,7 @@ otherwise. The reference for every step is the Bash function named in brackets: 
 | shortcuts | ✔ | ✔ | ✔ | ✔ | `configure_shortcuts` (shortcuts.sh) |
 | context | ✔ | ✔ | ✔ | ✔ | `install_context` (context.sh) |
 The finish (app grid, welcome tour, versions, next steps) is `finish_run` (core.sh).
-Titles and descriptions: 0.3.3's `BLOCK_TITLE`, `BLOCK_DESC`, `UPDATE_DESC`; the new blocks:
-voice "Willow, the voice assistant" / "Its app and voices (about 450 MB the first time)";
-look "Look" / "Themes, icons, cursors and your theme"; branding "Start and login" / "The boot
-splash, the login screen and the session sounds".
-A user run keeps 0.3.3's rule: only the software that installs in the user's folder (coding
+A user run: only the software that installs in the user's folder (coding
 agents) is offered, and every step marked `root` is skipped.
 
 ## What the person took out, or has in another way (2026-12-23)
@@ -59,7 +53,7 @@ shows the failures and the plan anyway).
 3. Wrappers in `$PREFIX/bin` (core.md §2), 0755.
 4. Login entry `/etc/xdg/autostart/kinobu-user.desktop` (`$PREFIX/etc/xdg/autostart` for a
    test prefix), from `files/apps/user-setup.desktop` (runs `kinobu-launch user-setup`);
-   that login also puts on whole a theme that was cut half way (`look.applying`, in the state folder, is there while `theme.apply` works).
+   that login also puts on whole a theme that was cut half way (`look.applying`, in the state folder, is there while `look.apply` works).
 
 ## apt — `enable_apt_v3`
 With x86-64-v3: `/etc/apt/apt.conf.d/99enable-amd64v3` = `APT::Architecture-Variants
@@ -101,15 +95,10 @@ configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs i
   the date; a vendor that rotates keys gets a warning and its app is skipped.
 - Handy: the release's `.deb` asset is verified against the GitHub asset `digest` (sha256) when
   the API gives it; without a digest it is not installed automatically (warning + link).
-- Chrome: Google's `.deb` only adds Google's own APT repository (facts.md). **Open, decide when
-  porting**: either the `.deb` checked with `dpkg-deb -f … Package` and, after install, the
-  repository's key checked against Google's pinned fingerprint; or Google's repository added
-  by Kinobu (pinned key) without the loose `.deb` (check facts.md: the package's cron job may
-  add a duplicate source). Prefer the second if no duplicate appears.
-- LM Studio `.deb`: the vendor publishes no checksum (re-check at porting time): check the
-  package name with `dpkg-deb -f` (one that cannot be read is not installed). It adds no repository: nothing updates it, and Kinobu says so.
-- GraalVM: downloaded to `~/.cache/kinobu/`, where a download that was cut goes on in the next run; the archive goes once it is unpacked. `GRAAL_SHA256` comes from Oracle's `<url>.sha256` file, fetched and compared (and the
-  value pinned in the code once read; facts.md).
+- Chrome and LM Studio: their makers publish no checksum for their `.deb`, so it comes by HTTPS from its maker's own address and the name of its
+  package is looked at (`dpkg-deb -f`; one that cannot be read is not installed). An exception that the author accepted (AC11). Chrome's adds Google's
+  signed repository, which updates it; LM Studio's adds none: nothing updates it, and Kinobu says so.
+- GraalVM: downloaded to `~/.cache/kinobu/`, where a download that was cut goes on in the next run; the archive goes once it is unpacked. `GRAAL_SHA256` is in the code: read once from Oracle's `<url>.sha256` (facts.md).
 - After the upgrade: `apt.reboot_required()` → `need_reboot("system updates (new kernel)")`.
 - Update form (`update_applications`): upgrade, snap refresh, Handy (configure only when new),
   GraalVM when present, autoremove/clean. No new apps.
@@ -173,7 +162,7 @@ templates and the translations are no longer copied: the engine reads them from
 `kinobu-theme refresh` (a look file with a theme) or `kinobu-theme set kinobu`.
 
 ## branding — login screen, boot splash, session sounds (look.sh + helpers)
-- Login screen (D5, AC14). `kinobu-login-screen` (tools/login_screen.py) keeps 0.3.3's build:
+- Login screen (D5, AC14). `kinobu-login-screen` (tools/login_screen.py):
   Ubuntu's Yaru `gnome-shell-theme.gresource` copied with only `#lockDialogGroup`'s background
   replaced by Kinobu's picture, registered as the `gdm-theme.gresource` alternative (priority
   50); GDM settings file `/usr/share/gdm/dconf/95-kinobu-login` (no logo, green accent) +
@@ -194,11 +183,10 @@ templates and the translations are no longer copied: the engine reads them from
     takes its place, on the disk and `0644` by then, in a folder `0755` whatever the person's umask.
   - The theme is deleted only when the link does not lead to it any more (`release`): with a full disk `update-alternatives` fails, and Kinobu's stays;
     `--remove` says so and ends with 1. GDM's settings are written apart and renamed: with a file cut halfway in that folder GDM does not start.
-- Boot splash: `kinobu-boot-splash` (tools/boot_splash.py) as 0.3.3 (`files/apps/kinobu-boot-
-  splash`): own two-step theme with the maker's logo, frames of `files/branding/plymouth`,
+- Boot splash: `kinobu-boot-splash` (tools/boot_splash.py): own two-step theme with the maker's logo, frames of `files/branding/plymouth`,
   chosen by hand with `update-alternatives --set`, initramfs rebuilt only when frames change.
-- Session sounds: unchanged (autostart entry for login, `kinobu-logout-sound.service` user unit, not in the login screen's own session
-  enabled `--global`).
+- Session sounds: an autostart entry for login, and `kinobu-logout-sound.service`, a user unit enabled `--global` that does nothing in the
+  login screen's own session.
 
 ## shortcuts — `configure_shortcuts` (shortcuts.sh)
 SHORTCUTS table, SHORTCUT_RELEASES, custom keybindings `kinobu-N`, `free_kinobu_keys`, the
@@ -223,7 +211,7 @@ return, other blanks) is written as `⟨U+202E⟩`. It goes in a 0600 file. The 
 App grid (install only, when desktop ran), welcome tour once after the first install,
 `SYSTEM_DIR/version` (system runs) and `~/.config/kinobu/version`, next steps.
 
-## Carried-over decisions (AGENTS.md §6 of 0.3.3, still valid)
+## Decisions that go through all of them
 Two layers (system + each user, no `/etc/skel`, no dconf system defaults); `kinobu user` for
 other users; quiet screen with the log; a failing agent installer warns; weather city from the
 time zone; the app grid's three folders; Gate's focus rule (no initial focus, 0.8 s; the first Tab goes to what allows nothing, and a letter typed takes the keyboard off the buttons and begins the 0.8 s again); Willow's

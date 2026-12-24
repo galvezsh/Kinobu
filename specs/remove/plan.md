@@ -111,7 +111,7 @@ def remove(self, names: list[str], purge: bool = False) -> dict[str, str]    # w
 def autoremove(self) -> None                         # nothing when simulate("autoremove") touches PROTECTED: a warning
 ```
 `remove`: `go` = the names installed. While `beyond(go)` is not empty: each name whose own `beyond([name])` is not empty leaves `go` with one of those packages as the reason; when none has one by itself, the last name of `go` leaves. Then one `apt-get purge` (or `remove`) with what is left.
-The install's own `remove_unneeded` uses it too, so Kinobu can never take a metapackage again. A package that stays: `<name>: <package> needs it`.
+What the install takes out goes through it too, so Kinobu can never take a metapackage again. A package that stays: `<name>: <package> needs it`.
 
 ## The look (`look/command.py`)
 - `kinobu-theme own`: one path per line: the folders of `USER_THEMES`; the files of `WALLPAPERS_DIR` but `wallhaven-<id>.*` with an id that a factory theme names (`theme_wallhaven`, both modes); the files under `OWN_SOUNDS`.

@@ -85,7 +85,8 @@ class Ledger:
 
 ```python
 # system/apt.py
-def all_installed(self) -> set[str]                    # one dpkg-query: "${Package} ${db:Status-Status}\n"
+def states(self, package: str) -> set[str]             # what dpkg says of one; all of them asked in one dpkg-query, until it writes again
+def all_there(self) -> set[str]                        # every one that is there, the ones left halfway too
 def install(self, names: list[str], deb: Path | None = None) -> None
 def remove(self, names: list[str], purge: bool = False) -> dict[str, str]   # {} here; its guard comes with ../remove/ T1
 # system/__init__.py (System)
@@ -98,7 +99,7 @@ def choice(self, what: str) -> str                     # "browser": xdg-settings
 ```
 - `Apt.install`: the names that are not installed are recorded (`program = catalogue.program_of(name) or ledger.program`) and saved **before** `apt-get install`; after it, also when it fails, those
   still missing are dropped. With `deb`, the file is what APT gets and `names` is the package inside it. `snap_install` and the tools do the same (AC6).
-- `Apt.remove`: `gone` = `all_installed()` before − after, recorded.
+- `Apt.remove`: `gone` = `all_there()` before − after, recorded.
 - `Files`: in each writing method, before writing: `was_there = exists(path)`, `made = self._first_missing(parent)`; after: `record`. `edit_json(path, change, record=True)`: compares the old and the new data, going down
   through objects (`"hooks.Stop"`), and records each key that differs. Handy's settings use `record=False`: they are Handy's.
 - `Dconf.load(folder, text)` writes key by key with `write()`. `ini_values` moves from `blocks/desktop.py` to `system/dconf.py`. `reset(path)` takes the items under it off the list.
@@ -149,7 +150,7 @@ class Program:
 
 ## In a run
 `cli.apply()`, after the lock and sudo and before the first block: `missing = ledger.open(paths, VERSION, writing=True)`; `adopt(ctx, part)` for each missing part that Kinobu had already set up (`system`: there is a
-`system_version` file; `user`: a `user_version` one); `ledger.prune(gone)` with the last column of the table (packages with one `all_installed()`); `ledger.save()`. A fresh computer has no version files: its lists start empty, and what
+`system_version` file; `user`: a `user_version` one); `ledger.prune(gone)` with the last column of the table (packages with `all_there()`); `ledger.save()`. A fresh computer has no version files: its lists start empty, and what
 is there is the person's. `plan` and `list` do the same with `writing=False`.
 
 ## Rebuilding it (`adopt.py`)
@@ -189,7 +190,7 @@ Without any item: `Kinobu has not installed anything on this computer.` With the
 |---|---|
 | A block goes round `system/` with a bare command | AC5's test compares the whole simulated computer before and after |
 | A save per step makes the run slower | `save()` only writes when something changed; one `sudo install` takes milliseconds |
-| The tests' fakes skip the recording | `FakeDconf` becomes a subclass of `Dconf` that replaces `read`, `_set`, `_unset` and `dump`; `FakeApt` replaces `get`, `installed`, `all_installed` and `simulate` |
+| The tests' fakes skip the recording | `FakeDconf` becomes a subclass of `Dconf` that replaces `read`, `_set`, `_unset` and `dump`; `FakeApt` replaces `get`, `states`, `all_there` and `simulate` |
 
 ## Versions and docs
 Python 3.12 and later, standard library. `dpkg-query`, `apt-mark`, `dconf`, `snap` as in Ubuntu 26.04: facts.md, "Taking Kinobu out" (2026-12-12).

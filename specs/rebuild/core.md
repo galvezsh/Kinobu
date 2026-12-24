@@ -19,35 +19,34 @@ src/kinobu/
   system/                   the ONLY code that runs commands or writes files
     proc.py                 run commands (log + live line), sudo session, background launch
     files.py                write system/user files only on change, managed blocks, JSON edits
-    net.py                  downloads (curl with the 0.3.3 options), resume, SHA-256, JSON GET
+    net.py                  downloads (curl, tried again by Kinobu), resume, SHA-256, JSON GET
     apt.py                  locks, wait, install, candidates, upgrade, keys with fingerprints
     dconf.py                dconf read/write/reset/dump/load, many changes as one (together), GVariant string arrays
     ledger.py               the list of what all of them did to the computer (../installed/)
     __init__.py             System: the parts above, snaps, units, groups, the default browser, npm's folder
   sheet.py                  the keys as the person has them now, for Trail and Willow
   adopt.py, listing.py      the list rebuilt from the computer and kept true; `kinobu list`
-  blocks/                   what to do, one module per block; each returns a Block
-    kinobu.py  apt.py  apps.py  ai.py  voice.py  drivers.py  services.py  shell.py
-    desktop.py  look.py  branding.py  shortcuts.py  context.py
-  apps/                     the programs installed for every user (GTK 4 + libadwaita)
-    seasons*.py  wallhaven.py  willow*.py  tts_worker.py  welcome.py
-    keys.py  gate.py (approval window)  notice.py  screenshot.py  i18n.py
+  removal.py, undo.py       `kinobu remove`: the screen, and one thing put back (../remove/)
+  rollback.py               `kinobu rollback` (../rollback/)
+  run.py                    what the commands of $PREFIX/bin run: a tool or an app by its name
+  blocks/                   what to do, one module per block; each returns a Block (blocks.md)
+  apps/                     the windows, installed for every user (GTK 4 + libadwaita): seasons*.py and wallhaven.py,
+                            willow*.py and tts_worker.py, welcome.py (Sprout), keys.py (Trail), gate.py, echo.py and
+                            notice.py, ripple.py, iris.py; without one, screen_text.py, i18n.py
   look/                     the theme engine and kinobu-theme, without a window (../themes.md)
   willow/                   Willow without its windows (../willow/plan.md)
   tools/                    commands that are not GUI apps, run through bin/ wrappers
     launch.py (kinobu-launch)  do.py (kinobu-do)  notify.py (kinobu-notify)
-    login_screen.py (kinobu-login-screen)  boot_splash.py (kinobu-boot-splash)
+    login_screen.py (kinobu-login-screen)  boot_splash.py (kinobu-boot-splash)  face.py (kinobu-face)
 files/                      static files installed as they are or rendered (@NAME@ marks are
                             allowed in text files only: .desktop, .service, .md, .list...)
 tests/run                   every check (testing.md §1)
 tests/unit/                 unittest + fake.py (FakeSystem) + world.py (a simulated Ubuntu)
 tests/desktop/              private GNOME sessions: themes applied, screenshots, Gate's focus
 tests/vm/                   the test VM's helpers (testing.md)
-tools/                      branding generators (unchanged), release.py (builds a release)
+tools/                      branding generators, release.py (builds a release)
 specs/                      designs and decisions; themes.md, facts.md, ideas.md
 ```
-0.3.3's `files/apps/*.py` and Bash helpers are now `src/kinobu/apps` and `src/kinobu/tools`;
-`kinobu.sh`, `lib/` and the Bash tests are gone (the dev branch keeps them).
 
 ## 2. Installed layout (computer)
 - `$PREFIX` = `/usr/local` (or `KINOBU_PREFIX`, tests). `SYSTEM_DIR = $PREFIX/share/kinobu`.
@@ -66,8 +65,8 @@ specs/                      designs and decisions; themes.md, facts.md, ideas.md
   `kinobu-login-screen`, `kinobu-boot-splash`, `kinobu-face`: each a 2-line sh wrapper
   `exec /usr/bin/python3 -I -X utf8 $SYSTEM_DIR/current/src/kinobu/run.py <tool> "$@"` (Ubuntu's Python always, `paths.PYTHON`:
   the first one of the PATH may be a virtualenv's, without `gi`) (run.py puts the
-  version's src/ on sys.path and dispatches). The names stay those of 0.3.3, so hooks in the
-  users' `~/.claude/settings.json` and their shortcuts keep working across the update.
+  version's src/ on sys.path and dispatches). These names never change: the hooks in the
+  users' `~/.claude/settings.json` and their shortcuts call them.
 - Per user: `~/.config/kinobu/` (version, agent, look.toml, voice.json, themes/, `software`: what they chose the last time),
   `~/.local/share/kinobu/` (voice models, wallpapers, sounds), `~/.local/state/kinobu/` (logs,
   dconf backups, terminal accents, lock).
@@ -100,7 +99,7 @@ class Step:
 
 @dataclass(frozen=True)
 class Block:
-    name: str; title: str; desc: str         # as 0.3.3's BLOCK_TITLE / BLOCK_DESC
+    name: str; title: str; desc: str         # in plain words, for the screen
     steps: Callable[[Ctx], Iterable[Step]]   # a generator: later steps see earlier results
     update_desc: str = ""                    # the description in an update run
     extra: bool = False                      # nothing after it needs it: what fails in it is a warning (AC9)
@@ -119,17 +118,17 @@ without the rest. An error that nobody thought of is the same, with its details 
 restored.
 
 Blocks are a fixed list; `install` runs all, `update` runs the update list, `user` runs the
-user list (as 0.3.3's PLAN in kinobu.sh `main`). A block whose steps are all `root` is skipped
+user list. A block whose steps are all `root` is skipped
 in user modes with one note.
 
-## 5. The run (runner.py) — order, as 0.3.3's run_plan
+## 5. The run (runner.py): its order
 1. Parse args → mode. `help`/`version` print and exit. Every other command but `check` stops here (E-TOO-OLD) when
    `SYSTEM_DIR/version` is older than `UPDATES_FROM` or cannot be read as a version (left empty by a power cut, the version is the one `current` points
    at; it is written with `put_lasting`). One of Kinobu's own errors before step 6 is one plain line and exit code 1; one that nobody thought of too, never a
    traceback: the details go to a log. The window of the terminal closed, or the session ended (SIGHUP, SIGTERM), is a Ctrl+C: what was done is in the list.
-2. Banner, system check (`check_system`, blocks.md "Check"): failures listed, exit 1.
+2. Banner, system check (`check.requirements`, blocks.md "Check"): failures listed, exit 1.
 3. Self-update (only `update`, AC15): may switch version and re-exec the new one.
-4. Menus (install, first `user`): software checklist (as 0.3.3's choose_software). The first time, what Kinobu proposes comes ticked; later, what is on the
+4. Menus (install, first `user`): software checklist (`menus.py`). The first time, what Kinobu proposes comes ticked; later, what is on the
    computer and what was chosen and could not be put (`paths.software`), not what they refused or took out. `plan` takes what comes ticked without asking;
    the plan of an update names no software. Who may not use sudo, on a computer that is set up, gets the check and the plan of their own part.
 5. Confirmation screen: the blocks with their descriptions, the mode's note, Enter / Q.
@@ -184,7 +183,7 @@ calls, keeps files in a temp root, answers from fixtures). Rules:
 - `check.online` knocks at Ubuntu's servers, or at the proxy of `https_proxy`/`all_proxy` when there is one.
 - `apt.there(package)` is not `apt.installed(package)`: one that a cut left unpacked or half configured is there, and `apt.repair` ends it before anything else is
   asked of APT; the list of what was installed keeps it.
-- `apt.wait_idle()` — 0.3.3's lock holder from /proc/locks, plain messages, 60 min limit.
+- `apt.wait_idle()` — who holds APT's lock (from /proc/locks), said in plain words, for an hour at most.
 - `apt.get(*args)` — `sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -y -q -o
   DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o
   Dpkg::Options::=--force-confold`; `apt.installed(pkg)`, `apt.candidate(pkg)`,
@@ -193,7 +192,7 @@ calls, keeps files in a temp root, answers from fixtures). Rules:
   runs with a folder of the run's own (`--homedir`): with the person's it would make them one.
 
 ## 7. Terminal UI (ui/)
-Same look as 0.3.3 (lib/ui.sh): accent from the theme engine's `terminal-<mode>` file or GNOME's
+Accent from the theme engine's `terminal-<mode>` file or GNOME's
 accent, wordmark from `files/branding/wordmark.txt` with `$1 $2 $3` ring colours, random
 tagline; `section`, `line ok/fail/warn/fact`, `note`, `step →`, `ok ✔`, `info ·`, `warn !`;
 progress dots per block; the live line (spinner ⠋⠙⠹… + last log line or "N MB downloaded").
@@ -228,11 +227,11 @@ B/← back, Q/Esc quit), alternate screen, restored on any exit. Without a termi
 ## 9. Errors
 `KinobuError(code, message, hint="")`; the codes are in `errors.py`. What the check at the start finds wrong (root, another Ubuntu,
 no space, no internet) is a list of plain sentences, all told at once. Messages are plain English for people
-new to Linux (0.3.3's texts are the reference). Tests check codes, never texts.
+new to Linux. Tests check codes, never texts.
 
 ## 10. Rules (AGENTS.md repeats them)
 - Python 3.14 on the computer; code must also run on 3.12 (tests use the system Python).
-  Standard library only in `kinobu` (installer, tools); `gi` only inside `apps/`.
+  Standard library only in `kinobu` (installer, tools, `look/`); `gi` in `apps/` and `willow/`, and inside the functions of `look/` that need it.
 - Type hints; one-line docstring on every function and class; frozen dataclasses for data.
 - Blocks never import subprocess or open files for writing: only `system/`.
 - `except Exception` only in the runner (per step) and at the top of each app/tool.

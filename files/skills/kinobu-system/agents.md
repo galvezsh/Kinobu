@@ -57,15 +57,27 @@ notify-send --app-name="Claude Code" --icon=utilities-terminal "✅ <project fol
 
 ## Willow, the voice assistant
 
-Willow (Super+Shift+Space) is a small window that listens, or takes what is typed on it. The same key, or the button beside the microphone, stops it; Esc closes it, always, and so does its cross; Delete erases what it has heard so far. It is moved by dragging it. It answers in the language that it is spoken to, whatever the desktop's is. Closed while it works, it ends
-and tells it in a notice; the talk is kept five minutes and then forgotten. It runs Claude Code headless with a small model and a prompt of its own (none
-of its settings, hooks, skills or memory). It has no shell: only its own tools, which look
-at the computer, the screen and these guides, ask the web, open apps, pages and folders, change the
-sound, the music and the settings, move, bring and close windows, read the selected text and write in its place (never in a terminal), find and read files, move, rename and throw them away (to the trash) and write notes, read the calendar, write in it and move or cancel what is there, asking first (the one of the person's GNOME account, or this computer's), set reminders for any day, open Ubuntu's updater (the person installs; it updates nothing by itself), begin a mail in the person's mail app (they press Send: it cannot send, find nor read one), undo, and open the agent in a terminal for real work, in a project found by its name (a folder with git or a `CLAUDE.md`, three levels down from the home one), also going on with its last talk, or with the `kinobu-inspector` subagent, which is Claude Code's and not Willow's.
-It never reads nor touches hidden folders, keys nor `.env` files.
-What is delicate asks first, on a card of its window with exactly what will be done (in Gate while that window is
-closed): yes or no by voice, with a click, or Enter after a click on it; what goes out after reading something private, only with a click. With no answer in 120 s, locked or asleep, it is not done.
-What it has just done shows its Undo button, if it has one. When it cannot answer it says why (no network, not signed in,
-the plan spent…). Of the user it keeps only what they ask it to remember, in `~/.config/kinobu/willow-memory.md`: plain lines that they can read and edit (its menu opens it); Claude Code's own memory is another thing. Settings: `~/.config/kinobu/voice.json` (`mode`:
-automatic, which is quick and passes what needs thought to a stronger model by itself, quick, balanced, deep, or custom with `custom`: `model` and `effort`; `pay`: plan or key, for who has both; `persona`; `aloud`: false, only in writing; `calendar`: where it writes) or its settings (the button with three dots, which also turns its voice off and shows what it can be asked; its window goes while they are open, and is back when they are closed). Voices and models: `~/.local/share/kinobu/voice/`. If it
-stays silent, check the voice engine in its settings and the sound mute.
+A small window (Super+Shift+Space) that listens, or takes what is typed on it, and answers aloud in the language it is spoken to.
+
+- **Using it.** The same key, or the button beside the microphone, stops it; Esc and its cross close it, always; Delete erases what it
+  has heard so far; dragging moves it. Closed while it works, it ends and tells it in a notice. The talk is forgotten after five minutes.
+- **What it is.** Claude Code headless, with a small model and a prompt of its own: none of its settings, hooks, skills or memory, and no
+  shell, only its own tools.
+- **What it does.** Looks at the computer, the screen, these guides and the web; opens apps, pages and folders; changes the sound, the
+  music and the settings; moves, brings and closes windows; reads the selected text and writes in its place (never in a terminal); finds,
+  reads, moves, renames and throws away files (to the trash) and writes notes; reads and changes the calendar (of the person's GNOME
+  account, or this computer's) and sets reminders for any day; undoes what it did.
+- **What it leaves to the person.** It opens Ubuntu's updater (they install), begins a mail in their app (they press Send; it finds and
+  reads none), and opens the agent in a terminal for real work: in a project found by its name (a folder with git or a `CLAUDE.md`, three
+  levels down from the home), going on with its last talk, or with the `kinobu-inspector` subagent, which is Claude Code's.
+- **What it never touches.** Hidden folders, keys and `.env` files.
+- **What asks first.** What is delicate, on a card of its window (in Gate while it is closed) with exactly what will be done: yes or no by
+  voice, with a click, or Enter after a click on it; what goes out after reading something private, only with a click. With no answer in
+  120 s, locked or asleep, it is not done. What it has just done shows its Undo button, if it has one.
+- **What it keeps of the user.** Only what they ask it to remember, in `~/.config/kinobu/willow-memory.md`: plain lines that they can edit
+  (its menu opens it). Claude Code's own memory is another thing.
+- **Its settings.** The button with three dots, or `~/.config/kinobu/voice.json`: `mode` (automatic, which is quick and passes what needs
+  thought to a stronger model; quick, balanced, deep; or custom, with `custom`: `model` and `effort`), `pay` (plan or key, for who has
+  both), `persona`, `aloud` (false: only in writing), `calendar` (where it writes). Voices and models: `~/.local/share/kinobu/voice/`.
+- **When it fails** it says why (no network, not signed in, the plan spent…). If it stays silent, check the voice engine in its settings and
+  the sound mute.

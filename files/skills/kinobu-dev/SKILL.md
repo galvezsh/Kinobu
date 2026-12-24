@@ -22,8 +22,8 @@ exactly that.
 - A small fix or a one-file script: list the acceptance criteria in the conversation, get a yes.
 - A feature or a new app: a spec in `specs/<feature>/` first. Read [specs.md](specs.md) before
   writing one.
-- The spec leaves no decision to whoever builds it. That lets a large job be thought out with the
-  strongest model and built with a lighter setup, which saves the user's tokens: suggest it in one
+- The spec leaves no decision to whoever builds it. That lets a large job be thought out with a
+  strong model and built with a lighter setup, which saves the user's tokens: suggest it in one
   line, never insist ([specs.md](specs.md), "Which model for what").
 - Show it to the user in their language and plain words; code only after their yes, task by
   task. A change of behaviour changes the spec first; what it leaves open is asked, never guessed.
@@ -104,7 +104,7 @@ Build it so that it can grow and a person can change it:
 - One short comment over each function saying what it does; more only where it is not obvious.
 - Today's versions and APIs, never old ones from memory: before coding against a language,
   library or framework, check the version installed in the project, read today's official docs
-  for it with WebFetch and note what matters in the plan ([specs.md](specs.md), "Versions and
+  for it on the web and note what matters in the plan ([specs.md](specs.md), "Versions and
   docs").
 - Dependencies inside the project (a `venv` or `uv`, local `npm`), never system-wide with sudo.
 - Run what you build, test what matters and tell the user what was and was not checked.

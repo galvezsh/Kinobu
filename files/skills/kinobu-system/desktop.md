@@ -1,6 +1,9 @@
 <!-- Managed by Kinobu: rewritten on every run and update. Do not edit it, changes are lost: add your own skills next to this one. -->
 # Desktop (GNOME on Wayland)
 
+In this guide: Settings (workspaces, screen lock) · Extensions (gestures, Willow's window, text of the screen, Echo, dock,
+clipboard) · Accounts, mail and calendar · Dictation (Handy) · Shell and terminal · Sounds · Power and startup.
+
 ## Settings
 
 Read and change them as the user, inside the graphical session:

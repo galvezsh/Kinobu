@@ -7,7 +7,7 @@ Part of [spec.md](spec.md). `tests/run` must pass before every commit (AC21).
 3. Unit tests: `python3 -m unittest discover -s tests/unit -t .` with the system Python.
 4. Whole runs (§3) and themes on a private desktop (§4), skipped with a note when
    `dbus-run-session`, `dconf` or `gsettings` is missing.
-5. Data checks carried over from the Bash suite (`tests/unit/test_texts.py`): every key of
+5. Data checks (`tests/unit/test_texts.py`): every key of
    en.json in every language; the skills name no versions, plans or removed commands; word
    limits (note.md ≤ 220, kinobu-system SKILL.md ≤ 600, kinobu-dev SKILL.md ≤ 1200, kinobu-council
    SKILL.md ≤ 1000); nothing says Orkestr; no removed agent named; `shellcheck -x -S style` on
@@ -26,8 +26,7 @@ What to cover, at least:
   E-VERIFY; always-steps; KeyboardInterrupt handling; lock (second run → E-LOCK).
 - cli: modes, old options refused, help, version, a Kinobu too old to update, root refused.
 - each block: a fresh computer → the expected changes; a second run → no changes (idempotent);
-  user mode → no root steps; the 0.3.3 behaviours listed in blocks.md (one test per bullet
-  where it can be checked without the real desktop).
+  user mode → no root steps; what blocks.md says of it, where it can be checked without the real desktop.
 - safety: a checksum mismatch skips with a warning; a key with another fingerprint is refused;
   an unverified Handy (no digest) is not installed; downgrade refused against the system file.
 - selfupdate: newer/older/equal, checksum mismatch, offline, developer mode, versions kept (2).
@@ -43,8 +42,7 @@ real engine and blocks on `tests/unit/world.py`: a FakeSystem that simulates a f
 vendors' keys, release JSON and archives as fixtures). Checked: the second run repeats only
 `always` steps; `plan` writes nothing and runs no root command; user runs touch only the home;
 no `@MARK@` is left in a written file; the safety cases (a wrong key, an unverified Handy, a bad
-GraalVM checksum). This replaced the Bash suite's stubs (`tests/stubs`, removed): nothing real
-runs, so no settings database is involved.
+GraalVM checksum). Nothing real runs, so no settings database is involved.
 What a step says when it fails, in all those runs and in a removal: `tests/unit/test_failed.py`.
 Menus: keys are fed to the checklist in `test_core.py`; `tests/pty-run.py KEY... -- COMMAND`
 types into a real terminal (for the VM).
@@ -79,8 +77,7 @@ VM `kinobu-test`: UEFI (OVMF, Secure Boot off), 4 vCPU, 8 GB RAM, 60 GB qcow2, N
 Unattended install (`tests/vm/user-data.yaml`): the image's kernel booted directly by
 virt-install (`--location ISO,kernel=casper/vmlinuz,initrd=casper/initrd`) with `autoinstall
 ds=nocloud`, and the autoinstall config on a `CIDATA` disc; user `tester`, ssh by key, GDM
-autologin and GNOME's first-login tour skipped so a session exists. (Whether Ubuntu Desktop's
-installer takes it this way is recorded in facts.md once seen.)
+autologin and GNOME's first-login tour skipped so a session exists.
 Snapshots are qcow2 overlays, not libvirt snapshots (internal snapshots refuse UEFI VMs):
 `clean.qcow2` ← `<name>.qcow2` ← `run.qcow2` (the disk the VM uses).
 Helpers `tests/vm/vm.sh`: `create [LOCALE KEYBOARD]`, `start`, `off`, `ip`, `state`, `snap NAME`,

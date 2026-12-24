@@ -29,17 +29,17 @@ who waits, and until when? who else can call this, and with what? what is done t
 - [x] F7. The tests themselves: AC7 and AC8, and those that pass without looking at anything — 91 % of the lines; 1095 tests; of 1,347 changes made on purpose in what touches the computer, 155 were seen by none (more than 260 before), and what is left are numbers and words of the screen
 
 ## What is slow or heavy
-- [ ] L1. The start of each app and of each command: what is imported and not used, what is read twice, what could wait
-- [ ] L2. The memory and the processor of what is always there: the extension, the notices, Willow closed
+- [x] L1. The start of each app and of each command: what is imported and not used, what is read twice, what could wait — [figures.md](figures.md): Seasons in half the time, Iris in two thirds and with 42 MB, not 145
+- [x] L2. The memory and the processor of what is always there: the extension, the notices, Willow closed — nothing to change
 - [x] L3. `kinobu update` and `install`: what is asked again and again of the same program, what can be done at the same time — 234 commands to 31 in a plan
-- [ ] L4. The table of what another language would give, program by program (out of scope to do it)
+- [x] L4. The table of what another language would give, program by program (out of scope to do it) — 36 ms and 15 MB in an app, at best
 
 ## What is too much
 - [x] C1. What nothing uses, what is twice, and the knots (AC6). `theme.py` and `seasons.py` cut by subjects, with their pictures the same before and after — the functions that radon still calls D are lists: one case, one refusal or one key after another, with nothing inside, that read better whole than in pieces
-- [ ] C2. The documents: what they say is so; what is history goes out of what has to be read each time
+- [x] C2. The documents: what they say is so; what is history goes out of what has to be read each time
 
 ## The skills
-- [ ] K1. `files/skills/`, the subagent, the note, the hooks and the settings against the official guides of that day (AC9)
+- [x] K1. `files/skills/`, the subagent, the note, the hooks and the settings against the official guides of that day (AC9)
 - [ ] K2. Tried: an agent with them does a dozen real errands in the VM, and what it does wrong is corrected in them
 
 ## The end

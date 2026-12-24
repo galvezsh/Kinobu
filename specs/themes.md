@@ -25,7 +25,7 @@ A theme changes the whole look of the computer in one step: light or dark mode, 
 | Wallpapers, four (one per workspace, repeated in order on more), and the lock screen | The `workspace-wallpapers` extension (its list filled to 12), `picture-uri`, `picture-uri-dark` and the screensaver key; the theme's pictures come from Wallhaven | Yes |
 | Terminal (Ptyxis) | The profile's `palette`: one of the ~200 palettes Ptyxis ships, or one generated from the theme; its colours made legible on its background (4.5 for red to cyan, 7 for the text) | Yes |
 | Prompt (Oh My Bash) | Uses the terminal's ANSI colours, so it follows the palette | Yes |
-| fastfetch and Kinobu's own terminal output | The theme's accent for each mode, made legible on the terminal's background, in `~/.local/state/kinobu/terminal-{dark,light}` (read by `ff` in `bashrc.sh` and `ui_init` in `lib/ui.sh`; GNOME's accent without them) | Next command |
+| fastfetch and Kinobu's own terminal output | The theme's accent for each mode, made legible on the terminal's background, in `~/.local/state/kinobu/terminal-{dark,light}` (read by `ff` in `bashrc.sh` and by `ui/term.py`; GNOME's accent without them) | Next command |
 | Kinobu's apps (Willow, welcome tour, approval window, the themes app) | libadwaita, so they get the GTK CSS | Like other apps |
 | Window buttons | `org.gnome.desktop.wm.preferences button-layout`, on the left for macOS | Yes |
 
@@ -157,7 +157,6 @@ kinobu-theme refresh                   re-generates the active theme (used by ki
 - The `desktop` block installs the factory themes and the icon packs they use (system layer). It runs `kinobu-theme set kinobu` only when the user has no theme yet: re-running the setup never changes a chosen theme.
 - `kinobu update` runs `kinobu-theme refresh`: template fixes reach every user, their theme is kept.
 - `kinobu user` gives other users the default theme.
-- `ACCENT`, `COLOR_SCHEME`, `TERMINAL_PALETTE` and `WALLPAPER_DIR` leave `lib/desktop.sh` and `lib/user.sh`: the theme is the only source.
 - The skill (`files/skills/kinobu-system/look.md`) tells agents to use `kinobu-theme` and never to edit the generated files.
 
 ## 7. Factory themes
@@ -227,7 +226,7 @@ reads the look again when `look.toml` changes and when the window comes back to 
 
 ### Wallhaven
 
-Built on 2026-11-18 (`apps/wallhaven.py`, the window in `seasons.py`). Wallhaven's public API (`https://wallhaven.cc/api/v1/search`, checked that day) needs no account or key for safe pictures. Kinobu asks for every category (`categories=111`: general, anime, people), `purity=100` (safe for work: the rest needs an account), `ratios=landscape` and at least the size of the largest screen, and keeps only results marked `sfw` with an HTTPS file. Random results come with a `seed` that the next pages reuse. Clicking a picture opens it large (the full file, kept in `~/.cache/kinobu/wallhaven`, from where what is a month old goes when Seasons opens). The user downloads the pictures on their own computer; Kinobu ships none (the author's decision, 2026-11-18: no further filter). Wallhaven allows 45 requests a minute; thumbnails come from its image server, one after another. Whatever goes wrong (no connection, one that is cut in the middle, an answer of another shape, a full disk) is one kind of error, told in the language of the window (`WallhavenError.key`); a theme is
+Built on 2026-11-18 (`apps/wallhaven.py`, the window in `apps/seasons_wallpapers.py`). Wallhaven's public API (`https://wallhaven.cc/api/v1/search`, checked that day) needs no account or key for safe pictures. Kinobu asks for every category (`categories=111`: general, anime, people), `purity=100` (safe for work: the rest needs an account), `ratios=landscape` and at least the size of the largest screen, and keeps only results marked `sfw` with an HTTPS file. Random results come with a `seed` that the next pages reuse. Clicking a picture opens it large (the full file, kept in `~/.cache/kinobu/wallhaven`, from where what is a month old goes when Seasons opens). The user downloads the pictures on their own computer; Kinobu ships none (the author's decision, 2026-11-18: no further filter). Wallhaven allows 45 requests a minute; thumbnails come from its image server, one after another. Whatever goes wrong (no connection, one that is cut in the middle, an answer of another shape, a full disk) is one kind of error, told in the language of the window (`WallhavenError.key`); a theme is
 applied without the picture that did not come, which comes the next time.
 
 ## 9. Phases
@@ -251,7 +250,7 @@ Found while building it (2026-11-17, in an isolated GNOME Shell, see `tests/desk
 
 - **Ptyxis is always dark by default** (`interface-style` is `'dark'`): the engine sets it to `'system'` so the terminal follows the palette's mode and the dark-style switch.
 - Ptyxis reads the user's own palettes from `~/.local/share/org.gnome.Ptyxis/palettes/`; the palette setting holds the file's name without `.palette` (`Everforest`, `dracula`, `kinobu-tokyo-night`).
-- Ptyxis makes its default profile on first start; before that the engine makes one, as `lib/user.sh` does.
+- Ptyxis makes its default profile on first start; before that the engine makes one, as the block `shell` does.
 - An icon or cursor pack that is not installed falls back to Yaru in the theme's accent, never to the pack of the theme before.
 - Ubuntu's Yaru variants for GNOME's accents (`blue`, `prussiangreen`, `olive`, `yellow`, plain Yaru for orange, `red`, `magenta`, `purple`, `sage`, `wartybrown`) are taken from the names Ubuntu ships; the pairing for green and slate is a guess to confirm.
 

@@ -1,6 +1,9 @@
 <!-- Managed by Kinobu: rewritten on every run and update. Do not edit it, changes are lost: add your own skills next to this one. -->
 # Specs: what to build, written before the code
 
+In this guide: How much to write · Which model for what · The files (`spec.md`, `plan.md`, `tasks.md`) · Ready to build? ·
+Versions and docs · The loop · Apps with an AI model inside.
+
 Code built from a loose request is guesswork, and a chat ends or gets summarised. A written spec
 gives you the user's intent, small tasks that can each be checked, and a way for a new
 conversation, or a lighter model, to carry on from the files alone.
@@ -34,6 +37,7 @@ afternoon in the code. Claude Code's commands (another agent: its nearest equiva
 - It is advice for a new app or a large feature, never a condition: one line before writing the
   spec and one when it is ready to build. You cannot change your own model: the user types the
   commands. If they would rather not, go on with what there is and do not bring it up again.
+- `/model fable` is for the hardest and longest jobs, when the user has it and says so: it costs more than `opus`.
 - The whole build at `high` is a good choice too when the user has usage to spare, or leaves it
   working alone and some task is marked. Not at `xhigh`: it costs more and tends to add what the
   spec does not ask for. Never `max`: it costs much more and gives little.
@@ -117,7 +121,7 @@ Before planning code against a language, library or framework, bring what you kn
 1. The version installed in the project: `python3 --version`, `uv pip show NAME`, `npm ls NAME`,
    `NAME --version`. For a new dependency, the latest stable release.
 2. Its official docs: find the page with WebSearch if needed; try the site's `/llms.txt` first.
-3. Read them with WebFetch and a precise question, for example "the API for <task> in version
+3. Read them with WebFetch (or its `web-fetch` subagent, when you have no such tool) and a precise question, for example "the API for <task> in version
    <X>, and what changed or was deprecated since <Y>": WebFetch returns the answer, not the page.
    Official sources only (the project's site, its repository and changelog).
 4. Note the result in `plan.md` under "Versions and docs": each version, the few API facts the
