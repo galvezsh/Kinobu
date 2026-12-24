@@ -1,5 +1,5 @@
 # Games: Steam
-Status: **draft, agreed** by the author (2026-12-24): Steam alone, for 0.7.1. How: [plan.md](plan.md). In what order: [tasks.md](tasks.md). Not a line of code before 0.7.0 is on the author's computers and [../cleanup-070/](../cleanup-070/spec.md) is done.
+Status: **draft, agreed** by the author (2026-12-24): Steam alone, for 0.7.2 (0.7.1 is [../wallpapers/](../wallpapers/spec.md) and [../pinch/](../pinch/spec.md)). How: [plan.md](plan.md). In what order: [tasks.md](tasks.md). Not a line of code before 0.7.1 is on the author's computers and [../cleanup-070/](../cleanup-070/spec.md) is done.
 
 ## Goal
 Who works on this computer can also play on it: they tick a box in the installer, and Steam opens and runs games without looking for drivers or typing commands. Kinobu does not become a system for gamers.
@@ -30,7 +30,7 @@ Who works on this computer can also play on it: they tick a box in the installer
 - AC11: If it cannot be installed (no network, the source does not answer), it is a warning, the rest of the run goes on, and the next run tries again.
 - AC12: `kinobu remove` takes out the program, the source and the 32-bit packages that it brought. 32-bit packages stop being allowed only if it was Kinobu that allowed them and none is left.
 - AC13: The games and their saves, in the person's folder, are never touched.
-- AC14: `kinobu rollback` to 0.7.0 leaves Steam where it is, and works.
+- AC14: `kinobu rollback` to 0.7.1 leaves Steam where it is, and works.
 
 ## Out of scope
 - Fortnite and any anti-cheat that asks for changes in how the computer starts (the author, 2026-12-24): it is a beta, and Kinobu does not touch GRUB. To be looked at again when it is stable.

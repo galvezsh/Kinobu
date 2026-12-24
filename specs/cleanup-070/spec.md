@@ -1,5 +1,5 @@
 # Clean-up: Kinobu without the steps from before 0.7.0
-Status: **asked for** by the author (2026-12-24), for 0.7.1. Like [../cleanup/](../cleanup/spec.md), which did it at 0.5.0.
+Status: **asked for** by the author (2026-12-24), for 0.7.1, after [../wallpapers/](../wallpapers/spec.md) and [../pinch/](../pinch/spec.md); if the computers are not ready by then, for 0.7.2. Like [../cleanup/](../cleanup/spec.md), which did it at 0.5.0.
 
 ## Goal
 0.7.0 can still update a computer from 0.4.0 and go back to 0.5.0. Once every computer of the author's is on 0.7.0 nobody needs it: it goes, with its tests and its mentions.
@@ -14,7 +14,7 @@ Status: **asked for** by the author (2026-12-24), for 0.7.1. Like [../cleanup/](
 - AC4: The list of what Kinobu installed is still rebuilt when it is missing.
 
 ## Tasks
-- [ ] C1: `UPDATES_FROM = "0.7.0"`; `LAST_0_4` becomes `LAST_0_7`, with the commit of 0.7.0 that is in `dev`; the message of `cli.py` with it (AC1)
+- [ ] C1: `UPDATES_FROM = "0.7.0"`; `LAST_0_4` becomes `LAST_0_7`, with `47551c3`, the last commit of 0.7.0, which is on GitHub; the message of `cli.py` with it (AC1)
 - [ ] C2: `ROLLBACK_FROM = "0.7.0"`; `LOOKS_FROM`, `by_number`, `Ledger.older`, `Ledger.first` and `Ledger.number` go, with what `adopt.open_list` does with them (AC3) `[high]`
 - [ ] C3: `user_themes_step` and `USER_THEME` go from `blocks/own.py`; `USER_THEMES` stays: `adopt.py` and `undo.py` use it
 - [ ] C4: What the code says of versions before 0.7.0 (`adopt.py`, `blocks/voice.py`, `blocks/remove.py`), written as it is now. The code of `adopt.py` and the sizes of `voice.py` stay: they mend a list that is missing and a file that was cut (AC4)

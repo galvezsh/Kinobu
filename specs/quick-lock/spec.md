@@ -36,7 +36,7 @@ As built, 24 of each in one session, the change on and off in turns: the lock fr
 - **The lists**: `SYSTEM_EXTENSIONS` without the three; the two searches go to `disabled-extensions` (Ubuntu's session turns them on by itself). User Themes goes with a step of the block `own` (`own.user-themes`), which updates run too, deleted when every computer has passed 0.5.1. With `kinobu remove` Ubuntu's come back even if the extensions stay.
 
 ## Decisions
-- D1: Weather O'Clock and Workspace Wallpapers are not taken into Kinobu's extension: 0.1 s at most, nothing with T2, and their upkeep would be ours.
+- D1: Weather O'Clock and Workspace Wallpapers are not taken into Kinobu's extension: 0.1 s at most, nothing with T2, and their upkeep would be ours. *The wallpapers' one is, since 0.7.1, for other reasons: [../wallpapers/](../wallpapers/spec.md).*
 - D2: Another `kinobu install` turns Kinobu's own extensions on again and leaves the person's as they are, as today: an install sets Kinobu up whole (the author, 2026-12-13). An update does not touch them.
 - D3: It is 0.5.1: no new function, only corrections. Willow's big step is 0.6.
 

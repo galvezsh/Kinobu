@@ -1,6 +1,9 @@
 # Games: the tasks
 In order; each leaves the tests green. What and why: [spec.md](spec.md). How: [plan.md](plan.md).
 
+- [ ] T0: The folder of `workspace-wallpapers` goes (left off by 0.7.1 for a rollback: [../wallpapers/spec.md](../wallpapers/spec.md))
+  - Does: only once each of the author's computers says 0.7.1. A step of `own`, with the folder, its line in the list and its setting, unless the person has it on; what 0.7.1 does to come from and to go back to an older one goes too, and `UPDATES_FROM` and `ROLLBACK_FROM` become 0.7.1.
+  - Check: from a `v071` of the test VM: an update, a rollback to 0.7.1 and the update again; with it on, it stays.
 - [ ] T1: The second source of Valve's keys (AC8)
   - Does: the two fingerprints of plan.md are looked for in a place that is not `repo.steampowered.com` (Debian's or Arch's packaging of Steam, Valve's repositories in GitHub). Not found: said to the author, who decides whether that server alone is enough.
   - Check: facts.md has both, with where and when.
@@ -18,7 +21,7 @@ In order; each leaves the tests green. What and why: [spec.md](spec.md). How: [p
   - Files: `blocks/gaming.py`, `blocks/__init__.py`, `tests/unit/test_blocks.py`
   - Check: unit tests with no NVIDIA, with one put in that same run, and with the branch changed between two updates.
 - [ ] T5: For real in the test VM (AC1 to AC14 but AC5 to AC7 with a card) `[high]`
-  - Does: from `clean`, an install with Steam ticked; Steam opened: no password, no terminal; `kinobu plan` with nothing to do; an update; `kinobu rollback` to 0.7.0 and back; `kinobu remove`, with the comparison of the whole computer.
+  - Does: from `clean`, an install with Steam ticked; Steam opened: no password, no terminal; `kinobu plan` with nothing to do; an update; `kinobu rollback` to 0.7.1 and back; `kinobu remove`, with the comparison of the whole computer.
   - Check: each one in the notes of the trial, and what `steamdeps` said.
 - [ ] T6: With an NVIDIA card (AC5, AC6), by the author, with an agent that only reads
   - Does: on the branch that the computer has: `kinobu install` with Steam ticked, a free game of 64 bits and one of 32 (Steam's own store says which), each with Proton and without. Then the branch changed with Ubuntu's own "Additional Drivers", a restart, `kinobu update`, and both games again.
