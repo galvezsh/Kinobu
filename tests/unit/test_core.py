@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from kinobu import catalogue, cli, menus
+from kinobu import LAST_0_7, UPDATES_FROM, VERSION, catalogue, cli, menus
 from kinobu.engine.runner import Lock, Runner, only_one
 from kinobu.engine.step import INSTALL, REMOVE, UPDATE, USER, Block, Change, Heading, Note, Step
 from kinobu.errors import (
@@ -187,7 +187,7 @@ class TestCli(unittest.TestCase):
         with self.assertRaises(KinobuError) as e:
             cli.check_not_too_old(m.sys, m.paths)
         self.assertEqual(e.exception.code, E_TOO_OLD)
-        m.real(m.paths.current).symlink_to("versions/0.6.4")
+        m.real(m.paths.current).symlink_to(f"versions/{UPDATES_FROM}")
         cli.check_not_too_old(m.sys, m.paths)
         cli.not_older(m.sys, m.paths)
         m.real(m.paths.current).unlink()
@@ -215,7 +215,7 @@ class TestCli(unittest.TestCase):
         class Passed(Exception):
             """The run went past the version check."""
 
-        for text, old in (("0.2.0\n", True), ("nonsense\n", True), ("0.4.0\n", False), ("0.5.0\n", False), (None, False)):
+        for text, old in (("0.6.4\n", True), ("nonsense\n", True), (f"{UPDATES_FROM}\n", False), (f"{VERSION}\n", False), (None, False)):
             for command in ("install", "update", "user", "plan", "check"):
                 with self.subTest(version=text, command=command):
                     m = Machine()
@@ -227,7 +227,8 @@ class TestCli(unittest.TestCase):
                         cli.run_command(command, [], m.sys.ui, m.sys, m.paths)
                     if old and command != "check":
                         self.assertEqual(e.exception.code, E_TOO_OLD)
-                        self.assertIn("0.2.0" if "0.2" in text else "an unknown version", e.exception.message)
+                        self.assertIn("0.6.4" if "0.6" in text else "an unknown version", e.exception.message)
+                        self.assertIn(f"install Kinobu 0.7.0 first (https://github.com/galvezsh/Kinobu/archive/{LAST_0_7}.tar.gz", e.exception.hint)
                         self.assertEqual(m.sys.output(), "")
                     else:
                         self.assertIsInstance(e.exception, Passed)

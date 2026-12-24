@@ -9,7 +9,7 @@ import time
 import traceback
 from datetime import datetime
 
-from kinobu import APP_ID, LAST_0_4, NAME, REPOSITORY, UPDATES_FROM, VERSION
+from kinobu import APP_ID, LAST_0_7, NAME, REPOSITORY, UPDATES_FROM, VERSION
 from kinobu import paths as paths_mod
 from kinobu.check import administrator, probe, requirements, show_hardware, verdict
 from kinobu.engine.runner import Runner, only_one
@@ -148,7 +148,7 @@ def check_not_too_old(system: System, paths: Paths) -> None:
     found = text if as_tuple(text) else "of an unknown version"
     raise KinobuError(E_TOO_OLD, f"This computer has {NAME} {found}, and this version can only update "
                       f"{UPDATES_FROM} and later.",
-                      f"install {NAME} 0.4.0 first (https://github.com/{REPOSITORY}/archive/{LAST_0_4}.tar.gz: "
+                      f"install {NAME} {UPDATES_FROM} first (https://github.com/{REPOSITORY}/archive/{LAST_0_7}.tar.gz: "
                       "unpack it and run ./kinobu update in its folder), then run this again")
 
 

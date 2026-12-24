@@ -1,5 +1,5 @@
 # Clean-up: Kinobu without the steps from before 0.7.0
-Status: **agreed and ready to begin** (the author, 2026-12-24), for 0.7.1, **its first part**, before [../wallpapers/](../wallpapers/spec.md) and [../pinch/](../pinch/spec.md): what they change in `rollback.py`, `cli.py` and `blocks/own.py` is less then. Small: the tasks are here. Like [../cleanup/](../cleanup/spec.md), which did it at 0.5.0.
+Status: **being built** (agreed by the author, 2026-12-24), for 0.7.1, **its first part**, before [../wallpapers/](../wallpapers/spec.md) and [../pinch/](../pinch/spec.md): what they change in `rollback.py`, `cli.py` and `blocks/own.py` is less then. Small: the tasks are here. Like [../cleanup/](../cleanup/spec.md), which did it at 0.5.0.
 
 ## Goal
 0.7.0 can still update a computer from 0.4.0 and go back to 0.5.0. Every computer of the author's is on 0.7.0 and nobody needs it: it goes, with its tests and its mentions.
@@ -16,7 +16,7 @@ A computer that went straight from 0.4.0 to 0.7.0 has 0.4.0 as the version kept 
 
 ## Tasks
 In order; each one leaves `bash tests/run` green and is one signed commit.
-- [ ] C1: The version is 0.7.1, and a computer older than 0.7.0 is stopped (AC1)
+- [x] C1: The version is 0.7.1, and a computer older than 0.7.0 is stopped (AC1)
   - Files: `src/kinobu/__init__.py`, `cli.py` (`check_not_too_old`), `README.md` (the version's line), `tests/unit/test_core.py`
   - Does: `VERSION = "0.7.1"` (going back is not possible between two with the same number, so it is raised at the beginning); `UPDATES_FROM = "0.7.0"`; `LAST_0_4` becomes `LAST_0_7`, the whole hash of `47551c3`, the last commit of 0.7.0 that is on GitHub; the message says 0.7.0 with it
 - [ ] C2: What the list did for the versions that went by their number goes (AC3) `[high]`
