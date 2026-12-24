@@ -27,7 +27,7 @@ Today nothing tells a package Kinobu installed from one that was already there.
 
 ### Keeping it true
 - AC7: When something in the list is no longer there (removed by hand), it leaves the list at the start of the next run.
-- AC8: If the list is missing or cannot be read (a computer that comes from 0.4.0, a deleted file, a first install that was cut and left it unreadable), the next run rebuilds it from what is on the computer. What is Kinobu's by its name is sure;
+- AC8: If the list is missing or cannot be read (a deleted file, a first install that was cut and left it unreadable), the next run rebuilds it from what is on the computer. What is Kinobu's by its name is sure;
   a program that may have been there before is marked as **not sure**. A list that cannot be read is kept next to the new one, as `installed.json.broken`.
 - AC9: There is one list for the computer (root's, readable by everyone) and one for each user (only theirs). `kinobu user` writes only the user's.
 
@@ -44,7 +44,7 @@ Today nothing tells a package Kinobu installed from one that was already there.
 
 ## Decisions
 - D1: Written by the `system/` layer, because a rule that each block must remember gets forgotten once; not by each block, as ideas.md proposed.
-- D2: A list that is missing is rebuilt from the computer itself, and **not from the logs** (ideas.md said the logs). Only the computers that come from 0.4.0 need it; the logs are in plain text for
+- D2: A list that is missing is rebuilt from the computer itself, and **not from the logs** (ideas.md said the logs). It is for a list that was deleted or cannot be read; the logs are in plain text for
   people, they rotate, and what they would add is only the date and to be sure about programs, which `kinobu remove` keeps unless the person ticks them.
 - D3: JSON, because Kinobu, an agent and a person can read it; not SQLite.
 - D4: A new command, `kinobu list`, and not a part of `kinobu plan`: plan says what would change, list what is there.

@@ -1,5 +1,5 @@
 """The list of what Kinobu installed (system/ledger.py) kept true: rebuilt from the computer when it is
-missing (a computer that comes from 0.4.0, a deleted file), and without what is no longer there."""
+missing (somebody deleted it) or cannot be read, and without what is no longer there."""
 
 import functools
 import hashlib

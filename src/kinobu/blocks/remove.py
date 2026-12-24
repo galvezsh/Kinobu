@@ -313,8 +313,8 @@ def remove_own_user(ctx: Ctx) -> None:
 
 
 def own_system(ctx: Ctx) -> list[str]:
-    """What is left of Kinobu for every user: its library, its commands (the ones of an older version too, which are in the
-    list) and its folder, which it runs from and is the last."""
+    """What is left of Kinobu for every user: its library, its commands (this version's, and any other that is in
+    the list) and its folder, which it runs from and is the last."""
     paths = ctx.paths
     commands = {paths.command(name) for name in TOOLS} | {
         path for path in (Path(i.name) for i in ctx.sys.ledger.lists[SYSTEM].values() if i.kind == "file") if path.parent == paths.bin}

@@ -31,7 +31,7 @@ Whoever is not convinced by Kinobu gets their Ubuntu back with one command: it s
 - AC12: It works without internet and with a full disk.
 - AC13: If it stops halfway, the same command goes on from there. Kinobu's own files are the last to go, so the command is still there.
 - AC14: A file that the person changed after Kinobu wrote it stays, and the end says so.
-- AC15: `kinobu remove` works with a computer set up by 0.4.0, run from the downloaded folder of this version (the list is rebuilt: ../installed/ AC8).
+- AC15: `kinobu remove` works with a computer whose list is missing (it is rebuilt: ../installed/ AC8), also run from the downloaded folder of this version.
 - AC16: After `kinobu remove user`, Kinobu does not set that user up again at their next login, nor play its sounds. `kinobu user` brings it back.
 - AC17: `kinobu install` after `kinobu remove` works as on a fresh computer, and a later `remove` goes back to the desktop from just before that second install.
 - AC18: Someone whose computer lost Kinobu's shared part (another person ran `kinobu remove`) can still take out their own with `./kinobu remove user` from the downloaded folder.
