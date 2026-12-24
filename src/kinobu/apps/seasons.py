@@ -25,7 +25,9 @@ APP_ID = "os.kinobu.Themes"
 
 
 class Window(Adw.ApplicationWindow):
+    """The window: its pages, what is in use, and the work that is done out of sight."""
     def __init__(self, app):
+        """The pages, with nothing in them until the first look at what is in use."""
         super().__init__(application=app, title="Seasons", default_width=1120, default_height=820)
         view = Adw.ToolbarView()
         header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Seasons"))
@@ -102,6 +104,7 @@ class Window(Adw.ApplicationWindow):
             "use": engine.in_use(look, theme, palette)}
 
     def look_preview(self):
+        """The theme in use, to be drawn."""
         return Look(self.state["theme_obj"], self.state["palette"])
 
     def reload_themes(self, refresh=True):
@@ -124,6 +127,7 @@ class Window(Adw.ApplicationWindow):
             self.refresh()
 
     def delete_theme(self, theme):
+        """Ask, and take out a theme of the person's."""
         name = theme.get("name", theme["id"])
         dialog = Adw.AlertDialog(heading=t("delete_title", name=name), body=t("delete_body"))
         dialog.add_response("cancel", t("cancel"))
@@ -131,6 +135,7 @@ class Window(Adw.ApplicationWindow):
         dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
 
         def answered(_dialog, response):
+            """Only with a yes."""
             if response != "delete":
                 return
             try:
@@ -172,6 +177,7 @@ class Window(Adw.ApplicationWindow):
         said = notice(self.toasts, waiting, 0) if waiting else None
 
         def worker():
+            """The work, out of the thread of the window."""
             try:
                 notes, error = work(), None
             except Exception as e:   # shown to the user, never a crash
@@ -181,6 +187,7 @@ class Window(Adw.ApplicationWindow):
         after = done
 
         def done(notes, error):
+            """What came out of it, said in the window."""
             self.working -= 1
             if not self.working:
                 self.set_cursor(None)
@@ -209,6 +216,7 @@ class Window(Adw.ApplicationWindow):
         self.player.play(path)
 
     def open_folder(self, _button):
+        """The folder of the person's themes, in Files."""
         os.makedirs(engine.USER_THEMES, exist_ok=True)
         Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(engine.USER_THEMES), None)
 

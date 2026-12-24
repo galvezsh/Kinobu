@@ -7,7 +7,6 @@ import re
 import shutil
 import sys
 import threading
-import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
@@ -363,12 +362,6 @@ def tilde(path: Path, home: Path) -> str:
     """A path with the home folder written as ~."""
     text = str(path)
     return "~" + text[len(str(home)):] if text.startswith(str(home) + "/") else text
-
-
-def elapsed(start: float) -> str:
-    """Minutes and seconds since start."""
-    seconds = int(time.monotonic() - start)
-    return f"{seconds // 60} min {seconds % 60} s" if seconds >= 60 else f"{seconds} s"
 
 
 def plural(count: int, word: str) -> str:

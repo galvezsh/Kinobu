@@ -1,6 +1,7 @@
 """The person's files: which ones Willow may touch at all (specs/willow/plan.md, "What is never read"), finding one and
 reading it."""
 
+import contextlib
 import os
 import re
 import subprocess
@@ -200,45 +201,54 @@ def day(text: str, after: int = 0) -> float | None:
         raise Refused("The days are written as 2026-10-31.") from error
 
 
+def named(top: Path, one: Found, words: list[str], inside: dict[str, set[str]]) -> None:
+    """The words that a file has in its name or its place, or, as the index says, inside."""
+    name, place = bare(one.path.name), bare(str(one.path.relative_to(top)) if one.path.is_relative_to(top) else one.path.name)
+    for word in words:
+        if short(word) in place:
+            one.words.add(word)
+            one.named += short(word) in name
+        elif str(one.path) in inside[word]:
+            one.words.add(word)
+
+
+def opened(those: list[Found], words: list[str], stopped: Callable[[], bool]) -> None:
+    """The words that office documents say, which the index does not read: the newest first, while there is time."""
+    end = time.monotonic() + INSIDE
+    for one in sorted((one for one in those if one.path.suffix.lower() in documents.OFFICE and len(one.words) < len(words)), key=lambda one: -one.when):
+        if stopped() or time.monotonic() > end:
+            break
+        with contextlib.suppress(Refused):
+            text = bare(documents.office(one.path, 200_000, end - time.monotonic()).text)
+            one.words.update(word for word in words if short(word) in text)
+
+
+def best_of(those: list[Found], words: list[str]) -> list[Found]:
+    """Those with the most words, when that is half of them at least. A folder only for its own name: what is in it is there by itself."""
+    those = [one for one in those if one.named or one.words and not one.folder]
+    most = max((len(one.words) for one in those), default=0)
+    return [one for one in those if len(one.words) == most and most * 2 >= len(words)]
+
+
 def search(top: Path, words: list[str], kind: str, since: float | None, until: float | None,
            stopped: Callable[[], bool] = lambda: False) -> tuple[list[Found], bool]:
     """The files that fit, the best first: with all the words, between the name and what is inside, or, if none has them all,
     with most of them. And whether there was time for everything."""
     inside = {word: set() if stopped() else indexed(word) for word in words}
     end = time.monotonic() + LOOKED
-    all_of_them, seen = [], set()
+    found: dict[Path, Found] = {}
     for one in walk(top, bool(words), end):
         if stopped():
             break
-        if one.path in seen or not is_kind(one.path.name, one.folder, kind) or one.folder and not words and not kind \
-                or since is not None and one.when < since or until is not None and one.when >= until:
-            continue
-        seen.add(one.path)
-        name, place = bare(one.path.name), bare(str(one.path.relative_to(top)) if one.path.is_relative_to(top) else one.path.name)
-        for word in words:
-            if short(word) in place:
-                one.words.add(word)
-                one.named += short(word) in name
-            elif str(one.path) in inside[word]:
-                one.words.add(word)
-        all_of_them.append(one)
-    whole = time.monotonic() < end
+        fits = is_kind(one.path.name, one.folder, kind) and (words or kind or not one.folder)
+        if fits and (since is None or one.when >= since) and (until is None or one.when < until) and one.path not in found:
+            found[one.path] = one
+            named(top, one, words, inside)
+    whole, those = time.monotonic() < end, list(found.values())
     if words:
-        end = time.monotonic() + INSIDE
-        for one in sorted((one for one in all_of_them if one.path.suffix.lower() in documents.OFFICE and len(one.words) < len(words)),
-                          key=lambda one: -one.when):
-            if stopped() or time.monotonic() > end:
-                break
-            try:
-                text = bare(documents.office(one.path, 200_000, end - time.monotonic()).text)
-            except Refused:
-                continue
-            one.words.update(word for word in words if short(word) in text)
-        # A folder only for its own name: what is in it is there by itself
-        all_of_them = [one for one in all_of_them if one.named or one.words and not one.folder]
-        best = max((len(one.words) for one in all_of_them), default=0)
-        all_of_them = [one for one in all_of_them if len(one.words) == best and best * 2 >= len(words)]
-    return sorted(all_of_them, key=lambda one: (-one.named, -one.when)), whole
+        opened(those, words, stopped)
+        those = best_of(those, words)
+    return sorted(those, key=lambda one: (-one.named, -one.when)), whole
 
 
 def weight(size: int) -> str:

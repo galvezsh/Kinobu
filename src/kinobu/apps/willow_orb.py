@@ -1,4 +1,4 @@
-# Willow's orb: the shape that moves with the assistant's state and with the voice.
+"""Willow's orb: the shape that moves with the assistant's state and with the voice."""
 import colorsys
 import math
 import time
@@ -11,12 +11,14 @@ from gi.repository import Gdk, Graphene, Gsk, Gtk  # noqa: E402
 
 
 def rgba(rgb, a):
+    """A colour, for GTK."""
     color = Gdk.RGBA()
     color.red, color.green, color.blue, color.alpha = *rgb, a
     return color
 
 
 def stops(*pairs):
+    """The colours of a gradient, each in its place."""
     out = []
     for offset, color in pairs:
         stop = Gsk.ColorStop()
@@ -26,14 +28,17 @@ def stops(*pairs):
 
 
 def point(x, y):
+    """A point, for GTK."""
     return Graphene.Point().init(x, y)
 
 
 def square(cx, cy, r):
+    """The square round a circle, for GTK."""
     return Graphene.Rect().init(cx - r, cy - r, 2 * r, 2 * r)
 
 
 def shift(rgb, hue=0.0, light=0.0, sat=1.0):
+    """A colour with another hue, light or strength."""
     h, l, s = colorsys.rgb_to_hls(*rgb)
     return colorsys.hls_to_rgb((h + hue) % 1, min(max(l + light, 0), 1), min(s * sat, 1))
 
@@ -78,6 +83,7 @@ class Sphere(Gtk.Widget):
     that wobble and swirl with the assistant's state and with the voice (the person's, or its own)."""
 
     def __init__(self, size):
+        """Listening, and with no voice yet."""
         super().__init__(width_request=size, height_request=size)
         self.state, self.level, self.shown, self.phase = "listening", 0.0, 0.0, 0.0
         self.last = time.monotonic()
@@ -101,6 +107,7 @@ class Sphere(Gtk.Widget):
         return c.red, c.green, c.blue
 
     def do_snapshot(self, snap):
+        """One moment of it: each value goes a little towards the ones of its state."""
         now = time.monotonic()
         dt, self.last = min(now - self.last, 0.1), now
         self.style = [cur + (goal - cur) * 0.08 for cur, goal in zip(self.style, STYLE[self.state])]

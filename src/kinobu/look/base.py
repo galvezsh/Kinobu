@@ -77,6 +77,7 @@ def write_if_changed(path, text):
 
 
 def settings(schema):
+    """GNOME's settings of this name; None when they are not there."""
     from gi.repository import Gio
     source = Gio.SettingsSchemaSource.get_default()
     if source is None or source.lookup(schema, True) is None:

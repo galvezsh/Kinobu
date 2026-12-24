@@ -2,6 +2,7 @@
 welcome tour (Sprout) in the app grid; welcome_once() opens the tour after the first setup."""
 
 import os
+from collections.abc import Iterator
 
 from kinobu import APP_ID
 from kinobu.blocks.common import render, system_file, user_file
@@ -181,35 +182,40 @@ def missing(ctx: Ctx) -> dict[str, str]:
             if ctx.sys.dconf.read(key) != value and (key == shared or not theirs(ctx, key))}
 
 
-def taken(ctx: Ctx) -> list[tuple[str, list[str], list[str]]]:
-    """Other bindings that use one of Kinobu's keys: (dconf key, keys kept, keys lost)."""
-    owned, targets, launched = {}, set(), 0
-    for _, accels, action, target in SHORTCUTS:
+def owned_keys(ctx: Ctx) -> tuple[set, set[str]]:
+    """The keys that are Kinobu's now, but for the ones that the person gave something else, and the settings that hold them."""
+    owned, targets, launched = set(), set(), 0
+    for _, accels, _action, target in SHORTCUTS:
         if target.startswith("launch:"):
-            owned.update({accel_id(a): action for which, a in enumerate(accels.split())
+            owned.update({accel_id(a) for which, a in enumerate(accels.split())
                           if not theirs(ctx, custom_path(launched, which) + "binding")})
             launched += 1
         elif target:
             targets.add(target)
             if not theirs(ctx, target):
-                owned.update({accel_id(a): action for a in accels.split()})
-    found = []
-    for folder in KEY_FOLDERS:
-        section = ""
-        for line in ctx.sys.dconf.dump(folder).split("\n"):
-            if line.startswith("[") and line.endswith("]"):
-                section = "" if line == "[/]" else line[1:-1] + "/"
-                continue
-            if "=" not in line or line.startswith(("name=", "command=", "custom-keybindings=")):
-                continue
+                owned.update({accel_id(a) for a in accels.split()})
+    return owned, targets
+
+
+def bindings(ctx: Ctx, folder: str) -> Iterator[tuple[str, list[str]]]:
+    """Each setting of a folder that has keys, with them."""
+    section = ""
+    for line in ctx.sys.dconf.dump(folder).split("\n"):
+        if line.startswith("[") and line.endswith("]"):
+            section = "" if line == "[/]" else line[1:-1] + "/"
+        elif "=" in line and not line.startswith(("name=", "command=", "custom-keybindings=")):
             key, _, value = line.partition("=")
-            path = folder + section + key
-            if path in targets or f"/custom-keybindings/{APP_ID}-" in path:
-                continue
-            items = [gv_text(value)] if key == "binding" else from_gvariant(value)
-            lost = [i for i in items if i and accel_id(i) in owned]
-            if lost:
-                found.append((path, [i for i in items if i not in lost], lost))
+            yield folder + section + key, [gv_text(value)] if key == "binding" else from_gvariant(value)
+
+
+def taken(ctx: Ctx) -> list[tuple[str, list[str], list[str]]]:
+    """Other bindings that use one of Kinobu's keys: (dconf key, keys kept, keys lost)."""
+    owned, targets = owned_keys(ctx)
+    found = []
+    for path, keys in (one for folder in KEY_FOLDERS for one in bindings(ctx, folder)):
+        lost = [key for key in keys if key and accel_id(key) in owned]
+        if lost and path not in targets and f"/custom-keybindings/{APP_ID}-" not in path:
+            found.append((path, [key for key in keys if key not in lost], lost))
     return found
 
 
@@ -294,7 +300,7 @@ def steps(ctx: Ctx):
                           "The welcome tour opens with Super+F1")
     yield Heading("Keyboard shortcuts")
     if not ctx.sys.dconf.available():
-        ctx.ui.warn("No desktop session: the shortcuts were not applied (run Kinobu again from the GNOME desktop)")
+        ctx.ui.warn("No desktop session: the shortcuts were not applied (kinobu update puts them, from the GNOME desktop)")
         return
     yield shortcuts_step()
 

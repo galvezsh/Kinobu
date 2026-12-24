@@ -1,13 +1,13 @@
-# Willow, the voice assistant of Kinobu. It listens (PipeWire + Handy), answers with a headless Claude Code (Haiku at
-# low effort by default, or more from its settings) whose only tools are Willow's own (kinobu/willow/: the desk asks
-# before what cannot be undone or goes out) and speaks the answer sentence by sentence (tts_worker.py: Kokoro or Piper).
-# Here is the application; the talk is in willow/talk.py, and its window, willow_capsule.py, only draws it. Closed, what was under way ends by
-# itself and is told in a notice, as with the screen locked; the talk is forgotten five minutes later, and with it this
-# process.
-# The microphone follows the system's mute (Super+Alt+K); with the sound muted it answers in text.
-# Settings (engine, voice, listening mode, power, an optional manner) live in ~/.config/kinobu/voice.json.
-# kinobu-launch voice opens it (Super+Shift+Space).
-# What has no window (settings, prompt, Claude Code, hearing, speaking, the tools) is in kinobu/willow/.
+"""Willow, the voice assistant of Kinobu. It listens (PipeWire + Handy), answers with a headless Claude Code (Haiku at
+low effort by default, or more from its settings) whose only tools are Willow's own (kinobu/willow/: the desk asks
+before what cannot be undone or goes out) and speaks the answer sentence by sentence (tts_worker.py: Kokoro or Piper).
+Here is the application; the talk is in willow/talk.py, and its window, willow_capsule.py, only draws it. Closed, what was under way ends by
+itself and is told in a notice, as with the screen locked; the talk is forgotten five minutes later, and with it this
+process.
+The microphone follows the system's mute (Super+Alt+K); with the sound muted it answers in text.
+Settings (engine, voice, listening mode, power, an optional manner) live in ~/.config/kinobu/voice.json.
+kinobu-launch voice opens it (Super+Shift+Space).
+What has no window (settings, prompt, Claude Code, hearing, speaking, the tools) is in kinobu/willow/."""
 import argparse
 import signal
 import sys
@@ -137,6 +137,7 @@ class Willow(Adw.Application):
 
 
 def main(argv=None):
+    """Open Willow, or set its voice up."""
     p = argparse.ArgumentParser(prog="willow")
     p.add_argument("--prepare", action="store_true", help="set up the voice worker (Kinobu's voice block)")
     args = p.parse_args(argv)

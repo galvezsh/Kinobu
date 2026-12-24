@@ -28,6 +28,7 @@ RATE = 48000
 
 
 def silence(seconds):
+    """So long with nothing in it."""
     return [0.0] * int(seconds * RATE)
 
 
@@ -146,6 +147,7 @@ def stereo(mono, spread=0.0007):
 
 
 def variant(name):
+    """One of the sounds that were tried, whole."""
     track = silence(2.6)
     if name == "leaves":
         add(track, leaves(1.9, 7), 0.0, 0.10)
@@ -217,6 +219,7 @@ def variant(name):
 
 
 def write(path, left, right):
+    """Both sides in a WAV file."""
     with wave.open(path, "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)
@@ -235,6 +238,7 @@ def encode(path, left, right):
 
 
 def main():
+    """Write the one that is asked for, or all of them."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--variant", default="chord-tinkle-celesta")
     p.add_argument("--out")

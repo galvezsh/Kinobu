@@ -17,6 +17,7 @@ T, SENTENCES = texts("seasons"), texts("look")
 
 
 def t(key, **values):
+    """A text of Seasons, with its values."""
     text = T.get(key, key)
     return text.format(**values) if values else text   # some texts hold braces (code)
 
@@ -51,33 +52,39 @@ def next_to(widget):
 
 
 def rgba(colour, alpha=1.0):
+    """A colour of a theme, for GTK."""
     r, g, b = engine.rgb(colour)
     return Gdk.RGBA(red=r, green=g, blue=b, alpha=alpha)
 
 
 def black(alpha):
+    """A shadow."""
     return Gdk.RGBA(red=0, green=0, blue=0, alpha=alpha)
 
 
 def box(x, y, w, h):
+    """A rectangle, for GTK."""
     rect = Graphene.Rect()
     rect.init(x, y, w, h)   # in place: PyGObject's copy of the return value is not usable
     return rect
 
 
 def rounded_box(x, y, w, h, radius):
+    """A rectangle with round corners, for GTK."""
     out = Gsk.RoundedRect()
     out.init_from_rect(box(x, y, w, h), min(radius, w / 2, h / 2))
     return out
 
 
 def point(x, y):
+    """A point, for GTK."""
     out = Graphene.Point()
     out.init(x, y)
     return out
 
 
 def badge(text, css="season-badge"):
+    """A short word over a card."""
     return Gtk.Label(label=text, css_classes=[css, "caption-heading"], valign=Gtk.Align.CENTER)
 
 
@@ -114,6 +121,7 @@ def whereabouts(file):
 
 
 def flow():
+    """Cards in rows, as many as fit, three at most."""
     return Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=1,
                        max_children_per_line=3, column_spacing=18, row_spacing=18)
 
@@ -123,6 +131,7 @@ class FollowRow:
     what the theme gives now is kept as your own choice, to change as you like."""
 
     def __init__(self, win, kinds, intro):
+        """The switch, for these parts of the look."""
         self.win, self.kinds = win, kinds
         self.group = Adw.PreferencesGroup()
         self.row = Adw.SwitchRow(title=t("follow_theme"), subtitle=intro)
@@ -131,10 +140,12 @@ class FollowRow:
         self.quiet = False
 
     def following(self, state):
+        """True when none of them is one of the person's."""
         look = state["look"]
         return not any(any(look[k]) if k == "wallpapers" else look[k] for k in self.kinds)
 
     def on_switch(self, row, _pspec):
+        """Off, what is in use stays as the person's; on, the theme's again."""
         if self.quiet:
             return
         if row.get_active():

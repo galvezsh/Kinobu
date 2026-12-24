@@ -142,6 +142,7 @@ def index_theme(path):
 
 
 def icon_family(name):
+    """The name of a pack without its light or its dark."""
     if name.startswith("Yaru"):
         return "Yaru"
     return re.sub(r"-(dark|Dark|light|Light)$", "", name)
@@ -283,6 +284,7 @@ def folder_links(base, colour):
 
 
 def ours(path):
+    """True for a pack that Kinobu made."""
     try:
         return read(os.path.join(path, "index.theme")).startswith(FOLDERS_MARK)
     except OSError:

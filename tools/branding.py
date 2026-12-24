@@ -131,12 +131,14 @@ def wordmark(ring_rows=9, i_shape="plain", body=9, gap=2):
     top = (max(ring_rows, body) - body) // 2
     grid = [[] for _ in range(height)]
     def add(block, offset):
+        """Another letter at the right, this much lower."""
         width = max(len(r) for r in block)
         for y in range(height):
             src = block[y - offset] if 0 <= y - offset < len(block) else []
             cells = [(c, 1 if c != " " else 0) if isinstance(c, str) else c for c in src]
             grid[y].extend(cells + [(" ", 0)] * (width - len(cells)))
     def space(n):
+        """Empty columns at the right."""
         for row in grid:
             row.extend([(" ", 0)] * n)
     add(letters["K"], top); space(1)

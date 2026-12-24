@@ -17,11 +17,13 @@ GNOME_ACCENTS = {
 
 
 def rgb(hex_colour):
+    """"#RRGGBB" as three numbers from 0 to 1."""
     h = hex_colour.lstrip("#")
     return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
 
 def to_hex(c):
+    """Three numbers from 0 to 1 as "#RRGGBB"."""
     return "#" + "".join(f"{round(max(0, min(1, v)) * 255):02X}" for v in c)
 
 
@@ -31,14 +33,19 @@ def mix(a, b, amount):
     return to_hex(tuple(x + (y - x) * amount for x, y in zip(ca, cb, strict=True)))
 
 
+def linear(v):
+    """How much light one of the three numbers of a colour gives (sRGB)."""
+    return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+
 def luminance(hex_colour):
-    def lin(v):
-        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
-    r, g, b = (lin(v) for v in rgb(hex_colour))
+    """How light a colour is, from 0 to 1 (WCAG)."""
+    r, g, b = (linear(v) for v in rgb(hex_colour))
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
 def contrast(a, b):
+    """How well a colour is read over another, from 1 to 21 (WCAG)."""
     la, lb = sorted((luminance(a), luminance(b)), reverse=True)
     return (la + 0.05) / (lb + 0.05)
 
@@ -72,9 +79,7 @@ def legible(colour, background, minimum=4.5):
 
 def oklab(hex_colour):
     """A colour in OKLab (lightness, a, b): distances there match what the eye sees."""
-    def lin(v):
-        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
-    r, g, b = (lin(v) for v in rgb(hex_colour))
+    r, g, b = (linear(v) for v in rgb(hex_colour))
     l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
     m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
     s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
@@ -91,4 +96,5 @@ def nearest(hex_colour, choices, weights=(0.3, 1, 1)):
 
 
 def nearest_accent(hex_colour):
+    """The accent of GNOME's that looks most like it."""
     return nearest(hex_colour, {k: v[0] for k, v in GNOME_ACCENTS.items()})

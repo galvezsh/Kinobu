@@ -17,9 +17,11 @@ class Painter:
     """Shapes on a GtkSnapshot (no cairo needed)."""
 
     def __init__(self, snapshot, widget):
+        """What is drawn on, and the widget it is for."""
         self.s, self.widget = snapshot, widget
 
     def rect(self, x, y, w, h, colour, radius=0):
+        """A filled rectangle, with round corners if it is told."""
         if radius:
             self.s.push_rounded_clip(rounded_box(x, y, w, h, radius))
         self.s.append_color(colour, box(x, y, w, h))
@@ -27,12 +29,15 @@ class Painter:
             self.s.pop()
 
     def circle(self, cx, cy, r, colour):
+        """A filled circle."""
         self.rect(cx - r, cy - r, 2 * r, 2 * r, colour, r)
 
     def ring(self, cx, cy, r, width, colour):
+        """A circle's line."""
         self.s.append_border(rounded_box(cx - r, cy - r, 2 * r, 2 * r, r), [width] * 4, [colour] * 4)
 
     def gradient(self, x, y, w, h, start, end):
+        """A rectangle from one colour to another, from top to bottom."""
         stops = []
         for offset, colour in ((0.0, start), (1.0, end)):
             stop = Gsk.ColorStop()
@@ -41,12 +46,15 @@ class Painter:
         self.s.append_linear_gradient(box(x, y, w, h), point(x, y), point(x + w, y + h), stops)
 
     def texture(self, texture, x, y, w, h):
+        """A picture."""
         self.s.append_texture(texture, box(x, y, w, h))
 
     def clip(self, x, y, w, h, radius):
+        """From now on, only inside of this."""
         self.s.push_rounded_clip(rounded_box(x, y, w, h, radius))
 
     def unclip(self):
+        """The end of the last clip."""
         self.s.pop()
 
 
@@ -55,6 +63,7 @@ class Look:
     _terminals = {}
 
     def __init__(self, theme, palette):
+        """The colours of a theme in one of its palettes, and those of its terminal."""
         self.theme, self.palette = theme, palette
         self.mode = engine.mode_of(theme, palette)
         self.c = engine.colours_for(theme, palette)
@@ -66,6 +75,7 @@ class Look:
         self.left_buttons = theme.get("button_layout", "").startswith("close")
 
     def ansi(self, n, fallback):
+        """One of the 16 colours of the terminal."""
         return self.term.get(f"Color{n}", fallback)
 
 
@@ -90,6 +100,7 @@ class Pictures:
     """The wallpapers that the cards draw, read apart from the window: a card is drawn without its own, and again when it comes."""
 
     def __init__(self):
+        """None yet, and two readers."""
         self.there, self.waiting, self.readers = {}, {}, ThreadPoolExecutor(2)
 
     def get(self, path, widget):
@@ -148,6 +159,7 @@ def draw_preview(look, p, w, h):
     p.rect(w * 0.46, h * 0.018, w * 0.08, h * 0.024, Gdk.RGBA(red=1, green=1, blue=1, alpha=0.75), h * 0.012)
 
     def window(x, y, ww, wh, head, body):
+        """One of the little windows of the desktop."""
         p.rect(x + 2, y + 3, ww, wh, black(0.28 if dark else 0.16), 7)
         p.clip(x, y, ww, wh, 7)
         p.rect(x, y, ww, wh, rgba(body))
@@ -202,6 +214,7 @@ def draw_preview(look, p, w, h):
 
 
 def draw_swatches(look, p, w, h):
+    """A strip with the colours of a theme."""
     c = look.c
     colours = [c["accent"], c["background"], c["view"], c["card"], c["success"], c["warning"],
                c["error"]] + [look.ansi(n, c["accent"]) for n in (1, 2, 3, 4, 5, 6)]
@@ -224,11 +237,13 @@ class Canvas(Gtk.Widget):
     """A widget drawn by a function (painter, width, height)."""
 
     def __init__(self, draw, width, height, **kwargs):
+        """The function that draws it, and its size at least."""
         super().__init__(**kwargs)
         self.draw = draw
         self.set_size_request(width, height)
 
     def do_snapshot(self, snapshot):
+        """GTK asks for it."""
         self.draw(Painter(snapshot, self), self.get_width(), self.get_height())
 
 

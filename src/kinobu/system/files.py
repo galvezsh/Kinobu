@@ -108,9 +108,9 @@ class Files:
 
     # --- paths ---
     def p(self, path: str | Path) -> Path:
-        """The real location of an absolute path (under the root in tests; the run's temp folder is real)."""
+        """The real location of an absolute path (under the root in tests; the run's temp folder is real, and so is one that was asked for before)."""
         path = Path(path)
-        if self.root == Path("/") or (self.tmp is not None and path.is_relative_to(self.tmp)):
+        if self.root == Path("/") or path.is_relative_to(self.root) or (self.tmp is not None and path.is_relative_to(self.tmp)):
             return path
         return self.root / path.relative_to("/")
 

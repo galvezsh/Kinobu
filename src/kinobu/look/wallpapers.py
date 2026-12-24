@@ -34,6 +34,7 @@ class PausedExtension:
     ACTIVE, INACTIVE = 1, 2           # ExtensionState in GNOME Shell
 
     def __init__(self, uuid, cut=False):
+        """The extension, and whether another run was cut."""
         self.uuid, self.cut, self.bus, self.paused = uuid, cut, None, False
 
     def __enter__(self):
@@ -58,15 +59,18 @@ class PausedExtension:
         self.paused = self.paused and not self.resume()
 
     def call(self, method, reply):
+        """Ask GNOME Shell something about it."""
         from gi.repository import Gio, GLib
         return self.bus.call_sync("org.gnome.Shell.Extensions", "/org/gnome/Shell/Extensions",
                                   "org.gnome.Shell.Extensions", method, GLib.Variant("(s)", (self.uuid,)),
                                   GLib.VariantType(reply), Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
 
     def info(self):
+        """What GNOME Shell knows of it."""
         return self.call("GetExtensionInfo", "(a{sv})")
 
     def wait(self, state, seconds=3.0):
+        """Until it is so, or the time ends."""
         import time
         end = time.monotonic() + seconds
         while time.monotonic() < end:
@@ -157,6 +161,7 @@ def fetch_wallpapers(missing):
     from kinobu.apps import wallhaven
 
     def one(wallhaven_id):
+        """True when it is there."""
         try:
             wallhaven.download(wallhaven.picture(wallhaven_id), WALLPAPERS_DIR)
             return True
@@ -194,6 +199,7 @@ def pictures_in(folder):
 
 
 def workspaces():
+    """How many there are; four when it cannot be known."""
     wm = settings("org.gnome.desktop.wm.preferences")
     return max(1, wm.get_int("num-workspaces")) if wm else 4
 

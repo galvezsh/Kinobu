@@ -1,10 +1,10 @@
-# Echo, Kinobu's agent notices: kinobu-notify runs it in the background for every notice, and Willow for its own. It
-# sends the notification itself over D-Bus, so the header shows the agent's name with a small terminal icon (notify-send
-# cannot set that icon), and waits for a click to bring back the terminal the agent runs in (or Willow).
-# It ends when the notice is clicked or closed, or after a day; told to end (SIGTERM: another notice comes in its
-# place, or it was seen), it takes its notice away, which GNOME lets nobody else do.
-# Not tied to an app on purpose: GNOME removes an app's notices as soon as their sender leaves
-# the bus, and only notices without an app survive notify-send-style senders.
+"""Echo, Kinobu's agent notices: kinobu-notify runs it in the background for every notice, and Willow for its own. It
+sends the notification itself over D-Bus, so the header shows the agent's name with a small terminal icon (notify-send
+cannot set that icon), and waits for a click to bring back the terminal the agent runs in (or Willow).
+It ends when the notice is clicked or closed, or after a day; told to end (SIGTERM: another notice comes in its
+place, or it was seen), it takes its notice away, which GNOME lets nobody else do.
+Not tied to an app on purpose: GNOME removes an app's notices as soon as their sender leaves
+the bus, and only notices without an app survive notify-send-style senders."""
 import argparse
 import os
 import signal
@@ -59,6 +59,7 @@ def main(argv=None):
     token = {"value": ""}
 
     def on_signal(_conn, _sender, _path, _iface, signal, params):
+        """It was pressed, or it was closed: only when it is this one."""
         values = params.unpack()
         if values[0] != nid:
             return

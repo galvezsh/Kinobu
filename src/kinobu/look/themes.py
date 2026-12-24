@@ -108,6 +108,7 @@ def faults(theme):
 
 
 def mode_of(theme, pid):
+    """"dark" or "light"."""
     return theme["palettes"][pid].get("mode", "dark")
 
 
@@ -121,6 +122,7 @@ def pair_of(theme, pid):
 
 
 def palette_name(theme, pid):
+    """As it is shown."""
     return theme["palettes"][pid].get("name", pid)
 
 

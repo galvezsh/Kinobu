@@ -15,6 +15,7 @@ DARK = ("#ECE6D9", "#A9A397", "#C9A54A")    # outer ring, inner rings, centre: o
 LIGHT = ("#15130F", "#6E695F", "#9A7A26")
 
 def svg(rings, centre, colours):
+    """The logo drawn with circles' lines: its rings, each with its notch, and its centre."""
     out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">', "  <title>Kinobu</title>"]
     for i, (r, width, angle, notch) in enumerate(rings):
         length = 2 * math.pi * r
@@ -27,6 +28,7 @@ def symbolic(rings, centre, size=16):
     """One ink, filled shapes only (GNOME recolours the fill of symbolic icons, not strokes)."""
     k, c = size / 800, size / 2
     def point(r, deg):
+        """A place of a circle, as SVG writes it."""
         a = math.radians(deg)
         return f"{c + r * k * math.cos(a):.3f},{c + r * k * math.sin(a):.3f}"
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 {size} {size}">']

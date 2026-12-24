@@ -266,6 +266,23 @@ def back(desk: "Desk", done: list[tuple[Path, Path | None, tuple]], made: list[P
     return undo
 
 
+def carried(step: Step, half: list[tuple[str, str]]) -> Path | None:
+    """One of them, if it is still what the card said: its new place, or the one it has in the trash (None if that is not known).
+    `half`: the ones that are in both places."""
+    if step.path.parent.resolve(strict=True) != step.path.parent or identity(step.path) != step.was:
+        raise Not(CHANGED)
+    if step.to is None:
+        return thrown(step.path)
+    if not step.to.parent.is_dir() or step.to.parent.resolve() != step.to.parent or forbidden(step.to):
+        raise Not("where it goes changed since")
+    place = step.to if not os.path.lexists(step.to) else free(step.to.with_name(step.name), step.path.is_dir())
+    try:
+        moved(step.path, place)
+    except Both:
+        half.append((step.path.name, "it is whole in its new place, and part of it could not be taken away from the old one"))
+    return place
+
+
 def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
     """Does what the card said, and nothing else. One that cannot be does not stop the others. `new`: the folder to be made."""
     done: list[tuple[Path, Path | None, tuple]] = []
@@ -283,18 +300,7 @@ def carry_out(desk: "Desk", steps: list[Step], new: Path | None) -> Done:
         raise Refused(f"That folder could not be made: {why(error)}. Nothing was moved.") from error
     for step in steps:
         try:
-            if step.path.parent.resolve(strict=True) != step.path.parent or identity(step.path) != step.was:
-                raise Not(CHANGED)
-            if step.to is None:
-                place = thrown(step.path)
-            else:
-                if not step.to.parent.is_dir() or step.to.parent.resolve() != step.to.parent or forbidden(step.to):
-                    raise Not("where it goes changed since")
-                place = step.to if not os.path.lexists(step.to) else free(step.to.with_name(step.name), step.path.is_dir())
-                try:
-                    moved(step.path, place)
-                except Both:
-                    half.append((step.path.name, "it is whole in its new place, and part of it could not be taken away from the old one"))
+            place = carried(step, half)
             done.append((step.path, place, identity(place) if place else ()))
         except (Not, OSError) as error:
             failed.append((step.path.name, "it is no longer there" if isinstance(error, FileNotFoundError) else why(error)))
@@ -372,45 +378,55 @@ def new_name(path: Path, to: str) -> Path:
     return place
 
 
+def gathered(desk: "Desk", found: list[Path], to: str) -> tuple[Path, bool, dict[Path, Path]]:
+    """Into a folder: which one, whether it is to be made, and the place of each one there."""
+    folder, missing = target(desk, to)
+    if not missing and not folder.is_dir():
+        raise Refused("Where they go is not a folder. Nothing was done.")
+    if any(folder == path or folder.is_relative_to(path) for path in found):
+        raise Refused("A folder cannot go inside itself. Nothing was done.")
+    places: dict[Path, Path] = {}
+    for path in found:
+        if path.parent != folder:
+            places[path] = free(folder / path.name, path.is_dir(), places.values())
+    if not places:
+        raise Refused("They are already there. Nothing was done.")
+    return folder, missing, places
+
+
+def card_line(path: Path, place: Path | None) -> tuple[str, ...]:
+    """One of them in the card: its name, and the new one if it changes, where it is, and what has to be known of it."""
+    inside = unread(path) if is_folder(path) else 0
+    return (clean(path.name) + (f" → {clean(place.name)}" if place and place.name != path.name else ""), clean(str(path.parent)),
+            t("files_shortcut") if path.is_symlink() else t("files_unread").format(count=inside) if inside else "")
+
+
 def files_change(desk: "Desk", do: str, paths: list[str], to: str = "") -> Plan:
     """Looks at all of it before asking: what the card says is what is done."""
     found = chosen(desk, paths)
-    new, named, places = None, None, {}
+    new, named, key, where = None, None, do, ""
+    lines: list[str | tuple[str, ...]] = []
     if do == "trash":
         places = dict.fromkeys(found)
-        key, where = "trash", ""
     elif do == "rename":
         if len(found) > 1:
             raise Refused("One at a time is renamed. Nothing was done.")
         named = new_name(found[0], to)
         places = {found[0]: free(named, found[0].is_dir())}
-        key, where = "rename", places[found[0]].name
+        where = places[found[0]].name
     else:
-        folder, missing = target(desk, to)
-        if not missing and not folder.is_dir():
-            raise Refused("Where they go is not a folder. Nothing was done.")
-        if any(folder == path or folder.is_relative_to(path) for path in found):
-            raise Refused("A folder cannot go inside itself. Nothing was done.")
-        found = [path for path in found if path.parent != folder]
-        if not found:
-            raise Refused("They are already there. Nothing was done.")
-        for path in found:
-            places[path] = free(folder / path.name, path.is_dir(), places.values())
+        folder, missing, places = gathered(desk, found, to)
         new = folder if missing else None
         key, where = "move", folder.name or str(folder)
+        # There may be two folders of that name, one of them shared
+        lines.append(t("files_new_folder").format(name=clean(str(folder))) if new else f"→ {clean(str(folder))}")
     try:
         steps = [Step(path, place, named.name if named else path.name, identity(path)) for path, place in places.items()]
     except OSError as error:
         raise Refused(f"One of them cannot be looked at: {why(error)}. Nothing was done.") from error
-    lines: list[str | tuple[str, ...]] = []
-    if do == "move":                           # there may be two folders of that name, one of them shared
-        lines.append(t("files_new_folder").format(name=clean(str(folder))) if new else f"→ {clean(str(folder))}")
-    for path, place in places.items():
-        inside = unread(path) if is_folder(path) else 0
-        lines.append((clean(path.name) + (f" → {clean(place.name)}" if place and place.name != path.name else ""), clean(str(path.parent)),
-                      t("files_shortcut") if path.is_symlink() else t("files_unread").format(count=inside) if inside else ""))
+    lines += [card_line(path, place) for path, place in places.items()]
     one = len(steps) == 1
-    words = {"name": clean(found[0].name)[:80], "count": len(steps), "to": clean(where)[:80]}
+    words = {"name": clean(steps[0].path.name)[:80], "count": len(steps), "to": clean(where)[:80]}
     return Plan(lambda _choice: carry_out(desk, steps, new), t(f"ask_{key}_one" if one else f"ask_{key}_many").format(**words), tuple(lines),
                 what=t(f"what_{key}_one" if one else f"what_{key}_many").format(**words), can_undo=True)
 

@@ -88,6 +88,7 @@ def rewrite(folder, text, right, source=""):
 
 
 def own_theme(theme_id):
+    """One of the person's themes; an error for one of Kinobu's."""
     theme = load(theme_id)
     if not theme["own"]:
         raise ThemeError(f"'{theme_id}' is a theme of Kinobu: make your own copy first (kinobu-theme new)")

@@ -1,7 +1,8 @@
-# Kinobu approval window. Written by Kinobu: rewritten on every run.
-# kinobu-notify opens it when Claude Code asks for a permission, and Willow for its questions while its own window is not
-# in sight. It prints "allow" (or the number of one of its choices) or "deny"; closing it, Esc, "In terminal" or the countdown print nothing, so the agent's own
-# prompt in the terminal decides. "In terminal" also brings that terminal to the front. Every text comes translated from kinobu-notify.
+"""Gate, the window where the person says yes or no.
+kinobu-notify opens it when Claude Code asks for a permission, and Willow for its questions while its own window is not
+in sight. It prints "allow" (or the number of one of its choices) or "deny"; closing it, Esc, "In terminal" or the
+countdown print nothing, so the agent's own prompt in the terminal decides. "In terminal" also brings that terminal
+to the front. Every text comes translated from kinobu-notify."""
 import argparse
 import re
 import sys
@@ -38,6 +39,7 @@ window.kinobu-approve { border: 2px solid var(--accent-bg-color); border-radius:
 
 
 def parse(argv=None):
+    """What is asked, with its texts: by the line, or by the input what is long or private."""
     p, texts = argparse.ArgumentParser(prog="gate"), given()
     for name in ("agent", "project", "tool", "detail", "question", "allow", "deny", "terminal",
                  "countdown", "title", "more"):
@@ -82,6 +84,7 @@ def go_to_terminal(app):
 
 
 def build(app, args):
+    """Open the window, with its keys and its count."""
     provider = Gtk.CssProvider()
     provider.load_from_string(CSS)
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
@@ -143,6 +146,7 @@ def build(app, args):
     ready_at = [float("inf")]
 
     def wait_a_moment():
+        """A key that was on its way to another window must not answer."""
         ready_at[0] = GLib.get_monotonic_time() + QUIET * 1000
 
     def on_key(_keys, key, _code, state):
@@ -164,6 +168,7 @@ def build(app, args):
     win.on_key = on_key                        # for the tests
 
     def finish(answer, to_terminal=False):
+        """Close with this answer, but not in the first moment."""
         if GLib.get_monotonic_time() < ready_at[0]:
             return
         win.answer = answer
@@ -174,6 +179,7 @@ def build(app, args):
     left = [max(args.timeout, 1)]
 
     def tick():
+        """One second less; at the end, nothing is answered."""
         countdown.set_label(args.countdown.replace("%s", str(left[0])))
         left[0] -= 1
         if left[0] < 0:
@@ -195,6 +201,7 @@ def build(app, args):
 
 
 def main(argv=None):
+    """Ask, and print the answer: allow, deny or nothing."""
     args = parse(argv)
     app = Adw.Application(application_id="os.kinobu.Approve",
                           flags=Gio.ApplicationFlags.NON_UNIQUE)

@@ -14,6 +14,7 @@ BEGIN, END = f"/* >>> {APP_ID} >>> */", f"/* <<< {APP_ID} <<< */"
 
 
 def fill(template, values):
+    """A text with its @NAME@ marks filled; the ones that are not known stay."""
     return re.sub(r"@([A-Za-z_]+)@", lambda m: values.get(m.group(1), m.group(0)), template)
 
 
@@ -39,6 +40,7 @@ def gtk4_css(theme, pid):
 
 
 def gtk3_css(theme, pid):
+    """The colours of a theme for the apps with GTK 3."""
     palette = fill(read(os.path.join(TEMPLATES, "gtk3-palette.css")), colours_for(theme, pid))
     return palette + "\n" + read(DETAILS[3])
 

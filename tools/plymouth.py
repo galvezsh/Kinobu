@@ -61,6 +61,7 @@ def render(i, size):
 
 
 def image(pix):
+    """One of GTK's pictures as one of Pillow's."""
     from PIL import Image
     return Image.frombytes("RGBA", (pix.get_width(), pix.get_height()), pix.get_pixels(), "raw", "RGBA",
                            pix.get_rowstride())
@@ -89,6 +90,7 @@ def preview(path, size=SIZE):
 
 
 def main():
+    """Write the frames, or only a preview."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--preview", metavar="GIF", help="write only an animated preview")
     p.add_argument("--size", type=int, default=SIZE, help=f"the turning logo's size in the preview ({SIZE})")

@@ -1,9 +1,12 @@
 """What no other test would notice if it were turned round (found by changing the code piece by piece, 2026-12-24): what is root's and
 what is the person's, what goes last, what is left alone, in the parts that put the computer back as it was."""
 
+import hashlib
 import json
 import os
+import shutil
 import stat
+import subprocess
 from pathlib import Path
 from unittest import mock
 
@@ -11,7 +14,7 @@ from kinobu import adopt, ollama, removal, selfupdate, undo
 from kinobu.blocks import context, desktop, own, shell
 from kinobu.engine.step import REMOVE_USER
 from kinobu.errors import E_COMMAND, E_NOT_INSTALLED, E_SIGNATURE
-from kinobu.system import apt
+from kinobu.system import apt, files
 from kinobu.system.dconf import Dconf
 from kinobu.system.ledger import SYSTEM, USER, Item
 from kinobu.system.net import Net, Release
@@ -508,3 +511,206 @@ class TestOllama(Seldom):
         self.assertEqual((asked.call_args.args[0], asked.call_args.kwargs), ("https://x/a", {"sha256": "ab", "resume": True}))
         self.assertEqual(done, [("on disk", ollama.NEW), (ollama.OLD, False), (ollama.LIBRARY, False), (ollama.PROGRAM, False)])
         self.assertEqual((self.files.listdir(ollama.LIBRARY), self.files.exists(ollama.OLD), self.files.exists(ollama.NEW)), (["new"], False, False))
+
+
+class TestFiles(Seldom):
+    """What is written, in both ways: where the person may write (a PREFIX of theirs) and where only root may."""
+
+    def ways(self):
+        """One after the other: False, and True with root's own commands really run in the pretend computer."""
+        yield False
+        fake = self.proc.run
+
+        def really(argv, *, root=False, input=None, stdin=None, **more):
+            """What root is told, done: all of it is inside the computer of the test."""
+            done = fake(argv, root=root, input=input, **more)
+            if root:
+                self.assertTrue(all(one.startswith((str(self.m.root), "/dev/stdin")) for one in argv[3 if argv[0] == "ln" else 1:] if one.startswith("/")), argv)
+                subprocess.run(["bash", "-c", 'exec "$@"', "_", *argv], input=None if input is None else input.encode("utf-8", "surrogateescape"), check=True, timeout=10)
+            return done
+        with mock.patch.object(self.proc, "run", really), mock.patch.object(self.files, "writable", return_value=False):
+            yield True
+
+    def mode(self, path: str) -> int:
+        """Who may do what with it."""
+        return stat.S_IMODE(self.m.real(path).stat().st_mode)
+
+    def test_a_file_of_the_computers(self):
+        """It says whether it changed anything; its folders are made, for everybody to read; and it is written down with what there was."""
+        self.addCleanup(os.umask, os.umask(0o022))
+        for root in self.ways():
+            os.umask(0o077 if root else 0o022)                   # a computer may have a strict one also for root
+            for data, mode, changed in (("a", 0o644, True), ("a", 0o644, False), ("a", 0o755, True), ("b", 0o755, True)):
+                self.assertEqual(self.files.put(f"/etc/{root}/new/one", data, mode), changed)
+                self.assertEqual((self.files.read_text(f"/etc/{root}/new/one"), self.mode(f"/etc/{root}/new/one"), self.mode(f"/etc/{root}/new")), (data, mode, 0o755))
+            self.assertEqual(self.files.listdir(f"/etc/{root}/new"), ["one"])
+            self.assertEqual(self.m.sys.ledger.find("file", f"/etc/{root}/new/one").data["made"], "/etc" if not root else f"/etc/{root}")
+            self.files.mkdir(f"/opt/{root}/a/b")
+            self.assertEqual((self.files.is_dir(f"/opt/{root}/a/b"), self.mode(f"/opt/{root}/a")), (True, 0o755))
+            self.files.mkdir(f"/opt/{root}/a/b")                 # there already
+            self.assertEqual((self.files.remove(f"/etc/{root}/new"), self.files.remove(f"/etc/{root}/new")), (True, False))
+        self.files.system_writes = False
+        self.assertEqual((self.files.put("/etc/other", "x"), self.files.remove("/opt/True"), self.files.link("/a", "/etc/l")), (False, False, False))
+        self.files.mkdir("/opt/other")
+        self.assertEqual((self.files.exists("/etc/other"), self.files.is_dir("/opt/True"), self.files.exists("/opt/other")), (False, True, False))
+
+    def test_what_goes_leaves_the_list(self):
+        """The person's and the computer's; and what is put back stays in it until all is done."""
+        ledger = self.m.sys.ledger
+        for put, remove, path in ((self.files.put, self.files.remove, "/etc/one"), (self.files.put_user, self.files.remove_user, f"{HOME}/one")):
+            put(path, "x")
+            with ledger.quiet():
+                remove(path)
+            self.assertIsNotNone(ledger.find("file", path))
+            put(path, "x")
+            remove(path)
+            self.assertIsNone(ledger.find("file", path))
+
+    def test_one_that_was_changed(self):
+        """What is not what was checked is not left there for anybody to use."""
+        source = self.files.temp_file("x.deb")
+        source.write_text("x")
+        for root in self.ways():
+            if not root:
+                self.fails("E-CHECKSUM", self.files.hand_over, source, "/var/new/x.deb", "0" * 64)
+                self.assertEqual(self.files.listdir("/var/new"), [])
+                self.files.hand_over(source, "/var/new/x.deb", hashlib.sha256(b"x").hexdigest().upper())
+                self.assertEqual(self.files.read_text("/var/new/x.deb"), "x")
+
+    def test_on_the_disk_before_its_name(self):
+        """What a power cut cannot leave empty: the new one, then its name, then the folder."""
+        done, aside = [], self.files.set_aside
+        for root in self.ways():
+            done.clear()
+            path = f"/etc/{root}.list"
+            with mock.patch.object(self.files, "_flush", lambda real: done.append(real.name)), \
+                    mock.patch.object(self.files, "set_aside", lambda *args, **more: done.append("named") or aside(*args, **more)):
+                self.files.put_lasting(path, "x", 0o600, user=False)
+            self.assertEqual((done, self.files.read_text(path), self.mode(path), self.files.exists(f"{path}.new")), ([f"{root}.list.new", "named", "etc"], "x", 0o600, False))
+        with mock.patch.object(files.os, "fsync") as flushed, mock.patch.object(files.os, "close", wraps=os.close) as closed:
+            self.files._flush(self.m.root)
+            self.files._flush(self.m.root / "not there")
+        self.assertEqual((flushed.call_count, closed.call_count), (1, 1))
+
+    def test_a_link_of_the_computers(self):
+        """Whole or not at all, over one that was left halfway; the same one is not written again."""
+        for root in self.ways():
+            folder = f"/etc/{root}"
+            if root:
+                self.files.mkdir(folder)
+            else:
+                self.m.write(f"{folder}/l.new", "half")
+            self.assertEqual([self.files.link(target, f"{folder}/l") for target in ("/a", "/a", "/b")], [True, False, True])
+            self.assertEqual((self.files.read_link(f"{folder}/l"), self.files.listdir(folder)), ("/b", ["l"]))
+            self.assertEqual({key: self.m.sys.ledger.find("link", f"{folder}/l").data[key] for key in ("target", "there")}, {"target": "/b", "there": False})
+            self.assertIs(self.m.sys.ledger.part(self.m.sys.ledger.find("link", f"{folder}/l")), SYSTEM)
+
+    def test_a_folder_of_the_computers(self):
+        """In its place whole and on the disk; what a cut left beside it goes; its programs can be run and all of it can be read by everybody."""
+        source = self.m.root / "source"
+        (source / "sub").mkdir(parents=True, mode=0o700)
+        for name, mode in (("sub/run", 0o700), ("sub/text", 0o600)):
+            (source / name).write_text(name)
+            (source / name).chmod(mode)
+        (source / "link").symlink_to("/not/there")
+        place, there = "/usr/share/thing", []
+        for before in ("nothing", "a folder", "a link", "a file"):
+            shutil.rmtree(self.m.real("/usr"), ignore_errors=True)
+            for left in (".new", ".old") if before == "a folder" else ():
+                self.m.write(f"{place}{left}/left", "")
+            if before == "a folder":
+                self.m.write(f"{place}/older", "")
+            elif before == "a link":
+                self.m.write("/usr/share/else/theirs", "")
+                self.m.real(place).symlink_to(self.m.real("/usr/share/else"))
+            elif before == "a file":
+                self.m.write(place, "")
+            else:
+                self.m.real("/usr/share").mkdir(parents=True)
+            there.clear()
+            with mock.patch.object(self.files, "on_disk", lambda path: there.append((str(path), self.files.exists(f"{place}/sub/run")))):
+                self.files.install_tree(source, place)
+            self.assertEqual(there, [(str(self.m.real(f"{place}.new")), False)], before)
+            self.assertEqual(self.files.listdir("/usr/share"), ["else", "thing"] if before == "a link" else ["thing"])
+            self.assertEqual(self.files.exists("/usr/share/else/theirs"), before == "a link")
+            self.assertEqual([self.mode(f"{place}{name}") for name in ("", "/sub", "/sub/run", "/sub/text")], [0o755, 0o755, 0o755, 0o644])
+            self.assertEqual((self.files.read_link(f"{place}/link"), self.files.exists(f"{place}/older")), ("/not/there", False))
+        self.assertIs(self.m.sys.ledger.part(self.m.sys.ledger.find("tree", place)), SYSTEM)
+        self.proc.calls.clear()
+        with mock.patch.object(self.files, "writable", return_value=False):
+            self.files.install_tree(source, place)
+        new, old, real = (str(self.m.real(f"{place}{end}")) for end in (".new", ".old", ""))
+        self.assertEqual([(argv[0], argv[-1], root) for argv, root in self.proc.calls],
+                         [("rm", old, True), ("mkdir", new, True), ("chmod", new, True), ("tar", ".", False), ("tar", "--no-same-permissions", True),
+                          ("chmod", new, True), ("sync", new, False), ("mv", old, True), ("mv", real, True), ("rm", old, True)])
+
+    def test_a_file_of_theirs(self):
+        """It keeps who may read it, which nobody else can while it is written; a private one is so from its first moment."""
+        path, seen = f"{HOME}/.config/new/one", []
+        write = Path.write_bytes
+
+        def looked(self_, data):
+            """How it is when there is something in it."""
+            done = write(self_, data)
+            seen.append(stat.S_IMODE(self_.stat().st_mode))
+            return done
+        with mock.patch.object(Path, "write_bytes", looked):
+            self.assertEqual([self.files.put_user(path, "a", 0o600), self.files.put_user(path, "a", 0o600), self.files.put_user(path, "a")], [True, False, False])
+            self.m.write(f"{HOME}/.config/new/.one.kinobu-new", "left by a cut")
+            self.m.real(f"{HOME}/.config/new/.one.kinobu-new").chmod(0o644)
+            self.assertTrue(self.files.put_user(path, "b"))
+            self.assertEqual((seen, self.mode(path)), ([0o600, 0o600], 0o600))
+            self.assertTrue(self.files.put_user(path, "b", 0o644))
+            self.assertEqual((seen[2:], self.mode(path), self.files.listdir(f"{HOME}/.config/new")), ([0o600], 0o644, ["one"]))
+        with mock.patch.object(self.files, "_flush") as flushed:
+            self.files.put_user(path, "c")                       # it can be written again
+            flushed.assert_not_called()
+            self.files.change_theirs(path, "d")                  # theirs cannot: on the disk before it takes its place
+            flushed.assert_called_once()
+
+    def test_a_json_of_theirs(self):
+        """A copy of what it was, only when it had something; the same, and there already, is not written; and the hooks are lists on both sides."""
+        path = f"{HOME}/.x/settings.json"
+        self.assertEqual([self.files.edit_json(path, lambda _data: {"a": 1, "b": 2}) for _ in range(2)], [True, False])
+        self.assertFalse(self.files.exists(f"{path}.kinobu.bak"))
+        self.assertFalse(self.files.edit_json(path, lambda _data: {"b": 2, "a": 1}))
+        self.assertTrue(self.files.edit_json(path, lambda data: {**data, "hooks": {"Stop": ["mine"], "Odd": "x"}}))
+        self.assertEqual(json.loads(self.files.read_text(f"{path}.kinobu.bak")), {"a": 1, "b": 2})
+        keys = self.m.sys.ledger.find("json", path).data["keys"]
+        self.assertEqual((keys["hooks.Stop"], keys["hooks.Odd"]), ({"added": ["mine"], "taken": []}, {"was": None, "now": "x"}))
+        for empty in ("", "  \n"):
+            self.m.write(f"{HOME}/.x/empty.json", empty)
+            self.assertTrue(self.files.edit_json(f"{HOME}/.x/empty.json", lambda data: data))
+            self.assertEqual(self.files.read_text(f"{HOME}/.x/empty.json"), "{}\n")
+
+    def test_for_now(self):
+        """The temporary folder goes, and with it what is in it; the next one is another."""
+        first = self.files.temp_file("one")
+        first.write_text("x")
+        self.files.cleanup()
+        self.assertFalse(first.parent.exists())
+        self.assertNotEqual(self.files.temp_dir(), first.parent)
+
+    def test_what_a_program_makes(self):
+        """A folder that a command makes by itself takes its place once it is whole and on the disk, over nothing that a cut left."""
+        place, done = f"{HOME}/.tool", []
+        self.m.write(f"{place}.new/left", "")
+        with mock.patch.object(self.files, "on_disk", lambda path: done.append((path.name, self.files.exists(place)))), self.files.beside(place) as new:
+            self.assertFalse(new.exists())
+            new.mkdir()
+            (new / "x").write_text("")
+        self.assertEqual((done, self.files.listdir(place), self.files.exists(f"{place}.new")), ([(".tool.new", False)], ["x"], False))
+
+
+class TestSources(Seldom):
+    """What APT says of the sources that do not work."""
+
+    def test_named(self):
+        """Three at most; when it can go on without them it is a warning, and when it cannot, a failure."""
+        real = apt.Apt(self.proc, self.files, self.m.sys.net, sleep=lambda _s: None)
+        said = "".join(f"E: The repository 'https://site{n}.example/x y Release' does not have a Release file.\n" for n in range(5))
+        with mock.patch.object(real, "get", return_value=False), mock.patch.object(self.proc.ui, "logged", return_value=said):
+            real.update()
+            self.proc.on("apt-cache", "policy", code=100)
+            for told in (self.m.sys.output(), self.fails("E-APT", real.update)):
+                self.assertEqual([f"site{n}.example" in told for n in range(5)], [True, True, True, False, False])

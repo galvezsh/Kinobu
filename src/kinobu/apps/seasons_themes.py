@@ -17,6 +17,7 @@ class ThemeCard(Gtk.Box):
     """A theme: its preview, its palettes to choose from (`palette`: the one that was chosen in the card before this one) and Apply."""
 
     def __init__(self, win, theme, palette=None):
+        """Its drawing, its palettes and its buttons."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL, css_classes=["card", "season"])
         self.win, self.theme = win, theme
         self.palette = palette if palette in theme["palettes"] else engine.resolve(theme)
@@ -99,12 +100,15 @@ class ThemeCard(Gtk.Box):
         return None
 
     def palette_label(self, pid):
+        """"Mocha · dark"."""
         return f"{engine.palette_name(self.theme, pid)} · {t(engine.mode_of(self.theme, pid))}"
 
     def look(self):
+        """The theme in the palette that is chosen in the card."""
         return Look(self.theme, self.palette)
 
     def on_palette(self, chip, pid):
+        """Another palette to look at; nothing is put on yet."""
         if not chip.get_active() or pid == self.palette:
             return
         self.palette = pid
@@ -132,6 +136,7 @@ class DuplicateDialog(Adw.AlertDialog):
     """Asks the name of the copy, makes it and opens its colours."""
 
     def __init__(self, win, theme):
+        """The theme to copy, and a name for the copy."""
         name = theme.get("name", theme["id"])
         super().__init__(heading=t("duplicate_title", name=name), body=t("duplicate_body", name=name))
         self.win, self.theme = win, theme
@@ -144,6 +149,7 @@ class DuplicateDialog(Adw.AlertDialog):
         self.connect("response", self.on_response)
 
     def on_response(self, _dialog, response):
+        """Only with a yes: the copy, and its editor."""
         if response != "create":
             return
         name = self.theme.get("name", self.theme["id"])
@@ -169,6 +175,7 @@ class ColourEditor(Adw.Dialog):
     colour and how well it reads. Save writes theme.toml (and applies it when it is in use)."""
 
     def __init__(self, win, theme, palette):
+        """Each colour of the palette with its button, and the preview."""
         super().__init__(title=t("edit_title", name=theme.get("name", theme["id"])),
                          content_width=860, content_height=640)
         self.win, self.theme, self.palette = win, theme, palette
@@ -250,6 +257,7 @@ class ColourEditor(Adw.Dialog):
         ask.present(self)
 
     def look(self):
+        """The theme with what has been changed."""
         return Look(self.edited(), self.palette)
 
     def edited(self):
@@ -259,6 +267,7 @@ class ColourEditor(Adw.Dialog):
                     button_layout=engine.BUTTON_LAYOUTS[getattr(self, "side", engine.button_side(self.theme))])
 
     def show_palette(self):
+        """The buttons with the colours of this palette."""
         self.loading = True
         colours = self.edited()["palettes"][self.palette]
         for key, button in self.buttons.items():
@@ -269,15 +278,18 @@ class ColourEditor(Adw.Dialog):
         self.update()
 
     def on_side(self, button, side):
+        """What the preview shows."""
         if button.get_active():
             self.side = side
             self.update()
 
     def on_palette(self, dropdown, _pspec):
+        """Another palette of the theme."""
         self.palette = self.ids[dropdown.get_selected()]
         self.show_palette()
 
     def on_colour(self, button, _pspec, key):
+        """A colour was changed: kept here, not in the theme yet."""
         if self.loading:
             return
         c = button.get_rgba()
@@ -327,12 +339,14 @@ class ColourEditor(Adw.Dialog):
         in_use = self.win.state["theme"] == theme_id
 
         def work():
+            """The theme written; if it is the one in use, put on again."""
             engine.change_theme(theme_id, edits, side)
             saved.append(True)
             Look._terminals.clear()
             return engine.apply() if in_use else []            # as it is: GNOME's mode is not the colours'
 
         def done(error):
+            """Closed when it was saved; else it stays open, with what was changed."""
             self.win.reload_themes(refresh=False)
             self.get_child().set_sensitive(True)
             if saved:

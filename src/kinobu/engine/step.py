@@ -111,8 +111,3 @@ class Block:
     def describe(self, ctx: Ctx) -> str:
         """What the block does in this run."""
         return self.update_desc if ctx.updating and self.update_desc else self.desc
-
-
-def already(_: Ctx) -> Change | None:
-    """A check for actions with no state to compare: never done."""
-    return None

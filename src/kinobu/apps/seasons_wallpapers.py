@@ -27,7 +27,9 @@ from kinobu.apps.seasons_parts import (  # noqa: E402
 
 
 class WallpaperCard(Gtk.Box):
+    """The wallpaper of one workspace."""
     def __init__(self, win, index):
+        """Its picture and its two buttons."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL, css_classes=["card", "season"])
         self.win, self.index = win, index
         self.set_overflow(Gtk.Overflow.HIDDEN)
@@ -57,6 +59,7 @@ class WallpaperCard(Gtk.Box):
         self.change = change
 
     def draw(self, p, w, h):
+        """The picture, or the theme's own drawing until there is one."""
         texture = PICTURES.get(self.path, p.widget) if self.path else None
         if not texture:
             draw_wallpaper(self.win.look_preview(), p, w, h)
@@ -68,11 +71,13 @@ class WallpaperCard(Gtk.Box):
         p.unclip()
 
     def on_everywhere(self):
+        """The same one in every workspace."""
         path = self.path
         if path:
             self.win.run(lambda: engine.pick(wallpaper_everywhere=path), t("wh_all_set"))
 
     def on_change(self, _button):
+        """Ask for a file."""
         dialog = Gtk.FileDialog(title=t("choose_wallpaper", n=self.index + 1), modal=True)
         images = Gtk.FileFilter(name=t("images"))
         images.add_pixbuf_formats()            # those that GNOME can draw
@@ -84,6 +89,7 @@ class WallpaperCard(Gtk.Box):
             dialog.set_initial_folder(Gio.File.new_for_path(pictures))
 
         def done(d, result):
+            """The file, or none."""
             try:
                 path = whereabouts(d.open_finish(result))
             except GLib.Error:
@@ -101,7 +107,9 @@ class WallpaperCard(Gtk.Box):
 
 
 class WallpapersPage:
+    """The page of the wallpapers."""
     def __init__(self, win):
+        """A card for each workspace, and the door to Wallhaven."""
         self.win = win
         self.widget, page = page_box(t("wallpapers_intro"))
         self.follow = FollowRow(win, ["wallpapers"], t("follow_wallpapers"))
@@ -117,6 +125,7 @@ class WallpapersPage:
         self.cards = []
 
     def refresh(self, state, busy=False):
+        """As many cards as workspaces, with what is in use now."""
         state["follow_wallpapers"] = self.follow.refresh(state, busy)
         count = len(state["use"]["wallpapers"])
         while len(self.cards) < count:
@@ -130,6 +139,7 @@ class WallpapersPage:
 
 
 def pictures_folder():
+    """Where what is downloaded goes: the person's Pictures."""
     pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or os.path.join(engine.HOME, "Pictures")
     return os.path.join(pictures, "Wallhaven")
 
@@ -155,6 +165,7 @@ def use_button(window, picture, css):
     popover = Gtk.Popover(child=menu)
 
     def item(label, action):
+        """One of the choices."""
         button = Gtk.Button(label=label, css_classes=["flat"])
         button.get_child().set_xalign(0)
         button.connect("clicked", lambda b: (popover.popdown(), action()))
@@ -176,6 +187,7 @@ class WallhavenDetail(Adw.Dialog):
     """One picture, large: the thumbnail at once, the full picture when it has arrived."""
 
     def __init__(self, window, picture, texture):
+        """The small picture until the big one comes."""
         super().__init__(title=size_of(picture), content_width=1000, content_height=680)
         self.wanted = picture
         self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, can_shrink=True, vexpand=True,
@@ -205,6 +217,7 @@ class WallhavenDetail(Adw.Dialog):
         self.spinner.set_visible(True)
 
         def work():
+            """The big one, out of the thread of the window."""
             texture = error = None
             try:
                 texture = Gdk.Texture.new_from_filename(wallhaven.full(self.wanted))
@@ -213,6 +226,7 @@ class WallhavenDetail(Adw.Dialog):
             GLib.idle_add(done, texture, error)
 
         def done(texture, error):
+            """It is shown, or it is said that it did not come."""
             self.spinner.set_visible(False)
             if texture:
                 self.picture.set_paintable(texture)
@@ -226,6 +240,7 @@ class WallhavenCard(Gtk.Box):
     """One picture: its thumbnail, size, and a menu to use it on a workspace or on all of them."""
 
     def __init__(self, window, picture):
+        """A place for the picture, that comes later, and its buttons."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL, css_classes=["card", "season"])
         self.window, self.picture, self.texture = window, picture, None
         self.set_overflow(Gtk.Overflow.HIDDEN)
@@ -241,6 +256,7 @@ class WallhavenCard(Gtk.Box):
         self.append(row)
 
     def set_thumbnail(self, path):
+        """The small picture came."""
         try:
             self.texture = Gdk.Texture.new_from_filename(path)
         except GLib.Error:
@@ -248,6 +264,7 @@ class WallhavenCard(Gtk.Box):
         self.canvas.queue_draw()
 
     def draw(self, p, w, h):
+        """The picture, cut to its place."""
         if not self.texture:
             p.rect(0, 0, w, h, black(0.12))
             return
@@ -263,6 +280,7 @@ class WallhavenWindow(Adw.Window):
     the most popular, or what you type. Using one downloads it to Pictures/Wallhaven."""
 
     def __init__(self, win):
+        """The ways of looking, the words, and the first search."""
         super().__init__(transient_for=win, modal=False, title="Wallhaven",
                          default_width=1000, default_height=780)
         self.win, self.next, self.busy, self.generation = win, None, False, 0
@@ -319,6 +337,7 @@ class WallhavenWindow(Adw.Window):
         self.start("random")
 
     def query(self, mode):
+        """The words, the order and the colour of a way of looking."""
         if mode == "theme":
             return self.suggestion[0], "relevance", self.suggestion[1]
         if mode == "top":
@@ -343,6 +362,7 @@ class WallhavenWindow(Adw.Window):
         self.load()
 
     def load(self):
+        """The next page of the search, one at a time."""
         if not self.next or self.busy:
             return
         self.busy = True
@@ -352,6 +372,7 @@ class WallhavenWindow(Adw.Window):
         generation = self.generation
 
         def work():
+            """Asked out of the thread of the window."""
             try:
                 found, nxt = wallhaven.search(query, sorting, page, seed, colour, self.atleast)
                 error = None
@@ -361,6 +382,7 @@ class WallhavenWindow(Adw.Window):
         threading.Thread(target=work, daemon=True).start()
 
     def loaded(self, generation, found, nxt, error):
+        """A card for each picture that came, or what went wrong."""
         self.busy = False
         if generation != self.generation:   # a newer search started meanwhile and waited for this one
             self.load()
@@ -388,6 +410,7 @@ class WallhavenWindow(Adw.Window):
             notice(self.toasts, error, 6)
 
         def thumbs():   # one after another, in the background
+            """The small pictures, one after another, while the search is still this one."""
             for card in cards:
                 if generation != self.generation:
                     return
@@ -407,6 +430,7 @@ class WallhavenWindow(Adw.Window):
         self.asked.update(dict.fromkeys(self.asked if workspace is None else [workspace], order))
 
         def work():
+            """Download it and use it where it was asked, but for a workspace that was given another one meanwhile."""
             path = wallhaven.download(picture, pictures_folder())
             still = [i for i, last in self.asked.items() if last is order]
             if len(still) == engine.WALL_SLOTS:

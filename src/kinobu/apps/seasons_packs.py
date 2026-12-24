@@ -25,6 +25,7 @@ class PackCard(Gtk.Box):
     """One icon pack or cursor theme: its name, a sample and Use."""
 
     def __init__(self, win, kind, pack_id, name):
+        """Its pictures, its name and its button."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10, css_classes=["card", "season"])
         self.win, self.kind, self.pack_id = win, kind, pack_id
         top = Gtk.Box(spacing=8, margin_top=14, margin_start=14, margin_end=14)
@@ -77,6 +78,7 @@ class PackCard(Gtk.Box):
         return True
 
     def refresh(self, state, busy=False):
+        """The mark of the one in use, and the button of the others."""
         in_use = state["use"].get(self.kind) == self.pack_id
         self.badge.set_visible(in_use)
         self.theirs.set_visible(state["theme_" + self.kind] == self.pack_id and not in_use)
@@ -85,7 +87,9 @@ class PackCard(Gtk.Box):
 
 
 class PacksPage:
+    """The page of the icons, or of the cursors."""
     def __init__(self, win, kind):
+        """A card for each pack that is installed."""
         self.win, self.kind = win, kind
         self.widget, page = page_box(t(f"{kind}_intro"))
         self.follow = FollowRow(win, [kind], t(f"follow_{kind}"))
@@ -117,6 +121,7 @@ class PacksPage:
         return False
 
     def refresh(self, state, busy=False):
+        """What is in use now."""
         state["follow_" + self.kind] = self.follow.refresh(state, busy)
         for card in self.cards:
             card.refresh(state, busy)
@@ -131,6 +136,7 @@ class FontGroup:
     """One kind of font: a row per family (written in it), its size and any other font."""
 
     def __init__(self, win, kind, families, sample, installed):
+        """The fonts that Kinobu brings, another one, and the size."""
         self.win, self.kind = win, kind
         self.group = Adw.PreferencesGroup(title=t(kind), description=t(kind + "_desc"))
         if kind == "monospace_font":   # every Nerd Font installed, after the usual ones
@@ -163,23 +169,28 @@ class FontGroup:
         self.quiet = False
 
     def current(self, state):
+        """The family in use and its size."""
         value = state["use"][self.kind]
         return engine.font_family(value), (value.rsplit(" ", 1)[-1] if value != engine.font_family(value) else "11")
 
     def choose(self, family):
+        """Another family, in the same size."""
         _, size = self.current(self.win.state)
         self.win.run(lambda: engine.pick(**{self.kind: f"{family} {size}"}), t("now_using", name=family))
 
     def on_family(self, check, family):
+        """One of the list."""
         if check.get_active() and not self.quiet:
             self.choose(family)
 
     def on_other(self, button, _pspec):
+        """One of all that the computer has."""
         desc = button.get_font_desc()
         if desc and not self.quiet:
             self.choose(desc.get_family())
 
     def on_size(self, row, _pspec):
+        """The same family in another size."""
         if self.quiet:
             return
         family, _ = self.current(self.win.state)
@@ -207,7 +218,9 @@ class FontGroup:
 
 
 class FontsPage:
+    """The page of the two fonts."""
     def __init__(self, win):
+        """Both, with what makes them follow the theme."""
         page = Adw.PreferencesPage(description=t("fonts_intro"))
         self.follow = FollowRow(win, ["interface_font", "monospace_font"], t("follow_fonts"))
         page.add(self.follow.group)
@@ -219,6 +232,7 @@ class FontsPage:
         self.widget = page
 
     def refresh(self, state, busy=False):
+        """What is in use now."""
         state["follow_fonts"] = self.follow.refresh(state, busy)
         for g in self.groups:
             g.refresh(state, busy)

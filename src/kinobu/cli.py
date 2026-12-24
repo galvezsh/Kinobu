@@ -242,6 +242,19 @@ def main(argv: list[str]) -> int:
         system.files.cleanup()
 
 
+def mode_for(command: str, extra: list[str], installed: bool, system: System, paths: Paths) -> str:
+    """What a command does here: `plan` with no more words, what would come next; `user` and `check`, for who may not use sudo, their own part."""
+    user = USER_UPDATE if system.files.is_file(paths.user_version) else USER
+    own_part = installed and not administrator(system)
+    if command == "plan":
+        if extra and extra[0] in ("install", "update", "user"):
+            return {"install": INSTALL, "update": UPDATE, "user": user}[extra[0]]
+        return user if own_part else UPDATE if installed and user == USER_UPDATE else INSTALL
+    if command == "user" or command == "check" and own_part:
+        return user
+    return UPDATE if command == "update" else INSTALL
+
+
 def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: Paths) -> int:
     """check, list, remove, rollback, plan, install, update and user."""
     from kinobu import blocks as registry
@@ -260,18 +273,7 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
         return go_back(ui, system, paths)
     if "--restore" in extra:
         return restore(ui, system, paths)
-    user_has = system.files.is_file(paths.user_version)
-    own_part = installed and not administrator(system)         # who may not use sudo has their own part to look at
-    if command == "plan":
-        target = extra[0] if extra and extra[0] in ("install", "update", "user") else (
-            "user" if own_part else "update" if installed and user_has else "install")
-        mode = {"install": INSTALL, "update": UPDATE, "user": USER_UPDATE if user_has else USER}[target]
-    elif command == "user" or command == "check" and own_part:
-        mode = USER_UPDATE if user_has else USER
-    elif command == "update":
-        mode = UPDATE
-    else:
-        mode = INSTALL
+    mode = mode_for(command, extra, installed, system, paths)
     user_mode = mode in (USER, USER_UPDATE)
     if user_mode:
         system.files.system_writes = False
@@ -306,9 +308,7 @@ def run_command(command: str, extra: list[str], ui: Ui, system: System, paths: P
 
     if mode in (INSTALL, USER):
         what = "your software" if mode == INSTALL else "your AI agents"
-        if not wait_enter(ui, f"Press Enter to choose {what}, or Q to quit."):
-            return cancelled(ui)
-        picked = choose_software(ui, ctx)
+        picked = choose_software(ui, ctx) if wait_enter(ui, f"Press Enter to choose {what}, or Q to quit.") else None
         if picked is None:
             return cancelled(ui)
         ctx.chosen = picked

@@ -23,6 +23,7 @@ OWN_SOUNDS = os.path.join(DATA, "kinobu", "sounds")
 
 
 def kinobu_sound(which):
+    """The file of one of Kinobu's sounds."""
     return os.path.join(KINOBU_SOUNDS, f"{which}.oga")
 
 

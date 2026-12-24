@@ -26,7 +26,7 @@ who waits, and until when? who else can call this, and with what? what is done t
 - [x] F4. The other apps: Ripple, Trail, Sprout, Echo, Iris, the notices, the text of the screen; each with no network, no hardware, another language, a font twice as large, the keyboard alone — 34 faults
 - [x] F5. The extension, file by file: what it leaves behind when it goes off, what it does with GNOME's own parts that may not be there — 15 faults (and "Dark Style", of F3)
 - [x] F6. The tools and the terminal: `launch.py`, `do.py`, `boot_splash.py`, `files/shell/`, the texts in the six languages (a key that is missing, a mark that is not filled) — 17 faults
-- [ ] F7. The tests themselves: AC7 and AC8 (three of Willow's fail in an English computer), and those that pass without looking at anything
+- [x] F7. The tests themselves: AC7 and AC8, and those that pass without looking at anything — 91 % of the lines; 1095 tests; of 1,347 changes made on purpose in what touches the computer, 155 were seen by none (more than 260 before), and what is left are numbers and words of the screen
 
 ## What is slow or heavy
 - [ ] L1. The start of each app and of each command: what is imported and not used, what is read twice, what could wait
@@ -35,7 +35,7 @@ who waits, and until when? who else can call this, and with what? what is done t
 - [ ] L4. The table of what another language would give, program by program (out of scope to do it)
 
 ## What is too much
-- [ ] C1. What nothing uses, what is twice, and the knots (AC6). `theme.py` and `seasons.py` cut by subjects, with their pictures the same before and after
+- [x] C1. What nothing uses, what is twice, and the knots (AC6). `theme.py` and `seasons.py` cut by subjects, with their pictures the same before and after — the functions that radon still calls D are lists: one case, one refusal or one key after another, with nothing inside, that read better whole than in pieces
 - [ ] C2. The documents: what they say is so; what is history goes out of what has to be read each time
 
 ## The skills
