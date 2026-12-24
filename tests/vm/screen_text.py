@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from shortcuts import clear, js, keys, notices, soon
+from shortcuts import clear, js, keys, notices, said_that, soon
 
 SENTENCES = {
     "es": "El pingüino comió piñones en el jardín, ¿verdad? ¡Qué ilusión!",
@@ -198,7 +198,7 @@ def leaving() -> None:
     subprocess.run(["gnome-extensions", "disable", "shell@kinobu.os"], check=False)
     time.sleep(1)
     keys("Super_L", "Shift_L", "t")
-    check("without the extension it says what to do", soon(lambda: "log out and in again" in notices(), 6))
+    check("without the extension it says what to do", soon(lambda: said_that("no_marking"), 6))
     subprocess.run(["gnome-extensions", "enable", "shell@kinobu.os"], check=False)
 
 

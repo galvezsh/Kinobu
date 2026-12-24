@@ -2,7 +2,7 @@
 """Draws the background of the login screen (GDM): a dark gradient in Kinobu's colours with the
 wordmark large in the middle, blurred and dimmed, so it reads as Kinobu without getting in the way
 of the password. Writes files/branding/login-background.jpg (2560 × 1440); the setup puts it in
-the login screen's theme (files/apps/kinobu-login-screen)."""
+the login screen's theme (src/kinobu/tools/login_screen.py)."""
 import math
 import pathlib
 

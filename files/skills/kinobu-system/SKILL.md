@@ -52,16 +52,16 @@ The user may call them by name; open them with `@LAUNCHER@ <command>`.
 
 ## Investigating the system
 
-Anything that needs many commands or long output (logs, drivers, services, why something
+What needs many commands or long output (logs, drivers, services, why something
 fails) fills your context: hand it to the read-only `kinobu-inspector` subagent if your tool has it,
 and keep only its report. The loop is in [agents.md](agents.md).
 
 ## @APP_NAME@ itself
 
-- Updating it: `kinobu update` (in a terminal, as the user) brings the latest published
+- Updating it: `kinobu update` (in a terminal, as the user) brings the latest
   @APP_NAME@, then Ubuntu, the apps and the agents; `kinobu plan` only shows it. What the user
   took out or changed stays so; `kinobu install` puts back what they took out.
 - `kinobu list all`: what it installed and changed, and what was there before.
 - For the user: `kinobu rollback` (bad update), `kinobu remove`.
 - Logs of each run and the GNOME settings saved before it (last 10): `~/.local/state/@APP_ID@/`.
-  Back to one: `dconf reset -f / && dconf load / < <file>`, then log out and in.
+  Back to one: `(dconf reset -f / && dconf load /) < <file>` (keep the brackets), then log out and in.

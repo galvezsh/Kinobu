@@ -94,7 +94,7 @@ To undo only one thing (what you take out, or change, stays so in the updates; `
 
 | To undo | Do |
 |---|---|
-| All GNOME settings | `dconf reset -f / && dconf load / < ~/.local/state/kinobu/dconf-<date>.ini`, then log out and in. The oldest of those files, never deleted, is from before Kinobu |
+| All GNOME settings | `(dconf reset -f / && dconf load /) < ~/.local/state/kinobu/dconf-<date>.ini`, then log out and in. The oldest of those files, never deleted, is from before Kinobu |
 | Shell changes | Remove the `kinobu` block from `~/.bashrc` (a backup is in `~/.bashrc.kinobu.bak`) and `rm -rf ~/.oh-my-bash` |
 | App colours | Remove the `kinobu` block from `~/.config/gtk-4.0/gtk.css` and `~/.config/gtk-3.0/gtk.css` (applying a theme in Seasons puts it back) |
 | Agent context and notifications | Remove the `kinobu` links, block and hook entries in `~/.claude/` |

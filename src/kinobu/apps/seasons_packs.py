@@ -156,7 +156,7 @@ class FontGroup:
             check.connect("toggled", self.on_family, family)
             self.group.add(row)
             self.rows[family] = check
-        self.other = Adw.ActionRow(title=t("other_font"))
+        self.other = Adw.ActionRow(title=t("other_font"), use_markup=False)      # the name of a font of theirs
         dialog = Gtk.FontDialog(title=t("other_font"))
         self.chooser = Gtk.FontDialogButton(dialog=dialog, level=Gtk.FontLevel.FAMILY, valign=Gtk.Align.CENTER)
         self.chooser.connect("notify::font-desc", self.on_other)

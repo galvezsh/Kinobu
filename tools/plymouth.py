@@ -4,7 +4,7 @@ the maker's logo, as Windows does with its dots. Every ring turns (the outer one
 inner ones each its own way and speed, so their notches meet and part) and the golden centre
 breathes; every ring turns a whole number of times per loop, so the loop has no seam. Also
 bgrt-fallback.png, the still logo shown instead of the maker's when the firmware has none (a
-virtual machine, some desktops). files/apps/kinobu-boot-splash installs them.
+virtual machine, some desktops). src/kinobu/tools/boot_splash.py installs them.
 
     python3 tools/plymouth.py                     # files/branding/plymouth/throbber-0001.png …
     python3 tools/plymouth.py --preview out.gif   # only an animated preview, to look at it
