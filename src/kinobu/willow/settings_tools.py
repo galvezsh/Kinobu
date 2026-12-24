@@ -344,14 +344,13 @@ def scroll_speed(value: str) -> Plan:
 
 
 def gesture(value: str) -> Plan:
-    """What a swipe does: "3-up apps"."""
+    """What a swipe does, or the hand as it closes or opens: "3-up apps"."""
     slot, _space, action = value.partition(" ")
-    fingers, _dash, way = slot.partition("-")
-    if fingers not in map(str, ripple.FINGERS) or way not in ripple.WAYS:
-        raise Refused("gesture: the fingers and the way (3-sides, 3-up, 3-down, 4-sides, 4-up or 4-down), a space and "
-                      "what it does.")
-    if action not in ripple.WAYS[way]:
-        raise Refused(f"{slot} can do: {', '.join(ripple.WAYS[way])} (gnome is GNOME's own).")
+    if slot not in ripple.SLOTS:
+        raise Refused(f"gesture: which one ({', '.join(ripple.SLOTS)}), a space and what it does. 4-pinch is closing the thumb and "
+                      "three fingers, 4-spread is opening them.")
+    if action not in ripple.SLOTS[slot]:
+        raise Refused(f"{slot} can do: {', '.join(ripple.SLOTS[slot])} (gnome is GNOME's own).")
     if not ripple.has_touchpad():
         raise Refused("This computer has no touchpad.")
     words = texts("ripple", LANG)
@@ -367,9 +366,10 @@ def gesture(value: str) -> Plan:
             same(ripple.gestures, after)
             ripple.choose(slot, before.get(slot, ripple.GNOME))
             return "The gestures are as they were before."
-        return Done(f"Swiping {slot} does {action} now.", undo)
+        return Done(f"The gesture {slot} does {action} now.", undo)
+    group, way = ripple.names(slot)
     does = words[f"{way}_gnome" if action == ripple.GNOME else f"do_{action}"]
-    return Plan(run, f"{words[f'fingers_{fingers}']}, {words[way].lower()}: {does}")
+    return Plan(run, f"{words[group]}, {words[way].lower()}: {does}")
 
 
 SETTINGS: dict[str, Callable[[str], Plan]] = {

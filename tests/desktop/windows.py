@@ -124,7 +124,7 @@ def ripple():
     library, config = HOME / "libkinobu-scroll.so", Path(kept.CONFIG)
     library.write_text("")
     config.parent.mkdir(parents=True, exist_ok=True)
-    config.write_text('{"later": 1, "gestures": {"3-up": "explode", "5-up": "apps", "4-down": "lock"}}')
+    config.write_text('{"later": 1, "gestures": {"3-up": "explode", "5-up": "apps", "4-down": "lock", "4-pinch": "apps"}}')
 
     def use(app, _argv):
         """What somebody does with it."""
@@ -132,6 +132,7 @@ def ripple():
         draw(win, "ripple")
         print("ripple, big letters:", short(win), "| by keyboard:", by_keyboard(win))
         print("ripple, as the file says:", win.rows["4-down"][0].get_selected_item().get_string(), "|", win.rows["3-up"][0].get_selected())
+        print("ripple, the hand:", *(win.rows[slot][0].get_selected_item().get_string() for slot in ("4-pinch", "4-spread")))
         kept.choose("4-up", "terminal")
         win.rows["3-sides"][0].set_selected(1)
         print("ripple, the file:", " ".join(config.read_text().split()).replace("{ ", "{").replace(" }", "}"))

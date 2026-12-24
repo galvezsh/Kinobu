@@ -146,6 +146,10 @@ class TestWholeRuns(unittest.TestCase):
             self.assertEqual(json.loads(files.read_text(gestures)), {"gestures": own.GESTURES}, mode)
             self.assertEqual(files.read_text(speed), "50\n", mode)
             self.assertIn(f"LD_PRELOAD={self.w.ctx.paths.prefix}/lib/kinobu/libkinobu-scroll.so\n", files.read_text(unit), mode)
+        files.put_user(gestures, '{"gestures": {"4-up": "lock"}}')      # chosen before 0.7.1: the hand's two do not come by themselves
+        for mode in (UPDATE, INSTALL):
+            run(self.w, mode)
+            self.assertEqual(files.read_text(gestures), '{"gestures": {"4-up": "lock"}}', mode)
         files.put_user(gestures, '{"gestures": {}}')                    # GNOME's, chosen in Ripple: its own speed too
         files.remove_user(speed)
         files.remove_user(unit)

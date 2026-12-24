@@ -17,15 +17,21 @@ LIBRARY = Paths.installed().prefix / "lib/kinobu/libkinobu-scroll.so"
 SPEED = Path(shellext.FOLDER) / "scroll-speed"          # a percentage of GNOME's
 DROP_IN = Path.home() / ".config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf"
 SLOWEST, USUAL, FASTEST = 25, 100, 200                  # the library takes nothing outside
-FINGERS = (3, 4)
 GNOME = "gnome"                     # GNOME's own gesture: its slot is left out of the file
 PAIRS = ("windows", "tracks", "nothing")
 ACTIONS = ("overview", "apps", "desktop", "maximise", "minimise", "close", "notifications", "quick-settings",
            "screenshot", "lock", "play", "terminal", "browser", "agent", "willow", "nothing")
-# What each way offers. Up is already the overview in GNOME, and down does nothing there
-WAYS = {"sides": (GNOME, *PAIRS),
-        "up": (GNOME, *(a for a in ACTIONS if a != "overview")),
-        "down": (GNOME, *(a for a in ACTIONS if a != "nothing"))}
+# What each gesture offers. Up is already the overview in GNOME; down, and closing or opening the hand, do nothing there
+SIDES, UP = (GNOME, *PAIRS), (GNOME, *(a for a in ACTIONS if a != "overview"))
+REST = (GNOME, *(a for a in ACTIONS if a != "nothing"))
+SLOTS = {"3-sides": SIDES, "3-up": UP, "3-down": REST, "4-sides": SIDES, "4-up": UP, "4-down": REST,
+         "4-pinch": REST, "4-spread": REST}             # the thumb and three fingers: closing them, and opening them
+
+
+def names(slot: str) -> tuple[str, str]:
+    """The names of its texts: its group's and its own."""
+    fingers, _dash, way = slot.partition("-")
+    return "hand" if way in ("pinch", "spread") else f"fingers_{fingers}", way
 
 
 def written() -> dict[str, str]:
@@ -37,8 +43,7 @@ def written() -> dict[str, str]:
 def gestures() -> dict[str, str]:
     """The user's choices that are valid: slot ("3-up") → action."""
     chosen = written()
-    return {f"{n}-{way}": chosen[f"{n}-{way}"] for n in FINGERS for way, offered in WAYS.items()
-            if chosen.get(f"{n}-{way}") in offered[1:]}
+    return {slot: chosen[slot] for slot, offered in SLOTS.items() if chosen.get(slot) in offered[1:]}
 
 
 def choose(slot: str, action: str) -> None:

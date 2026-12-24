@@ -252,8 +252,13 @@ class TestSetting(Base):
         self.assertEqual((ripple.scroll_speed(), ripple.gestures()), (100, {"4-up": "lock"}))
         self.call("setting", name="gesture", value="4-up gnome")
         self.assertEqual(ripple.gestures(), {})
+        self.call("setting", name="gesture", value="4-pinch terminal")          # closing the hand
+        self.assertEqual(ripple.gestures(), {"4-pinch": "terminal"})
+        self.call("undo")
+        self.assertEqual(ripple.gestures(), {})
         self.assertIn("overview", self.refused("setting", name="gesture", value="3-down explode"))
-        for value in ("9-up apps", "3-up", "up apps", ""):
+        self.assertIn("4-spread", self.refused("setting", name="gesture", value="pinch apps"))
+        for value in ("9-up apps", "3-up", "up apps", "", "3-pinch apps", "4-pinch nothing"):
             self.refused("setting", name="gesture", value=value)
         self.refused("setting", name="scroll_speed", value="500")
         self.patch(ripple, "has_touchpad", lambda: False)

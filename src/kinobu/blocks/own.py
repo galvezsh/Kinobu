@@ -17,8 +17,10 @@ OWN_EXTENSION = "shell@kinobu.os"          # files/extension: the panels' colour
 SCROLL_LIBRARY = "libkinobu-scroll.so"     # files/scroll; its name is also in apps/ripple_settings.py
 SCROLL_UNIT = ".config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf"      # in the home folder: what loads it
 # What Ripple starts with (tried by the author, 2026-12-23): three fingers move between desktops and windows, as on a Mac
-# (what is not here is GNOME's own gesture), four handle the window in use, and two scroll at half of GNOME's speed
-GESTURES = {"3-down": "desktop", "4-sides": "windows", "4-up": "maximise", "4-down": "minimise"}
+# (what is not here is GNOME's own gesture), four handle the window in use, and two scroll at half of GNOME's speed.
+# The thumb and three fingers close to the apps and open to the desktop, as on a Mac too (2026-12-24)
+GESTURES = {"3-down": "desktop", "4-sides": "windows", "4-up": "maximise", "4-down": "minimise",
+            "4-pinch": "apps", "4-spread": "desktop"}
 SCROLL_SPEED = 50
 USER_THEMES = "user-theme@gnome-shell-extensions.gcampax.github.com"
 ENABLED, DISABLED = "/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions"

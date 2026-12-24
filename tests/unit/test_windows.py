@@ -91,8 +91,8 @@ class TestWindows(unittest.TestCase):
         """Ripple, Echo and the window of its drives, Iris, Trail and Sprout: with the keyboard alone, with letters of twice their size, and
         with what goes wrong in each one."""
         out = windows("ripple,echo,repair,iris,trail,sprout")
-        for line in ("ripple, big letters: fits | by keyboard: 10", "ripple, as the file says: Lock the screen | 0",
-                     'ripple, the file: {"later": 1, "gestures": {"3-up": "explode", "5-up": "apps", "4-down": "lock", "4-up": "terminal", "3-sides": "windows"}}',
+        for line in ("ripple, big letters: fits | by keyboard: 12", "ripple, as the file says: Lock the screen | 0", "ripple, the hand: All apps Nothing",
+                     'ripple, the file: {"later": 1, "gestures": {"3-up": "explode", "5-up": "apps", "4-down": "lock", "4-pinch": "apps", "4-up": "terminal", "3-sides": "windows"}}',
                      "ripple, what Willow did is seen: Terminal", "ripple, all of GNOME: {} 0 False",
                      "ripple, not kept: 0 ['It could not be saved: the disk may be full']", "ripple, a speed: 50 log out: True", "ripple, closed at once: 60 True",
                      "ripple, a wheel over the speed: none", "echo, log_out: Log out and in once so that these notices start working. | None",

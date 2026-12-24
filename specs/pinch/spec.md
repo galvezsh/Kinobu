@@ -40,7 +40,7 @@ It reaches GNOME as `TOUCHPAD_PINCH` of four fingers, nothing uses it, and it wa
 - **Willow**: `gesture` takes the slots of `SLOTS`; its line in the tool `setting` names `4-pinch` and `4-spread`. A tool's text changes: the evals are run again.
 
 ## Tasks
-- [ ] P1: `SLOTS`, Ripple, the texts, `GESTURES` of `blocks/own.py` (AC1, AC8, AC10)
+- [x] P1: `SLOTS`, Ripple, the texts, `GESTURES` of `blocks/own.py` (AC1, AC8, AC10)
   - Check: `test_apps.py`, `test_blocks.py` (a first time has them, an update does not), `test_windows.py` with a picture of the window
 - [ ] P2: `pinch.js`, `gestures.js`, the rules and their tests (AC2 to AC7) `[high]`
   - Does too: `tests/vm/touchpad.py` learns to pinch (`p4:1.3:0.45`, from `drafts/pinch/pinchpad.py`)

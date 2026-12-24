@@ -1067,6 +1067,18 @@ class TestRipple(unittest.TestCase):
         self.ripple.clear()
         self.assertEqual(json.loads(self.file.read_text()), {"later": 1, "gestures": {}})
 
+    def test_the_hand(self):
+        """Closing and opening the thumb and three fingers are two more: what 0.7.0 leaves in the file when it changes another is there on
+        coming back."""
+        self.file.parent.mkdir()
+        self.file.write_text('{"gestures": {"4-pinch": "apps", "4-spread": "nothing", "3-pinch": "apps"}}')
+        self.assertEqual(self.ripple.gestures(), {"4-pinch": "apps"})           # it already does nothing: "gnome"
+        self.ripple.choose("4-spread", "desktop")
+        self.ripple.choose("4-pinch", "gnome")
+        self.assertEqual(self.ripple.gestures(), {"4-spread": "desktop"})
+        self.assertEqual({slot: self.ripple.names(slot) for slot in ("3-up", "4-down", "4-pinch", "4-spread")},
+                         {"3-up": ("fingers_3", "up"), "4-down": ("fingers_4", "down"), "4-pinch": ("hand", "pinch"), "4-spread": ("hand", "spread")})
+
     def test_wrong_file(self):
         """A broken file or an unknown action is GNOME's gesture, never a crash."""
         self.file.parent.mkdir()
@@ -1118,6 +1130,9 @@ class TestRipple(unittest.TestCase):
             texts = json.loads(language.read_text())["ripple"]
             for action in (*self.ripple.ACTIONS, *self.ripple.PAIRS):
                 self.assertIn(f"do_{action}", texts, language.name)
+            for slot in self.ripple.SLOTS:
+                group, way = self.ripple.names(slot)
+                self.assertLessEqual({group, way, f"{way}_gnome"}, set(texts), language.name)
 
 
 class TestEcho(unittest.TestCase):

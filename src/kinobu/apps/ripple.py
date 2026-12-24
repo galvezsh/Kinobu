@@ -1,4 +1,5 @@
-"""Ripple, Kinobu's touchpad app: what a swipe with three or four fingers does, and the scroll speed. It writes
+"""Ripple, Kinobu's touchpad app: what a swipe with three or four fingers does, or the hand as it
+closes or opens, and the scroll speed. It writes
 ~/.config/kinobu/ripple.json; Kinobu's GNOME extension (files/extension, gestures.js) follows the file, so a
 choice works at once. A gesture that is not in the file is GNOME's own.
 
@@ -17,16 +18,16 @@ from kinobu.apps import choices  # noqa: E402
 from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.apps.ripple_settings import (  # noqa: E402
     FASTEST,
-    FINGERS,
     GNOME,
     LIBRARY,
+    SLOTS,
     SLOWEST,
     USUAL,
-    WAYS,
     choose,
     clear,
     gestures,
     has_touchpad,
+    names,
     scroll_speed,
     scroll_works,
     set_scroll_speed,
@@ -42,21 +43,23 @@ def t(key: str) -> str:
 
 
 class Window(choices.Choices):
-    """One group per number of fingers, one row per way."""
+    """One group for each number of fingers and one for the hand, with a row for each way."""
 
     def __init__(self, app: Adw.Application) -> None:
         """Build the window from the file."""
         super().__init__(app, "Ripple", t, 760)
         self.rows: dict[str, tuple[Adw.ComboRow, tuple[str, ...]]] = {}        # by slot, with what each one offers
-        for fingers in FINGERS:
-            group = Adw.PreferencesGroup(title=t(f"fingers_{fingers}"))
-            for way, offered in WAYS.items():
-                row = Adw.ComboRow(title=t(way))
-                row.set_model(Gtk.StringList.new([t(f"{way}_gnome") if a == GNOME else t(f"do_{a}") for a in offered]))
-                row.connect("notify::selected", self.on_choice, f"{fingers}-{way}")
-                group.add(row)
-                self.rows[f"{fingers}-{way}"] = row, offered
-            self.page.add(group)
+        groups: dict[str, Adw.PreferencesGroup] = {}
+        for slot, offered in SLOTS.items():
+            title, way = names(slot)
+            if title not in groups:
+                groups[title] = Adw.PreferencesGroup(title=t(title))
+                self.page.add(groups[title])
+            row = Adw.ComboRow(title=t(way))
+            row.set_model(Gtk.StringList.new([t(f"{way}_gnome") if a == GNOME else t(f"do_{a}") for a in offered]))
+            row.connect("notify::selected", self.on_choice, slot)
+            groups[title].add(row)
+            self.rows[slot] = row, offered
         self.page.add(Adw.PreferencesGroup(description=t("overview_note")))
         self.scale: Gtk.Scale | None = None
         if LIBRARY.is_file():
