@@ -16,6 +16,9 @@ from kinobu.errors import E_FILE, KinobuError
 
 # Shell: Oh My Bash + a Nerd Font for its icons
 OMB_URL = "https://github.com/ohmybash/oh-my-bash.git"
+# The one version of it that is brought, read before: git names a commit by the checksum of all that is in it, so nothing else can
+# come in its place. Its date (`git log -1 --format=%ct`) tells an older one from one that the person renewed by themselves
+OMB_COMMIT, OMB_TIME = "94c2977eda06f230aafa9628fcd869123f01896b", 1793179367       # 2026-10-28
 # Without the person's settings of git (another address, no certificates) nor questions: git asks on the terminal by itself, and
 # nobody would see it
 GIT_ALONE = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
@@ -48,14 +51,16 @@ ACCOUNTS = "org.freedesktop.Accounts"
 
 # --- Oh My Bash and the font ---
 def clone_omb(c: Ctx) -> None:
-    """Clone it into ~/.oh-my-bash. One that a cut left halfway goes first (git refuses a folder that is there)."""
+    """Its version put in ~/.oh-my-bash, as a clone would leave it. One that a cut left halfway goes first."""
     folder = c.paths.home / ".oh-my-bash"
     if c.sys.files.exists(folder / ".git"):
         c.sys.files.remove_user(folder)
     elif c.sys.files.exists(folder):
         raise KinobuError(E_FILE, "there is a ~/.oh-my-bash that is something else")
     with c.sys.files.beside(folder) as new:
-        c.sys.proc.run(["git", "clone", "--depth", "1", OMB_URL, str(new)], env=GIT_ALONE)
+        c.sys.proc.run(["git", "init", "--quiet", "--initial-branch=master", str(new)], env=GIT_ALONE)
+        for todo in (["remote", "add", "origin", OMB_URL], ["fetch", "--depth", "1", OMB_URL, OMB_COMMIT], ["reset", "--hard", "--quiet", OMB_COMMIT]):
+            c.sys.proc.run(["git", "-C", str(new), *todo], env=GIT_ALONE)
 
 
 def theirs_in(c: Ctx, folder: str) -> bool:
@@ -78,19 +83,27 @@ def omb_step() -> Step:
 
 
 def renew_omb(c: Ctx) -> None:
-    """Its newest version, without its own question at a terminal; and the lock that one closed there left, which stopped every other one."""
+    """Kinobu's version of it over an older one, with what the person has in it; and out with the lock that its own question left when its
+    terminal was closed."""
     folder = c.paths.home / ".oh-my-bash"
     c.sys.files.remove_user(folder / "log/update.lock")
-    c.sys.proc.run(["git", "-C", str(folder), "pull", "--ff-only", "--quiet", OMB_URL, "master"], env=GIT_ALONE, timeout=OMB_LIMIT)
+    for todo in (["fetch", "--quiet", OMB_URL, OMB_COMMIT], ["merge", "--ff-only", "--quiet", OMB_COMMIT]):
+        c.sys.proc.run(["git", "-C", str(folder), *todo], env=GIT_ALONE, timeout=OMB_LIMIT)
 
 
 def omb_renewed(ctx: Ctx) -> Step | None:
-    """Oh My Bash brought up to date; nothing for one that the person put in another way, or has in another branch."""
-    head = ctx.sys.files.read_text(ctx.paths.home / ".oh-my-bash/.git/HEAD").strip()
-    if head != "ref: refs/heads/master":
+    """Oh My Bash brought to Kinobu's version; nothing for one that the person put in another way, or has in another branch."""
+    folder = ctx.paths.home / ".oh-my-bash"
+    if ctx.sys.files.read_text(folder / ".git/HEAD").strip() != "ref: refs/heads/master":
         return None
-    return Step("shell.omb.update", "Oh My Bash is up to date", lambda c: Change("Oh My Bash is up to date"), renew_omb, always=True, optional=True,
-                failed="Oh My Bash could not be updated", hint=AGAIN)
+
+    def check(c: Ctx) -> Change | None:
+        """An older one, or one that git cannot say → a change. A newer one is the person's."""
+        said = c.sys.proc.run(["git", "-C", str(folder), "log", "-1", "--format=%ct"], env=GIT_ALONE, capture=True, check=False, live=False)
+        when = said.out.strip()
+        return None if said.ok and when.isdigit() and int(when) >= OMB_TIME else Change("Oh My Bash is up to date")
+
+    return Step("shell.omb.update", "Oh My Bash is up to date", check, renew_omb, optional=True, failed="Oh My Bash could not be updated", hint=AGAIN)
 
 
 def font_installed(c: Ctx) -> bool:

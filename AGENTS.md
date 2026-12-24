@@ -136,6 +136,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   (`AGENTS`), its name in `tools/notify.py`, a row in `files/skills/kinobu-system/agents.md`.
 - **The voices' packages**: their versions and the date in the head of `apps/tts_worker.py`, then `uv lock --script src/kinobu/apps/tts_worker.py`, and hear both engines.
 - **The logo or wordmark**: `python3 tools/branding.py`, `python3 tools/logo.py`.
+- **Oh My Bash**: read what is new since `OMB_COMMIT` (`blocks/shell.py`; github.com/ohmybash/oh-my-bash/compare/OLD...master) before raising it, with its date (`OMB_TIME`). To be looked at in each release.
 - **A release**: `VERSION` in `src/kinobu/__init__.py`, tests green, the author commits and tags,
   `kinobu rollback` tried in the test VM from it to the one before,
   then `python3 tools/release.py` builds `dist/` (signed, once `files/release-key.asc` is there: only the author puts it) and prints the `gh release create` line.

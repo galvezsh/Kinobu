@@ -503,7 +503,7 @@ class TestCutHalfway(unittest.TestCase):
 
     def clones(self):
         """The times Oh My Bash was brought."""
-        return len(self.w.proc.ran("git", "clone"))
+        return len(self.w.proc.ran("git", "init"))
 
     def test_oh_my_bash(self):
         """A clone without its file goes and comes again; a folder that is something else is the person's; nobody is asked for a password."""
@@ -520,18 +520,19 @@ class TestCutHalfway(unittest.TestCase):
         self.assertIn("Oh My Bash could not be installed", self.w.ctx.ui.report.warnings[-1])
 
     def test_renewed(self):
-        """By an update, without its own question, and with the lock that one closed there left; not one of the person's, in another branch."""
+        """An older one, by an update, to the very version that Kinobu names, and without the lock that its own question left; not one of the
+        person's, in another branch or newer."""
         run(self.w)
         lock, head = self.omb / "log/update.lock", self.omb / ".git/HEAD"
-        pulls = lambda: [argv for argv in self.w.proc.ran("git", "-C") if "pull" in argv]  # noqa: E731
+        merges = lambda: [argv for argv in self.w.proc.ran("git", "-C") if "merge" in argv]  # noqa: E731
         head.parent.mkdir()
-        for branch, times in (("mine", 0), ("master", 1)):
+        for branch, when, times in (("mine", 5, 0), ("master", shell.OMB_TIME + 5, 0), ("master", 5, 1), ("master", shell.OMB_TIME, 1)):
             head.write_text(f"ref: refs/heads/{branch}\n")
-            lock.mkdir(parents=True)
+            lock.mkdir(parents=True, exist_ok=True)
+            self.w.omb_time = when
             run(self.w, UPDATE)
-            self.assertEqual((len(pulls()), lock.exists()), (times, not times))
-            shutil.rmtree(lock, ignore_errors=True)
-        self.assertEqual(pulls()[0][-4:], ["--ff-only", "--quiet", shell.OMB_URL, "master"])
+            self.assertEqual((len(merges()), lock.exists()), (times, when != 5 or branch == "mine"), (branch, when))
+        self.assertEqual(merges()[0][-3:], ["--ff-only", "--quiet", shell.OMB_COMMIT])
         self.assertIn("DISABLE_AUTO_UPDATE=true", self.w.home(".bashrc").read_text())
 
     def test_a_clone_that_fails(self):
@@ -540,8 +541,8 @@ class TestCutHalfway(unittest.TestCase):
 
         def cut(argv):
             """The network goes out in the middle."""
-            if argv[:2] == ["git", "clone"]:
-                Path(argv[-1], ".git").mkdir(parents=True)
+            if argv[0] == "git" and "fetch" in argv:
+                Path(argv[2], ".git").mkdir(parents=True)
                 return (128, "")
             return answer(argv)
         self.w.proc.handler = cut

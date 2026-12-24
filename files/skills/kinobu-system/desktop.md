@@ -94,7 +94,8 @@ same font, or the prompt shows boxes.
 
 For a person typing, never in an agent's shell: fzf (Ctrl+R, Ctrl+T), zoxide (`z`), `lt` (eza), `bat` and `fd` (Ubuntu's
 `batcat` and `fdfind`), with the terminal's own colours. Also btop and `tldr` (`tldr -u` fetches its pages
-the first time). `cd`, `ls`, `cat` and `>` are the usual ones; `cp` and `mv` ask before writing over a file. `kinobu update` renews Oh My Bash.
+the first time). `cd`, `ls`, `cat` and `>` are the usual ones; `cp` and `mv` ask before writing over a file. `kinobu update` brings Oh My Bash to the version that @APP_NAME@ has checked;
+a newer one of the user's (`upgrade_oh_my_bash`) stays.
 
 Ptyxis opens only the window asked for (its session restore is off). New windows show fastfetch once (`~/.config/fastfetch/config.jsonc`); `ff` shows it again in
 the theme's colours. Deleting the `Managed by` line at the top of that config keeps the user's own

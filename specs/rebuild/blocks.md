@@ -130,8 +130,8 @@ With the rule and ydotool, a program of the person's that nothing confines can t
 the price of dictating in any app, and why Gate is a fence and not a wall: it stops an agent that does what it says, not a program that wants to get round it.
 
 ## shell (was "user") — `configure_user`, `update_user_files` (user.sh)
-The terminal's tools (`shell.tools`, an update brings them too), Oh My Bash cloned (never its installer; without the person's settings of git, which could send it to another address, and with no question that nobody
-would see; a clone that was cut goes and comes again; `kinobu update` renews it, and its own question at a terminal is off: closed there, it left a lock that stopped every terminal after it), the Nerd Font (pinned SHA-256; unpacked beside its folder, and there only with its four styles), the `~/.bashrc`
+The terminal's tools (`shell.tools`, an update brings them too), Oh My Bash at the commit that `OMB_COMMIT` names (never its installer; without the person's settings of git, which could send it to another address, and with no question that nobody
+would see; one that was cut goes and comes again; an update brings an older one to that commit, with what the person has in it, and leaves a newer one, that is theirs; its own question at a terminal is off: closed there, it left a lock that stopped every terminal after it), the Nerd Font (pinned SHA-256; unpacked beside its folder, and there only with its four styles), the `~/.bashrc`
 managed block (`files/shell/bashrc.sh`; Java's only when the person has not named another one), fastfetch (a config without the "Managed by" line is
 the user's), Ptyxis font + palette profile + `restore-session false`, VS Code terminal font
 (only when unset), JetBrains terminal font (product-info.json rules), the account picture

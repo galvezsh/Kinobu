@@ -363,6 +363,8 @@ All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubun
 - `Main.getStyleVariant()` says the mode of GNOME's own panels, which Ubuntu lets be another than the apps' (`org.gnome.shell.ubuntu color-scheme`).
 - What a user unit enabled for everybody does in the login screen's session too is kept out with `ConditionGroup=!gdm`, as Ubuntu does with its own (`/usr/lib/systemd/user/snapd.session-agent.socket.d/70-gdm-skip.conf`).
 - Oh My Bash (its master of 2026-12-24) sets `noclobber`, `CDPATH="."` and aliases of `cd`, `cp -iv`, `mv -iv`, `wget -c`…; its question about updates, every 13 days, leaves `log/update.lock` when the window is closed there. `DISABLE_AUTO_UPDATE=true` stops it.
+- **GitHub gives one exact commit**: `git fetch --depth 1 URL COMMIT` (4.5 MB for Oh My Bash, 1.4 s), and git checks what comes against its name; one that is not there: `upload-pack: not our ref`, 128. Over an older clone of depth 1, `git fetch URL COMMIT` and
+  `git merge --ff-only COMMIT` go on from it and keep what the person changed in its files and has in `custom/` (tried with real git, 2026-12-24).
 - LibreOffice Calc offers a picture with each copy of cells (`sc/source/ui/app/transobj.cxx`); a browser's picture comes with `text/html`. KeePassXC and others mark what they copy with `x-kde-passwordManagerHint`.
 - A `GtkTextView` undoes together what was pasted and what had been typed just before it, if no space or new line begins it.
 - Only one started with `SUPPORTS_STARTUP_NOTIFICATION` and the display's launch context gets GNOME's leave to come to the front (`XDG_ACTIVATION_TOKEN`).

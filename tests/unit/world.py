@@ -83,6 +83,7 @@ class World:
         self.drivers: list[str] = []
         self.snaps: set[str] = set()
         self.fonts = False
+        self.omb_time = 0                                # when the Oh My Bash that is there was made
         self.ollama: str | None = "0.40.25"              # the version inside the package that comes
         self.browser = "firefox_firefox.desktop"
         self.net_autostart = False
@@ -212,11 +213,15 @@ class World:
                 self.npm_prefix = "/usr"
                 self.home(".npmrc").unlink()
             return (0, self.npm_prefix + "\n")
-        if cmd == "git" and rest[:1] == ["clone"]:
-            target = Path(rest[-1])
-            (target).mkdir(parents=True, exist_ok=True)
-            (target / "oh-my-bash.sh").write_text("# omb\n")
+        if cmd == "git" and rest[:1] == ["init"]:
+            Path(rest[-1]).mkdir(parents=True)
             return (0, "")
+        if cmd == "git" and rest[2:3] == ["reset"]:
+            Path(rest[1], "oh-my-bash.sh").write_text("# omb\n")
+        if cmd == "git" and rest[2:3] in (["reset"], ["merge"]):
+            self.omb_time = shell.OMB_TIME
+        if cmd == "git" and rest[2:3] == ["log"]:
+            return (0, f"{self.omb_time}\n")
         if cmd in ("bash", "sh") and rest and rest[0].endswith("installer.sh"):
             url = next(u for u in reversed(self.m.sys.net.got) if any(h in u for h in INSTALLERS))
             name = next(n for h, n in INSTALLERS.items() if h in url)

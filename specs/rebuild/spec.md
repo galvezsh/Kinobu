@@ -89,8 +89,8 @@ Safety
   signed repository on later updates. APT gets a copy of root's of each `.deb`, compared with what was checked. The vendors' installers (Claude Code, uv) are run as
   the user, never as root, from the vendor's HTTPS site, as the vendors document. Ollama, which is for the whole computer, is
   its release on GitHub, checked as Handy's is, and not its installer, that would be root's. Oh My Bash
-  (which updates itself later) and GNOME's extensions (which GNOME updates) come from GitHub and
-  extensions.gnome.org, also only by HTTPS: neither publishes a checksum.
+  is brought at one commit that the code names (since 2026-12-24, at the author's word): git checks it by its checksum. GNOME's extensions
+  (which GNOME updates) come from extensions.gnome.org, only by HTTPS: it publishes no checksum.
 - AC12: No secret, e-mail or personal data in requests, logs or the repository.
 - AC13: Kinobu never touches disks, partitions or the boot loader, never adds the user to the
   docker or libvirt groups, and never changes the agents' permission settings (the one exception:

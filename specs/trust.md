@@ -28,7 +28,8 @@ By `system/net.py`: HTTPS only, wherever a site sends it, and without the person
 | Chrome, LM Studio (the `.deb`) | HTTPS and the package's name (accepted, AC11 of [rebuild/spec.md](rebuild/spec.md)) | root |
 | GraalVM, the font, the packs of icons and cursors, the voices, Howdy with its models | A SHA-256 written in the code | nothing |
 | Claude Code, uv | HTTPS, as the person (accepted) | the person's session |
-| Oh My Bash, GNOME's extensions | HTTPS (accepted); GNOME reviews its extensions | the person's session |
+| Oh My Bash | One commit named in the code (`OMB_COMMIT`): git checks all that is in it against that checksum | nothing, but that somebody reads it before raising it |
+| GNOME's extensions | HTTPS (accepted); GNOME reviews them | the person's session |
 | Kinobu's releases (from 1.0) | `SHA256SUMS`, GitHub's digest, the version inside, and the release's signature when the version that runs has the key | everything, until the key ships: it has to be in the first release |
 | Wallhaven's pictures | HTTPS, and only ids and sizes that fit a pattern | a picture |
 
