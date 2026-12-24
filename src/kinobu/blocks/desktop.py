@@ -143,7 +143,7 @@ def extensions_step() -> Step:
         """The keys that are not as wanted (an empty list and none at all are the same)."""
         now = {k: c.sys.dconf.read(k) for k in EXTENSION_KEYS}
         return {k: w for k, w in zip(EXTENSION_KEYS, wanted(c), strict=True)
-                if now[k] != w and not (w == "[]" and now[k] in ("", "@as []"))}
+                if now[k] != w and not (w == to_gvariant([]) and not now[k])}
 
     def check(c: Ctx) -> Change | None:
         """Any of them different → a change."""
@@ -153,7 +153,7 @@ def extensions_step() -> Step:
         """Write the ones that are not as wanted. The list of those that are off goes first and alone, and GNOME is asked something, which
         it answers when it has turned them off: with both lists changed at once it does so twice at the same time, and one of the others
         stays broken until the next login (facts.md)."""
-        changes = {key: "@as []" if value == "[]" else value for key, value in differs(c).items()}
+        changes = differs(c)
         if off := {key: changes.pop(key) for key in EXTENSION_KEYS[1:2] if key in changes}:
             c.sys.dconf.write_all(off)
             c.sys.proc.run(["gdbus", "call", "--session", "--timeout", "10", "--dest", "org.gnome.Shell.Extensions", "--object-path",
@@ -224,7 +224,7 @@ def favorites_step() -> Step:
 
     return Step("desktop.dock", "Dock favourites already pinned",
                 lambda c: None if c.sys.dconf.read(DOCK_KEY) == wanted(c)
-                or wanted(c) == "[]" or c.sys.dconf.theirs(DOCK_KEY) else Change(f"{len(from_gvariant(wanted(c)))} apps pinned"),
+                or wanted(c) == to_gvariant([]) or c.sys.dconf.theirs(DOCK_KEY) else Change(f"{len(from_gvariant(wanted(c)))} apps pinned"),
                 lambda c: c.sys.dconf.write(DOCK_KEY, wanted(c)))
 
 

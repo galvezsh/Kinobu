@@ -234,7 +234,7 @@ def free_keys(c: Ctx) -> None:
             c.ui.warn(f'Your shortcut "{name}" used {pretty(lost[0])}, now Kinobu\'s "{owner(lost[0])}": give it '
                       "other keys in Settings > Keyboard")
         else:
-            c.sys.dconf.write(path, to_gvariant(kept) if kept else "@as []")
+            c.sys.dconf.write(path, to_gvariant(kept))
             c.ui.info(f"{pretty(lost[0])} taken from {path.rsplit('/', 1)[-1]} for Kinobu")
 
 

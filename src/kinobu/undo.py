@@ -248,7 +248,7 @@ def undo_shared(ctx: Ctx, item: Item) -> None:
     left = [i for i in now if i not in added]
     left += [i for i in taken if i not in left]
     if left != now:
-        restore(ctx, item.name, to_gvariant(left) if left else None if item.data.get("unset") else "@as []")
+        restore(ctx, item.name, None if not left and item.data.get("unset") else to_gvariant(left))
 
 
 def own_picture(ctx: Ctx, key: str) -> bool:

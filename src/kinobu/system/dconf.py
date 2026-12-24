@@ -43,8 +43,9 @@ def from_gvariant(text: str) -> list[str]:
 
 
 def to_gvariant(items: list[str]) -> str:
-    """A GVariant string array from items: ["a", "b"] -> "['a', 'b']"."""
-    return "[" + ", ".join(map(gv_string, items)) + "]"
+    """A GVariant string array from items: ["a", "b"] -> "['a', 'b']". An empty one says of what it is, as dconf prints it: with "[]" alone
+    a write fails."""
+    return "[" + ", ".join(map(gv_string, items)) + "]" if items else "@as []"
 
 
 def gv_string(text: str) -> str:

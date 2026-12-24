@@ -14,6 +14,7 @@ from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, REMOVE, REMOVE_USER, USER, USER_UPDATE, Block
 from kinobu.errors import KinobuError
 from kinobu.look.wallpapers import EACH, ORIGINAL
+from kinobu.system.dconf import from_gvariant, to_gvariant
 from kinobu.willow import memory
 from tests.unit.fake import HOME
 from tests.unit.world import World
@@ -135,6 +136,21 @@ class TestEverything(RemoveTest):
         run(self.w, REMOVE, self.menu | EVERYTHING)
         self.assertFalse(self.files.exists(f"{STATE}wallpapers.json"))
         self.same_as_before()
+
+    def test_an_extension_that_was_the_only_one(self):
+        """In GNOME's list there is nothing but what Kinobu put: it is left empty. One that it brought goes from it with its folder, though a way
+        back (`kinobu rollback`) had made it look like the person's; one of before Kinobu stays."""
+        enabled, uuid = desktop.EXTENSION_KEYS[0], desktop.EGO_EXTENSIONS[0]
+        for theirs in ([], ["old@theirs"]):
+            self.setUp()
+            ledger = self.sys.ledger
+            item = ledger.find("setting", enabled)
+            item.data["added"] = [one for one in item.data["added"] if one != uuid]
+            item.data["taken"] = [uuid, *theirs]
+            ledger.save()
+            self.sys.dconf.db[enabled] = to_gvariant([*item.data["added"], uuid])
+            run(self.w, REMOVE, self.menu | EVERYTHING)
+            self.assertEqual((from_gvariant(self.sys.dconf.db[enabled]), self.report.warnings), (theirs, []))
 
     def test_the_terminal_colours(self):
         """Kinobu's palette leaves the terminal's profiles, also when Kinobu made them; the person's stays."""

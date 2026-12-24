@@ -229,6 +229,28 @@ class TestSwitching(unittest.TestCase):
             rollback.switch(self.sys, self.paths, VERSION, "0.7.0", execv=self.execv)
         self.assertEqual((db[EACH], self.sys.ui.report.warnings), ("['file:///old.jpg']", []))
 
+    def test_the_wallpapers_are_written_down(self):
+        """The list of what Kinobu did says that it turned the other one on, as 0.7.0 had it: a removal takes it out. A list that cannot be
+        read is left for that version, which makes it again."""
+        db, ledger = self.sys.dconf.db, self.sys.ledger
+        for broken in (False, True):
+            ledger.open(self.paths, VERSION, writing=True)
+            db[own.ENABLED] = "['a@b']"
+            self.sys.dconf.write(own.ENABLED, "['a@b', 'shell@kinobu.os']")
+            ledger.save()
+            if broken:
+                self.w.m.write(str(self.paths.user_list), "{")
+            self.w.m.write(str(self.paths.wallpapers), '{"each": ["file:///new.jpg"]}')
+            with self.assertRaises(Handed):
+                rollback.switch(self.sys, self.paths, VERSION, "0.7.0", execv=self.execv)
+            self.assertEqual(db[own.ENABLED], f"['a@b', 'shell@kinobu.os', '{ORIGINAL}']")
+            if broken:
+                self.assertEqual(self.files.read_text(self.paths.user_list), "{")
+                continue
+            ledger.open(self.paths, "0.7.0", writing=False)
+            item = ledger.find("setting", own.ENABLED)
+            self.assertEqual((item.data["added"], item.data["taken"], item.version), (["shell@kinobu.os", ORIGINAL], [], VERSION))
+
     def test_the_wallpapers_cannot_go_back(self):
         """It is said, the pictures are still in their file, and the way back goes on."""
         self.w.m.write(str(self.paths.wallpapers), '{"each": ["file:///new.jpg"]}')

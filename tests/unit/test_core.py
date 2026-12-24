@@ -677,7 +677,8 @@ class TestSettings(unittest.TestCase):
     def test_texts(self):
         """As GLib writes them, also with quotes: an app that Steam puts there may have one in its name."""
         for items, text in ((["a", "b"], "['a', 'b']"), (["Baldur's Gate.desktop", "x"], '["Baldur\'s Gate.desktop", \'x\']'),
-                            (['say "hi"'], "['say \"hi\"']"), (["it's \"both\""], '["it\'s \\"both\\""]'), (["back\\slash", "ñ"], "['back\\\\slash', 'ñ']")):
+                            (['say "hi"'], "['say \"hi\"']"), (["it's \"both\""], '["it\'s \\"both\\""]'), (["back\\slash", "ñ"], "['back\\\\slash', 'ñ']"),
+                            ([], "@as []")):                             # "[]" alone, and dconf writes nothing: of what is it?
             self.assertEqual((to_gvariant(items), from_gvariant(text)), (text, items))
         self.assertEqual([from_gvariant(text) for text in ("", "@as []", "[]", "'x'", "3", "[(1, 'x')]", "['open")], [[]] * 7)
         self.assertEqual([gv_text(text) for text in ("'x'", '"it\'s"', "", "3", "['a']")], ["x", "it's", "", "", ""])

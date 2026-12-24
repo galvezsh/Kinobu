@@ -243,7 +243,9 @@ class FakeDconf(Dconf):
             self._unset(path) if value is None else self._set(path, value)
 
     def _set(self, key: str, value: str) -> None:
-        """Into the dict."""
+        """Into the dict, unless the real one would not know what it is."""
+        if value in ("", "[]"):
+            raise KinobuError(E_COMMAND, "dconf failed (exit code 2)", "unable to infer type")
         self.db[key] = value
 
     def _unset(self, path: str) -> None:
