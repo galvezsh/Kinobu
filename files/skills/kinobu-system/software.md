@@ -3,7 +3,8 @@
 
 ## Where software comes from, in order
 
-1. Ubuntu's repositories: `apt search <name>`, `sudo apt install <pkg>`, `sudo apt remove <pkg>`
+1. Ubuntu's repositories: `apt search <name>`, `sudo apt install <pkg>`; `sudo apt remove <pkg>` and then `sudo apt autoremove`
+   (without it a suite such as LibreOffice leaves parts, with their icons)
 2. Snap: `snap find <name>`, `sudo snap install <name>` (IDEs need `--classic`)
 3. The vendor's official `.deb`: `sudo apt install ./file.deb` (it resolves dependencies)
 
@@ -36,7 +37,7 @@ sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin dock
 ```
 
 Use `sudo docker …`. The `docker` group avoids sudo but equals passwordless root: only if the user
-explicitly asks. GPUs inside containers also need the NVIDIA Container Toolkit.
+explicitly asks (`sudo usermod -aG docker $USER`, then log out and in). GPUs inside containers also need the NVIDIA Container Toolkit.
 
 ## Virtual machines
 
@@ -48,7 +49,9 @@ devices (USB, GPU) to a VM without asking. If KVM is missing right after install
 
 ## Languages and IDEs
 
-- Java: GraalVM in `/opt/java/` (`echo $JAVA_HOME`).
+- Java: GraalVM in `/opt/java/` (`echo $JAVA_HOME`), first in a terminal's PATH, so `update-alternatives` changes nothing there. Another
+  version beside it: `sudo apt install openjdk-17-jdk`, and in a project's terminal `export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+  PATH=/usr/lib/jvm/java-17-openjdk-amd64/bin:$PATH` (in an IDE, the project's JDK).
 - Node.js and npm from APT; global npm packages go to `~/.local` (no sudo).
 - Python: `python3` with `pip` and `venv`; `uv` and `uvx` in `~/.local/bin`.
 - IDEs (JetBrains, Android Studio, Eclipse…) are snaps when chosen: `snap list`.

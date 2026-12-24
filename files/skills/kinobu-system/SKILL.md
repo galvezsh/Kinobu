@@ -10,7 +10,7 @@ description: >
 
 # @APP_NAME@ system skill
 
-Ubuntu with GNOME on Wayland, set up by @APP_NAME@: a shared part in `@SYSTEM_DIR@` and `@BIN_DIR@`
+Set up by @APP_NAME@: a shared part in `@SYSTEM_DIR@` and `@BIN_DIR@`
 (every user) and each user's own part in their home folder. Its version: `cat @SYSTEM_DIR@/version`.
 
 ## Rules (besides your global instructions)
@@ -18,10 +18,11 @@ Ubuntu with GNOME on Wayland, set up by @APP_NAME@: a shared part in `@SYSTEM_DI
 - Never partition, format or write to disks: other systems may live on them. `lsblk` and `df` are fine.
 - Delete in `$HOME` with `gio trash <path>`, never `rm -rf`.
 - Software: Ubuntu's repositories first, then snap, then the vendor's official package.
+- `sudo` needs a password that you cannot type: give the user the exact line for their terminal, then check.
 - `gsettings` and `dconf` as the user, never with sudo; they need the graphical session.
 - Wayland: `ydotool` and `wl-copy`/`wl-paste`, not `xdotool` or `xclip`.
 - Never edit @APP_NAME@'s own files (`@SYSTEM_DIR@`, `@BIN_DIR@`) or the blocks marked `@APP_ID@`
-  in dotfiles: updates rewrite them. Make lasting changes outside them.
+  in dotfiles: updates rewrite them.
 - No personal data (e-mail, tokens) in a `User-Agent` or in requests to web services.
 
 ## Guides: read only the one you need
@@ -37,31 +38,30 @@ Ubuntu with GNOME on Wayland, set up by @APP_NAME@: a shared part in `@SYSTEM_DI
 
 ## @APP_NAME@'s apps
 
-The user may call them by name; open them with `@LAUNCHER@ <command>`.
+Open them with `@LAUNCHER@ <command>`.
 
 | Name | What it is | Command |
 |---|---|---|
 | Sprout | the welcome tour (Super+F1) | `welcome` |
 | Trail | the shortcuts on screen (Super+K) | `keys` |
 | Seasons | themes, icons, cursors, fonts and wallpapers | `themes` |
-| Ripple | what a touchpad swipe with three or four fingers does, and the speed of two-finger scrolling | `gestures` |
+| Ripple | touchpad swipes with three or four fingers, and the scroll speed | `gestures` |
 | Willow | the voice assistant (Super+Shift+Space) | `voice` |
-| Echo | the agents' notifications, and notices about the computer (charger, disk, USB), with their switches | `notices` |
-| Iris | opens the lock screen by face (infrared) | `face` |
-| Gate | the window that approves an agent's permission request | — |
+| Echo | the agents' notifications and the computer's (charger, disk, USB) | `notices` |
+| Iris | face unlock (infrared) | `face` |
+| Gate | the window for an agent's permission request | — |
 
-## Investigating the system
+## Investigating
 
-What needs many commands or long output (logs, drivers, services, why something
-fails) fills your context: hand it to the read-only `kinobu-inspector` subagent if your tool has it,
-and keep only its report. The loop is in [agents.md](agents.md).
+What needs many commands (logs, drivers, why something fails) goes to the read-only `kinobu-inspector`
+subagent if your tool has it: keep only its report. The loop: [agents.md](agents.md).
 
 ## @APP_NAME@ itself
 
-- Updating it: `kinobu update` (in a terminal, as the user) brings the latest
-  @APP_NAME@, then Ubuntu, the apps and the agents; `kinobu plan` only shows it. What the user
-  took out or changed stays so; `kinobu install` puts back what they took out.
+- `kinobu update` (in a terminal, as the user) brings the latest @APP_NAME@, then Ubuntu, the apps and the
+  agents; `kinobu plan` only shows it. What the user took out or changed stays so; `kinobu install` puts back what they took out.
 - `kinobu list all`: what it installed and changed, and what was there before.
-- For the user: `kinobu rollback` (bad update), `kinobu remove`.
-- Logs of each run and the GNOME settings saved before it (last 10): `~/.local/state/@APP_ID@/`.
+- For the user, in a terminal: `kinobu rollback` goes back to the @APP_NAME@ of before (look, files and programs stay); `kinobu
+  remove` takes it out, `kinobu plan remove` shows what goes and what stays.
+- Logs of each run and the GNOME settings before it (last 10): `~/.local/state/@APP_ID@/`.
   Back to one: `(dconf reset -f / && dconf load /) < <file>` (keep the brackets), then log out and in.

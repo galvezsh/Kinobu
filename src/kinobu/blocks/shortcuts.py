@@ -164,8 +164,9 @@ def wanted(ctx: Ctx) -> dict[str, str]:
             launched += 1
         elif target:
             values[target] = to_gvariant(keys)
-    kept = [p for p in from_gvariant(ctx.sys.dconf.read(f"{MEDIA}/custom-keybindings")) if f"/{APP_ID}-" not in p]
-    values[f"{MEDIA}/custom-keybindings"] = to_gvariant(kept + ours)
+    now = from_gvariant(ctx.sys.dconf.read(f"{MEDIA}/custom-keybindings"))
+    listed = [p for p in now if f"/{APP_ID}-" not in p] + ours
+    values[f"{MEDIA}/custom-keybindings"] = to_gvariant(now if sorted(now) == sorted(listed) else listed)      # its order says nothing
     return values
 
 

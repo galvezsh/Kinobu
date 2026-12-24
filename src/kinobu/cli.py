@@ -116,7 +116,7 @@ def cancelled(ui: Ui) -> int:
 def confirm(ui: Ui, ctx: Ctx, blocks) -> bool:
     """The last question before anything changes: what is going to happen, in order."""
     if not has_tty():
-        raise KinobuError(E_TTY, "The setup needs a terminal to ask for your confirmation and your password.")
+        raise KinobuError(E_TTY, "This needs a terminal to ask for your confirmation" + (" and your password." if ctx.sys.system_writes else "."))
     ui.section(f"What {NAME} will do now")
     for i, block in enumerate(blocks, 1):
         ui.write(f"   {ui.c.accent}{i:2d}{ui.c.reset} {block.title:<22} {ui.c.dim}{block.describe(ctx)}{ui.c.reset}")

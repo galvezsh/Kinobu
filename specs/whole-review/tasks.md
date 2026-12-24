@@ -40,7 +40,7 @@ who waits, and until when? who else can call this, and with what? what is done t
 
 ## The skills
 - [x] K1. `files/skills/`, the subagent, the note, the hooks and the settings against the official guides of that day (AC9)
-- [ ] K2. Tried: an agent with them does a dozen real errands in the VM, and what it does wrong is corrected in them
+- [x] K2. Tried: an agent with them does a dozen real errands in the VM, and what it does wrong is corrected in them — thirteen, all done; sixteen things corrected in the guides
 
 ## The end
 - [ ] E1. The whole in the VM (AC11), the pictures, the evals, the figures of after

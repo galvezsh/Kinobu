@@ -25,6 +25,8 @@ kinobu-theme buttons my-nord left            # its window buttons on the left (o
 kinobu-theme delete my-nord                  # to the Trash (not the theme in use)
 ```
 
+- All the text larger or smaller, the terminal's too: `gsettings set org.gnome.desktop.interface text-scaling-factor 1.1` (1 is the
+  usual), not the fonts.
 - GNOME's top bar, calendar, notifications and quick settings take the theme's colours through the
   extension `shell@kinobu.os`; `kinobu-theme pick panels off` (or `theme`) is Seasons' switch.
 - The user's picks live in `~/.config/kinobu/look.toml`: updates never change it, and picks stay

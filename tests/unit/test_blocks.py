@@ -1028,6 +1028,16 @@ class TestShortcuts(unittest.TestCase):
         self.assertIn(f"{base}custom1/", db[shortcuts.MEDIA + "/custom-keybindings"])
         self.assertTrue(any('"Notes"' in x for x in w.ctx.ui.report.warnings))
 
+    def test_a_new_one_of_theirs_changes_nothing(self):
+        """Settings puts a new shortcut at the end of the list: there is nothing to do, neither in an update nor in an install."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        w.m.sys.ledger.open(w.m.paths, VERSION, True)
+        run(w)
+        listed = shortcuts.MEDIA + "/custom-keybindings"
+        w.m.sys.dconf.db[listed] = to_gvariant([*from_gvariant(w.m.sys.dconf.db[listed]), listed + "/custom0/"])
+        self.assertEqual(shortcuts.missing(w.ctx), {})
+
 
 class TestTheirs(unittest.TestCase):
     """What the person has in another way is left as it is, and no step stops at it."""

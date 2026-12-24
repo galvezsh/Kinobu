@@ -14,7 +14,7 @@ dconf dump /org/gnome/shell/extensions/     # every extension's settings
 ```
 
 The look (accent, icons, cursor, fonts, wallpapers) comes from a theme: change it with
-`kinobu-theme`, never by hand (see look.md).
+`kinobu-theme`, never by hand; the size of all the text has its own setting (both in look.md).
 
 - Workspaces are fixed: `org.gnome.mutter dynamic-workspaces` and
   `org.gnome.desktop.wm.preferences num-workspaces`.
@@ -24,8 +24,8 @@ The look (accent, icons, cursor, fonts, wallpapers) comes from a theme: change i
   (`org.gnome.desktop.screensaver lock-enabled` false); a suspend (`ubuntu-lock-on-suspend` true) and
   Super+L always lock. To lock the idle screen too: `lock-enabled` true.
 - GNOME turns the extensions off at each lock and on again at each unlock; @APP_NAME@'s extension keeps that
-  quick. Ubuntu's two searches in the app grid, the web and the Snap shop, are off: to have one again,
-  `gnome-extensions enable web-search-provider@ubuntu.com` (or `snapd-search-provider@canonical.com`).
+  quick. Ubuntu's two searches in the app grid, the web and the Snap shop, are turned off by a first setup (still on where that was
+  before 0.5.1): `gnome-extensions enable|disable web-search-provider@ubuntu.com` (or `snapd-search-provider@canonical.com`).
 - Clock: 24 h with weekday and date. Weather: the location set in GNOME Weather
   (`org.gnome.shell.weather locations`).
 
@@ -37,9 +37,13 @@ gnome-extensions enable|disable <uuid>
 gnome-extensions prefs <uuid>
 ```
 
+The ones that @APP_NAME@ brings: Caffeine (its button in the quick settings keeps the screen on), clipboard-indicator, desktop-cube,
+CoverflowAltTab, blur-my-shell, workspace-wallpapers and weatheroclock.
+
 Touchpad gestures with 3 and 4 fingers: Ripple writes `~/.config/kinobu/ripple.json`
-(`{"gestures": {"3-sides": "windows", "4-up": "desktop"}}`; a missing one is GNOME's own) and the
-extension `shell@kinobu.os` follows it at once. A new user starts with three fingers down `desktop`, four to the sides
+(`{"gestures": {"3-sides": "windows", "4-up": "desktop"}}`; a missing one is GNOME's own; `nothing` does nothing) and the
+extension `shell@kinobu.os` follows it at once. For up and down also `overview`, `apps`, `maximise`, `minimise`, `close`, `notifications`,
+`quick-settings`, `screenshot`, `lock`, `play`, `terminal`, `browser`, `agent` and `willow`; for the sides, `windows` or `tracks`. A new user starts with three fingers down `desktop`, four to the sides
 `windows`, up `maximise`, down `minimise`, and with the scroll at 50 (on a computer with a touchpad). The scroll speed (`~/.config/kinobu/scroll-speed`, a
 percentage of GNOME's) needs a library in GNOME Shell, loaded by
 `~/.config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf` from the next login on; without
@@ -59,7 +63,7 @@ with `udisksctl info -d DRIVE`). `windows` is an NTFS drive unplugged without ej
 `@LAUNCHER@ repair DEVICE` (such as `sdb1`), a window that repairs it with UDisks.
 
 User extensions live in `~/.local/share/gnome-shell/extensions/`; new ones load after logging out
-and in. The dock is Ubuntu Dock (`dash-to-dock` settings), with @APP_NAME@'s logo on its Show Apps
+and in. The dock is Ubuntu Dock (`dash-to-dock` settings; its icons are `org.gnome.shell favorite-apps`), with @APP_NAME@'s logo on its Show Apps
 button. Clipboard history: the clipboard-indicator extension (Super+V). It keeps the last 15 things copied, passwords and
 dictated words too, in clear in `~/.cache/clipboard-indicator@tudmotu.com/`: Ctrl+F8 is its private mode, and `excluded-apps`
 of its settings (`/org/gnome/shell/extensions/clipboard-indicator/`) leaves out what is copied in the windows of those classes.
@@ -71,7 +75,7 @@ then: a chosen one is never replaced); Settings > System > Users changes it.
 
 Settings > Online Accounts connects Google, Microsoft and others; Contacts and Calendar then show
 them. Geary reads that mail and runs in the background (`org.gnome.Geary run-in-background`,
-started hidden from `~/.config/autostart/geary-autostart.desktop`), so new mail is notified.
+started hidden from `~/.config/autostart/geary-autostart.desktop`), so new mail is notified; with no account yet it opens its window at login.
 
 ## Dictation (Handy)
 
@@ -110,6 +114,8 @@ the choice is in `~/.config/kinobu/look.toml`, a file of their own is copied int
 
 - Screen off: `org.gnome.desktop.session idle-delay` (seconds).
 - Suspend: `org.gnome.settings-daemon.plugins.power sleep-inactive-ac-timeout` and
-  `sleep-inactive-battery-timeout` (seconds). The power button suspends.
+  `sleep-inactive-battery-timeout` (seconds). The power button suspends. Never while reading or watching: Caffeine.
+- Night light: `org.gnome.settings-daemon.plugins.color night-light-enabled`, its hours (`night-light-schedule-automatic` and `-from`,
+  `-to`) and `night-light-temperature` (lower is warmer).
 - Startup apps: `~/.config/autostart/*.desktop`. The welcome tour opens once after the setup;
   again with Super+F1.

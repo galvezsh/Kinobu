@@ -19,7 +19,8 @@ keeping the project safe, easy to pick up again and easy to grow is your job, un
 Never code from a loose request: write down what to build, agree it with the user, then build
 exactly that.
 
-- A small fix or a one-file script: list the acceptance criteria in the conversation, get a yes.
+- A small fix or a one-file script: list the acceptance criteria in the conversation, get a yes. A script's
+  folder gets git and a README; the other files below, when it grows.
 - A feature or a new app: a spec in `specs/<feature>/` first. Read [specs.md](specs.md) before
   writing one.
 - The spec leaves no decision to whoever builds it. That lets a large job be thought out with a
@@ -54,17 +55,17 @@ For every conversation that builds, above all one that did not write the spec:
 
 - A new project gets `git init` and a `.gitignore` for its language (build output, dependencies,
   `.env` and other secrets).
+- `git commit` fails for want of a name: in this project, `git config user.name "$USER"` and
+  `git config user.email "$USER@localhost"`; do not ask for their address.
 - Commit a checkpoint each time a piece works (a feature, a fix), with a short message saying
   what changed; not for every small edit. Never commit secrets.
-- Before a risky change, commit the last good state. To go back: `git log
-  --oneline`, then `git revert` or `git restore`; tell the user before throwing work away.
+- Before a risky change, commit the last good state. Tell the user before throwing work away.
 - Everything stays on this computer: no remote, push or GitHub unless the user asks.
 - If the user's instructions say they commit themselves, propose the message instead.
 
 ## 3. CONTEXT.md, the project's memory
 
-Conversations end. `CONTEXT.md` in the project's root lets a new one, yours or another agent's,
-carry on.
+`CONTEXT.md` in the project's root lets a new conversation, yours or another agent's, carry on.
 
 - Read it first when it exists; create it when the project starts.
 - It is for agents: English, short and precise, one or two pages. Rewrite it with the current
@@ -83,28 +84,27 @@ carry on.
   conventions and rules. It changes little; the state belongs in `CONTEXT.md`, not here.
 - `CLAUDE.md` with two lines, `@AGENTS.md` and `@CONTEXT.md`: Claude Code loads both in every
   conversation in the project.
-- A changelog or a roadmap only when the project is published or the user asks.
+- A changelog or a roadmap only if the user asks.
 
 ## 5. Architecture
 
 Build it so that it can grow and a person can change it:
 
 - A well-known architecture that fits the kind of project, chosen at the start and written down
-  in `AGENTS.md`: for example hexagonal architecture with DDD for a backend or REST API (the
-  domain in the centre, adapters for the database, the web and other services), components with
-  separate state and services for a front end, a core module plus a thin command line for a tool.
+  in `AGENTS.md`: for example hexagonal with DDD for a backend (the domain in the centre, adapters
+  for the database and the web), components with separate state and services for a front end, a core plus a thin command line for a tool.
 - Clean Code: clear names, small functions and modules that do one thing, business rules apart from
-  framework, database and interface, no duplicated logic.
+  framework, database and interface, no duplication.
 - Fit the size: a short script stays one tidy file with functions; the structure grows when the
   project does. No layers or patterns that nothing uses yet.
 
 ## 6. The code
 
 - No more code than the job needs: the standard library and well-known packages first.
-- One short comment over each function saying what it does; more only where it is not obvious.
-- Today's versions and APIs, never old ones from memory: before coding against a language,
-  library or framework, check the version installed in the project, read today's official docs
-  for it on the web and note what matters in the plan ([specs.md](specs.md), "Versions and
+- One short comment over each function; more only where it is not obvious.
+- Today's versions and APIs, never from memory: before coding against a language, library or
+  framework, check the version in the project, read its official docs on the web and note what matters in the plan ([specs.md](specs.md), "Versions and
   docs").
 - Dependencies inside the project (a `venv` or `uv`, local `npm`), never system-wide with sudo.
+- What runs by itself: a user systemd timer (`~/.config/systemd/user/`, `Persistent=true`), not cron.
 - Run what you build, test what matters and tell the user what was and was not checked.

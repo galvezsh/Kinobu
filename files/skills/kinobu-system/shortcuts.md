@@ -16,6 +16,8 @@ Set by @APP_NAME@. Super+K shows them on screen.
   `@LAUNCHER@ <action>`; the rest are GNOME keys such as `/org/gnome/desktop/wm/keybindings/close`.
 - @APP_NAME@ applies them again on every update and they win: a GNOME key or a user's shortcut on
   the same keys loses them. So give the user's own shortcuts free keys (Settings > Keyboard > Custom Shortcuts): they are kept.
+- Is a key free? The table has only @APP_NAME@'s: look also in `gsettings list-recursively | grep -i '<super>'` (GNOME's and the dock's)
+  and in the user's own (the `dconf dump` below).
 - One of its own that the user changed, deleted or put back to GNOME's own stays as they left it, and its keys are free.
   `kinobu install` brings back the ones that were deleted or reset.
 

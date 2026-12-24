@@ -19,10 +19,11 @@
 ## Drivers
 
 ```bash
-ubuntu-drivers list            # the drivers Ubuntu recommends for this hardware
+sudo ubuntu-drivers list       # the drivers Ubuntu recommends for this hardware
 sudo ubuntu-drivers install    # install them
 ```
 
+`Kernel driver in use`, in `lspci`, is the driver at work; `llvmpipe` in `glxinfo -B` means that the processor draws, without the card.
 Reboot after installing drivers. With Secure Boot on, a new driver may ask to enrol a MOK key at
 the next start.
 

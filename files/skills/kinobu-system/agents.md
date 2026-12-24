@@ -28,8 +28,7 @@ never changes anything. For one quick command, run it yourself. Otherwise:
    from there.
 5. After two failed rounds, investigate yourself, even if it costs context.
 
-When the report lists **Needs sudo**, ask the user to run those read-only commands (in Claude Code:
-`! sudo …`) and pass the output back.
+When the report lists **Needs sudo**, ask the user to run those read-only commands in a terminal, and pass the output back.
 
 ## Notifications
 
