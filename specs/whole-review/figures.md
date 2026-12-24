@@ -18,6 +18,14 @@ asleep, a day at most. Willow closed: asleep, and gone in five minutes. Nothing 
 **In the test VM**, a whole session (0.6.4 against 0.6.5, medians): an update with nothing to do 8.8 s and 8.4, though one in which Claude Code had a new version took 56; the login to its desktop 7.2 s and 6.9; Seasons from its key to its window 1330 ms and 877; the other seven keys the same
 (150 to 790 ms), and so are the lock and the unlock (0.6 s; now and then the VM stands still 2 or 3 s in both).
 
+**GNOME Shell's memory** in the test VM (Pss, MB): after a login, after opening and closing 40 windows, and after 20 locks more. What it grows is GNOME's own: it does so without Kinobu's extension too.
+
+| | 0.6.5 | 0.6.5, without the extension | 0.6.4 | 0.6.4, without it |
+|---|---|---|---|---|
+| after a login | 330, 331 | 331 | 331, 332 | 322 |
+| 40 windows | 355, 361 | 363 | 356, 352 | 339 |
+| 20 locks | 402, 411 | 403 | 406, 396 | 387 |
+
 ## What another language would give (L4)
 The smallest window of libadwaita, which only says "Hello", in a GNOME with no screen; what is above it in an app of Kinobu's is its own window and what it reads.
 

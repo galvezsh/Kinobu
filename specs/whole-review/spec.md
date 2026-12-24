@@ -1,5 +1,5 @@
 # The whole review — what it has to give
-Status: **draft, waits for the author's yes** (2026-12-23). The state of the work and its order: [tasks.md](tasks.md).
+Status: **done, waits for the author to try it and to merge it** (approved 2026-12-23, ended 2026-12-24). The state of the work and its order: [tasks.md](tasks.md).
 
 ## Why
 Kinobu must not fail. The author, 2026-12-22 and 23: a clean analysis of the whole project, from beginning to end and in depth, however long it takes and with every
