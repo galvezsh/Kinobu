@@ -59,12 +59,15 @@ export class Pinch {
         if (!what || !pinchStarts(closed, follows))
             return;
         hand.what = what;
-        hand.over = !follows;           // done at once, and nothing else until the hand is lifted
+        hand.over = true;           // done at once, and nothing else until the hand is lifted
         if (!overview) {
             ACTIONS[what.action](this._launcher);
             return;
         }
-        Main.overview._gestureBegin({confirmSwipe: (_size, _places, from, back) => Object.assign(hand, {from, back})});
+        // Until it is seen for the first time, the overview says that it is at the windows: in Ubuntu a session begins without it
+        const seen = Main.overview.visible;
+        Main.overview._gestureBegin({confirmSwipe: (_size, _places, from, back) => Object.assign(hand, seen ? {from, back} : {from: 0, back: 0})});
+        hand.over = !follows;
         this._go(follows ? pinchPlace(hand, what, closed) : closed * what.way > 0 ? Math.max(what.goal, hand.back) : 0);
         if (!follows)
             Main.overview._gestureEnd(null, 0, hand.place);

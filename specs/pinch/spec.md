@@ -44,6 +44,8 @@ It reaches GNOME as `TOUCHPAD_PINCH` of four fingers, nothing uses it, and it wa
 - **No jump at the beginning**: the place counts from the 0.12 where it starts to follow. As it was written it would have begun at 0.29.
 - `_gestureUpdate` takes no heed of 0, and an overview that has not begun to show throws when it is ended: the least place that it is given is 0.001.
 - Whether one is inside the overview is looked at when the hand has moved enough, and not when it lands: a second pinch often begins while the first one's overview is still closing.
+- **The first one after logging in** began at the windows and not at the desktop, and a hand that was sorry left the overview open: until it is seen once, the overview says that it is there (facts.md). It counts as 0 while it is not seen.
+- If one of GNOME's steps fails, nothing is done in that pinch and nothing stays half way.
 - With a menu, a dialog or the lock screen, GNOME keeps the touchpad for them and the extension does not even hear of it; it asks all the same.
 
 ## Tasks

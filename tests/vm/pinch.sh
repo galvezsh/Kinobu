@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The thumb and three fingers on the pretend touchpad of the test VM, with this tree's Kinobu there and GNOME Shell started
 # with --unsafe-mode (lock.sh prepare): each criterion of specs/pinch/spec.md, a line each.
-#   pinch.sh [PART...]   follow | inside | once | still | swipes | faults; all of them without one
+#   pinch.sh [PART...]   first | follow | inside | once | still | swipes | other | faults; all of them without one. `first` needs a session
+#                        that has just begun, whose overview nobody has seen yet (lock.sh restart)
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -83,6 +84,12 @@ there() { shell "$1; 1" >/dev/null; sleep "${2:-0.8}"; }       # something done 
 desk() { there 'Main.overview.hide(); global.workspace_manager.get_workspace_by_index(0).activate(global.get_current_time()); global.get_window_actors().map(a => a.meta_window).forEach(w => w.unminimize())'; }
 MINE='{"4-pinch": "apps", "4-spread": "desktop"}'
 
+first() {
+    chosen "$MINE"
+    if [[ $(shell 'const place = Main.overview._overview.controls._stateAdjustment; place.value === 1 && !Main.overview.visible') != true ]]; then echo "ok   the first one: not now, the overview has been seen"; return; fi
+    hands "the first one after logging in, there and back" "p4:1.1:0.6:1.1 p4:1:0.4 p4:0.5:1.3" "pinch4: at 0 .*mode 1 hand false" "pinch4: at 2 .*mode 2 hand false" "pinch4: at 0 .*mode 1 hand false"
+}
+
 follow() {
     chosen "$MINE"
     desk
@@ -142,6 +149,7 @@ still() {
 
 swipes() {
     chosen '{"3-down": "desktop", "4-sides": "windows", "4-up": "maximise", "4-down": "minimise", "4-pinch": "apps", "4-spread": "desktop"}'
+    there 'Main.overview.show()'            # GNOME's own swipe up is wrong until it has been seen once: from the windows to the apps
     desk
     hands "the swipes" "3:-25:0 3:25:0 3:0:-30 3:0:30 3:0:30 3:0:30 4:0:-30 4:0:-30 4:-40:0 4:0:30" \
         "swipe3: at 0 .*workspace 1" "swipe3: at 0 .*workspace 0" "swipe3: at 1 .*mode 2" "swipe3: at 0 .*mode 1" "swipe3: at 0 .*seen 0" "swipe3: at 0 .*seen 2" \
@@ -152,22 +160,36 @@ swipes() {
     hands "with nothing chosen" "p4:1:0.4 p4:0.6:1.3" "pinch4: at 0 .*seen 2 .*passed true" "pinch4: at 0 .*seen 2 .*passed true"
 }
 
+# A GNOME whose overview has no such steps, or has them and they fail: what is chosen is done as any other, or nothing is, and nothing stays half way
+other() {
+    chosen "$MINE"
+    desk
+    there 'Main.overview._gestureEnd = null'
+    hands "without GNOME's steps" "p4:1:0.4" "pinch4: at 2 .*mode 2 hand false"
+    there 'delete Main.overview._gestureEnd; Main.overview.hide(); Main.overview._gestureBegin = () => { throw new Error("made up"); }'
+    hands "steps that fail" "p4:1:0.4" "pinch4: at 0 .*mode 1 hand false"
+    there 'delete Main.overview._gestureBegin'
+    hands "and they are there again" "p4:1:0.4 p4:0.5:1.3" "pinch4: at 2 .*mode 2 hand false" "pinch4: at 0 .*mode 1 hand false"
+}
+
 faults() {
     local said
-    said=$(vm ssh "journalctl -b --no-pager _COMM=gnome-shell | grep -E 'CRITICAL|Kinobu: |JS ERROR|gsignal|Invalid overview' | sed 's,.*gnome-shell[^ ]* ,,' | cut -c1-200 | sort | uniq -c")
+    said=$(vm ssh "journalctl -b --no-pager _COMM=gnome-shell | grep -E 'CRITICAL|Kinobu: |JS ERROR|gsignal|Invalid overview' | grep -v 'made up' | sed 's,.*gnome-shell[^ ]* ,,' | cut -c1-200 | sort | uniq -c")
     if [[ -n $said ]]; then echo "FAIL what GNOME Shell complains of: $said"; else echo "ok   GNOME Shell complains of nothing"; fi
 }
 
 vm ssh 'cat > ~/touchpad.py' <"$HERE/touchpad.py"
 helpers
+before=$(session 'cat ~/.config/kinobu/ripple.json 2>/dev/null || true')
 shell 'global.get_window_actors().map(a => a.meta_window).filter(w => w.window_type === 0).forEach(w => w.delete(global.get_current_time()));
     global.workspace_manager.get_workspace_by_index(0).activate(global.get_current_time()); 1' >/dev/null
 # shellcheck disable=SC2016  # it is the VM that reads it
 session 'pkill -x geary; sleep 1; for app in gnome-text-editor gnome-calculator; do systemd-run --user -q --setenv=WAYLAND_DISPLAY=wayland-0 "/usr/bin/$app"; done; sleep 3'
 for part in "${@:-all}"; do
     case $part in
-        all) for one in follow inside once still swipes faults; do "$one"; done ;;
-        follow | inside | once | still | swipes | faults) "$part" ;;
-        *) sed -n '2,4s/^# \{0,1\}//p' "$0"; exit 2 ;;
+        all) for one in first follow inside once still swipes other faults; do "$one"; done ;;
+        first | follow | inside | once | still | swipes | other | faults) "$part" ;;
+        *) sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 2 ;;
     esac
 done
+if [[ -n $before ]]; then printf '%s\n' "$before" | vm ssh 'cat > ~/.config/kinobu/ripple.json'; else session 'rm -f ~/.config/kinobu/ripple.json'; fi
