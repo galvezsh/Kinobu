@@ -69,7 +69,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `files/` | Static files, read in place from the active version or rendered (`@NAME@` marks only in text files) |
 | `tools/` | Generators of the branding (logo, wordmark, splash frames, login background, the session's and the agents' sounds) and `release.py` |
 | `tests/` | `run` (all checks), `unit/` (fake system, whole runs), `desktop/` (real GNOME sessions), `vm/` (the test VM), `evals/` (what Willow does with the real model: by hand, it spends the plan) |
-| `specs/` | `rebuild/`, `themes.md` (the look's design), `facts.md`, `ideas.md` |
+| `specs/` | `rebuild/`, `themes.md` (the look's design), `trust.md` (what each thing that runs as root, listens or comes from outside believes: a new one gets its line), `facts.md`, `ideas.md` |
 
 Installed: `$PREFIX/share/kinobu/versions/<X.Y.Z>/` (a whole release, two kept) with a `current`
 link, `skills/`, `data/shortcuts.tsv`, `login/`, `version`; eight 2-line wrappers in `$PREFIX/bin`.

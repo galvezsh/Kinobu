@@ -44,6 +44,6 @@ who waits, and until when? who else can call this, and with what? what is done t
 
 ## The end
 - [ ] E1. The whole in the VM (AC11), the pictures, the evals, the figures of after
-- [ ] E2. All that has changed, read once more from beginning to end, as if somebody else had written it
+- [x] E2. All that has changed, read once more from beginning to end, as if somebody else had written it
 - [ ] E3. The documents, `CONTEXT.md`, and the report (AC12)
 - [ ] [author] They try it, and merge the branch
