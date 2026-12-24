@@ -1,122 +1,84 @@
 """The four wallpapers, one per workspace: a theme's, those of Wallhaven that it names, and hanging them."""
 
+import json
 import os
 
-from kinobu.look.base import DATA, extension_settings, files_in, say, settings
+from kinobu import whole
+from kinobu.look.base import DATA, STATE, files_in, read, say, settings
 from kinobu.look.themes import mode_of
 
-# Four wallpapers, one per workspace; more workspaces repeat them in order (the extension's list is
-# filled to EXTENSION_SLOTS, so new or dynamic workspaces always have one). Themes' wallpapers from
-# Wallhaven are downloaded here, by the user, when the theme is applied.
+# Four wallpapers, one per workspace; more workspaces repeat them in order (the list is filled to EXTENSION_SLOTS, so new or
+# dynamic workspaces always have one). Themes' wallpapers from Wallhaven are downloaded here, by the user, when the theme is applied.
 WALL_SLOTS = 4
 EXTENSION_SLOTS = 12
 WALLPAPERS_DIR = os.path.join(DATA, "kinobu", "wallpapers")
-WALLPAPERS_EXTENSION = ("workspace-wallpapers@jonathan.aljl.eu", "org.gnome.shell.extensions.workspace-wallpapers")
-EACH_WALLPAPER = "workspace-wallpapers"        # its list
+# The wallpaper of each workspace, which Kinobu's extension draws (wallpapers.js) and writes too, when one is chosen in GNOME:
+# {"each": [an address, or two (light and dark), or ""…], "off": true (the person does not want it)} (specs/wallpapers/plan.md)
+LIST = os.path.join(STATE, "kinobu", "wallpapers.json")
+EACH = "/org/gnome/shell/extensions/workspace-wallpapers/workspace-wallpapers"      # its name in what was left: that of the list of before 0.7.1
+EXTENSION, ORIGINAL = "shell@kinobu.os", "workspace-wallpapers@jonathan.aljl.eu"
+ACTIVE = 1                          # ExtensionState in GNOME Shell
 
 
-class PausedExtension:
-    """A running GNOME Shell extension switched off while its settings change, then on again.
+def the_list():
+    """The file, as it is written: {} when it is missing, broken or something else."""
+    try:
+        said = json.loads(read(LIST))
+    except (OSError, ValueError):
+        return {}
+    return said if isinstance(said, dict) else {}
 
-    The per-workspace wallpapers extension needs it: while it runs it takes any outside change
-    of the desktop's wallpaper as the user's pick for the workspace on screen (applying a theme
-    from the second workspace copied the first wallpaper onto it); switched off it captures
-    nothing, and when it starts it shows the right wallpaper of the workspace on screen itself.
 
-    GNOME Shell switches extensions off and on asynchronously (extensionSystem.js): an "on" sent
-    before the "off" has finished is lost and the extension stays off (seen on 2026-11-19). So
-    each step waits for GNOME to report the state, the extension gets a second before starting,
-    and its start is checked and tried once more. It is put on again whatever happens in between,
-    also when GNOME was slow to say that it was off; and when all of it is cut there, by who finishes
-    it (`cut`: the last one was cut, so one that is off is off by that).
-    Nothing happens in the tests (their own settings database is not the one GNOME reads) or
-    when the extension is not switched on."""
-    ACTIVE, INACTIVE = 1, 2           # ExtensionState in GNOME Shell
+def places(said):
+    """What a list has for each workspace: an address, two, or "" where there is nothing that can be one."""
+    each = said.get("each")
+    return [one if isinstance(one, str) or (isinstance(one, list) and [type(uri) for uri in one] == [str, str]) else ""
+            for one in (each if isinstance(each, list) else [])]
 
-    def __init__(self, uuid, cut=False):
-        """The extension, and whether another run was cut."""
-        self.uuid, self.cut, self.bus, self.paused = uuid, cut, None, False
 
-    def __enter__(self):
-        """Off, if it is on."""
-        if os.environ.get("DCONF_PROFILE"):
-            return self
-        from gi.repository import Gio, GLib
-        try:
-            self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-            self.paused = self.cut
-            how = self.info()
-            if how.get("enabled") and how.get("state") == self.ACTIVE:      # one that failed, or is not for this GNOME, never says that it is off
-                self.paused = True                     # from here on it may be off, whatever the answer is
-                self.call("DisableExtension", "(b)")
-                self.wait(self.INACTIVE)
-        except GLib.Error:
-            pass
-        return self
+def each_wallpaper():
+    """The places of the list in use; none when it is missing or broken, or when the person does not want it."""
+    said = the_list()
+    return [] if said.get("off") else places(said)
 
-    def __exit__(self, *_error):
-        """On again. `paused` stays when it did not start."""
-        self.paused = self.paused and not self.resume()
 
-    def call(self, method, reply):
-        """Ask GNOME Shell something about it."""
-        from gi.repository import Gio, GLib
-        return self.bus.call_sync("org.gnome.Shell.Extensions", "/org/gnome/Shell/Extensions",
-                                  "org.gnome.Shell.Extensions", method, GLib.Variant("(s)", (self.uuid,)),
-                                  GLib.VariantType(reply), Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
+def both(place):
+    """The addresses of a place: by day and by night."""
+    return [place, place] if isinstance(place, str) else place
 
-    def info(self):
-        """What GNOME Shell knows of it."""
-        return self.call("GetExtensionInfo", "(a{sv})")
 
-    def wait(self, state, seconds=3.0):
-        """Until it is so, or the time ends."""
-        import time
-        end = time.monotonic() + seconds
-        while time.monotonic() < end:
-            if self.info().get("state") == state:
-                return True
-            time.sleep(0.1)
+def write_list(said):
+    """The list with this in it, unless it is what there is. The extension sees it at once."""
+    if said != the_list():
+        whole.write(LIST, f"{json.dumps(said)}\n")
+
+
+def each_is_on():
+    """Whether Kinobu's extension puts now a wallpaper on each workspace: the one that is running has that part, and does not wait for the
+    next login, nor for whoever has turned on the one that it took after."""
+    if os.environ.get("DCONF_PROFILE"):        # a test: its settings are not those that GNOME reads
         return False
+    from gi.repository import Gio, GLib
 
-    def resume(self):
-        """Switches it on again and checks that it started (True)."""
-        import time
-
-        from gi.repository import Gio, GLib
-        Gio.Settings.sync()           # it must read the settings just written
-        try:
-            for _again in range(2):
-                time.sleep(1.0)
-                self.call("EnableExtension", "(b)")
-                if self.wait(self.ACTIVE):
-                    return True
-                self.call("DisableExtension", "(b)")   # lost "on": off for real, then on again
-                self.wait(self.INACTIVE)
-            self.call("EnableExtension", "(b)")
-        except GLib.Error:
-            try:
-                self.call("EnableExtension", "(b)")
-            except GLib.Error:
-                pass
+    def info(uuid):
+        """What GNOME Shell knows of an extension."""
+        return bus.call_sync("org.gnome.Shell.Extensions", "/org/gnome/Shell/Extensions", "org.gnome.Shell.Extensions", "GetExtensionInfo",
+                             GLib.Variant("(s)", (uuid,)), GLib.VariantType("(a{sv})"), Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        ours = info(EXTENSION)
+        return ours.get("state") == ACTIVE and bool(ours.get("wallpapers")) and info(ORIGINAL).get("state") != ACTIVE
+    except GLib.Error:
         return False
-
-
-def wallpapers_of_each():
-    """The settings of the extension with a wallpaper for each workspace, or None: without it, or with one that keeps them in another way
-    (GNOME renews it by itself, and to ask GLib for a key that is not there ends the program)."""
-    place = extension_settings(*WALLPAPERS_EXTENSION)
-    return place if place and place.props.settings_schema.has_key(EACH_WALLPAPER) else None
 
 
 def current_wallpapers():
     """The wallpaper of each workspace now (paths; "" where there is none)."""
     count = workspaces()
-    walls = []
-    if per_workspace := wallpapers_of_each():
-        walls = per_workspace.get_strv(EACH_WALLPAPER)
+    interface, background = settings("org.gnome.desktop.interface"), settings("org.gnome.desktop.background")
+    night = bool(interface) and interface.get_string("color-scheme") == "prefer-dark"
+    walls = [both(one)[night] for one in each_wallpaper()]
     if not any(walls):
-        background = settings("org.gnome.desktop.background")
         walls = [background.get_string("picture-uri")] if background else []
     from gi.repository import GLib
     paths = []
@@ -208,46 +170,41 @@ def workspaces():
 PICTURE_KEYS = ("picture-uri", "picture-uri-dark")
 
 
-def hang_wallpapers(pictures, left, quiet, cut=False):
-    """The four wallpapers ("": the one that there is), one per workspace and repeated in order on more; the first is also the desktop of
-    both modes and the lock screen. Those that the person put on a workspace stay. Returns what has to be told."""
+def hang_wallpapers(pictures, left, quiet):
+    """The four wallpapers ("": the one that there is), one per workspace and repeated in order on more; the first is also the lock screen.
+    Those that the person put on a workspace stay. Who does not want one for each has the first everywhere, until they choose one here.
+    Returns what has to be told."""
     from gi.repository import GLib
     background = settings("org.gnome.desktop.background")
     # GNOME reads an address, where some signs of a name (#, %, ?) mean something else
     four = [GLib.filename_to_uri(one, None) if one else "" for one in pictures]
     if not background:
         return []
-    notes = [] if quiet or any(four) else [say("no_wallpapers")]
-    uris = [four[i % WALL_SLOTS] for i in range(EXTENSION_SLOTS)]
-    per_workspace = wallpapers_of_each()
-    if not per_workspace:
-        first_wallpaper(background, uris[0], left)
-        return notes
-    old = per_workspace.get_strv(EACH_WALLPAPER)
-    uris = left.each(per_workspace.props.path + EACH_WALLPAPER, old, uris)
-    if uris == [*old, *[""] * EXTENSION_SLOTS][:EXTENSION_SLOTS] and background.get_string("picture-uri") in uris and not cut:
-        lock_screen(uris[0], left)                             # the same: it is not turned off for nothing
-        if uris[0]:
-            seen_at_all(background, left)
-        return notes
-    with PausedExtension(WALLPAPERS_EXTENSION[0], cut) as paused:       # off while the wallpapers change
-        per_workspace.set_strv(EACH_WALLPAPER, uris)
-        first_wallpaper(background, uris[0], left, old)
-    if paused.paused:
-        notes.append(say("extension_off"))
-    return notes
+    said = the_list()
+    old = places(said)
+    uris = left.each(EACH, old, [four[i % WALL_SLOTS] for i in range(EXTENSION_SLOTS)])
+    if left.picked & {*range(EXTENSION_SLOTS)}:
+        said.pop("off", None)
+    if said or any(uris):
+        write_list({**said, "each": uris})
+    if each_is_on() and not said.get("off"):
+        first_wallpaper(background, uris[0], left, lambda key, uri: left.note(background, key, uri))     # it writes that of the workspace in use
+    else:
+        there = [uri for place in old for uri in both(place)]           # what it wrote there when it was on
+        first_wallpaper(background, uris[0], left, lambda key, uri: left.put(background, key, uri, there))
+    return [] if quiet or any(four) else [say("no_wallpapers")]
 
 
-def first_wallpaper(background, uri, left, each=()):
-    """The first workspace's is also the lock screen's, and the desktop's without the extension, which puts there that of each one (`each`)."""
-    for key in PICTURE_KEYS:
+def first_wallpaper(background, place, left, put):
+    """The first workspace's is also the lock screen's, and the desktop's without the extension (`put`: what is done with it)."""
+    for key, uri in zip(PICTURE_KEYS, both(place), strict=True):
         if uri:
-            left.put(background, key, uri, each)
+            put(key, uri)
         else:
             left.leave(background, key)
-    if uri:
+    if any(both(place)):
         seen_at_all(background, left)
-    lock_screen(uri, left)
+    lock_screen(both(place)[0], left)
 
 
 def seen_at_all(place, left):

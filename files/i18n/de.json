@@ -770,7 +770,6 @@
     "kept_apart": "Dein Aussehen konnte nicht gelesen werden: Es bleibt in {file} erhalten",
     "pictures_gone": "{n} deiner Hintergründe sind nicht mehr da: An ihre Stelle kommen die des Themas",
     "no_wallpapers": "Dieses Thema hat noch keine Hintergründe: Die bisherigen bleiben",
-    "extension_off": "Die Erweiterung für die Hintergründe der Arbeitsflächen ist nicht wieder gestartet: Melde dich ab und wieder an",
     "css_kept": "Die Fenster von GTK {version} behalten ihre Farben: {file} lässt sich nicht ändern ({why})",
     "icons_yaru": "Die Symbole {name} sind nicht installiert: Stattdessen werden die von Yaru verwendet",
     "cursor_yaru": "Der Mauszeiger {name} ist nicht installiert: Stattdessen wird der von Yaru verwendet",

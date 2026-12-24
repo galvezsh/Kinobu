@@ -72,14 +72,14 @@ Second screens with workspaces only on the first (`workspaces-only-on-primary`):
    `off` in the list is no list, and a pick is not written in it.
 
 ## 6. The engine (`look/`)
-- `look/wallpapers.py`: `PausedExtension`, `wallpapers_of_each`, `WALLPAPERS_EXTENSION` and `EACH_WALLPAPER` go, and the text `extension_off` (six languages); `cut` of `hang_wallpapers` with them. New: `LIST`, the file; `each_wallpaper() -> list`, its places as they are written (`[]`: missing, broken or `off`); `keep_each(places)`, which writes them and takes `off` out; `each_is_on() -> bool`.
-- `each_is_on()`: `GetExtensionInfo("shell@kinobu.os")` of `org.gnome.Shell.Extensions` gives `state` 1 **and** `wallpapers` true: the extension that is running has this part, and does not wait for the next login. No answer in 3 s, no session, or `DCONF_PROFILE`: no. Asked once in each run.
-- `hang_wallpapers(pictures, left, quiet)`: always writes the list (`left.each`, under the name that it has now, `/org/gnome/shell/extensions/workspace-wallpapers/workspace-wallpapers`: what is the person's is still known, here and after a rollback). Then:
-  - on: neither `picture-uri` nor `-dark` is written: the extension does it. That is what makes a theme and a pick impossible to confuse. `left` writes down the first address for both keys, and `picture-options` is looked at as today (`seen_at_all`);
-  - not on: `first_wallpaper`, as today without the extension; `each` (what others put there by themselves) is every address of the list, both of a pair.
-- A pair of the person's is compared whole in `left.each`: a list is not equal to a text, so it stays theirs. That method and its note take texts and pairs.
-- `current_wallpapers()`: the paths of the list, of a pair that of the mode in use; with the list empty, GNOME's, as today.
-- `willow/settings_tools.py`, `worn()`: `PICTURE` is looked at when `not engine.each_is_on()` or the list is empty.
+- `look/wallpapers.py`: `LIST`, the file; `the_list()`, as it is written (`{}`: missing, broken or something else); `each_wallpaper() -> list`, its places (`[]` with `off` too); `write_list(said)`, whole and only if it is another; `each_is_on() -> bool`. `PausedExtension` and all that was of the extension of before went, with the text `extension_off` (six languages).
+- `each_is_on()`: `GetExtensionInfo("shell@kinobu.os")` of `org.gnome.Shell.Extensions` gives `state` 1 **and** `wallpapers` true (the extension that is running has this part, and does not wait for the next login), and that of `workspace-wallpapers` is not 1 (AC6). No answer in 3 s, no session, or `DCONF_PROFILE`: no.
+- `hang_wallpapers(pictures, left, quiet)`: always writes the list (`left.each`, under the name that it has now, `/org/gnome/shell/extensions/workspace-wallpapers/workspace-wallpapers`: what is the person's is still known, here and after a rollback), with all that is not known in it. `off` goes out only when a wallpaper is chosen in Seasons (`left.picked` has a place): neither an update nor a theme takes it out (AC5). Then:
+  - on, and no `off`: neither `picture-uri` nor `-dark` is written: the extension does it. That is what makes a theme and a pick impossible to confuse. `left.note` writes down the first address for both keys, and `picture-options` is looked at as today (`seen_at_all`);
+  - not on: `first_wallpaper` puts the first there; what others put there by themselves (`also` of `left.put`) is every address that the list had, both of a pair.
+- A pair of the person's is compared whole in `left.each`: a list is not equal to a text, so it stays theirs.
+- `current_wallpapers()`: the paths of the list, of a pair that of the mode in use; with the list empty, GNOME's, as before.
+- `willow/settings_tools.py`: `worn()` looks at `PICTURE` when `not engine.each_is_on()` or the list has none; the undo of a look puts the list back as it was, with its pairs.
 - `look/base.py`: `SETTINGS_KEYS` without the extension's key.
 
 ## 7. The update, the first install, going back and removing

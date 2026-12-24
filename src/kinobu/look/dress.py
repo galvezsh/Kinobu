@@ -143,14 +143,13 @@ def apply(theme_id=None, palette=None, mode=None, quiet=False, picked=None):
         # Everything is generated first, so a failing template changes nothing
         sheets = {"4.0": gtk4_css(theme, chosen), "3.0": gtk3_css(theme, seen)}
         terminal = terminal_palette(theme, chosen)
-        cut = os.path.exists(APPLYING)
         write_if_changed(APPLYING, "")
         write_look(look)                                       # what is finished at the next login, if this is cut, is what was chosen
         notes += dress_apps(sheets, bool(theme_id))
         write_shell_css(theme, chosen, look["panels"] != "off")
         folders_can_be_read(left)
         notes += dress_gnome(theme, seen, use, now, left)
-        notes += hang_wallpapers(use["wallpapers"], left, quiet or bool(wallpapers_to_download(theme, seen)), cut)
+        notes += hang_wallpapers(use["wallpapers"], left, quiet or bool(wallpapers_to_download(theme, seen)))
         dress_terminal(theme, chosen, *terminal, left)
         from gi.repository import Gio
         Gio.Settings.sync()

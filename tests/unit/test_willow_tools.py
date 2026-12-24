@@ -315,7 +315,11 @@ class TestLook(Base):
         self.patch(engine, "font_families", lambda: {"Inter", "Ubuntu Sans"})
         self.gnome = {}
         self.patch(engine, "settings", lambda schema: Gnome(self.gnome.setdefault(schema, {})))
-        self.patch(engine, "extension_settings", lambda *_: None)
+        self.each = {}
+        self.patch(engine, "each_is_on", lambda: bool(self.each))
+        self.patch(engine, "each_wallpaper", lambda: self.each.get("each", []))
+        self.patch(engine, "the_list", lambda: dict(self.each))
+        self.patch(engine, "write_list", self.each.update)
         self.patch(engine, "default_cursor", mock.Mock())
         self.patch(settings_tools.Gio.Settings, "sync", mock.Mock())
         self.patch(settings_tools.Path, "home", lambda: self.home)
@@ -405,6 +409,22 @@ class TestLook(Base):
             self.assertNotEqual(self.worn_walls, self.walls)
             self.call("undo")
             self.assertEqual((self.worn_walls, engine.read_look()), (self.walls, self.before))
+
+    def test_one_for_each_workspace(self):
+        """Kinobu's extension writes GNOME's own as somebody goes from one to another: that is not a change of the look. What there was on each,
+        also one by day and another by night, comes back."""
+        background = self.gnome["org.gnome.desktop.background"] = {"picture-uri": "file:///one.jpg"}
+        each = ["file:///one.jpg", ["file:///day.jpg", "file:///night.jpg"]]
+        self.each["each"] = each
+        self.call("setting", name="icons", value="kora")
+        self.each["each"] = ["file:///theme.jpg"] * 2
+        background["picture-uri"] = "file:///day.jpg"
+        self.assertIn("as it was", self.call("undo"))
+        self.assertEqual((self.each["each"], background["picture-uri"]), (each, "file:///day.jpg"))
+        self.each.clear()                      # one everywhere: another one there is somebody's
+        self.call("setting", name="icons", value="kora")
+        background["picture-uri"] = "file:///two.jpg"
+        self.assertEqual(self.call("undo"), settings_tools.CHANGED)
 
     def test_chosen_in_gnome_settings(self):
         """The font, the cursor and the buttons of GNOME's own Settings come back, and what nobody had chosen is nobody's.

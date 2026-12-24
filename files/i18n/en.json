@@ -770,7 +770,6 @@
     "kept_apart": "your look could not be read: it is kept in {file}",
     "pictures_gone": "{n} of your wallpapers are not there any more: the theme's go in their place",
     "no_wallpapers": "this theme has no wallpapers yet: kept the current ones",
-    "extension_off": "the per-workspace wallpapers extension did not start again: sign out and in",
     "css_kept": "the windows of GTK {version} keep the colours that they had: {file} cannot be changed ({why})",
     "icons_yaru": "icons {name} are not installed: Yaru is used instead",
     "cursor_yaru": "cursor {name} is not installed: Yaru is used instead",

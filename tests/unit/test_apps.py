@@ -530,77 +530,19 @@ class TestTheirThemes(InAnotherHome):
             self.assertIn("Inter", self.engine.font_families())
 
 
-class SlowShell:
-    """GNOME Shell, as it turns an extension off and on: it takes a while, and what comes meanwhile is lost."""
-
-    def __init__(self, off=0.5, enabled=True):
-        """How long it takes to turn it off, and how it is."""
-        self.off, self.enabled, self.active, self.now, self.busy_until = off, enabled, enabled, 0.0, None
-
-    def sleep(self, seconds):
-        """The time that the engine waits."""
-        self.now += seconds
-
-    def call(self, method, _reply):
-        """What it answers."""
-        if self.busy_until is not None and self.now >= self.busy_until:
-            self.active, self.busy_until = False, None
-        if method == "GetExtensionInfo":
-            return {"enabled": self.enabled, "state": 1.0 if self.active else 2.0}
-        self.enabled = method == "EnableExtension"
-        if self.enabled and self.busy_until is None:
-            self.active = True
-        elif not self.enabled and self.active and self.busy_until is None:
-            self.busy_until = self.now + self.off
-        return True
-
-
 class TestCutWhileItIsPutOn(InAnotherHome):
     """A theme that is put on half way: nothing is left off, nor behind, and who comes next finishes it."""
-
-    def pause(self, shell, cut=False):
-        """The wallpapers' extension, stopped in that Shell."""
-        from gi.repository import Gio
-        paused = self.engine.PausedExtension("x@y", cut)
-        for patch in (mock.patch.object(Gio, "bus_get_sync", lambda *_: object()), mock.patch.object(time, "sleep", shell.sleep),
-                      mock.patch.object(time, "monotonic", lambda: shell.now), mock.patch.dict(os.environ),
-                      mock.patch.object(self.engine.PausedExtension, "call", shell.call)):
-            patch.start()
-            self.addCleanup(patch.stop)
-        os.environ.pop("DCONF_PROFILE", None)
-        return paused
-
-    def test_it_is_on_again(self):
-        """Also with a GNOME that takes longer than anybody waits, and when something goes wrong in between."""
-        for off in (0.5, 5.0):
-            shell = SlowShell(off)
-            with self.pause(shell) as paused:
-                self.assertFalse(shell.enabled)
-            self.assertEqual((shell.enabled, shell.call("GetExtensionInfo", ""), paused.paused),
-                             (True, {"enabled": True, "state": 1.0}, False), off)
-        shell = SlowShell()
-        with self.assertRaises(ZeroDivisionError), self.pause(shell):
-            _ = 1 / 0
-        self.assertTrue(shell.enabled and shell.active)
-
-    def test_what_the_person_has_off(self):
-        """It stays off, unless the last one was cut: then it is off by that."""
-        for cut in (False, True):
-            shell = SlowShell(enabled=False)
-            with self.pause(shell, cut):
-                pass
-            self.assertEqual(shell.active, cut)
 
     def test_the_next_one_knows(self):
         """There is a mark while it is put on: it goes at the end. What is finished is what was chosen, not the theme of before."""
         told, mark = [], Path(self.engine.APPLYING)
-        with mock.patch.object(self.engine, "hang_wallpapers", lambda _four, _left, _quiet, cut: told.append((cut, mark.exists())) or []):
+        with mock.patch.object(self.engine, "hang_wallpapers", lambda *_: told.append(mark.exists()) or []):
             with mock.patch.object(self.engine.Left, "save", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
                 self.engine.apply("nord")
             self.assertEqual((mark.exists(), self.engine.current()[0]), (True, "nord"))
             for _again in range(2):
                 self.engine.apply("nord")
-        self.assertEqual((told, mark.exists()), ([(False, True), (True, True), (False, True)], False))
+        self.assertEqual((told, mark.exists()), ([True] * 3, False))
 
     def test_which_mode_is_dressed(self):
         """It is written down at the end, for Kinobu's extension: that of the palette that was asked for, and of what is put on again, the one
@@ -723,62 +665,146 @@ class TestLeft(InAnotherHome):
         self.assertEqual(each(["a", "b", "mine"], ["c", "d", "e"]), ["c", "d", "mine"])
         self.assertEqual(each(["mine", "d", "mine"], ["f", "g", "h"], picked={2}), ["mine", "g", "h"])
         self.assertEqual(each(["mine", "g", "h"], ["i", "j", "k"], again=False), ["i", "j", "k"])
+        self.assertEqual(each([["i", "x"], "j", "k"], ["l", "m", "n"]), [["i", "x"], "m", "n"])         # one by day and another by night
         for broken in ("", "[]", '{"list": 3}'):
             Path(self.engine.LEFT).write_text(broken)
             self.assertEqual(each(["x"], ["y"]), ["y"])
 
-    def test_the_wallpapers(self):
-        """The extension is stopped only when one changes; the fifth workspace's is theirs; a version of it that keeps them in another way
-        is as if it were not there."""
+    def hanging(self, on):
+        """The desktop and the lock screen of a GNOME, with Kinobu's extension running in it (`on`) or not; and what puts the four on."""
         pictures = [str(self.home / f"Pictures/{one}.png") for one in "abcd"]
         for one in pictures:
             Path(one).touch()
         back, lock = (Place(f"/{one}/", {**dict.fromkeys(("picture-uri", "picture-uri-dark"), "ubuntu"), "picture-options": way})
                       for one, way in (("back", "none"), ("lock", "scaled")))
-        each, stopped = Place("/each/", {"workspace-wallpapers": []}), []
-        self.engine.settings = lambda schema: back if schema.endswith("background") else lock
-        self.engine.extension_settings = lambda *_place: each
+        self.engine.settings = lambda schema: {"background": back, "screensaver": lock}.get(schema.split(".")[-1])
+        self.engine.each_is_on = lambda: on
 
-        @contextlib.contextmanager
-        def paused(_uuid, _cut):
-            """What it is stopped for."""
-            stopped.append(1)
-            yield types.SimpleNamespace(paused=False)
-        self.engine.PausedExtension = paused
-
-        def hang(again=True, picked=()):
+        def hang(again=True, picked=(), four=pictures):
             """Put on."""
             left = self.engine.Left(self.engine.LEFT, again, picked)
-            self.engine.hang_wallpapers(pictures, left, True)
+            self.engine.hang_wallpapers(four, left, True)
             left.save()
-            return len(stopped)
-        self.assertEqual((hang(), back.get_string("picture-options")), (1, "none"))      # the first update that writes notes: the colour is theirs
+        return pictures, back, lock, hang
+
+    def listed(self):
+        """The list, as it is written."""
+        return json.loads(Path(self.engine.LIST).read_text())
+
+    def test_the_wallpapers(self):
+        """Without the extension the first is everywhere, and what others put there of the list is not the person's; the fifth workspace's is."""
+        pictures, back, lock, hang = self.hanging(False)
+        hang()
+        self.assertEqual(back.get_string("picture-options"), "none")            # the first update that writes notes: the colour is theirs
         for how in ({"picked": {"picture-uri", "picture-uri-dark", 0}}, {"again": False}):                      # until they put on one, or a theme
             back.set_string("picture-options", "none")
             hang(**how)
             self.assertEqual([one.get_string("picture-options") for one in (back, lock)], ["zoom", "scaled"])
-        stopped[1:] = []
-        self.assertEqual(hang(), 1)
         back.set_string("picture-options", "none")
         hang()
         self.assertEqual(back.get_string("picture-options"), "none")                                            # they want it so
-        there = each.get_strv("workspace-wallpapers")
+        there = self.listed()["each"]
         self.assertEqual((len(there), there[0], there[4], back.get_string("picture-uri-dark"), lock.get_string("picture-uri")), (12, *[f"file://{pictures[0]}"] * 4))
         back.set_string("picture-uri", there[2])                         # the extension's, on the third one
-        self.assertEqual(hang(), 1)
-        each.set_strv("workspace-wallpapers", [*there[:4], "file:///mine.png", *there[5:]])
-        pictures.reverse()
-        self.assertEqual((hang(), each.get_strv("workspace-wallpapers")[3:6]), (2, [f"file://{pictures[3]}", "file:///mine.png", f"file://{pictures[1]}"]))
-        back.set_string("picture-uri", "file:///mine.png")               # with the extension off
-        each.set_strv("workspace-wallpapers", each.get_strv("workspace-wallpapers")[:4])
         hang()
-        self.assertEqual(back.get_string("picture-uri"), "file:///mine.png")
-        each.usual.clear()
-        self.engine.workspaces = lambda: 4
-        self.assertIsNone(self.engine.wallpapers_of_each())
-        self.assertEqual(self.engine.current_wallpapers()[:1], ["/mine.png"])
+        self.assertEqual(back.get_string("picture-uri"), there[0])
+        self.engine.write_list({"each": [*there[:4], "file:///mine.png", *there[5:]], "later": 1})
+        pictures.reverse()
+        hang()
+        self.assertEqual((self.listed()["each"][3:6], self.listed()["later"]), ([f"file://{pictures[3]}", "file:///mine.png", f"file://{pictures[1]}"], 1))
+        back.set_string("picture-uri", "file:///mine-too.png")           # chosen in GNOME, with the extension off
+        hang()
+        self.assertEqual(back.get_string("picture-uri"), "file:///mine-too.png")
         hang(again=False)
-        self.assertEqual(back.get_string("picture-uri"), f"file://{pictures[0]}")
+        self.assertEqual((back.get_string("picture-uri"), self.listed()["each"][4]), (f"file://{pictures[0]}", f"file://{pictures[0]}"))
+
+    def test_with_the_extension(self):
+        """It writes GNOME's own setting: from here it is not touched, and what it has there is not taken for the person's afterwards."""
+        pictures, back, lock, hang = self.hanging(True)
+        back.set_string("picture-uri", "file:///before.png")
+        back.written.clear()
+        hang(again=False)
+        there = [f"file://{one}" for one in pictures]
+        self.assertEqual((self.listed()["each"], back.written, back.get_string("picture-uri"), lock.get_string("picture-uri")),
+                         (there * 3, ["picture-options"], "file:///before.png", there[0]))
+        back.set_string("picture-uri", there[2])                         # it does
+        self.engine.each_is_on = lambda: False
+        pictures.reverse()
+        hang()
+        self.assertEqual(back.get_string("picture-uri"), there[3])
+        self.assertEqual(self.engine.hang_wallpapers([""] * 4, self.engine.Left(self.engine.LEFT, True), False), [self.engine.say("no_wallpapers")])
+        self.assertEqual(self.listed()["each"], there[::-1] * 3)         # a theme without any keeps them
+
+    def test_a_pair_of_theirs(self):
+        """One by day and another by night, chosen in GNOME: it stays whole until another theme, and it is the one of the mode in use."""
+        pictures, back, _lock, hang = self.hanging(False)
+        hang(again=False)
+        pair, there = ["file:///day%20one.png", "file:///night.png"], self.listed()["each"]
+        self.engine.write_list({"each": [pair, *there[1:]]})
+        hang()
+        self.assertEqual((self.listed()["each"][0], back.get_string("picture-uri"), back.get_string("picture-uri-dark")), (pair, *pair))
+        settings, interface = self.engine.settings, Place("/interface/", {"color-scheme": "default"})
+        self.engine.settings = lambda schema: interface if schema.endswith("interface") else settings(schema)
+        self.engine.workspaces = lambda: 2
+        self.assertEqual(self.engine.current_wallpapers(), ["/day one.png", pictures[1]])
+        interface.set_string("color-scheme", "prefer-dark")
+        self.assertEqual(self.engine.current_wallpapers(), ["/night.png", pictures[1]])
+        hang(again=False)
+        self.assertEqual(self.listed()["each"], there)
+
+    def test_who_does_not_want_it(self):
+        """One wallpaper everywhere, also after another theme; until they choose the one of a workspace in Seasons."""
+        for on in (True, False):
+            pictures, back, _lock, hang = self.hanging(on)
+            self.engine.write_list({"each": ["file:///old.png"], "off": True})
+            Path(self.engine.LEFT).unlink(missing_ok=True)
+            self.engine.workspaces = lambda: 2
+            for how in ({}, {"again": False}, {"picked": {"icon-theme"}}):
+                hang(**how)
+                self.assertEqual((self.listed()["off"], back.get_string("picture-uri"), self.engine.each_wallpaper()), (True, f"file://{pictures[0]}", []))
+                self.assertEqual(self.engine.current_wallpapers(), [pictures[0]] * 2)
+            hang(picked={2})
+            self.assertEqual((self.listed().get("off"), len(self.engine.each_wallpaper())), (None, 12))
+
+    def test_a_list_that_is_not(self):
+        """Missing, broken or of another kind: GNOME's own is the one that there is, and the next theme writes it well."""
+        pictures, _back, _lock, hang = self.hanging(True)
+        self.engine.workspaces = lambda: 2
+        file = Path(self.engine.LIST)
+        self.assertEqual(self.engine.current_wallpapers(), ["ubuntu", "ubuntu"])
+        hang(four=[""] * 4)
+        self.assertFalse(file.exists())                                  # nothing to be written
+        for broken in ("", "{", "7", "[]", '{"each": 7}', '{"each": [7, null, ["a"], ["a", 1], {"a": 1}, []]}'):
+            file.write_text(broken)
+            self.assertEqual((self.engine.current_wallpapers(), set(self.engine.each_wallpaper()) - {""}), (["ubuntu", "ubuntu"], set()))
+            hang()
+            self.assertEqual(self.listed()["each"], [f"file://{one}" for one in pictures] * 3, broken)
+
+    def test_whether_it_is_on(self):
+        """The extension that is running has to have that part, and the one that it took after must not be running."""
+        from gi.repository import Gio, GLib
+        known = {}
+
+        class Shell:
+            """What GNOME Shell answers."""
+
+            def call_sync(self, _name, _path, _interface, method, asked, *_more):
+                """About an extension."""
+                assert method == "GetExtensionInfo"
+                if "fails" in known:
+                    raise GLib.Error("nobody answers")
+                return types.SimpleNamespace(unpack=lambda: (known.get(asked.unpack()[0], {}),))
+        os.environ.pop("DCONF_PROFILE", None)
+        ours, original = "shell@kinobu.os", "workspace-wallpapers@jonathan.aljl.eu"
+        with mock.patch.object(Gio, "bus_get_sync", lambda *_: Shell()):
+            for there, on in (({}, False), ({ours: {"state": 1.0}}, False), ({ours: {"state": 1.0, "wallpapers": True}}, True), ({"fails": 1}, False),
+                              ({ours: {"state": 2.0, "wallpapers": True}}, False), ({ours: {"state": 1.0, "wallpapers": True}, original: {"state": 1.0}}, False),
+                              ({ours: {"state": 1.0, "wallpapers": True}, original: {"state": 2.0}}, True)):
+                known.clear()
+                known.update(there)
+                self.assertEqual(self.engine.each_is_on(), on, there)
+            with mock.patch.dict(os.environ, {"DCONF_PROFILE": "/a/test"}):
+                self.assertFalse(self.engine.each_is_on())
 
     def test_they_come_later(self):
         """The colours do not wait for the pictures, nor does anybody else; a pick of something else asks for none; a theme put on meanwhile

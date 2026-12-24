@@ -5,7 +5,7 @@ Ptyxis palette) and sets GNOME's settings; nothing runs in the background. Desig
 Each part has its module, and none asks for one that is below it: base, colours, packs, themes, sheets, terminal, wallpapers, choice, own,
 sounds, dress, command. What the apps use of them is here."""
 
-from kinobu.look.base import HOME, SYSTEM_THEMES, USER_THEMES, Said, ThemeError, extension_settings, settings
+from kinobu.look.base import HOME, SYSTEM_THEMES, USER_THEMES, Said, ThemeError, settings
 from kinobu.look.choice import LOOK_FILE, alone, current, effective, in_use, read_look, write_look
 from kinobu.look.colours import GNOME_ACCENTS, MODES, QUALITY, contrast, mix, rgb
 from kinobu.look.dress import apply, bring_wallpapers, mode_now, pick, seen_palette
@@ -36,8 +36,11 @@ from kinobu.look.themes import (
 )
 from kinobu.look.wallpapers import (
     WALL_SLOTS,
-    WALLPAPERS_EXTENSION,
     backgrounds,
     current_wallpapers,
+    each_is_on,
+    each_wallpaper,
+    the_list,
     wallpapers_to_download,
+    write_list,
 )

@@ -770,7 +770,6 @@
     "kept_apart": "Il tuo aspetto non si è potuto leggere: resta conservato in {file}",
     "pictures_gone": "{n} dei tuoi sfondi non ci sono più: al loro posto vanno quelli del tema",
     "no_wallpapers": "Questo tema non ha ancora sfondi: restano quelli di prima",
-    "extension_off": "L'estensione degli sfondi di ogni spazio di lavoro non è ripartita: esci dalla sessione e rientra",
     "css_kept": "Le finestre di GTK {version} tengono i colori che avevano: {file} non si può cambiare ({why})",
     "icons_yaru": "Le icone {name} non sono installate: si usano quelle di Yaru",
     "cursor_yaru": "Il puntatore {name} non è installato: si usa quello di Yaru",

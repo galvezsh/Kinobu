@@ -27,7 +27,6 @@ SETTINGS_KEYS = (
     "/org/gnome/desktop/background/picture-uri", "/org/gnome/desktop/background/picture-uri-dark",
     "/org/gnome/desktop/screensaver/picture-uri",
     "/org/gnome/desktop/background/picture-options", "/org/gnome/desktop/screensaver/picture-options", "/org/gnome/Ptyxis/interface-style",
-    "/org/gnome/shell/extensions/workspace-wallpapers/workspace-wallpapers",
     "/org/gnome/shell/extensions/blur-my-shell/popup/preserve-shell-theme",
     "/org/gnome/shell/extensions/blur-my-shell/appfolder/style-dialogs",
 )

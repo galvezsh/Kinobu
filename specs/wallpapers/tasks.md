@@ -13,7 +13,7 @@ In order; each one leaves `bash tests/run` green and is one signed commit. Read 
   - Files: `wallpapers.js`, the scene
   - Does: plan.md §5, 7
   - Check: the scene with the old extension's folder: turned on, it is in charge; turned off, Kinobu's again; and a lock in each of the two
-- [ ] W4: The engine and Willow's `worn` (AC3, AC5)
+- [x] W4: The engine and Willow's `worn` (AC3, AC5)
   - Files: `look/wallpapers.py`, `look/left.py`, `look/dress.py`, `look/choice.py`, `look/base.py`, `look/__init__.py`, `willow/settings_tools.py`, `files/i18n/*.json`, `tests/unit/test_apps.py`, `tests/unit/test_willow_tools.py`
   - Does: plan.md §6
   - Check: `bash tests/run`. `test_the_wallpapers` with the file in place of `Place("/each/")`, with the part on and not on; `TestCutWhileItIsPutOn` keeps what is not of `PausedExtension` (`test_it_is_on_again` and `test_what_the_person_has_off` go)

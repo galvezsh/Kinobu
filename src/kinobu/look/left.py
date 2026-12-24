@@ -42,6 +42,10 @@ class Left:
             self.now[name] = place.get_string(key)
         return place.get_string(key)
 
+    def note(self, place: Any, key: str, value: str) -> None:
+        """A setting that Kinobu's extension writes by itself: only what would go there without it."""
+        self.now[place.props.path + key] = value
+
     def leave(self, place: Any, key: str) -> None:
         """A setting that has nothing to be put in it yet: what a new look finds there is not taken for the person's later."""
         if not self.again:
@@ -52,8 +56,9 @@ class Left:
         if self.before.get(place.props.path + key) == place.get_string(key):
             self.put(place, key, None)
 
-    def each(self, name: str, there: list[str], values: list[str]) -> list[str]:
-        """The same with a list, place by place ("": nothing to put there): what it has to have."""
+    def each(self, name: str, there: list[str | list[str]], values: list[str]) -> list[str | list[str]]:
+        """The same with a list, place by place ("": nothing to put there; two texts: one by day and another by night, which only the person
+        puts): what it has to have."""
         left = self.before.get(name) if self.again else None
         left, now, notes = left if isinstance(left, list) else [], [], []
         for i, value in enumerate(values):

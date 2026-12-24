@@ -101,7 +101,7 @@ def brightness(value: str) -> Plan:
 def worn() -> list[tuple[Any, str, Any]]:
     """What GNOME has of the look: where, its key, and the value that somebody gave it (None: GNOME's own)."""
     places = [(engine.settings(schema), keys) for schema, keys in WORN]
-    if not engine.extension_settings(*engine.WALLPAPERS_EXTENSION):
+    if not engine.each_is_on() or not any(engine.each_wallpaper()):
         places += [(engine.settings(schema), keys) for schema, keys in PICTURE]
     if terminal := engine.settings(WORN[-1][0]):
         places += [(Gio.Settings.new_with_path(PROFILE[0], PROFILE[1].format(one)), ("palette",))
@@ -132,7 +132,7 @@ def dress(change: Callable[[], list[str]], text: str, pictures: bool = False) ->
     """Changes the look, and can put back the whole of it as it was, with what was chosen in GNOME's own Settings. `pictures`: it is about
     the theme's wallpapers too, which come once nobody else has to wait for the look."""
     with engine.alone():
-        before, wore = engine.read_look(), worn()
+        before, wore, each = engine.read_look(), worn(), engine.the_list()
         try:
             wallpapers = seen_wallpapers(before) if before["theme"] else None
         except engine.ThemeError:              # that theme is gone
@@ -143,6 +143,8 @@ def dress(change: Callable[[], list[str]], text: str, pictures: bool = False) ->
             engine.write_look({**before, "wallpapers": wallpapers} if wallpapers else before)
             engine.apply(before["theme"], before["palette"] or None, quiet=True)
             engine.write_look(before)          # what is of GNOME's Settings stays out of it
+            if each:                           # the wallpaper of each workspace, those that have one by day and another by night too
+                engine.write_list(each)
             wear(wore)
         try:
             notes = change()

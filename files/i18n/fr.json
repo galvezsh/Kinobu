@@ -770,7 +770,6 @@
     "kept_apart": "Ton apparence n'a pas pu être lue : elle est conservée dans {file}",
     "pictures_gone": "{n} de tes fonds ne sont plus là : ceux du thème prennent leur place",
     "no_wallpapers": "Ce thème n'a pas encore de fonds : ceux d'avant restent",
-    "extension_off": "L'extension des fonds de chaque espace n'a pas redémarré : ferme la session et reviens",
     "css_kept": "Les fenêtres de GTK {version} gardent leurs couleurs : {file} ne peut pas être modifié ({why})",
     "icons_yaru": "Les icônes {name} ne sont pas installées : celles de Yaru les remplacent",
     "cursor_yaru": "Le pointeur {name} n'est pas installé : celui de Yaru le remplace",
