@@ -64,7 +64,11 @@ class TestMemory(unittest.TestCase):
                 ("es", "Recuerda que no soy alérgico a la penicilina", "No soy alérgico a la penicilina", 0), ("en", "Don't forget that I live in Cádiz", "I live in Cádiz", 0),
                 ("en", "Remember that I don't eat meat", "I eat meat", 1), ("de", "Vergiss nicht, dass ich in Cádiz wohne", "Ich wohne in Cádiz", 1),
                 ("de", "Vergiss nicht, dass ich in Cádiz wohne", "ich in Cádiz wohne", 0), ("fr", "N'oublie pas que je vis à Cadix", "je vis à Cadix", 0),
-                ("fr", "Retiens que je ne mange pas de viande", "je mange de la viande", 1), ("it", "Ricorda che non mangio carne", "mangio carne", 1), ("pt", "Lembra que não como carne", "como carne", 1)):
+                ("fr", "Retiens que je ne mange pas de viande", "je mange de la viande", 1), ("it", "Ricorda che non mangio carne", "mangio carne", 1), ("pt", "Lembra que não como carne", "como carne", 1),
+                ("de", "Merk dir, ich mag Kaffee nicht", "ich mag Kaffee", 1), ("de", "Ich mag Kaffee nicht, merk dir das", "ich mag Kaffee", 1),
+                ("de", "Merk dir, ich mag Kaffee nicht", "ich mag Kaffee nicht", 0), ("de", "Merk dir, dass ich weder Fleisch noch Fisch esse", "ich Fleisch und Fisch esse", 1),
+                ("fr", "Retiens que je fume pas", "je fume", 1), ("fr", "Retiens que Paul vient le lundi", "Personne vient le lundi", 1),
+                ("fr", "Retiens que Paul vient le lundi", "Paul vient le lundi", 0), ("it", "Ricorda che neanche Luca mangia carne", "Luca mangia carne", 1)):
             with self.subTest(said=said, text=text):
                 self.cards.clear()
                 self.desk.language = lang

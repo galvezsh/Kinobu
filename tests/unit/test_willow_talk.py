@@ -1228,7 +1228,7 @@ class TestWords(unittest.TestCase):
         with mock.patch.object(settings, "TEXTS", texts):
             for said, what in (("Sí.", "yes"), ("¡Sí, sí!", "yes"), ("Sí, por favor.", "yes"), ("VALE", "yes"), ("No.", "no"), ("No, gracias", "no"),
                                ("Sí, pero mañana.", "else"), ("noche", "else"), ("Si no llueve", "else"), ("No, mejor el jueves", "else"),
-                               ("", ""), ("...", ""), ("Mm.", ""), ("Eh, ah", "")):
+                               ("", ""), ("...", ""), ("Mm.", ""), ("Eh, ah", ""), ("Euh…", ""), ("Ähm.", ""), ("Ehm…", "")):
                 self.assertEqual(desks.meant(said), what, said)
 
     def test_every_language(self):

@@ -841,7 +841,7 @@ class TestWords(unittest.TestCase):
             for name, inside in {"event_day": ("day",), "event_days": ("day", "days"), "event_hours": ("day", "start", "end"),
                                  "event_at": ("day", "start"), "notice_at": (), "notice_before": ("minutes",),
                                  "notice_time": ("day", "time"), "ask_move": ("title", "when"), "ask_rename": ("title", "new"),
-                                 "ask_cancel": ("title", "when"), "ask_which": (), "only_this": (), "all_times": (),
+                                 "date": ("day", "number", "month"), "ask_cancel": ("title", "when"), "ask_which": (), "only_this": (), "all_times": (),
                                  "what_move": ("title",), "what_half": ("title",), "ask_move_one": ("name", "to"), "ask_move_many": ("count", "to"),
                                  "ask_rename_one": ("name", "to"), "ask_trash_one": ("name",), "ask_trash_many": ("count",),
                                  "what_move_one": ("name", "to"), "what_move_many": ("count", "to"), "what_rename_one": ("name",),

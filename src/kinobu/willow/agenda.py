@@ -377,7 +377,7 @@ def found(desk: "Desk", book: Calendars, name: str) -> tuple[Time, list[str]]:
 
 def when(start: datetime, all_day: bool) -> str:
     """A moment, as a person is told."""
-    return f"{start:%A} {start.day} {start:%B}" + ("" if all_day else f", {start:%H:%M}")
+    return t("date").format(day=f"{start:%A}", number=start.day, month=f"{start:%B}") + ("" if all_day else f", {start:%H:%M}")
 
 
 def going(time: Time, start: str) -> tuple[datetime, datetime]:

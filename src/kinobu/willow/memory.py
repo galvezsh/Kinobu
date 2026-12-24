@@ -20,6 +20,7 @@ PLACE = Path(GLib.get_user_config_dir()) / "kinobu" / "willow-memory.md"
 MOST = 100                                     # lines; more would be read on every talk for nothing
 LONGEST = 300                                  # characters of one
 THAT = ("that", "que", "qu", "dass", "che")    # after it comes what is to be remembered
+END = ","                                      # in what was heard, any sign that ends a piece of it
 MARK = re.compile(r"\s*[-*•]\s+")              # what a line of a list begins with
 
 
@@ -67,17 +68,19 @@ def theirs(desk: "Desk", text: str) -> bool:
         return False
     wanted = [plain(word) for word in re.findall(r"\w+", text)]
     for sentences in (desk.heard[-1:], desk.heard[-2:]):
-        heard = [plain(word) for sentence in sentences for word in re.findall(r"\w+", sentence)]
+        heard = [plain(word) or END for sentence in sentences for word in re.findall(r"\w+|[^\w\s'’-]", f"{sentence}.")]
         first = last = -1
         for word in wanted:
-            if word not in small:
+            if word not in small or word in no:        # "no" is a small word in Portuguese ("in the"), and a no in others
                 if word not in heard[last + 1:]:
                     break
                 last = heard.index(word, last + 1)
                 first = last if first < 0 else first
-        else:                                  # what they said of it, from its beginning
+        else:                                  # what they said of it, from its beginning to where it ends: "ich mag Kaffee nicht"
             while first > 0 and heard[first - 1] not in {*THAT, *asks}:
                 first -= 1
+            while last + 1 < len(heard) and heard[last + 1] != END:
+                last += 1
             return no.isdisjoint(set(heard[max(first, 0):last + 1]) - set(wanted))
     return False
 

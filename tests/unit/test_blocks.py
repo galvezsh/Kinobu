@@ -921,7 +921,7 @@ class TestShortcuts(unittest.TestCase):
         texts = json.loads((files_dir() / "i18n/es.json").read_text())
         said = {f"{part}.{key}": text for part, rows in texts.items() for key, text in rows.items()}
         self.assertEqual([key for key, text in said.items() if "Shift" in str(text) or "Intro" in str(text)], [])
-        self.assertEqual((said["trail.Shift"], "trail.Enter" in said), ("Mayús", False))            # Enter, as it is
+        self.assertEqual((said["trail.Shift"], said["trail.Enter"]), ("Mayús", "Enter"))
         self.assertIn("Super+Mayús+Enter", said["welcome.p5.body"])
 
     def test_the_text_of_the_screen(self):

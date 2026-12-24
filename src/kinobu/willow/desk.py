@@ -27,7 +27,7 @@ ANSWERS = {"no": NO, "else": ELSE, "nobody": NOBODY}
 Ask = Callable[[Plan, threading.Event], str]
 
 # What somebody lets out without saying anything, as Handy writes it down
-NOISES = frozenset("m mm mmm mhm hm hmm ah eh uh uhm um oh ejem ahem".split())
+NOISES = frozenset("m mm mmm mhm hm hmm hum ah ahm eh ehm uh uhm um euh heu oh ohm ejem ahem".split())
 
 
 def meant(sentence: str, lang: str = "") -> str:
