@@ -33,7 +33,7 @@ As built, 24 of each in one session, the change on and off in turns: the lock fr
   - Where: a wrapper of `Main.sessionMode.pushMode`, for `unlock-dialog` only, put back in `disable()`. Not the signal `updated`: GNOME's own handler comes first.
   - A stylesheet goes when its extension does not name `unlock-dialog` in its `session-modes`; also the one of Seasons' colours (`colours.js` must know that it went).
   - Locked and unlocked before the extensions had stopped: at the end of the unlock, an active extension whose stylesheet is missing gets it back, in order.
-- **The lists**: `SYSTEM_EXTENSIONS` without the three; the two searches go to `disabled-extensions` (Ubuntu's session turns them on by itself). User Themes goes with a step of the block `own` (`own.user-themes`), which updates run too, deleted when every computer has passed 0.5.1. With `kinobu remove` Ubuntu's come back even if the extensions stay.
+- **The lists**: `SYSTEM_EXTENSIONS` without the three; the two searches go to `disabled-extensions` (Ubuntu's session turns them on by itself). User Themes went with a step of the block `own`, which updates ran too, until 0.7.1: every computer had passed 0.5.1. With `kinobu remove` Ubuntu's come back even if the extensions stay.
 
 ## Decisions
 - D1: Weather O'Clock and Workspace Wallpapers are not taken into Kinobu's extension: 0.1 s at most, nothing with T2, and their upkeep would be ours. *The wallpapers' one is, since 0.7.1, for other reasons: [../wallpapers/](../wallpapers/spec.md).*

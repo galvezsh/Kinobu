@@ -22,7 +22,7 @@ In order; each one leaves `bash tests/run` green and is one signed commit.
 - [x] C2: What the list did for the versions that went by their number goes (AC3) `[high]`
   - Files: `rollback.py` (`ROLLBACK_FROM = "0.7.0"`; `LOOKS_FROM` and `by_number` go), `system/ledger.py` (`older`, `first` and `number` go: an item's version is `self.version`), `adopt.py` (`open_list` does not set them, nor import it), `tests/unit/test_rollback.py`
   - `ctx.first` is another thing, and stays
-- [ ] C3: `user_themes_step` and `USER_THEME` go from `blocks/own.py`, with their tests in `test_blocks.py`; `USER_THEMES` stays: `adopt.py` and `undo.py` use it
+- [x] C3: `user_themes_step` and `USER_THEME` go from `blocks/own.py`, with their tests in `test_blocks.py`; `USER_THEMES` stays: `adopt.py` and `undo.py` use it
 - [ ] C4: What the code says of versions before 0.7.0 (the first lines of `adopt.py`, `SIZES` of `blocks/voice.py`, `blocks/remove.py`), written as it is now. The code of `adopt.py` and the sizes of `voice.py` stay: they mend a list that is missing and a file that was cut (AC4)
 - [ ] C5: specs/rollback/ (D5), specs/rebuild/ and AGENTS.md; and in the test VM (AC1 to AC4):
   - `v070`: updated, back and again; its list deleted, and an update

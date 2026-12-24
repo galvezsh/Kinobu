@@ -9,7 +9,6 @@ from kinobu import catalogue
 from kinobu.blocks.common import AGAIN, packages_step, render, system_file
 from kinobu.engine.step import INSTALL, USER, Block, Change, Ctx, Note, Step
 from kinobu.paths import files_dir
-from kinobu.selfupdate import as_tuple
 from kinobu.system.dconf import from_gvariant, to_gvariant
 
 OWN_EXTENSION = "shell@kinobu.os"          # files/extension: the panels' colours, the gestures, the notices, the screen's text
@@ -20,7 +19,6 @@ SCROLL_UNIT = ".config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.con
 GESTURES = {"3-down": "desktop", "4-sides": "windows", "4-up": "maximise", "4-down": "minimise"}
 SCROLL_SPEED = 50
 USER_THEMES = "user-theme@gnome-shell-extensions.gcampax.github.com"
-USER_THEME = "/org/gnome/shell/extensions/user-theme/name"     # the theme chosen in it
 ENABLED, DISABLED = "/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions"
 
 
@@ -120,24 +118,6 @@ def enable_step(ctx: Ctx) -> Step | Note:
     return Step("own.enabled", "Kinobu's GNOME extension is on", check, apply)
 
 
-def user_themes_step() -> Step:
-    """User Themes off when no theme is chosen in it: Kinobu turned it on up to 0.5.0 without using it, and it
-    works out the whole look again at each lock and unlock. Only in the update from one of those (later it is the person who
-    turned it on); out once every computer has passed 0.5.1."""
-    def check(c: Ctx) -> Change | None:
-        """On, and with nothing to do → a change."""
-        before = as_tuple(c.sys.files.read_text(c.paths.user_version).strip())
-        idle = before < (0, 5, 1) and bool(before) and c.sys.dconf.read(USER_THEME) in ("", "''")
-        return Change("a quicker lock and unlock") if idle and USER_THEMES in from_gvariant(c.sys.dconf.read(ENABLED)) else None
-
-    def apply(c: Ctx) -> None:
-        """Out of the list; the others stay."""
-        left = [e for e in from_gvariant(c.sys.dconf.read(ENABLED)) if e != USER_THEMES]
-        c.sys.dconf.write(ENABLED, to_gvariant(left) if left else "@as []")
-
-    return Step("own.user-themes", "Nothing slows down the lock screen", check, apply)
-
-
 def steps(ctx: Ctx):
     """The block's steps."""
     # Tells the extension when a USB device is plugged in (Echo). Here and not in "apps": updates must bring it too
@@ -147,7 +127,6 @@ def steps(ctx: Ctx):
                         lean=True, optional=True, failed="What reads the text of the screen could not be installed", hint=AGAIN)
     yield own_extension_step(ctx)
     yield enable_step(ctx)
-    yield user_themes_step()
     yield scroll_step(ctx)
     if ctx.mode in (INSTALL, USER) and ctx.first:
         yield touchpad_step(ctx)

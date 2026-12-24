@@ -195,24 +195,18 @@ class TestWholeRuns(unittest.TestCase):
         self.assertEqual([files.exists(p) for p in (gestures, speed, unit)], [True, False, False])
 
     def test_extensions_that_are_not_used(self):
-        """Ubuntu's two searches off with an install, left alone by an update; User Themes off only without a theme, and in the
-        update from a version that had turned it on."""
+        """Ubuntu's two searches off with an install, left alone by an update; User Themes, which the person turned on, stays."""
         dconf = self.w.ctx.sys.dconf
         enabled = [*from_gvariant(dconf.read(own.ENABLED)), own.USER_THEMES]
         dconf.write(own.ENABLED, to_gvariant([*enabled, desktop.OFF_EXTENSIONS[0]]))
-        dconf.write(own.USER_THEME, "'Orchis'")
         run(self.w)
         now = from_gvariant(dconf.read(own.ENABLED))
         self.assertIn(own.USER_THEMES, now)
         self.assertEqual(set(now) & set(desktop.OFF_EXTENSIONS), set())
         self.assertEqual(from_gvariant(dconf.read(own.DISABLED)), list(desktop.OFF_EXTENSIONS))
         dconf.write(own.DISABLED, "@as []")
-        dconf.write(own.USER_THEME, "''")
         run(self.w, UPDATE)
-        self.assertIn(own.USER_THEMES, from_gvariant(dconf.read(own.ENABLED)))
-        self.w.m.write(str(self.w.ctx.paths.user_version), "0.5.0\n")
-        run(self.w, UPDATE)
-        self.assertEqual(from_gvariant(dconf.read(own.ENABLED)), [e for e in now if e != own.USER_THEMES])
+        self.assertEqual(from_gvariant(dconf.read(own.ENABLED)), now)
         self.assertEqual(from_gvariant(dconf.read(own.DISABLED)), [])
 
     def test_user_run_touches_only_home(self):
@@ -322,7 +316,7 @@ class TestApps(unittest.TestCase):
             self.addCleanup(w.close)
             with mock.patch.object(w.ctx.ui, "ok", said.append):
                 run(w, INSTALL, plan=True)
-            self.assertEqual(said, ["No old versions left over", "Recommended drivers already installed", "Nothing slows down the lock screen",
+            self.assertEqual(said, ["No old versions left over", "Recommended drivers already installed",
                                     "Nothing of a newer version"])
 
     def test_with_nothing_chosen(self):
