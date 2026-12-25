@@ -85,6 +85,12 @@ def has_app(ctx: Ctx, desktop: str) -> bool:
     return any(ctx.sys.files.is_file(f"{d}/{desktop}") for d in dirs)
 
 
+def theirs(c: Ctx, key: str) -> bool:
+    """True when this setting is the person's: changed after Kinobu, or another one than Kinobu's that the list says nothing of, where this user
+    was set up before. It was so when the list began, or Kinobu found it as it wanted it and somebody changed it later."""
+    return c.sys.dconf.theirs(key) or (not c.first and c.sys.ledger.find("setting", key) is None and bool(c.sys.dconf.read(key)))
+
+
 # --- extensions ---
 def shell_major(ctx: Ctx) -> str:
     """GNOME Shell's major version ("50")."""
@@ -203,7 +209,7 @@ def settings_step() -> Step:
     def differs(c: Ctx) -> dict[str, str]:
         """The keys with another value (as text), without the ones the user changed after Kinobu set them."""
         return {k: v for k, v in ini_values(text(c)).items()
-                if c.sys.dconf.read(k).replace(" ", "") != v.replace(" ", "") and not c.sys.dconf.theirs(k)}
+                if c.sys.dconf.read(k).replace(" ", "") != v.replace(" ", "") and not theirs(c, k)}
 
     def check(c: Ctx) -> Change | None:
         """Any key different → write them."""
@@ -230,7 +236,7 @@ def favorites_step() -> Step:
 
     return Step("desktop.dock", "Dock favourites already pinned",
                 lambda c: None if c.sys.dconf.read(DOCK_KEY) == wanted(c)
-                or wanted(c) == to_gvariant([]) or c.sys.dconf.theirs(DOCK_KEY) else Change(f"{len(from_gvariant(wanted(c)))} apps pinned"),
+                or wanted(c) == to_gvariant([]) or theirs(c, DOCK_KEY) else Change(f"{len(from_gvariant(wanted(c)))} apps pinned"),
                 lambda c: c.sys.dconf.write(DOCK_KEY, wanted(c)))
 
 
@@ -260,11 +266,11 @@ def geary_steps(ctx: Ctx):
 
 
 # --- the app grid (finish block) ---
-def grid_values(c: Ctx) -> dict[str, str]:
-    """Every dconf value the grid needs."""
+def grid_values(c: Ctx, folders: tuple = APP_FOLDERS) -> dict[str, str]:
+    """Every dconf value the grid needs, with these folders of Kinobu's."""
     values: dict[str, str] = {}
-    ids = [f[0] for f in APP_FOLDERS]
-    mine = [app for f in APP_FOLDERS for app in f[3]]
+    ids = [f[0] for f in folders]
+    mine = [app for f in folders for app in f[3]]
     children = from_gvariant(c.sys.dconf.read(CHILDREN))
     for other in children:
         if other in ids:
@@ -273,7 +279,7 @@ def grid_values(c: Ctx) -> dict[str, str]:
         kept = [a for a in current if a not in mine]
         if len(kept) != len(current):
             values[f"{FOLDERS}/{other}/apps"] = to_gvariant(kept)
-    for folder_id, name, translate, apps in APP_FOLDERS:
+    for folder_id, name, translate, apps in folders:
         values[f"{FOLDERS}/{folder_id}/name"] = f"'{name}'"
         values[f"{FOLDERS}/{folder_id}/translate"] = translate
         values[f"{FOLDERS}/{folder_id}/apps"] = to_gvariant(list(apps))
@@ -285,8 +291,11 @@ def grid_values(c: Ctx) -> dict[str, str]:
 
 
 def grid_differs(c: Ctx) -> dict[str, str]:
-    """What of the grid is not as Kinobu has it, but for what the person moved after it."""
-    return {key: value for key, value in grid_values(c).items() if c.sys.dconf.read(key) != value and not c.sys.dconf.theirs(key)}
+    """What of the grid is not as Kinobu has it, but for what the person moved. Where the folders are theirs, one of Kinobu's that is not among
+    them is not brought: it would take its apps out of the one where they have them."""
+    there = from_gvariant(c.sys.dconf.read(CHILDREN))
+    folders = tuple(f for f in APP_FOLDERS if f[0] in there) if theirs(c, CHILDREN) else APP_FOLDERS
+    return {key: value for key, value in grid_values(c, folders).items() if c.sys.dconf.read(key) != value and not theirs(c, key)}
 
 
 def app_grid(ctx: Ctx):

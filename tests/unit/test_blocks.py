@@ -1365,6 +1365,29 @@ class TestTakenOut(unittest.TestCase):
             self.assertIs(entry.exists(), there, mode)
             entry.touch()
 
+    def test_what_was_theirs_before_the_list(self):
+        """The dock, a setting and the folders of the apps that the person had already in another way when the list began: another install leaves
+        them. What has no value at all it puts, and a new user begins with all of Kinobu's."""
+        w, db, ledger = self.w, self.w.m.sys.dconf.db, self.w.m.sys.ledger
+        view, asks = "/org/gnome/nautilus/preferences/default-folder-viewer", "/org/gnome/desktop/screensaver/lock-enabled"
+        layout, own_one, settings = "/org/gnome/shell/app-picker-layout", f"{desktop.FOLDERS}/mine/apps", f"{desktop.FOLDERS}/Settings/apps"
+        kinobus = {key: db[key] for key in (desktop.DOCK_KEY, view, asks, layout, desktop.CHILDREN)}
+        mine = {desktop.DOCK_KEY: "['x.desktop', 'org.gnome.Nautilus.desktop']", view: "'icon-view'", layout: "[{'mine': <{'position': <0>}>}]",
+                desktop.CHILDREN: "['System', 'mine']", own_one: f"['org.gnome.Settings.desktop', '{desktop.GROVE}']"}
+        open_list(w.ctx, writing=True)
+        for key in [*kinobus, settings, own_one, f"{desktop.FOLDERS}/Settings/name", f"{desktop.FOLDERS}/Settings/translate"]:
+            ledger.lists["user"].pop(("setting", key), None)
+            db.pop(key, None)
+        db.update(mine)
+        ledger.save()
+        self.run_as(INSTALL)
+        self.assertEqual({key: db.get(key) for key in mine}, mine)
+        self.assertEqual((db[asks], settings in db), (kinobus[asks], False))
+        self.w.m.sys.files.remove_user(w.ctx.paths.user_version)
+        self.run_as(INSTALL)
+        self.assertEqual([db[key] for key in (desktop.DOCK_KEY, view, layout)], [kinobus[key] for key in (desktop.DOCK_KEY, view, layout)])
+        self.assertEqual((from_gvariant(db[own_one]), "Settings" in from_gvariant(db[desktop.CHILDREN])), ([], True))
+
     def test_the_four_are_forgotten(self):
         """The apps that Grove took the place of are not named any more in the dock, in the app grid nor in the list, where a removal would put
         them back from. What the person had made theirs goes on being theirs, in its order; the rest of it is not touched."""

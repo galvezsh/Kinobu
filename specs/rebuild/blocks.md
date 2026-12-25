@@ -29,6 +29,8 @@ agents) is offered, and every step marked `root` is skipped.
 One rule for every step: **the list knows what Kinobu put, so what is not there any more, or is another thing, was somebody's doing, and it stays so.**
 - *Another value* (a GNOME setting, an extension turned off or on, the default browser, a service, Claude Code's `verbose`, Handy's settings, a package Kinobu had
   taken out): neither an update nor another install touches it (`Dconf.theirs`, `Dconf.undone`, `Ledger.undone`).
+  A setting of the desktop that has another value than Kinobu's and that the list says nothing of is theirs too, where the user was set up before (`desktop.theirs`): it was so when the list
+  began, or Kinobu found it as it wanted it. One with no value at all is put. Where the folders of the app grid are theirs in that way, a folder of Kinobu's that is not among them is not brought.
 - *Taken out* (the block of `~/.bashrc`, a note, a link, a hook, the subagent, a program put with APT, the login screen, the boot splash, a group): an update
   leaves it so and says it (`Ctx.left_out`, `unless_out`); an install puts it back, which is the way to have all of Kinobu's again.
 - What Kinobu needs to work (its own files for every user, its mandatory packages) is not in this: it comes back.
@@ -148,7 +150,7 @@ Extensions (EGO download for the GNOME Shell major + Ubuntu's own; merged with t
 enabled/disabled lists; Ubuntu's two searches in the app grid turned off, `OFF_EXTENSIONS`; the list of those that are off is written first and alone, facts.md), dconf.ini (clock, weather city from the time zone, by `zone.tab`, that has them all
 (`zone1970.tab` lacks Amsterdam, Stockholm and 104 more), workspaces, power,
 files), dock favourites (installed ones only), Geary in the background (its login entry, changed by somebody, is theirs). A setting or a dock the user
-changed after Kinobu set it stays theirs in another install (`Dconf.theirs`, from the list of what was done).
+changed after Kinobu set it, or had already before the list, stays theirs in another install (`desktop.theirs`).
 **Change (F4)**: each EGO extension is its own optional step: a failed download or install is a
 warning ("<uuid> could not be installed: try again later"), the run goes on.
 
