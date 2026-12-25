@@ -103,11 +103,11 @@ A change in the extension passes `tests/vm/lock.sh` before it is accepted: `prep
 crashed the shell) and `fast` with 100, 250, 500, 1000 and 2000 ms, each next to the version before. Every extension must be running
 with its stylesheet, the stylesheets in the same order, and no complaint at the end. A session that was broken stays so:
 `restart` between trials.
-Snapshots: `clean` (fresh desktop, autologin, ssh), `v070` (Kinobu 0.7.0), `v064` (0.6.4, too old for an update since 0.7.1), `v040` (0.4.0, commit `49de3cb`: only through 0.7.0, commit `47551c3`).
+Snapshots: `clean` (fresh desktop, autologin, ssh), `v071` (0.7.1), `v070` (Kinobu 0.7.0), `v064` (0.6.4, too old for an update since 0.7.1), `v040` (0.4.0, commit `49de3cb`: only through 0.7.0, commit `47551c3`).
 Runs (each from its snapshot; the log copied back to the host for review):
 1. clean, whose lists of packages are weeks old, as in an Ubuntu that nobody has updated (a 404 at the first `apt-get install`, on 2026-12-19: since then the lists are brought and it is tried again) → `kinobu install` (default software) → reboot → `kinobu plan` shows no changes but the
    always-steps; the login screen, the boot splash, the session sounds, Willow's window open.
-2. `v070` → this version's `kinobu update` (run from the pushed tree) → no warnings, the look is
+2. `v071` and `v070` → this version's `kinobu update` (run from the pushed tree) → no warnings, the look is
    kept, `kinobu plan` clean; `kinobu rollback`, and again. `v064` → refused, with nothing changed.
 3. clean + install → a second user created → their login runs `kinobu user` → their part set.
 4. clean with the desktop in English → install.
@@ -129,4 +129,4 @@ Runs (each from its snapshot; the log copied back to the host for review):
 12. Face unlock: `bash tests/vm/face.sh camera`, then `kinobu install`, which finds the pretend camera, and
    `bash tests/vm/face.sh checks`. When `REVISION` (`face.py`) has gone up, from the version before too, with a face added (`face.sh root 'howdy -U tester add -y Collins'`): updated,
    the face is still there and opens; and back again with `kinobu rollback`. The camera has to be put again after each start.
-13. Grove, from this tree with nothing of it installed: `bash tests/vm/grove.sh [PART...]` (specs/grove; every line `ok`), after `lock.sh prepare`. `login` starts the computer again twice (a minute and a half); `camera` needs `face.sh camera` and face unlock.
+13. Grove, from this tree, installed or not (the shell without `LC_ALL`, which ssh takes with it: its texts are looked for in Spanish): `bash tests/vm/grove.sh [PART...]` (specs/grove; every line `ok`), after `lock.sh prepare`. `login` starts the computer again twice (a minute and a half); `camera` needs `face.sh camera` and face unlock.

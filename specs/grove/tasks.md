@@ -25,4 +25,4 @@ In order; each leaves the tests green. What and why: [spec.md](spec.md). How: [p
 - [x] G9: Willow's tool, and its evals (AC21)
 - [x] G10: `page.Alone`, the four commands and what is left of the four windows go
 - [x] G11: The documents: README, AGENTS.md, the skills, facts.md, trust.md
-- [ ] G12: The whole trial in the VM: an update, a rollback, a removal, a second user
+- [x] G12: The whole trial in the VM (2026-12-25), all right: from 0.7.1, back and again; with face unlock and a face added; from 0.4.0 by 0.7.0, and back; a first install with everybody's files closed (umask 077); a second user; the removal of both, which leaves what 0.7.1's left
