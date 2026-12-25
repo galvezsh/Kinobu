@@ -34,7 +34,7 @@ the author's computer: what needs a real touchpad or charger is marked **by hand
         and at login that is before GNOME has given X11 apps the final one. Measured in a private session at
         125 %: opened before GNOME's X11 settings, 24x24; opened after, 64x64, the same as VLC and Audacity. Closing
         it and opening it again puts it right (confirmed by the author). For whoever opens it at login,
-        a wait in its autostart entry is enough: `Exec=sh -c "sleep 10; exec spotify"`. Kinobu does not do it by itself.
+        a wait in its autostart entry is enough: `Exec=sh -c "sleep 10 || exit; exec spotify"`. Kinobu does not do it by itself.
 
 ## Improvements
 - [x] **I1 An app for the touchpad's gestures: Ripple** (a new app, next to Seasons).

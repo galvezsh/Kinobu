@@ -2,8 +2,8 @@
 
 The files are the only thing that counts, for others write them too: the apps themselves, GNOME's Settings (which puts a link to the
 app's own launcher, and takes the file away when it is off) and who does it by hand. Nothing is remembered apart. The wait is in the
-command (`sh -c "sleep 10; exec app"`), for GNOME reads none of its own since it left X-GNOME-Autostart-Delay (specs/facts.md): so it
-works without Kinobu too."""
+command (`sh -c "sleep 10 || exit; exec app"`), for GNOME reads none of its own since it left X-GNOME-Autostart-Delay (specs/facts.md):
+so it works without Kinobu too. A logout stops the `sleep` and not the shell: with no `|| exit` the app would open just then."""
 
 import contextlib
 import os
@@ -23,7 +23,7 @@ FOLDER = Path(GLib.get_user_config_dir()) / "autostart"
 GROUP = GLib.KEY_FILE_DESKTOP_GROUP
 ENABLED = "X-GNOME-Autostart-enabled"
 LONGEST = 120                       # seconds of wait
-WAIT = re.compile(r"sleep\s+(\d+)\s*(?:;|&&)\s*")        # `sleep 10 && app` is how many write it by hand
+WAIT = re.compile(r"sleep\s+(\d+)\s*(?:;|&&|\|\|\s*exit\s*;)\s*")        # by hand it is written `sleep 10; app` or `sleep 10 && app`
 CODES = re.compile(r"%(.)", re.DOTALL)
 PLAIN = re.compile(r"[\w@%+=:,./~-]+", re.ASCII)              # what needs no quotes in an Exec line
 # What makes GNOME leave an entry closed, besides the switch (gsm-app.c)
@@ -92,7 +92,7 @@ class Command:
         """As an Exec line."""
         line = self.line or f"exec {shlex.join(self.words)}"
         if self.wait:
-            line = f"sleep {self.wait}; {line}"
+            line = f"sleep {self.wait} || exit; {line}"
         elif self.words:
             return joined([*self.words])
         return joined(["sh", "-c", line])

@@ -2,6 +2,8 @@
 
 import os
 import shlex
+import signal
+import subprocess
 import tempfile
 import time
 import unittest
@@ -54,6 +56,7 @@ class TestCommand(Folder):
         for line, words, shell, wait in (("spotify", ("spotify",), "", 0), ('"/usr/bin/nextcloud" --background', ("/usr/bin/nextcloud", "--background"), "", 0),
                                          ("helium %U", ("helium",), "", 0), ('app "--url=%u" "50%%" ""', ("app", "--url=", "50%", ""), "", 0),
                                          ('sh -c "sleep 10; exec spotify"', ("spotify",), "", 10), ("bash -c 'sleep 5 && spotify'", ("spotify",), "", 5),
+                                         ('sh -c "sleep 10 || exit; exec spotify"', ("spotify",), "", 10),
                                          ('/bin/sh -c "exec notes \'my file\'"', ("notes", "my file"), "", 0),
                                          ('sh -c "sleep 3; cd ~/x && make"', (), "cd ~/x && make", 3), ('sh -c "A=1 spotify"', (), "A=1 spotify", 0),
                                          ('sh -c "not-there --x"', (), "not-there --x", 0), ('sh -c "exec not-there --x"', ("not-there", "--x"), "", 0),
@@ -90,6 +93,18 @@ class TestCommand(Folder):
             self.assertEqual(heard.read_text(), "".join(f"[{word}]" for word in odd[1:]))
             heard.unlink()
         self.assertEqual((self.root / "heard.wait").read_text(), "9\n")
+
+    def test_cut(self):
+        """A logout stops the wait, and nothing opens: neither an app nor a line with several things in it."""
+        there = self.root / "there"
+        for command in (Command(("touch", str(there)), "", 60), Command((), f"cd /; touch {there}", 60)):
+            with subprocess.Popen(startup.split(command.written()), stderr=subprocess.DEVNULL) as waits:
+                time.sleep(0.1)
+                sleeping = Path(f"/proc/{waits.pid}/task/{waits.pid}/children").read_text().split()
+                self.assertEqual(len(sleeping), 1)
+                os.kill(int(sleeping[0]), signal.SIGTERM)
+                self.assertNotEqual(waits.wait(5), None)
+            self.assertFalse(there.exists())
 
     def test_same(self):
         """The same program twice; not two scripts of the same Python, nor what only looks alike."""
@@ -145,7 +160,7 @@ class TestEntries(Folder):
         one = self.entry("a.desktop", "# mine", "Name=Mail", "Name[es]=Correo", "X-Other=1", "Exec=geary --gapplication-service", "DBusActivatable=true")
         one.runs(Command(one.command.words, "", 10))
         text = one.path.read_text()
-        self.assertEqual(self.gnome(one.path), 'sh -c "sleep 10; exec geary --gapplication-service"')
+        self.assertEqual(self.gnome(one.path), 'sh -c "sleep 10 || exit; exec geary --gapplication-service"')
         for line in ("# mine", "Name=Mail", "Name[es]=Correo", "X-Other=1"):
             self.assertIn(line + "\n", text)
         self.assertNotIn("DBusActivatable", text)
