@@ -186,6 +186,8 @@ shell 'global.get_window_actors().map(a => a.meta_window).filter(w => w.window_t
 # shellcheck disable=SC2016  # it is the VM that reads it
 session 'pkill -x geary; sleep 1; for app in gnome-text-editor gnome-calculator; do systemd-run --user -q --setenv=WAYLAND_DISPLAY=wayland-0 "/usr/bin/$app"; done; sleep 3'
 for part in "${@:-all}"; do
+    # The first time that the overview is seen GNOME takes a while to make it, and there is a jump: only `first` looks at that one
+    case $part in all | first) ;; *) there 'Main.overview.show()'; desk ;; esac
     case $part in
         all) for one in first follow inside once still swipes other faults; do "$one"; done ;;
         first | follow | inside | once | still | swipes | other | faults) "$part" ;;
