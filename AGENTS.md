@@ -132,6 +132,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   `tools/launch.py`; a clash with a GNOME default goes in `RELEASES`; its text, as it is, in `trail` of `files/i18n/*.json`.
 - **A text or a language**: `files/i18n/<language>.json` (`en.json` has every key). Which one is used is said in one place, `i18n.language` (and `texts.js` in the extension): the first of the person's that Kinobu speaks.
 - **A setting for the person to change**: a row in its section of Grove (`apps/`), whose words are also what somebody types to find it (`Keywords` of `files/apps/grove.desktop`); a new section goes in `SECTIONS` (`grove.py`), `tools/do.py` and `willow/settings_tools.py`.
+- **An app of Kinobu's own in the overview**: its `.desktop` and its icon in `files/apps/`, put by its block, and its name in `APPS` (`blocks/own.py`), or a list made again does not know it.
 - **A block**: its module in `blocks/`, then `ORDER` and the modes in `blocks/__init__.py`.
 - **An agent**: `CATALOGUE` and `AGENT_TOOLS`, `blocks/ai.py`, `blocks/context.py`
   (`AGENTS`), its name in `tools/notify.py`, a row in `files/skills/kinobu-system/agents.md`.

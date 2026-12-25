@@ -40,7 +40,8 @@ Some 45 files: the four `.desktop` files and their icons, `blocks/desktop.py` (t
 - `own.grove-place`, only for a user that comes from before 0.8.0: Grove goes just before Seasons (or the first of the four that is there) in the dock and in one folder of the app grid, wherever the person had put it. A list that they had made theirs goes on being theirs: what Kinobu does there is not written down as its own (`ledger.quiet`). An update never arranges the app grid (that is `desktop`, only in an install).
 - **The four old names stay in those lists**: GNOME passes over an app that is not there, and with a rollback to 0.7.x, whose own steps put the four launchers again and take Grove's, they are where they were. A whole install writes the folder clean, if it is not the person's.
 - `kinobu-launch themes | gestures | notices | face`, the words of before, go on opening their section: a key or a notice of a session that began before the update has them.
-- Both steps go once every computer has passed 0.8.0.
+- **Grove's launcher and icon go before the hand-over** of a rollback to one before 0.8.0 (`rollback.switch`): until 0.7.1 a list rebuilt from the computer took any `os.kinobu.*` for its own, so they stayed, and opened nothing (seen in the test VM, 2026-12-25). Now they are looked for by name (`own.APPS`): a new app goes in that list.
+- Both steps go once every computer has passed 0.8.0, and that part of the rollback with them.
 
 ## 6. Not ours
 - The arrow of a row that opens points up when it is closed, with Yaru's icons: Ubuntu's link sends the new arrow of libadwaita to the old "down" one, in every app.

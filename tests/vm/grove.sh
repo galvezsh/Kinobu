@@ -44,8 +44,10 @@ from kinobu.apps import startup as s
 print([(e.path.stem, e.on, e.command.wait, e.path.is_symlink()) for e in s.entries() if e.path.stem.startswith((\"t-\", \"org.gnome.Ca\"))])'"; }
 clean() { session "rm -f $AUTOSTART/t-*.desktop $AUTOSTART/org.gnome.Calculator.desktop ~/t/opened.txt"; }
 relogin() {     # the session ends as somebody ends it; GDM's own login comes with a reboot
+    local before
+    before=$(vm ssh 'cat /proc/sys/kernel/random/boot_id')
     root 'systemctl reboot' >/dev/null 2>&1 || true
-    sleep 15
+    for _ in $(seq 90); do [[ $(vm ssh "grep -v $before /proc/sys/kernel/random/boot_id" 2>/dev/null) ]] && break; sleep 1; done
     for _ in $(seq 60); do vm ssh 'pgrep -x gnome-shell' >/dev/null 2>&1 && break; sleep 1; done
 }
 

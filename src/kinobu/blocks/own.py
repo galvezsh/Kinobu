@@ -27,6 +27,7 @@ SCROLL_SPEED = 50
 USER_THEMES = "user-theme@gnome-shell-extensions.gcampax.github.com"
 ENABLED, DISABLED = "/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions"
 BEFORE_GROVE = tuple(f"os.kinobu.{name}.desktop" for name in ("Themes", "Ripple", "Echo", "Iris"))       # the apps of settings until 0.8.0
+APPS = (GROVE, "os.kinobu.Voice.desktop", "os.kinobu.Welcome.desktop")      # those of now that the overview has
 
 
 def extension_dir(ctx: Ctx) -> Path:
@@ -150,11 +151,16 @@ def wallpapers_step(ctx: Ctx) -> Step:
                 failed="The wallpaper of each workspace could not be kept", hint="choose them again in Grove")
 
 
-def before_grove(ctx: Ctx) -> list[str]:
-    """What is still here of the four apps that Grove took the place of: their launchers and their icons."""
+def launchers(ctx: Ctx, apps: tuple[str, ...]) -> list[str]:
+    """The launchers and the icons of these apps that are on the computer."""
     icons = ctx.paths.icons / "hicolor/scalable/apps"
-    paths = [path for app in BEFORE_GROVE for path in (ctx.paths.applications / app, icons / app.replace(".desktop", ".svg"))]
+    paths = [path for app in apps for path in (ctx.paths.applications / app, icons / app.replace(".desktop", ".svg"))]
     return [str(path) for path in paths if ctx.sys.files.exists(path)]
+
+
+def before_grove(ctx: Ctx) -> list[str]:
+    """What is still here of the four apps that Grove took the place of."""
+    return launchers(ctx, BEFORE_GROVE)
 
 
 def in_place_of(there: list[str]) -> list[str]:

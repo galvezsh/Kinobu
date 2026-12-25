@@ -7,8 +7,8 @@ import unittest
 from unittest import mock
 
 from kinobu import VERSION, cli, rollback
+from kinobu.blocks import desktop, own
 from kinobu.blocks import kinobu as kinobu_block
-from kinobu.blocks import own
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, RESTORE, UPDATE, USER_UPDATE, Block
 from kinobu.errors import KinobuError
@@ -35,6 +35,7 @@ class RollbackTest(unittest.TestCase):
         self.ledger = self.sys.ledger
         self.ledger.version = NEW
         self.files.put("/usr/local/share/applications/new.desktop", "new")
+        self.files.put("/usr/local/share/applications/os.kinobu.New.desktop", "new")          # an app of Kinobu's that this version has not
         self.files.put_user(f"{HOME}/.config/new/file", "new")
         self.sys.dconf.write(NEW_KEY, "'x'")
         self.sys.unit("disable", "ModemManager.service")
@@ -202,6 +203,21 @@ class TestSwitching(unittest.TestCase):
         self.execv.assert_called_once_with("/bin/sh", ["sh", f"{self.paths.versions}/{VERSION}/kinobu", "update",
                                                        "--restore"])
         self.assertEqual(rollback.active(self.sys, self.paths), VERSION)
+
+    def test_grove(self):
+        """A Kinobu before 0.8.0 would leave its launcher and its icon, which open nothing there: they go before. Not for one that has it; and
+        what cannot be taken out stops nobody."""
+        for name in (self.paths.applications / desktop.GROVE, self.paths.icons / "hicolor/scalable/apps/os.kinobu.Grove.svg"):
+            self.files.put(name, "x")
+        grove = own.launchers(self.w.ctx, (desktop.GROVE,))
+        self.assertEqual(len(grove), 2)
+        for to, stay in (("8.0.0", grove), ("0.7.1", [])):
+            with self.assertRaises(Handed):
+                rollback.switch(self.sys, self.paths, NEW, to, execv=self.execv)
+            self.assertEqual(own.launchers(self.w.ctx, (desktop.GROVE,)), stay)
+        self.files.put(self.paths.applications / desktop.GROVE, "x")
+        with mock.patch.object(self.files, "remove", side_effect=OSError(5, "no")), self.assertRaises(Handed):
+            rollback.switch(self.sys, self.paths, NEW, "0.7.1", execv=self.execv)
 
     def test_the_wallpapers(self):
         """To one that has another extension for them: its list and its place go back to it, and the file goes last (AC7 of

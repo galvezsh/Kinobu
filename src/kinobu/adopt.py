@@ -162,8 +162,7 @@ def system_files(ctx: Ctx, add: Adder) -> None:
     for command in kinobu_block.TOOLS:
         add_file(ctx, add, paths.command(command))
     for path in (paths.autostart / "kinobu-user.desktop", paths.autostart / f"{APP_ID}-login-sound.desktop",
-                 *files.glob(paths.applications, "os.kinobu.*.desktop"),
-                 *files.glob(paths.icons, "hicolor/scalable/apps/os.kinobu.*.svg"),
+                 *own.launchers(ctx, (*own.APPS, *own.BEFORE_GROVE)),           # by name: one of a newer Kinobu goes in a rollback
                  *(paths.icons / theme / look.SHOW_APPS for theme in look.SHOW_APPS_THEMES),
                  *(paths.system_units / unit for unit in branding.UNITS), paths.user_units / branding.SOUND_UNIT):
         add_file(ctx, add, path)

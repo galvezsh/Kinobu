@@ -1,6 +1,7 @@
 """`kinobu rollback`: back to the Kinobu from before the last update (specs/rollback/). The newer version only
 hands over; the older one sets the computer up again its own way (`update --restore`)."""
 
+import contextlib
 import os
 
 from kinobu import NAME, VERSION
@@ -118,6 +119,10 @@ def switch(system: System, paths: Paths, now: str, to: str, execv=os.execv) -> N
             wallpapers_back(system, paths, to)
         except (KinobuError, OSError):       # nobody stays in a version that they want to leave for this
             system.ui.warn("The wallpaper of each workspace could not be put back: choose them again in Seasons")
+    if as_tuple(to) < (0, 8):                # those take any launcher of Kinobu's for one of theirs, and would leave it
+        with contextlib.suppress(KinobuError, OSError):
+            for path in (paths.applications / "os.kinobu.Grove.desktop", paths.icons / "hicolor/scalable/apps/os.kinobu.Grove.svg"):
+                system.files.remove(path)
     system.files.put_lasting(paths.skipped, f"{now}\n{UNFINISHED}\n", 0o644, user=False)
     system.files.link(f"versions/{to}", paths.current)
     system.files.put_lasting(paths.system_version, to + "\n", 0o644, user=False)
