@@ -414,6 +414,14 @@ All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubun
 - GTK 4 gives no action nor focus through AT-SPI for a row's switch: it is reached with the letter of its title (Alt+S twice, Space), with a pretend keyboard of GNOME Shell's.
 - The arrow of an `Adw.ExpanderRow` is upside down with Yaru's icons, in every app: libadwaita 1.9 draws it pointing up and turns it, and Yaru's `adw-expander-arrow-symbolic` is a link to its "down" one.
 
+## Steam's own source (2026-12-25)
+- **Its two keys are Valve's, by more than its own server's word**: `BA1816EF8E75005FCF5E27A1F24AEA9FB05498B7` (2012, "Valve Corporation") and `DB23C56BF0F377FD02970A2A84706F31879D59CB` (2025, "Valve steam-launcher repository signing key").
+  - The one of 2012 is also in Arch Linux's packaging of Steam (`validpgpkeys` of its PKGBUILD, and `keys/pgp/` beside it: gitlab.archlinux.org/archlinux/packaging/packages/steam).
+  - The one of 2025 is written nowhere else (a public key server has it, where anybody can put one, and the old key has not signed it). It is vouched for by the old one: with Arch's copy of that key alone, the source's `InRelease` is a good signature; the index that it names has the SHA-256 of `steam-launcher` 1.0.0.87, and that package brings `/usr/share/keyrings/steam.gpg` with both keys, byte for byte what the server gives as `steam.gpg`.
+  - `InRelease` is signed with both, one signature of each (2026-07-15): APT accepts it with either.
+- Neither key says when it ends.
+- The package brings two sources, both its own settings (conffiles): `steam-stable.list` and `steam-beta.list`, this one with its lines commented out. After it is installed Ubuntu shows a notice of its own to start Steam (`/var/lib/update-notifier/user.d/steam-install-notify`).
+
 ## Reading mail through GNOME's accounts (2026-12-22, read, not tried)
 - GNOME Online Accounts 3.58, introspected: a Google account has the interfaces `Mail` (`ImapSupported`, `ImapHost`, `ImapUserName`, `ImapUseSsl`, `ImapUseTls`) and `OAuth2Based` (`GetAccessToken() → token, seconds`). No token was asked for and no mail was read.
 - [Gmail's IMAP extensions](https://developers.google.com/workspace/gmail/imap/imap-extensions): `X-GM-EXT-1` in `CAPABILITY`; `UID SEARCH X-GM-RAW "…"` is the search of its web page; `X-GM-MSGID`, `X-GM-THRID`. The folders are known by their attribute in `LIST` (`\All`, `\Junk`, `\Trash`, `\Drafts`). It does not say how a quote is written inside `X-GM-RAW`.

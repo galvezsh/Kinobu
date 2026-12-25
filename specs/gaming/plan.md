@@ -14,7 +14,7 @@ Read and simulated with a private copy of APT's lists, for Ubuntu 26.04; nothing
 - Nothing is taken out in any of them. `steam-launcher` alone does not bring its 32-bit half though it recommends it: **it is asked for by name**. The same with NVIDIA: neither the driver nor Steam brings `libnvidia-gl-<branch>:i386`.
 - Going from NVIDIA's 595 to its 620 takes out 16 packages, puts 17, and none is of 32 bits: that is why AC6 exists.
 - Valve's source: `https://repo.steampowered.com/steam/ stable steam`, `steam-launcher` 1.0.0.87, key at `https://repo.steampowered.com/steam/archive/stable/steam.gpg` (binary, two primary keys):
-  `BA1816EF8E75005FCF5E27A1F24AEA9FB05498B7` (2012) and `DB23C56BF0F377FD02970A2A84706F31879D59CB` (2025). Read from that server only; a second source was looked for and not found (T1).
+  `BA1816EF8E75005FCF5E27A1F24AEA9FB05498B7` (2012) and `DB23C56BF0F377FD02970A2A84706F31879D59CB` (2025). Confirmed from outside that server on 2026-12-25 (facts.md, "Steam's own source").
 - The package carries, as its own files, `/etc/apt/sources.list.d/steam-stable.list` (a conffile), `/usr/share/keyrings/steam.gpg` and `/usr/bin/steamdeps`, which at the first start asks for the password if something is missing. It conflicts with Ubuntu's `steam-installer` and `steam-devices`.
 - Ubuntu's NVIDIA branches do not wait for the hardware enablement of each February: 620.73.04 came to 26.04 on 2026-12-03, with its module signed by Canonical (`linux-modules-nvidia-620-open-generic-hwe-26.04`). The kernel 7.3 is there too, as `linux-generic-hwe-26.04-edge`.
 - `ubuntu-drivers install` puts a driver where there is none; Kinobu does not move a computer from one branch to another (`drivers.missing`), and this does not change it.

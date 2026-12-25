@@ -6,9 +6,10 @@ T5 goes before T6: nothing of this is put on the author's computer before the te
   - Does: only once each of the author's computers says 0.8.0. A step of `own`, with the folder, its line in the list and its setting, unless the person has it on; what 0.7.1 does to come from and to go back to an older one goes too, with the two steps of 0.8.0 for who comes from the four apps (`own.before-grove`, `own.grove-place`), and `UPDATES_FROM` and `ROLLBACK_FROM` become 0.8.0. `LAST_0_7` (`__init__.py`, `cli.py`) becomes the last commit of 0.8.0, one that is in GitHub: an older computer is sent to it.
   - The test VM may be on another computer, or not made yet: `tests/vm/vm.sh create`, `push` with that last commit of 0.8.0, `kinobu install` in its session, `snap v080` (testing.md, §5; Kinobu's install alone takes half an hour).
   - Check: from a `v080` of the test VM: an update, a rollback to 0.8.0 and the update again; with it on, it stays.
-- [ ] T1: The second source of Valve's keys (AC8)
+- [x] T1: The second source of Valve's keys (AC8)
   - Does: the two fingerprints of plan.md are looked for in a place that is not `repo.steampowered.com` (Debian's or Arch's packaging of Steam, Valve's repositories in GitHub). Not found: said to the author, who decides whether that server alone is enough.
   - Check: facts.md has both, with where and when.
+  - Found (2026-12-25): the old one in Arch's packaging; the new one by a chain that begins in Arch's copy of the old one (facts.md, "Steam's own source"). Both are pinned.
 - [ ] T2: APT allows and stops allowing 32-bit packages, and the list knows it (AC2, AC4, AC12, AC14) `[high]`
   - Files: `system/apt.py`, `system/ledger.py`, `adopt.py`, `undo.py`, `listing.py`, `tests/unit/fake.py`, `world.py`
   - Does: `architectures`, `allow`, `disallow`, `wanted32`; the kind `arch`. A list rebuilt from the computer writes it down with `sure=False`, and then `kinobu remove` leaves it.
