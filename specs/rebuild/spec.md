@@ -2,7 +2,7 @@
 Status: approved (owner, 2026-12-11). Architecture: [core.md](core.md). Blocks: [blocks.md](blocks.md).
 Tests: [testing.md](testing.md). Work order: [tasks.md](tasks.md). Facts: [../facts.md](../facts.md).
 What only served the step from 0.3.3 (AC17, D4) was taken out in 0.5.0: [../cleanup/](../cleanup/spec.md);
-what served the versions before 0.7.0, in 0.7.1: [../cleanup-070/](../cleanup-070/spec.md).
+what served the versions before 0.7.0, in 0.7.1: [../cleanup-070/](../cleanup-070/spec.md); before 0.8.0, in 0.8.1: [../gaming/tasks.md](../gaming/tasks.md), T0.
 
 ## Goal
 One command turns a fresh Ubuntu 26.04 LTS desktop (GNOME on Wayland, amd64) into Kinobu's

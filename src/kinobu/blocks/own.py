@@ -8,12 +8,13 @@ from pathlib import Path
 
 from kinobu import catalogue
 from kinobu.blocks.common import AGAIN, packages_step, render, system_file
-from kinobu.blocks.desktop import CHILDREN, DOCK_KEY, FOLDERS, GROVE
+from kinobu.blocks.desktop import CHILDREN, DOCK_KEY, FOLDERS, GROVE, extension_folder, extension_places
 from kinobu.engine.step import INSTALL, USER, Block, Change, Ctx, Note, Step
 from kinobu.look.wallpapers import EACH, ORIGINAL
 from kinobu.paths import files_dir
-from kinobu.selfupdate import as_tuple
 from kinobu.system.dconf import from_gvariant, to_gvariant
+from kinobu.system.ledger import OUT
+from kinobu.system.ledger import Item as Line
 
 OWN_EXTENSION = "shell@kinobu.os"          # files/extension: the panels' colours, the gestures, the notices, the screen's text
 SCROLL_LIBRARY = "libkinobu-scroll.so"     # files/scroll; its name is also in apps/ripple_settings.py
@@ -26,7 +27,7 @@ GESTURES = {"3-down": "desktop", "4-sides": "windows", "4-up": "maximise", "4-do
 SCROLL_SPEED = 50
 USER_THEMES = "user-theme@gnome-shell-extensions.gcampax.github.com"
 ENABLED, DISABLED = "/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions"
-BEFORE_GROVE = tuple(f"os.kinobu.{name}.desktop" for name in ("Themes", "Ripple", "Echo", "Iris"))       # the apps of settings until 0.8.0
+BEFORE_GROVE = tuple(f"os.kinobu.{name}.desktop" for name in ("Themes", "Ripple", "Echo", "Iris"))       # the apps that were one each until Grove
 APPS = (GROVE, "os.kinobu.Voice.desktop", "os.kinobu.Welcome.desktop")      # those of now that the overview has
 
 
@@ -126,31 +127,6 @@ def enable_step(ctx: Ctx) -> Step | Note:
     return Step("own.enabled", "Kinobu's GNOME extension is on", check, apply)
 
 
-def wallpapers_step(ctx: Ctx) -> Step:
-    """The wallpaper of each workspace, which until 0.7.0 was of another extension: Kinobu's own takes the pictures that there were, or one for
-    all when they had that one off. The other one goes off, and stays where it is with its list, for who goes back (rollback.py). Only for a
-    user of a Kinobu of before (`steps`): whoever turns the other one on later has it so."""
-    file = ctx.paths.wallpapers
-
-    def check(c: Ctx) -> Change | None:
-        """The pictures are not taken yet, or the other extension is still on → a change."""
-        done = c.sys.files.size(file) and ORIGINAL not in from_gvariant(c.sys.dconf.read(ENABLED))
-        return None if done else Change("Kinobu's GNOME extension takes care of the wallpaper of each workspace")
-
-    def apply(c: Ctx) -> None:
-        """The list first, on the disk: without the other one, it is what there is."""
-        enabled, disabled = (from_gvariant(c.sys.dconf.read(key)) for key in (ENABLED, DISABLED))
-        if not c.sys.files.size(file):
-            off = ORIGINAL not in enabled or ORIGINAL in disabled or c.sys.ledger.undone("extension", ORIGINAL)
-            said = {"each": from_gvariant(c.sys.dconf.read(EACH)), **({"off": True} if off else {})}
-            c.sys.files.put_lasting(file, json.dumps(said) + "\n", 0o644, user=True)
-        if ORIGINAL in enabled:
-            c.sys.dconf.write(ENABLED, to_gvariant([uuid for uuid in enabled if uuid != ORIGINAL]))
-
-    return Step("own.wallpapers", "The wallpaper of each workspace", check, apply, optional=True,
-                failed="The wallpaper of each workspace could not be kept", hint="choose them again in Grove")
-
-
 def launchers(ctx: Ctx, apps: tuple[str, ...]) -> list[str]:
     """The launchers and the icons of these apps that are on the computer."""
     icons = ctx.paths.icons / "hicolor/scalable/apps"
@@ -158,37 +134,65 @@ def launchers(ctx: Ctx, apps: tuple[str, ...]) -> list[str]:
     return [str(path) for path in paths if ctx.sys.files.exists(path)]
 
 
-def before_grove(ctx: Ctx) -> list[str]:
-    """What is still here of the four apps that Grove took the place of."""
-    return launchers(ctx, BEFORE_GROVE)
+def of_the_old_extension(ctx: Ctx) -> list[Line]:
+    """What the list says of the extension that put the wallpaper of each workspace before Kinobu's own did, when it can go. Nothing for who has
+    it on, nor for one that is there and that Kinobu did not bring."""
+    ledger, dconf = ctx.sys.ledger, ctx.sys.dconf
+    brought = ledger.find("extension", ORIGINAL)
+    on = ORIGINAL in from_gvariant(dconf.read(ENABLED)) and ORIGINAL not in from_gvariant(dconf.read(DISABLED))
+    if on or (brought is None and ctx.sys.files.exists(extension_folder(ctx, ORIGINAL))):
+        return []
+    lists = [line for key in (ENABLED, DISABLED) if (line := ledger.find("setting", key)) and any(ORIGINAL in line.data.get(what, []) for what in ("added", "taken"))]
+    return [line for line in (brought, ledger.find(OUT, f"extension:{ORIGINAL}"), ledger.find("setting", EACH), *lists) if line]
 
 
-def in_place_of(there: list[str]) -> list[str]:
-    """A list of apps with Grove where the first of the four was. They stay in it: GNOME shows only those that are installed, and who goes back
-    to a Kinobu of before has them where they were."""
-    at = next((i for i, app in enumerate(there) if app in BEFORE_GROVE), None)
-    return there if at is None or GROVE in there else [*there[:at], GROVE, *there[at:]]
+def without_the_old_extension(ctx: Ctx) -> None:
+    """Its folder last: while there is something of it in the list, a run that was cut is ended by the next one. What is said of it in the lists of
+    extensions goes too, or a removal of Kinobu would put its name back in GNOME's."""
+    ledger, dconf = ctx.sys.ledger, ctx.sys.dconf
+    lines = of_the_old_extension(ctx)
+    with ledger.quiet():
+        for key in (ENABLED, DISABLED):
+            there = from_gvariant(dconf.read(key))
+            if ORIGINAL in there:
+                dconf.write(key, to_gvariant([uuid for uuid in there if uuid != ORIGINAL]))
+    dconf.reset(EACH)
+    for path in extension_places(ctx, ORIGINAL):
+        ctx.sys.files.remove_user(path)
+    for line in lines:
+        said = {what: [uuid for uuid in line.data.get(what, []) if uuid != ORIGINAL] for what in ("added", "taken")}
+        if line.name in (ENABLED, DISABLED) and any(said.values()):
+            line.data.update(said)
+        else:
+            ledger.drop(line)
 
 
-def place_step() -> Step:
-    """Grove in the dock and in the app grid's folder where the person had Seasons, or another of the four. What they had made theirs goes on
-    being theirs."""
-    def changes(c: Ctx) -> dict[str, str]:
-        """The dock; and of the folders only one, that of Seasons before any other."""
-        lists = {key: from_gvariant(c.sys.dconf.read(key)) for key in (DOCK_KEY, *(f"{FOLDERS}/{one}/apps" for one in from_gvariant(c.sys.dconf.read(CHILDREN))))}
-        having = [key for key in lists if key != DOCK_KEY and {*lists[key]} & {*BEFORE_GROVE}]
-        having.sort(key=lambda key: BEFORE_GROVE[0] not in lists[key])
-        if any(GROVE in lists[key] for key in lists if key != DOCK_KEY):
-            having = []
-        return {key: to_gvariant(in_place_of(lists[key])) for key in (DOCK_KEY, *having[:1]) if in_place_of(lists[key]) != lists[key]}
+def without_the_four(text: str | None) -> str | None:
+    """A list of apps, as dconf has it, without those that Grove took the place of; the same text when none of them is there."""
+    there = from_gvariant(text or "")
+    left = [app for app in there if app not in BEFORE_GROVE]
+    return text if left == there else to_gvariant(left)
 
-    def apply(c: Ctx) -> None:
-        """Without a word in the list for one that is theirs, or it would be taken for Kinobu's."""
-        for key, value in changes(c).items():
-            with c.sys.ledger.quiet() if c.sys.dconf.theirs(key) else nullcontext():
-                c.sys.dconf.write(key, value)
 
-    return Step("own.grove-place", "Grove is where Seasons was", lambda c: Change("Grove is where Seasons was, in the app grid and in the dock") if changes(c) else None, apply)
+def names_of_the_four(ctx: Ctx) -> tuple[dict[str, str], list[Line]]:
+    """Where the four are still named, though they are not there: the dock and the app grid's folders, with what each will say, and the
+    lines of Kinobu's list that would put them back in a removal."""
+    dconf = ctx.sys.dconf
+    keys = [DOCK_KEY, *(f"{FOLDERS}/{one}/apps" for one in from_gvariant(dconf.read(CHILDREN)))]
+    lists = {key: clean for key in keys if (clean := without_the_four(dconf.read(key))) != dconf.read(key)}
+    lines = [line for line in ctx.sys.ledger.items("setting") if (line.name == DOCK_KEY or line.name.startswith(f"{FOLDERS}/"))
+             and any(without_the_four(line.data.get(what)) != line.data.get(what) for what in ("was", "now"))]
+    return lists, lines
+
+
+def forget_the_four(ctx: Ctx) -> None:
+    """Out of all of them. A list that the person has made theirs goes on being theirs."""
+    lists, lines = names_of_the_four(ctx)
+    for key, value in lists.items():
+        with ctx.sys.ledger.quiet() if ctx.sys.dconf.theirs(key) else nullcontext():
+            ctx.sys.dconf.write(key, value)
+    for line in lines:
+        line.data.update({what: without_the_four(line.data[what]) for what in ("was", "now") if what in line.data})
 
 
 def steps(ctx: Ctx):
@@ -200,8 +204,6 @@ def steps(ctx: Ctx):
                         lean=True, optional=True, failed="What reads the text of the screen could not be installed", hint=AGAIN)
     yield own_extension_step(ctx)
     yield enable_step(ctx)
-    if () < as_tuple(ctx.sys.files.read_text(ctx.paths.user_version).strip()) < (0, 7, 1):
-        yield wallpapers_step(ctx)
     yield scroll_step(ctx)
     if ctx.mode in (INSTALL, USER):
         if not ctx.hw.touchpad:
@@ -211,13 +213,15 @@ def steps(ctx: Ctx):
     launcher = ctx.paths.command("kinobu-launch")
     yield system_file("own.grove", str(ctx.paths.applications / GROVE), lambda c: render("apps/grove.desktop", LAUNCHER=launcher), "Grove is in the app grid")
     yield system_file("own.grove-icon", str(ctx.paths.icons / "hicolor/scalable/apps/os.kinobu.Grove.svg"), lambda c: render("apps/grove.svg"), "Grove's icon is installed")
-    # Both go once every computer has passed 0.8.0
-    if before_grove(ctx):
-        yield Step("own.before-grove", "Seasons, Ripple, Echo and Iris are one app, Grove",
-                   lambda c: Change("Seasons, Ripple, Echo and Iris are one app now: Grove") if before_grove(c) else None,
-                   lambda c: [c.sys.files.remove(path) for path in before_grove(c)], root=True)
-    if () < as_tuple(ctx.sys.files.read_text(ctx.paths.user_version).strip()) < (0, 8):
-        yield place_step()
+    # Both go once every computer has passed 0.8.1, and with them what adopt.py says of that extension
+    if of_the_old_extension(ctx):
+        yield Step("own.old-extension", "Kinobu's own extension puts the wallpaper of each workspace",
+                   lambda c: Change("The extension that Kinobu used before for the wallpapers is taken out") if of_the_old_extension(c) else None,
+                   without_the_old_extension)
+    if any(names_of_the_four(ctx)):
+        yield Step("own.old-names", "Seasons, Ripple, Echo and Iris are one app, Grove",
+                   lambda c: Change("Nothing names Seasons, Ripple, Echo and Iris any more: they are Grove") if any(names_of_the_four(c)) else None,
+                   forget_the_four)
 
 
 BLOCK = Block("own", "Kinobu's settings", "Grove, touchpad gestures, notices and the theme in GNOME's panels", steps, extra=True)

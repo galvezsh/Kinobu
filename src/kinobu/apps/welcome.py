@@ -180,7 +180,7 @@ def steps_widgets() -> list[Gtk.Widget]:
         group.add(step_row("audio-input-microphone-symbolic", t("p7.handy"), t("p7.handy.sub"),
                            ["handy"]))
     if os.path.exists("/usr/lib/kinobu-face/gate"):
-        group.add(step_row("camera-web-symbolic", t("p7.face"), t("p7.face.sub"), [LAUNCH, "face"]))
+        group.add(step_row("camera-web-symbolic", t("p7.face"), t("p7.face.sub"), [LAUNCH, "grove", "face"]))
     group.add(step_row("software-update-available-symbolic", t("p7.update"), t("p7.update.sub")))
     again = Gtk.Label(label=t("p7.again"), wrap=True, justify=Gtk.Justification.CENTER,
                       css_classes=["dim-label"])

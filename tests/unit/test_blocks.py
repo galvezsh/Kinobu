@@ -1216,57 +1216,32 @@ class TestTakenOut(unittest.TestCase):
             self.assertIs(entry.exists(), there, mode)
             entry.touch()
 
-    def test_grove_takes_the_place_of_four(self):
-        """From 0.7.1: their launchers and icons go, and Grove is where Seasons was, in the folder and in the dock. What the person had made
-        theirs goes on being theirs; and the names of before stay in the lists, for who goes back."""
+    def test_the_four_are_forgotten(self):
+        """The apps that Grove took the place of are not named any more in the dock, in the app grid nor in the list, where a removal would put
+        them back from. What the person had made theirs goes on being theirs, in its order; the rest of it is not touched."""
         w, dconf, dock = self.w, self.w.m.sys.dconf, desktop.DOCK_KEY
-        settings, own_folder = (f"{desktop.FOLDERS}/{one}/apps" for one in ("Settings", "Mine"))
-        four = [*own.BEFORE_GROVE]
-        grove = [w.ctx.paths.applications / desktop.GROVE, w.ctx.paths.icons / "hicolor/scalable/apps/os.kinobu.Grove.svg"]
-        icons = [w.ctx.paths.icons / "hicolor/scalable/apps" / one.replace(".desktop", ".svg") for one in four]
-        gnomes, last = "org.gnome.Settings.desktop", "org.gnome.Extensions.desktop"
+        settings, mine = (f"{desktop.FOLDERS}/{one}/apps" for one in ("Settings", "Mine"))
+        four, gnomes, last = [*own.BEFORE_GROVE], "org.gnome.Settings.desktop", "org.gnome.Extensions.desktop"
         clean = from_gvariant(dconf.read(settings))
         self.assertEqual(clean, [gnomes, desktop.GROVE, last])
+        self.assertNotIn("Seasons", self.run_as(UPDATE))
 
-        def before(folder: list[str], pinned: list[str], theirs: bool) -> None:
-            """As 0.7.1 left it, and what the person did."""
-            open_list(w.ctx, writing=True)
-            for path in grove:
-                w.m.sys.files.remove(path)
-            for path in (*(w.ctx.paths.applications / one for one in four), *icons):
-                w.m.sys.files.put(path, "x")
-            for key, value in ((settings, [gnomes, *four, last]), (dock, ["a.desktop"])):
-                dconf.write(key, "@as []")
-                dconf.write(key, to_gvariant(value))
-            w.m.sys.ledger.save()
-            if theirs:
-                dconf.db.update({settings: to_gvariant(folder), dock: to_gvariant(pinned)})
-            w.m.write(str(w.ctx.paths.user_version), "0.7.1\n")
-
-        def now() -> tuple[list[str], list[str]]:
-            """The folder and the dock."""
-            return from_gvariant(dconf.read(settings)), from_gvariant(dconf.read(dock))
-        before([], [], False)
-        self.assertIn("one app now: Grove", self.run_as(UPDATE))
-        self.assertEqual(([path.exists() for path in map(w.m.real, grove)], own.before_grove(w.ctx)), ([True, True], []))
-        self.assertEqual([one for one in four if w.m.sys.ledger.find("file", str(w.ctx.paths.applications / one))], [])
-        self.assertEqual(now(), ([gnomes, desktop.GROVE, *four, last], ["a.desktop"]))
-        self.assertFalse(dconf.theirs(settings))
-        self.assertNotIn("Grove is where", self.run_as(UPDATE))
-        self.run_as(INSTALL)
-        self.assertEqual(now()[0], clean)
-
-        before([last, four[2]], ["a.desktop", four[1], "b.desktop", four[0]], True)          # Seasons is loose in the grid, and two are in the dock
-        self.run_as(UPDATE)
-        changed = ([last, desktop.GROVE, four[2]], ["a.desktop", desktop.GROVE, four[1], "b.desktop", four[0]])
-        self.assertEqual((now(), dconf.theirs(settings), dconf.theirs(dock)), (changed, True, True))
-        self.run_as(INSTALL)
-        self.assertEqual(now(), changed)
-
-        before([gnomes, four[1]], [], True)                                                  # Seasons is in a folder of their own
-        dconf.db.update({desktop.CHILDREN: to_gvariant([*from_gvariant(dconf.read(desktop.CHILDREN)), "Mine"]), own_folder: to_gvariant(["x.desktop", four[0]])})
-        self.run_as(UPDATE)
-        self.assertEqual((now(), from_gvariant(dconf.read(own_folder))), (([gnomes, four[1]], []), ["x.desktop", desktop.GROVE, four[0]]))
+        open_list(w.ctx, writing=True)                                                       # as 0.8.0 left it
+        for value in ("@as []", to_gvariant([gnomes, desktop.GROVE, *four, last])):
+            dconf.write(settings, value)
+        dconf.db.update({desktop.CHILDREN: to_gvariant([*from_gvariant(dconf.read(desktop.CHILDREN)), "Mine"]), mine: to_gvariant(["x.desktop", four[0], desktop.GROVE])})
+        dconf.write(mine, to_gvariant(["x.desktop", desktop.GROVE, four[0]]))
+        w.m.sys.ledger.save()
+        dconf.db.update({dock: to_gvariant(["a.desktop", desktop.GROVE, four[1], "b.desktop"])})      # the person's
+        self.assertTrue(dconf.theirs(dock))
+        self.assertIn("Nothing names Seasons, Ripple, Echo and Iris any more", self.run_as(UPDATE))
+        self.assertEqual([from_gvariant(dconf.read(key)) for key in (settings, dock, mine)],
+                         [clean, ["a.desktop", desktop.GROVE, "b.desktop"], ["x.desktop", desktop.GROVE]])
+        self.assertEqual([dconf.theirs(key) for key in (settings, dock, mine)], [False, True, False])
+        self.assertEqual(w.m.sys.ledger.find("setting", mine).data, {"was": f"['x.desktop', '{desktop.GROVE}']", "now": f"['x.desktop', '{desktop.GROVE}']"})
+        for part in ("user_list", "system_list"):
+            self.assertEqual([one for one in four if one in w.m.real(getattr(w.ctx.paths, part)).read_text()], [])
+        self.assertNotIn("Seasons", self.run_as(UPDATE))
 
     def test_no_touchpad(self):
         """The gestures are put all the same, for one that is plugged in later, and it is said."""
@@ -1278,75 +1253,69 @@ class TestTakenOut(unittest.TestCase):
         self.assertEqual(json.loads(self.w.home(".config/kinobu/ripple.json").read_text()), {"gestures": own.GESTURES})
         self.assertNotIn("No touchpad was found", self.run_as(UPDATE))
 
-    def with_the_other_one(self, on: bool = True, disabled: bool = False, folder: bool = True) -> Path:
-        """As 0.7.0 left it: another extension puts the wallpaper of each workspace. Where Kinobu's list of them goes."""
-        db, dconf, ledger = self.w.m.sys.dconf.db, self.w.m.sys.dconf, self.w.m.sys.ledger
-        file = self.w.m.real(self.w.ctx.paths.wallpapers)
-        file.unlink(missing_ok=True)
-        there = self.w.m.real(desktop.extension_folder(self.w.ctx, ORIGINAL))
-        shutil.rmtree(there, ignore_errors=True)
+    def with_the_other_one(self, on: bool = False, sure: bool = True, folder: bool = True, brought: bool = True) -> Path:
+        """As 0.8.0 left it: Kinobu's own extension puts the wallpapers, and that of before is off, with its list. Its folder."""
+        dconf, ledger = self.w.m.sys.dconf, self.w.m.sys.ledger
+        place = desktop.extension_folder(self.w.ctx, ORIGINAL)
+        shutil.rmtree(self.w.m.real(place), ignore_errors=True)
+        open_list(self.w.ctx, writing=True)
         if folder:
-            self.w.m.write(str(desktop.extension_folder(self.w.ctx, ORIGINAL) / "metadata.json"), "{}")
-        self.run_as(UPDATE)                                      # with the list open: it is written down there as an install does
-        ledger.record("extension", ORIGINAL, user=True, program="extensions")
-        dconf.write(own.ENABLED, to_gvariant([one for one in from_gvariant(db[own.ENABLED]) if one != ORIGINAL] + [ORIGINAL] * on))
+            for path in desktop.extension_places(self.w.ctx, ORIGINAL):
+                self.w.m.write(str(path / "metadata.json"), "{}")
+        if brought:
+            ledger.record("extension", ORIGINAL, user=True, program="extensions").sure = sure
+        enabled = [one for one in from_gvariant(dconf.db[own.ENABLED]) if one != ORIGINAL]
+        dconf.db[own.ENABLED] = to_gvariant([*enabled, ORIGINAL])
+        dconf.write(EACH, "['file:///one.jpg', '']")
+        ledger.find("setting", EACH).data["look"] = True
+        dconf.write(own.ENABLED, to_gvariant(enabled))                       # 0.7.1 took out what was taken for the person's
+        if on:
+            dconf.db[own.ENABLED] = to_gvariant([*enabled, ORIGINAL])
         ledger.save()
-        db[own.DISABLED] = to_gvariant([ORIGINAL] * disabled)
-        db[EACH] = "['file:///one.jpg', '', 'file:///three.jpg']"
-        self.w.m.write(str(self.w.ctx.paths.user_version), "0.7.0\n")
-        return file
+        return self.w.m.real(place)
 
-    def test_the_wallpaper_of_each_workspace(self):
-        """Kinobu's own extension takes the pictures of the other one, once; whoever had that one off has one everywhere. It is not taken off
-        again from who turns it on afterwards."""
-        db, each = self.w.m.sys.dconf.db, ["file:///one.jpg", "", "file:///three.jpg"]
-        for how, wanted in (({}, {"each": each}), ({"on": False}, {"each": each, "off": True}), ({"disabled": True}, {"each": each, "off": True})):
-            file = self.with_the_other_one(**how)
-            enabled = [one for one in from_gvariant(db[own.ENABLED]) if one != ORIGINAL]
-            self.run_as(UPDATE)
-            self.assertEqual((json.loads(file.read_text()), from_gvariant(db[own.ENABLED])), (wanted, enabled), how)
-            self.assertIn("file:///one.jpg", db[EACH])                                    # for who goes back
-            self.assertTrue(self.w.m.sys.files.exists(desktop.extension_folder(self.w.ctx, ORIGINAL)))
-            before = file.read_bytes(), dict(db)
-            self.run_as(UPDATE)
-            self.assertEqual((file.read_bytes(), dict(db)), before)
-        db[own.ENABLED] = to_gvariant([*enabled, ORIGINAL])
-        for mode in (UPDATE, INSTALL):
-            self.run_as(mode)
-            self.assertEqual(from_gvariant(db[own.ENABLED])[-1], ORIGINAL, mode)
+    def named(self) -> bool:
+        """Whether the list of what Kinobu did says anything of it."""
+        return ORIGINAL in self.w.m.real(self.w.ctx.paths.user_list).read_text() or EACH in self.w.m.real(self.w.ctx.paths.user_list).read_text()
 
-    def test_the_wallpapers_without_the_other_one(self):
-        """Its folder is not there: it was never brought (no internet that day), and Kinobu's puts one on each; or they took it out, and it
-        is as if it were off."""
-        for known in (False, True):
-            file = self.with_the_other_one()
+    def test_the_old_extension_goes(self):
+        """The one that put the wallpaper of each workspace before Kinobu's own: its folder, what GNOME kept of it, its setting and its lines, also
+        in a list that was made again. A removal does not name it in GNOME's list after that."""
+        db = self.w.m.sys.dconf.db
+        for mode, sure in ((UPDATE, True), (INSTALL, False), (USER_UPDATE, True)):
+            folder, enabled = self.with_the_other_one(sure=sure), db[own.ENABLED]
+            self.assertTrue(self.named())
+            self.assertIn("used before for the wallpapers is taken out", self.run_as(mode), mode)
+            self.assertEqual((folder.exists(), db.get(EACH), db[own.ENABLED], self.named()), (False, None, enabled, False), mode)
+            self.assertEqual([path for path in desktop.extension_places(self.w.ctx, ORIGINAL) if self.w.m.sys.files.exists(path)], [], mode)
+            before = dict(db)
+            self.assertNotIn("used before for the wallpapers", self.run_as(mode), mode)
+            self.assertEqual(db, before, mode)
+
+    def test_the_old_extension_stays(self):
+        """With whoever has it on, and with whoever brought it themselves: nothing of it is touched, nor its setting."""
+        db = self.w.m.sys.dconf.db
+        for how in ({"on": True}, {"brought": False}):
+            folder, enabled = self.with_the_other_one(**how), db[own.ENABLED]
+            for mode in (UPDATE, INSTALL):
+                self.assertNotIn("used before for the wallpapers", self.run_as(mode), how)
+                self.assertEqual((folder.exists(), db[EACH], db[own.ENABLED]), (True, "['file:///one.jpg', '']", enabled), how)
+        self.with_the_other_one(on=True)
+        db[own.DISABLED] = to_gvariant([*from_gvariant(db[own.DISABLED]), ORIGINAL])         # off in GNOME's other list, which counts more
+        self.run_as(UPDATE)
+        self.assertEqual((ORIGINAL in db[own.ENABLED] + db[own.DISABLED], EACH in db, self.named()), (False, False, False))
+
+    def test_the_old_extension_cut(self):
+        """The power goes with its folder out and its lines still there, or the person had taken it out: what was left of it goes all the same."""
+        db = self.w.m.sys.dconf.db
+        for cut in (True, False):
+            self.with_the_other_one()
             ledger = self.w.m.sys.ledger
-            if not known:
-                ledger.drop(ledger.find("extension", ORIGINAL))
-                ledger.save()
+            if cut:
+                ledger.begin("one that dies")
             shutil.rmtree(self.w.m.real(desktop.extension_folder(self.w.ctx, ORIGINAL)))
             self.run_as(UPDATE)
-            self.assertIs(json.loads(file.read_text()).get("off", False), known)
-            for item in ledger.items("out"):
-                ledger.drop(item)
-
-    def test_the_wallpapers_cut(self):
-        """The power goes before the other one is off, or before the list is on the disk: the next update ends it."""
-        file = self.with_the_other_one()
-        dconf, db = self.w.m.sys.dconf, self.w.m.sys.dconf.db
-        for written in ("", '{"each": ["file:///mine.jpg"]}'):
-            file.write_text(written)
-            self.w.m.write(str(self.w.ctx.paths.user_version), "0.7.0\n")
-            db[own.ENABLED] = to_gvariant([*(one for one in from_gvariant(db[own.ENABLED]) if one != ORIGINAL), ORIGINAL])
-            self.run_as(UPDATE)
-            self.assertNotIn(ORIGINAL, from_gvariant(db[own.ENABLED]))
-            self.assertEqual(json.loads(file.read_text())["each"], ["file:///mine.jpg"] if written else ["file:///one.jpg", "", "file:///three.jpg"])
-        self.with_the_other_one()
-        with mock.patch.object(dconf, "write", side_effect=KinobuError("E-TEST", "no")):
-            step = own.wallpapers_step(self.w.ctx)
-            self.assertRaises(KinobuError, step.apply, self.w.ctx)
-        self.assertIsNotNone(step.check(self.w.ctx))
-        self.assertTrue(step.optional)
+            self.assertEqual((EACH in db, self.named()), (False, False), cut)
 
     def test_a_first_install_has_not_the_other_one(self):
         """It is not asked for, nor on, nor in the list; and there is nothing to be taken from it."""

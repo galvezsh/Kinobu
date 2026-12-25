@@ -162,7 +162,7 @@ def system_files(ctx: Ctx, add: Adder) -> None:
     for command in kinobu_block.TOOLS:
         add_file(ctx, add, paths.command(command))
     for path in (paths.autostart / "kinobu-user.desktop", paths.autostart / f"{APP_ID}-login-sound.desktop",
-                 *own.launchers(ctx, (*own.APPS, *own.BEFORE_GROVE)),           # by name: one of a newer Kinobu goes in a rollback
+                 *own.launchers(ctx, own.APPS),           # by name: one of a newer Kinobu goes in a rollback
                  *(paths.icons / theme / look.SHOW_APPS for theme in look.SHOW_APPS_THEMES),
                  *(paths.system_units / unit for unit in branding.UNITS), paths.user_units / branding.SOUND_UNIT):
         add_file(ctx, add, path)
@@ -277,7 +277,7 @@ def user_programs(ctx: Ctx, add: Adder) -> None:
     for tool in (*catalogue.AGENT_TOOLS, "uv"):
         if ai.has(ctx, tool):
             add("tool", tool, sure=False, program=tool)
-    for uuid in (*desktop.EGO_EXTENSIONS, ORIGINAL):                # that one, by a Kinobu before 0.7.1
+    for uuid in (*desktop.EGO_EXTENSIONS, ORIGINAL):                # that one, by an older Kinobu: own.py takes it out
         if ctx.sys.files.is_dir(desktop.extension_folder(ctx, uuid)):
             add("extension", uuid, sure=False, program="extensions")
     for folder in (ctx.paths.home / ".oh-my-bash", ctx.paths.home / shell.FONT_FOLDER):

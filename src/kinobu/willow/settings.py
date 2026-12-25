@@ -32,9 +32,9 @@ MODES = {"automatic": ("haiku", "low"), "quick": ("haiku", "low"), "balanced": (
          "deep": ("opus", "high")}
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 CUSTOM = {"model": "haiku", "effort": "high"}
-# `power` is what Kinobu 0.5 had in place of `mode`: how each one is read
+# `power` is what Kinobu 0.5 had in place of `mode`: how each one is read. A file is written again only when something is changed in Willow
 POWERS = {"quick": "automatic", "smart": "custom", "strong": "balanced"}
-DEFAULTS = {"engine": "kokoro", "voice": "em_santa", "continuous": True, "power": "quick",
+DEFAULTS = {"engine": "kokoro", "voice": "em_santa", "continuous": True,
             "mode": "automatic", "custom": CUSTOM, "pay": "plan", "calendar": "",
             "aloud": True, "persona": "", "idle_close": 60}
 AGENT_NAMES = {"claude": "Claude Code"}
@@ -84,11 +84,6 @@ def female(voice: str) -> bool:
     return genders.get(voice) == "f"
 
 
-def power(config: dict) -> str:
-    """What Kinobu 0.5 reads in place of the mode (`kinobu rollback`)."""
-    return "strong" if config["mode"] in ("balanced", "deep") else "quick"
-
-
 def model(config: dict) -> tuple[str, str]:
     """(model, effort) of the mode chosen."""
     if config["mode"] == "custom":
@@ -119,15 +114,15 @@ def load() -> dict:
     if not isinstance(saved, dict):
         saved = {}
     saved = {name: value for name, value in saved.items() if name not in DEFAULTS or same_kind(value, DEFAULTS[name])}
+    power = saved.pop("power", "")
     config.update(saved)
     if config["engine"] not in ENGINES:
         config["engine"] = DEFAULTS["engine"]
     if "mode" not in saved:
-        config["mode"] = POWERS.get(config["power"], DEFAULTS["mode"])
+        config["mode"] = POWERS.get(power, DEFAULTS["mode"]) if isinstance(power, str) else DEFAULTS["mode"]
     elif config["mode"] not in (*MODES, "custom"):
         config["mode"] = DEFAULTS["mode"]
     config["custom"] = dict(config["custom"] if valid_custom(config["custom"]) else CUSTOM)
-    config["power"] = power(config)
     ids = [v for v, _label in voices_for(config["engine"])]
     if config["voice"] not in ids:                     # e.g. a Spanish voice on an English desktop
         config["voice"] = ids[0]
@@ -135,8 +130,8 @@ def load() -> dict:
 
 
 def save(config: dict) -> None:
-    """Writes voice.json, with the `power` that Kinobu 0.5 reads."""
-    whole.write(CONFIG, json.dumps({**config, "power": power(config)}, ensure_ascii=False, indent=2), private=True)
+    """Writes voice.json."""
+    whole.write(CONFIG, json.dumps(config, ensure_ascii=False, indent=2), private=True)
 
 
 def keep(config: dict, tell: Callable[[str, str], object]) -> None:

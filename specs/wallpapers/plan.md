@@ -86,6 +86,12 @@ Second screens with workspaces only on the first (`workspaces-only-on-primary`):
 - `look/base.py`: `SETTINGS_KEYS` without the extension's key.
 
 ## 7. The update, the first install, going back and removing
+**Since 0.8.1 (2026-12-25) what follows about the update and about going back is history**: it updates from 0.8.0 and goes back to 0.8.0, which have Kinobu's own. What was left for a rollback goes:
+- `own.old-extension` (`blocks/own.py`), a step of the person's, in an install too: what GNOME kept of the extension, its setting, its folder, and its lines in the list, in this order for a run that is cut. Also from a list that was made again (`sure` false), as the one of the author's desktop computer is.
+- Its name goes too from what the list says of GNOME's own lists of extensions: 0.7.1 had written there that it took it out, and a removal of Kinobu would have put it back, with no folder behind.
+- It stays with whoever has it on, and so does one that is there and that the list does not know: the person brought it. On is in `enabled-extensions` and not in `disabled-extensions`, as GNOME reads them.
+- The step, and what `adopt.py` says of that extension, go once every computer has passed 0.8.1.
+
 - **The update** (`own.wallpapers`, a step of `blocks/own.py`, after `enable_step` and before the look). It is there only for a user whose version (`paths.user_version`) is older than 0.7.1. Its check: the file (`paths.wallpapers`) has something and the uuid is not in `enabled-extensions` (one that was cut in between is ended). Its apply, in this order: without a file, the extension's list goes to it from dconf, on the disk (`put_lasting`), with `"off": true` if the uuid was not in `enabled-extensions`, or was in `disabled-extensions`, or the person had taken the extension out (`ledger.undone`) (AC5); one that was never brought (no internet that day) is as if it were on. Then the uuid goes out of `enabled-extensions`, through `ctx.sys.dconf`. GNOME turns it off at that moment. `optional`: without it there is one wallpaper everywhere, and it is told.
   - **Its folder and its setting stay**, for a rollback; 0.8.1 takes them out ([../gaming/tasks.md](../gaming/tasks.md), T0).
   - The person's yes to it later (AC6): no later update has this step, so none turns it off.

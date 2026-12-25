@@ -1332,6 +1332,15 @@ class TestRepair(unittest.TestCase):
                 self.assertEqual(launch.main(["repair", *wrong]), 1)
             window.assert_called_once()
 
+    def test_launch_grove(self):
+        """On the section, and the page, that it is asked for; the key of the themes opens it there. The words of the apps of before open nothing."""
+        with mock.patch.object(launch, "run_app", return_value=0) as window, mock.patch("sys.stderr", io.StringIO()):
+            for words, wanted in ((["grove"], ()), (["grove", "face"], ("face",)), (["themes"], ("look",)), (["themes", "icons"], ("look", "icons"))):
+                self.assertEqual((launch.main(words), window.call_args.args), (0, ("grove", *wanted)))
+            window.reset_mock()
+            self.assertEqual([launch.main([what]) for what in ("gestures", "notices", "face")], [1] * 3)
+            window.assert_not_called()
+
 
 class TestTheExtension(unittest.TestCase):
     """Why Kinobu's part in GNOME does not work, for Grove to say it."""
@@ -1514,22 +1523,20 @@ class TestWillowSettings(unittest.TestCase):
         """Its power is a mode that answers as before; its voice and manner are kept."""
         for power, mode, model in (("quick", "automatic", ("haiku", "low")), ("smart", "custom", ("haiku", "high")),
                                    ("strong", "balanced", ("sonnet", "medium")),
-                                   ("no such", "automatic", ("haiku", "low"))):
+                                   ("no such", "automatic", ("haiku", "low")), (["quick"], "automatic", ("haiku", "low"))):
             config = self.load({"engine": "piper", "voice": "davefx", "power": power, "persona": "Como un pirata"})
             self.assertEqual((config["mode"], self.settings.model(config)), (mode, model))
             self.assertEqual((config["engine"], config["voice"], config["persona"]), ("piper", "davefx", "Como un pirata"))
             self.settings.save(config)
             self.assertEqual(self.settings.load(), config)
 
-    def test_read_by_0_5(self):
-        """Whatever the mode, the file has a power that 0.5 knows, and nothing unknown is lost."""
-        for mode, power in (("automatic", "quick"), ("quick", "quick"), ("balanced", "strong"), ("deep", "strong"),
-                            ("custom", "quick")):
+    def test_what_is_not_known(self):
+        """A mode is kept over an old power, which goes when the file is written; and nothing that this version does not know is lost."""
+        for mode in (*self.settings.MODES, "custom"):
             config = self.load({"mode": mode, "power": "smart", "later": 1, "keep_talks": False})
-            self.assertEqual(config["mode"], mode)
             self.settings.save(config)
             saved = json.loads(self.file.read_text())
-            self.assertEqual((saved["power"], saved["mode"], saved["later"]), (power, mode, 1))
+            self.assertEqual((config["mode"], saved["mode"], saved["later"], saved["keep_talks"], "power" in saved), (mode, mode, 1, False, False))
 
     def test_broken(self):
         """No file, one that is not settings, or values that do not exist: the defaults."""

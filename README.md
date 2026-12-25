@@ -13,10 +13,10 @@
 
 **It is not an operating system**, nor another Linux distribution: it is a customisation layer on top of Ubuntu, as Samsung's One UI is on top of Android. Underneath there is still the same Ubuntu, with its updates, its apps and its support. Kinobu sets it up, gives it its look, adds its own apps and keeps it all up to date.
 
-By **Alberto Gálvez** ([agalvezsh](https://github.com/galvezsh)) · version **0.7.1** (in development) · [AGPL-3.0-or-later](LICENSE)
+By **Alberto Gálvez** ([agalvezsh](https://github.com/galvezsh)) · version **0.8.1** (in development) · [AGPL-3.0-or-later](LICENSE)
 
 > [!WARNING]
-> Kinobu 0.7.1 is still in development and tested in simulation and on a test computer: do not use it on a computer you care about yet.
+> Kinobu 0.8.1 is still in development and tested in simulation and on a test computer: do not use it on a computer you care about yet.
 
 ## Why it exists
 
@@ -56,7 +56,7 @@ cd Kinobu-dev/
 
 Run it **as your normal user** (not with `sudo`), **from a terminal in the GNOME desktop**, on Ubuntu 26.04 LTS (amd64) with about 25 GB free and an internet connection. It checks the computer, lets you choose your software, tells you what it is going to do and asks before changing anything. Afterwards the `kinobu` command is installed for every user.
 
-To bring a newer version in development, download it again and run `./kinobu plan` and then `./kinobu update` from the unpacked folder. Your look, your choices and your apps are kept. A Kinobu older than 0.7.0 goes to 0.7.0 first (Kinobu tells you how). From 1.0 on, `kinobu update` will bring it by itself.
+To bring a newer version in development, download it again and run `./kinobu plan` and then `./kinobu update` from the unpacked folder. Your look, your choices and your apps are kept. A Kinobu older than 0.8.0 goes to 0.8.0 first (Kinobu tells you how). From 1.0 on, `kinobu update` will bring it by itself.
 
 | Command | What it does |
 |---|---|

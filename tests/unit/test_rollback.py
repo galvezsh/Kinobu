@@ -2,17 +2,14 @@
 (specs/rollback/)."""
 
 import contextlib
-import json
 import unittest
 from unittest import mock
 
 from kinobu import VERSION, cli, rollback
-from kinobu.blocks import desktop, own
 from kinobu.blocks import kinobu as kinobu_block
 from kinobu.engine.runner import Runner
 from kinobu.engine.step import INSTALL, RESTORE, UPDATE, USER_UPDATE, Block
 from kinobu.errors import KinobuError
-from kinobu.look.wallpapers import EACH, ORIGINAL
 from kinobu.system.ledger import KINDS, SYSTEM, USER
 from tests.unit.fake import HOME
 from tests.unit.test_remove import run, state_of
@@ -203,78 +200,6 @@ class TestSwitching(unittest.TestCase):
         self.execv.assert_called_once_with("/bin/sh", ["sh", f"{self.paths.versions}/{VERSION}/kinobu", "update",
                                                        "--restore"])
         self.assertEqual(rollback.active(self.sys, self.paths), VERSION)
-
-    def test_grove(self):
-        """A Kinobu before 0.8.0 would leave its launcher and its icon, which open nothing there: they go before. Not for one that has it; and
-        what cannot be taken out stops nobody."""
-        for name in (self.paths.applications / desktop.GROVE, self.paths.icons / "hicolor/scalable/apps/os.kinobu.Grove.svg"):
-            self.files.put(name, "x")
-        grove = own.launchers(self.w.ctx, (desktop.GROVE,))
-        self.assertEqual(len(grove), 2)
-        for to, stay in (("8.0.0", grove), ("0.7.1", [])):
-            with self.assertRaises(Handed):
-                rollback.switch(self.sys, self.paths, NEW, to, execv=self.execv)
-            self.assertEqual(own.launchers(self.w.ctx, (desktop.GROVE,)), stay)
-        self.files.put(self.paths.applications / desktop.GROVE, "x")
-        with mock.patch.object(self.files, "remove", side_effect=OSError(5, "no")), self.assertRaises(Handed):
-            rollback.switch(self.sys, self.paths, NEW, "0.7.1", execv=self.execv)
-
-    def test_the_wallpapers(self):
-        """To one that has another extension for them: its list and its place go back to it, and the file goes last (AC7 of
-        specs/wallpapers). To one that has Kinobu's own, nothing of it is touched."""
-        db, file, scheme = self.sys.dconf.db, self.paths.wallpapers, "/org/gnome/desktop/interface/color-scheme"
-        pair = ["file:///day.jpg", "file:///night.jpg"]
-
-        def back(said, to="0.7.0", **settings):
-            """What there is after it: the list of the other one, whether it is on, and whether the file is there."""
-            db.clear()
-            db.update({own.ENABLED: "['a@b']", own.DISABLED: f"['c@d', '{ORIGINAL}']", EACH: "['file:///old.jpg']", **settings})
-            self.w.m.write(str(file), said)
-            with self.assertRaises(Handed):
-                rollback.switch(self.sys, self.paths, VERSION, to, execv=self.execv)
-            return db.get(EACH), ORIGINAL in db[own.ENABLED] and ORIGINAL not in db[own.DISABLED], self.files.exists(file)
-        whole = json.dumps({"each": [pair, "file:///two's.jpg", ""]})
-        self.assertEqual(back(whole), ("""['file:///day.jpg', "file:///two's.jpg", '']""", True, False))
-        self.assertEqual(back(whole, **{scheme: "'prefer-dark'"}), ("""['file:///night.jpg', "file:///two's.jpg", '']""", True, False))
-        self.assertEqual(db[own.ENABLED], f"['a@b', '{ORIGINAL}']")
-        self.assertEqual(back('{"each": ["file:///new.jpg"], "off": true}'), ("['file:///old.jpg']", False, False))
-        self.assertEqual(back("{"), ("['file:///old.jpg']", True, False))
-        self.assertEqual(back(whole, "0.7.1"), ("['file:///old.jpg']", False, True))
-        self.files.remove_user(file)
-        with self.assertRaises(Handed):                          # nobody had it: nothing is done
-            rollback.switch(self.sys, self.paths, VERSION, "0.7.0", execv=self.execv)
-        self.assertEqual((db[EACH], self.sys.ui.report.warnings), ("['file:///old.jpg']", []))
-
-    def test_the_wallpapers_are_written_down(self):
-        """The list of what Kinobu did says that it turned the other one on, as 0.7.0 had it: a removal takes it out. A list that cannot be
-        read is left for that version, which makes it again."""
-        db, ledger = self.sys.dconf.db, self.sys.ledger
-        for broken in (False, True):
-            ledger.open(self.paths, VERSION, writing=True)
-            db[own.ENABLED] = "['a@b']"
-            self.sys.dconf.write(own.ENABLED, "['a@b', 'shell@kinobu.os']")
-            ledger.save()
-            if broken:
-                self.w.m.write(str(self.paths.user_list), "{")
-            self.w.m.write(str(self.paths.wallpapers), '{"each": ["file:///new.jpg"]}')
-            with self.assertRaises(Handed):
-                rollback.switch(self.sys, self.paths, VERSION, "0.7.0", execv=self.execv)
-            self.assertEqual(db[own.ENABLED], f"['a@b', 'shell@kinobu.os', '{ORIGINAL}']")
-            if broken:
-                self.assertEqual(self.files.read_text(self.paths.user_list), "{")
-                continue
-            ledger.open(self.paths, "0.7.0", writing=False)
-            item = ledger.find("setting", own.ENABLED)
-            self.assertEqual((item.data["added"], item.data["taken"], item.version), (["shell@kinobu.os", ORIGINAL], [], VERSION))
-
-    def test_the_wallpapers_cannot_go_back(self):
-        """It is said, the pictures are still in their file, and the way back goes on."""
-        self.w.m.write(str(self.paths.wallpapers), '{"each": ["file:///new.jpg"]}')
-        with mock.patch.object(self.sys.dconf, "write", side_effect=KinobuError("E-TEST", "no")), self.assertRaises(Handed):
-            rollback.switch(self.sys, self.paths, VERSION, "0.7.0", execv=self.execv)
-        self.assertIn("choose them again in Seasons", self.sys.output())
-        self.assertTrue(self.files.exists(self.paths.wallpapers))
-        self.assertEqual(rollback.linked(self.sys, self.paths), "0.7.0")
 
     def test_cut_after_each_write(self):
         """Cut after each write and run again by the version `current` names: the same end (AC9)."""

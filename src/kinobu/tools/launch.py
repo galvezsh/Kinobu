@@ -2,7 +2,7 @@
 so changing the default browser needs no new setup. The terminal is Ptyxis, Ubuntu's, while it is there.
 
 Usage: kinobu-launch terminal|files|browser|mail|calendar|music|editor|monitor|agent|dictation|emoji|keys|welcome
-                     |voice|grove [section [page]]|themes [page]|gestures|notices|face|text [read]|settings PAGE|repair DEVICE|sound login|logout|user-setup
+                     |voice|grove [section [page]]|themes [page]|text [read]|settings PAGE|repair DEVICE|sound login|logout|user-setup
 """
 
 import contextlib
@@ -21,14 +21,13 @@ from kinobu.paths import ROOT, Paths
 from kinobu.tools.do import AT_ONCE, LET_GO
 
 APPS = {"keys": "keys", "welcome": "welcome", "voice": "willow"}
-SECTIONS = {"themes": "look", "gestures": "touchpad", "notices": "notices", "face": "face"}     # of Grove, by the word that a key or a link has
 # The person's own app for each of these, by what Settings > Default Apps sets for these kinds of content
 DEFAULTS = {"browser": ("x-scheme-handler/https", "x-scheme-handler/http"), "mail": ("x-scheme-handler/mailto",), "calendar": ("text/calendar",),
             "music": ("audio/x-vorbis+ogg", "audio/mpeg"), "editor": ("text/plain",)}
 MONITORS = ("mission-center", "resources", "gnome-system-monitor")
 SOUND_LIMIT = {"login": 10, "logout": 4}    # seconds: the session waits 5 s for the goodbye at most
 USAGE = ("Usage: kinobu-launch terminal|files|browser|mail|calendar|music|editor|monitor|agent|dictation|emoji|keys|welcome"
-         "|voice|grove|themes|gestures|notices|face|text|settings|repair|sound|user-setup")
+         "|voice|grove|themes|text|settings|repair|sound|user-setup")
 
 
 def notice(why: str) -> int:
@@ -216,8 +215,8 @@ def main(argv: list[str]) -> int:
         return 0
     if what in APPS:
         return run_app(APPS[what])
-    if what == "grove" or what in SECTIONS:
-        return run_app("grove", *([SECTIONS[what]] if what in SECTIONS else []), *argv[1:])
+    if what in ("grove", "themes"):                 # themes: Super+Ctrl+T
+        return run_app("grove", *(["look"] if what == "themes" else []), *argv[1:])
     if what == "repair" and len(argv) > 1 and re.fullmatch("[a-z0-9]+", argv[1]):
         return run_app("repair", argv[1])
     if what == "text":

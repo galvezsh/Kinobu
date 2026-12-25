@@ -100,7 +100,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   installed as root or as code is verified: a pinned SHA-256, a GitHub digest, or a vendor key
   checked by fingerprint (specs/facts.md lists them).
 - What an update must take out or convert has a step of its own in its block, deleted once every computer has passed it;
-  `UPDATES_FROM` (`__init__.py`) then names the oldest version that can still update, and `LAST_0_7` its last commit, where an older computer is sent. `ROLLBACK_FROM` rises with it. No general migrations mechanism.
+  `UPDATES_FROM` (`__init__.py`) then names the oldest version that can still update, and `UPDATES_FROM_COMMIT` its last commit, where an older computer is sent. `ROLLBACK_FROM` rises with it. No general migrations mechanism.
 - **What the person says yes to is what will be done, whole and letter by letter** (Gate's `notify.asked`; Willow's cards): never a text made shorter, nor the agent's own words for it.
   What nobody would see in it (`unseen.py`, one list for all) is written so that it is in Gate, and taken out of all that goes in or out of Willow.
 - **What opens a session or gives root never goes into `common-auth` without a gate of its own** (`files/face/`): Howdy's own profile would

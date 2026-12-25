@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from kinobu import LAST_0_7, UPDATES_FROM, VERSION, catalogue, cli, menus
+from kinobu import UPDATES_FROM, UPDATES_FROM_COMMIT, VERSION, catalogue, cli, menus
 from kinobu.engine.runner import Lock, Runner, only_one
 from kinobu.engine.step import INSTALL, REMOVE, UPDATE, USER, Block, Change, Heading, Note, Step
 from kinobu.errors import (
@@ -228,7 +228,7 @@ class TestCli(unittest.TestCase):
                     if old and command != "check":
                         self.assertEqual(e.exception.code, E_TOO_OLD)
                         self.assertIn("0.6.4" if "0.6" in text else "an unknown version", e.exception.message)
-                        self.assertIn(f"install Kinobu 0.7.0 first (https://github.com/galvezsh/Kinobu/archive/{LAST_0_7}.tar.gz", e.exception.hint)
+                        self.assertIn(f"install Kinobu {UPDATES_FROM} first (https://github.com/galvezsh/Kinobu/archive/{UPDATES_FROM_COMMIT}.tar.gz", e.exception.hint)
                         self.assertEqual(m.sys.output(), "")
                     else:
                         self.assertIsInstance(e.exception, Passed)

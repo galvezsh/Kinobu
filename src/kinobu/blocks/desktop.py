@@ -96,6 +96,12 @@ def extension_folder(ctx: Ctx, uuid: str):
     return ctx.paths.home / ".local/share/gnome-shell/extensions" / uuid
 
 
+def extension_places(ctx: Ctx, uuid: str) -> tuple:
+    """All that there is of one: its folder, an update of it that GNOME has waiting (the next login would bring it back) and what it kept."""
+    folder = extension_folder(ctx, uuid)
+    return folder, folder.parent.with_name("extension-updates") / uuid, ctx.paths.home / ".cache" / uuid
+
+
 def extension_step(uuid: str) -> Step:
     """One extension from extensions.gnome.org, for this GNOME Shell (a failure is a warning, F4)."""
 

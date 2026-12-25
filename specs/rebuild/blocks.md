@@ -148,9 +148,9 @@ changed after Kinobu set it stays theirs in another install (`Dconf.theirs`, fro
 warning ("<uuid> could not be installed: try again later"), the run goes on.
 
 ## own — new with the daily-use list
-Grove in the app grid, and in the place of the four apps that it was until 0.8.0 ([../grove/plan.md](../grove/plan.md) §5); Kinobu's extension (`files/extension/shell@kinobu.os`, which also makes the lock and the unlock quicker: `restyle.js`) in
+Grove in the app grid, and nothing that still names the four apps that it was until 0.8.0 (`own.old-names`; [../grove/plan.md](../grove/plan.md) §5); Kinobu's extension (`files/extension/shell@kinobu.os`, which also makes the lock and the unlock quicker: `restyle.js`) in
 `$PREFIX/share/gnome-shell/extensions/`, for every user (GNOME sees it at the next login), turned on
-unless the user turned it off (it is said); the wallpapers of each workspace taken from the extension that did it until 0.7.0 (`own.wallpapers`, only for a user of that one; [../wallpapers/plan.md](../wallpapers/plan.md) §7); User Themes off when no theme is chosen in it (specs/quick-lock/); the scroll library built into `$PREFIX/lib/kinobu/`; what the touchpad starts with, only the first
+unless the user turned it off (it is said); the extension that put the wallpapers of each workspace until 0.7.0 taken out, unless the person has it on (`own.old-extension`; [../wallpapers/plan.md](../wallpapers/plan.md) §7); User Themes off when no theme is chosen in it (specs/quick-lock/); the scroll library built into `$PREFIX/lib/kinobu/`; what the touchpad starts with, only the first
 time of each user (`own.touchpad`, [../daily-use/spec.md](../daily-use/spec.md) I1); the package
 `gir1.2-gudev-1.0` for the notice of the USB devices and the three of the text of the screen, optional (a package an update must bring goes here: `apps` installs its own only the first time). Apart from
 desktop because updates run it: desktop's settings are the user's after the first install.
@@ -159,7 +159,7 @@ desktop because updates run it: desktop's settings are the user's after the firs
 System part: the `kinobu-theme` wrapper, the Show Apps icon
 (Yaru + hicolor), the LOOK_PACKS (pinned SHA-256, unchanged). **Change**: the themes, the CSS
 templates and the translations are no longer copied: the engine reads them from
-`current/files/`. User part: the Custom Accent Colors leftover cleanup, then
+`current/files/`. User part:
 `kinobu-theme refresh` (a look file with a theme) or `kinobu-theme set kinobu`.
 
 ## branding — login screen, boot splash, session sounds (look.sh + helpers)

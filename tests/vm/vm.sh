@@ -24,6 +24,12 @@ SSH_OPTS=(-i "$DIR/id_ed25519" -o StrictHostKeyChecking=no -o UserKnownHostsFile
           -o ConnectTimeout=5)
 
 die() { echo "vm.sh: $*" >&2; exit 1; }
+room() {
+    # The disks grow as they are filled, in the folder of whoever has the VM: never until it is full
+    local free
+    free=$(df --output=avail -BG "$DIR" | tail -1 | tr -dc 0-9)
+    ((free >= $1)) || die "only $free GB free for the VM, and it needs $1: take out a snapshot that is of no use"
+}
 state() { "${VIRSH[@]}" domstate "$NAME" 2>/dev/null || echo "missing"; }
 
 credentials() {
@@ -83,6 +89,7 @@ create() {
     local locale=${1:-es_ES.UTF-8} keyboard=${2:-es} seed
     [[ $(state) == missing ]] || die "$NAME already exists"
     [[ -f $ISO ]] || die "no image at $ISO"
+    room 25
     (cd "$DIR" && grep " \*$(basename "$ISO")\$" SHA256SUMS | sha256sum -c --quiet -) || die "the image does not match SHA256SUMS"
     credentials
     # Files a VM used belong to libvirt until removed: make them anew
@@ -107,7 +114,8 @@ EOF
     xorriso -osirrox on -indev "$ISO" -extract /casper/vmlinuz "$DIR/vmlinuz" -extract /casper/initrd "$DIR/initrd" \
         >/dev/null 2>&1
     chmod 644 "$DIR/vmlinuz" "$DIR/initrd"
-    virt-install --connect qemu:///system --name "$NAME" --osinfo ubuntu24.04 --machine q35 \
+    # disk_size: its 60 GB are the most that it can come to, and room() has looked at what there is
+    virt-install --connect qemu:///system --name "$NAME" --osinfo ubuntu24.04 --machine q35 --check disk_size=off \
         --memory 8192 --vcpus 4 --cpu host-passthrough \
         --boot uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=no \
         --disk "path=$DIR/run.qcow2,size=60,format=qcow2,bus=virtio" \
@@ -146,7 +154,7 @@ session() {
 
 case ${1:-} in
     create) shift; create "$@" ;;
-    start) "${VIRSH[@]}" start "$NAME" >/dev/null; credentials; wait_ssh; ip ;;
+    start) room 12; "${VIRSH[@]}" start "$NAME" >/dev/null; credentials; wait_ssh; ip ;;
     off) "${VIRSH[@]}" shutdown "$NAME" >/dev/null || true; wait_off 300 ;;
     ip) ip ;;
     state) state ;;

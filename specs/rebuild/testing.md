@@ -70,7 +70,8 @@ types into a real terminal (for the VM).
 Host: a computer with system libvirt (`qemu:///system`) and a user in the `libvirt` group (no
 sudo needed). Everything of the VM (disks, Ubuntu's image, the ssh key, the generated password
 in `private.env`) lives in `$KINOBU_VM_DIR` (default `~/VMs/Kinobu-test`), never in the
-repository.
+repository. On a new host: Ubuntu's image and its `SHA256SUMS` go there first, and libvirt's user has to be let through the home folder,
+which Ubuntu makes private (`setfacl -m u:libvirt-qemu:--x ~`: it can pass, not look; `setfacl -x u:libvirt-qemu ~` takes it back).
 VM `kinobu-test`: UEFI (OVMF, Secure Boot off), 4 vCPU, 8 GB RAM, 60 GB qcow2, NAT network
 `default`, virtio GPU, the official Ubuntu 26.04.1 Desktop amd64 image checked against Ubuntu's
 `SHA256SUMS` (itself checked with `gpgv` against `ubuntu-archive-keyring.gpg`).
@@ -78,6 +79,7 @@ Unattended install (`tests/vm/user-data.yaml`): the image's kernel booted direct
 virt-install (`--location ISO,kernel=casper/vmlinuz,initrd=casper/initrd`) with `autoinstall
 ds=nocloud`, and the autoinstall config on a `CIDATA` disc; user `tester`, ssh by key, GDM
 autologin and GNOME's first-login tour skipped so a session exists.
+The disks grow as they are filled (some 10 GB `clean`, 5 to 10 each snapshot): `create` asks for 25 GB free and `start` for 12.
 Snapshots are qcow2 overlays, not libvirt snapshots (internal snapshots refuse UEFI VMs):
 `clean.qcow2` ← `<name>.qcow2` ← `run.qcow2` (the disk the VM uses).
 Helpers `tests/vm/vm.sh`: `create [LOCALE KEYBOARD]`, `start`, `off`, `ip`, `state`, `snap NAME`,
