@@ -422,6 +422,22 @@ All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubun
 - Neither key says when it ends.
 - The package brings two sources, both its own settings (conffiles): `steam-stable.list` and `steam-beta.list`, this one with its lines commented out. After it is installed Ubuntu shows a notice of its own to start Steam (`/var/lib/update-notifier/user.d/steam-install-notify`).
 
+## What games need (2026-12-24, simulated with a private copy of APT's lists for Ubuntu 26.04)
+| Asked of APT, with `i386` allowed | Packages | Of 32 bits | Download |
+|---|---|---|---|
+| `steam-launcher` alone | 7 | **0** | 21 MB |
+| `steam-launcher steam-libs-i386:i386` | 168 | 152 | 168 MB |
+| The same and `libnvidia-gl-595:i386`, with NVIDIA's 595 there | 170 | 155 | 218 MB |
+| `mesa-vulkan-drivers:i386 libgl1-mesa-dri:i386 libgl1:i386` | 60 | 51 | 96 MB |
+
+- Nothing is taken out in any of them. `steam-launcher` alone does not bring its 32-bit half though it recommends it: **it is asked for by name**. The same with NVIDIA: neither the driver nor Steam brings `libnvidia-gl-<branch>:i386`.
+- Going from NVIDIA's 595 to its 620 takes out 16 packages, puts 17, and none is of 32 bits. `libnvidia-gl-<branch>` clashes with that of any other branch: there is one at a time.
+- What Steam itself looks for each time it starts (`steamdeps`, of `steam-launcher` 1.0.0.87, read): the packages of a list that comes with its own download, and, with NVIDIA's module loaded, `libnvidia-gl-<branch>:i386` or
+  its `-server`. Something missing: a terminal opens and asks for the password. `steamdeps --dry-run FILE` only says it, and `SL_TEST_NVIDIA_VERSION=620.1` makes it believe that there is a card.
+- Valve's package conflicts with Ubuntu's `steam-installer` and `steam-devices`.
+- Ubuntu's NVIDIA branches do not wait for the hardware enablement of each February: 620.73.04 came to 26.04 on 2026-12-03, with its module signed by Canonical (`linux-modules-nvidia-620-open-generic-hwe-26.04`). The kernel 7.3 is there too, as `linux-generic-hwe-26.04-edge`.
+- `ubuntu-drivers install` puts a driver where there is none; Kinobu does not move a computer from one branch to another (`drivers.missing`).
+
 ## Reading mail through GNOME's accounts (2026-12-22, read, not tried)
 - GNOME Online Accounts 3.58, introspected: a Google account has the interfaces `Mail` (`ImapSupported`, `ImapHost`, `ImapUserName`, `ImapUseSsl`, `ImapUseTls`) and `OAuth2Based` (`GetAccessToken() → token, seconds`). No token was asked for and no mail was read.
 - [Gmail's IMAP extensions](https://developers.google.com/workspace/gmail/imap/imap-extensions): `X-GM-EXT-1` in `CAPABILITY`; `UID SEARCH X-GM-RAW "…"` is the search of its web page; `X-GM-MSGID`, `X-GM-THRID`. The folders are known by their attribute in `LIST` (`\All`, `\Junk`, `\Trash`, `\Drafts`). It does not say how a quote is written inside `X-GM-RAW`.

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Runs a command in a pseudo-terminal and answers it as a person would: Enter at Kinobu's questions
 and menus, the password when sudo asks. Prints everything and copies it to LOG.
-With KINOBU_VM_TICK=all, everything is ticked in a list that says "Enter confirm" (kinobu remove's).
+With KINOBU_VM_TICK=all, everything is ticked in a list that says "Enter confirm" (kinobu remove's); with last, in the last
+menu of an install (Steam's: once it is there it comes ticked, and this would take the tick off).
 Usage: answer.py LOG -- COMMAND...   (the password comes from $KINOBU_VM_PASSWORD; at most 3 hours)"""
 
 import fcntl
@@ -30,7 +31,7 @@ def main(argv: list[str]) -> int:
         os.execvp(cmd[0], cmd)
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
     out, answered, start = b"", 0, time.time()
-    tick = os.environ.get("KINOBU_VM_TICK") == "all"
+    tick = {"all": b"Enter confirm", "last": b"Enter finish"}.get(os.environ.get("KINOBU_VM_TICK", ""))
     with open(log_path, "wb") as log:
         while time.time() - start < LIMIT:
             ready, _, _ = select.select([fd], [], [], 0.5)
@@ -52,8 +53,8 @@ def main(argv: list[str]) -> int:
                 matches = list(pattern.finditer(out, answered))
                 if matches:
                     answered = matches[-1].end()
-                    if tick and b"Enter confirm" in matches[-1].group():
-                        tick, reply = False, "a"            # the list is drawn again: Enter comes then
+                    if tick and tick in matches[-1].group():
+                        tick, reply = None, "a"             # the list is drawn again: Enter comes then
                     os.write(fd, ((password + "\r") if reply == "password" else reply).encode())
                     break
     if time.time() - start >= LIMIT:
