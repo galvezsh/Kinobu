@@ -31,6 +31,7 @@ class Folder(unittest.TestCase):
             (self.programs / name).write_text("#!/bin/sh\n")
             (self.programs / name).chmod(0o755)
         for patch in (mock.patch.object(startup, "FOLDER", self.folder), mock.patch.object(GLib, "get_system_config_dirs", lambda: [str(self.etc)]),
+                      mock.patch.object(GLib, "get_system_data_dirs", lambda: [str(self.root / "share")]),
                       mock.patch.dict(os.environ, PATH=f"{self.programs}:{os.environ['PATH']}", XDG_CURRENT_DESKTOP="ubuntu:GNOME")):
             patch.start()
             self.addCleanup(patch.stop)
@@ -60,6 +61,7 @@ class TestCommand(Folder):
                                          ('/bin/sh -c "exec notes \'my file\'"', ("notes", "my file"), "", 0),
                                          ('sh -c "sleep 3; cd ~/x && make"', (), "cd ~/x && make", 3), ('sh -c "A=1 spotify"', (), "A=1 spotify", 0),
                                          ('sh -c "not-there --x"', (), "not-there --x", 0), ('sh -c "exec not-there --x"', ("not-there", "--x"), "", 0),
+                                         ('bash -c "sleep 4; source ~/x && make"', ("bash", "-c", "source ~/x && make"), "", 4),
                                          ('sh -c "sleep 900; spotify"', (), "sleep 900; spotify", 0), ('sh -c "echo \'a"', (), "echo 'a", 0),
                                          ('spotify "', (), "", 0), ("", (), "", 0)):
             with self.subTest(line=line):
@@ -135,11 +137,34 @@ class TestEntries(Folder):
         self.entry("a.desktop", Exec="spotify")
         (self.etc / "autostart/system.desktop").write_text("")
         self.entry("system.desktop", Hidden="true")
+        (self.root / "share/gnome/autostart").mkdir(parents=True)
+        (self.root / "share/gnome/autostart/sound.desktop").write_text("")
+        self.entry("sound.desktop", Hidden="true")
         (self.folder / "note.txt").write_text("")
         (self.folder / "b.desktop").symlink_to(self.root / "gone.desktop")
         (self.folder / "c.desktop").write_bytes(b"\xff\xfe nothing")
         self.assertEqual([(one.path.name, one.name, one.on, one.gone(), one.broken()) for one in startup.entries()],
-                         [("a.desktop", "a", True, False, False), ("b.desktop", "b", True, True, False), ("c.desktop", "c", True, False, True)])
+                         [("a.desktop", "a", True, False, False), ("b.desktop", "b", False, True, False), ("c.desktop", "c", False, False, True)])
+
+    def test_not_well_written(self):
+        """What cannot be read whole does not open, and is never written over."""
+        path = self.entry("a.desktop").path
+        for text in ("[Desktop Entry]\nName=Mine\nExec=spotify\nthis is not a key\nIcon=x\n", "Exec=spotify\n"):
+            path.write_text(text)
+            one = Entry(path)
+            self.assertEqual((one.on, one.broken()), (False, True))
+            for change in (lambda one=one: one.turn(True), lambda one=one: one.runs(Command(("notes",))), lambda one=one: one.called("b")):
+                self.assertRaises(OSError, change)
+            self.assertEqual(path.read_text(), text)
+
+    def test_another_program(self):
+        """Its app is gone, and the person writes another command: it opens."""
+        one = self.entry("a.desktop", Exec="old-game --full", TryExec="old-game")
+        self.assertTrue(one.gone())
+        one.runs(Command(("old-game",)))
+        self.assertTrue(Entry(one.path).gone())
+        one.runs(Command(("notes",)))
+        self.assertFalse(Entry(one.path).gone())
 
     def test_opens(self):
         """On or off, as GNOME decides it; and turned on it opens, whatever it was that stopped it."""
@@ -198,6 +223,16 @@ class TestEntries(Folder):
         self.assertEqual({path.name: name for path, name in startup.twins(startup.entries()).items()}, {"a.desktop": "Two", "b.desktop": "One"})
         two.turn(False)
         self.assertEqual(startup.twins(startup.entries()), {})
+
+    def test_app_of(self):
+        """By its file's name, or by its command: of a browser and its web apps, the one most alike."""
+        web, browser, other = (mock.Mock(**{"get_id.return_value": f"{name}.desktop", "get_commandline.return_value": line}) for name, line in
+                               (("a-web", "spotify --app=x"), ("browser", "/usr/bin/spotify %U"), ("other", "slack")))
+        apps = [web, browser, other]
+        for name, line, app in (("mine", "spotify", browser), ("mine", 'sh -c "sleep 5; exec spotify --app=x"', web), ("mine", "spotify --hidden", browser),
+                                ("other", "spotify", other), ("mine", "notes", None), ("mine", 'sh -c "a && b"', None)):
+            with self.subTest(name=name, line=line):
+                self.assertIs(startup.app_of(self.entry(f"{name}.desktop", Exec=line), apps), app)
 
     def test_add(self):
         """An app, by the name of its launcher; a command, by its own; and never over another one, nor over one of the system's."""

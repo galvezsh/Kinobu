@@ -530,7 +530,7 @@ def startup():
     folder.mkdir(parents=True)
     (folder / "spotify.desktop").symlink_to(apps / "spotify.desktop")
     for name, rest_of_it in (("mine", "Name=Mine\nExec=sh -c \"sleep 10 && true --mine\""), ("gone", "Name=Gone\nExec=not-there"),
-                             ("twice", "Name=Twice\nExec=true --spotify"), ("bad", "Name=Bad"), ("off", "Name=Off\nExec=true --off\nHidden=true")):
+                             ("twice", "Name=Twice\nExec=true --spotify"), ("bad", "Name=Bad\nExec=true --bad\nthis is not a key"), ("off", "Name=Off\nExec=true --off\nHidden=true")):
         (folder / f"{name}.desktop").write_text(f"[Desktop Entry]\nType=Application\n{rest_of_it}\n")
 
     def use(app, argv):
@@ -551,7 +551,8 @@ def startup():
         draw(win, "startup")
         print("startup:", rows())
         print("startup, big letters:", short(win), in_sight(win) or "| by keyboard:", by_keyboard(win), "| named:", Gtk.test_accessible_has_property(row("gone").switch, Gtk.AccessibleProperty.LABEL))
-        print("startup, its command is shown:", {name: row(name).command.get_visible() for name in ("spotify", "mine", "twice")}, row("mine").command.get_text())
+        print("startup, its command is shown:", {name: row(name).command.get_visible() for name in ("spotify", "mine", "twice")}, row("mine").command.get_text(),
+              "| one not well written, only out:", row("bad").switch.get_sensitive(), row("bad").command.get_visible(), row("bad").out.get_sensitive())
         row("mine").set_expanded(True)
         row("mine").wait.set_value(20)
         row("mine").wait.set_value(25)

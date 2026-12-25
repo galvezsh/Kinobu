@@ -87,12 +87,13 @@ class Row(Adw.ExpanderRow):
         named(self.switch, entry.name)
         named(self.out, f"{t('out_button')}: {entry.name}")
         self.switch.set_active(entry.on)
+        self.switch.set_sensitive(entry.well)              # one that cannot be read can only be taken out
         if not self.waiting:
             self.wait.set_value(command.wait)
         # The command of an app that opens as in the overview says nothing to anybody
         mine = not app or startup.Command.read(app.get_commandline() or "").app() != command.app()
         for row, text in ((self.name, entry.name), (self.command, command.shown())):
-            row.set_visible(mine)
+            row.set_visible(mine and entry.well)
             if row.shown != text:
                 row.shown = text
                 row.set_show_apply_button(False)            # it is not something that somebody typed

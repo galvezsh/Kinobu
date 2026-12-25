@@ -127,7 +127,7 @@ class TestWindows(unittest.TestCase):
         out = windows("startup")
         for line in ("['Bad: Its file is not well written: it does not open !', 'Gone: Not installed any more: it does not open !', 'Mine: Opens 10 seconds after you log in', "
                      "'Off: Off: it does not open', 'Spotify & <co>: It opens twice: “Twice” opens the same !', 'Twice: It opens twice: “Spotify & <co>” opens the same !']",
-                     "its command is shown: {'spotify': False, 'mine': True, 'twice': False} true --mine", "while a wait is chosen: 10 25.0",
+                     "its command is shown: {'spotify': False, 'mine': True, 'twice': False} true --mine | one not well written, only out: False False True", "while a wait is chosen: 10 25.0",
                      "waits: Command(words=('true', '--mine'), line='', wait=25) | on: Off: Opens when you log in | still open: True",
                      "a link: False 0 Command(words=('true', '--spotify'), line='', wait=5)",
                      "only one of the two: ['Twice: Off: it does not open'] ['Spotify & <co>: Opens 5 seconds after you log in']",
@@ -140,7 +140,7 @@ class TestWindows(unittest.TestCase):
                      "added: ['Copy <my> notes: Opens when you log in'] cd ~ && true $HOME", "closed at once: 3"):
             with self.subTest(line=line):
                 self.assertRegex(out, rf"(?m)^startup(, |: ){re.escape(line)}$")
-        self.assertIn("startup, big letters: fits | by keyboard: 15 | named: True\n", out)
+        self.assertIn("startup, big letters: fits | by keyboard: 14 | named: True\n", out)
         self.assertNotRegex(out, "markup|Traceback|CRITICAL")
 
     def test_grove(self):

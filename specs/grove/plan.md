@@ -25,7 +25,9 @@ A `Host` is a window of pages: Grove, or `Alone`, which is each one of today's f
 - On, or off: what `gsm-app.c` looks at (`X-GNOME-Autostart-enabled`, `Hidden`, `OnlyShowIn`, `NotShowIn`, `X-systemd-skip`, `X-GNOME-HiddenUnderSystemd`, `X-GNOME-Autostart-Phase`). Turning one on takes out what was stopping it.
 - `DBusActivatable` goes when a command is written: with it GNOME asks the app to open itself, and does not look at the command.
 - An app is added as a short entry of its own (name, icon, command, `TryExec`, `Path`, `Terminal`) with the file name of its launcher, by which GNOME's Settings finds it. A whole copy would grow old: a snap's launcher has its revision in it.
-- Whose it is: one with the name of an entry of the system's (`/etc/xdg/autostart`) is the system's, changed by the person, and is not shown (D4).
+- A line for `bash` stays bash's (`exec bash -c …` after the wait): `sh` does not understand `source`, `[[` and others. Another program takes `TryExec` out, which named the one of before.
+- A file that GLib cannot read whole does not open, for GNOME neither: its row says so and only lets it be taken out. Written over, what it had after the fault would be lost.
+- Whose it is: one with the name of an entry of the system's (`/etc/xdg/autostart`, `/usr/share/gnome/autostart`) is the system's, changed by the person, and is not shown (D4).
 - The same thing twice: the same program, and all the words of one are in the other. Two scripts of one Python, or two web apps of one browser, are not the same.
 - A command is given to `sh -n`, which runs nothing, and its first word has to be there.
 - The command of an entry can be changed too, when it is not just what the app's own launcher says: then it would say nothing to anybody.

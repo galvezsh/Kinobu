@@ -33,7 +33,8 @@ PHASE = "X-GNOME-Autostart-Phase"
 
 def systems() -> set[str]:
     """The names of the entries of every user: one of the person's with the same name is the system's, changed."""
-    return {path.name for folder in GLib.get_system_config_dirs() for path in Path(folder, "autostart").glob("*.desktop")}
+    folders = [*(Path(one, "autostart") for one in GLib.get_system_config_dirs()), *(Path(one, "gnome/autostart") for one in GLib.get_system_data_dirs())]
+    return {path.name for folder in folders for path in folder.glob("*.desktop")}
 
 
 def split(line: str) -> list[str]:
@@ -65,10 +66,11 @@ class Command:
 
     @classmethod
     def read(cls, exec_line: str) -> "Command":
-        """From an Exec line, whoever wrote it."""
+        """From an Exec line, whoever wrote it. A line for bash stays bash's: sh does not understand all that it does."""
         words = split(exec_line)
         if len(words) == 3 and os.path.basename(words[0]) in ("sh", "bash") and words[1] == "-c":
-            return cls.typed(words[2])
+            typed = cls.typed(words[2])
+            return typed if os.path.basename(words[0]) == "sh" or not typed.line else cls((*words[:2], typed.line), "", typed.wait)
         return cls(tuple(words))
 
     @classmethod
@@ -124,14 +126,14 @@ class Entry:
     """One file of the folder."""
 
     def __init__(self, path: Path) -> None:
-        """As it is now. One that is not well written is there too, without a command."""
-        self.path, self.file = path, GLib.KeyFile()
+        """As it is now. One that cannot be read, or not whole, is there too: it does not open, and nothing is written over it."""
+        self.path, self.file, self.well = path, GLib.KeyFile(), False
         with contextlib.suppress(GLib.Error):
-            self.file.load_from_file(str(path), GLib.KeyFileFlags.KEEP_COMMENTS | GLib.KeyFileFlags.KEEP_TRANSLATIONS)
+            self.well = self.file.load_from_file(str(path), GLib.KeyFileFlags.KEEP_COMMENTS | GLib.KeyFileFlags.KEEP_TRANSLATIONS)
         self.command = Command.read(self.text("Exec"))
         self.name = self.text("Name", here=True) or path.stem
         self.icon = self.text("Icon")
-        self.on = self.opens()
+        self.on = self.well and self.opens()
 
     def text(self, key: str, *, here: bool = False) -> str:
         """The value of a key ("" without it); `here`: in the person's language."""
@@ -157,8 +159,8 @@ class Entry:
         return not off and not self.elsewhere()
 
     def broken(self) -> bool:
-        """It says no command."""
-        return not self.command.words and not self.command.line and not self.gone()
+        """It says no command, or it is not written as it should."""
+        return not self.gone() and not (self.well and (self.command.words or self.command.line))
 
     def gone(self) -> bool:
         """Its app is not installed any more."""
@@ -174,6 +176,8 @@ class Entry:
 
     def runs(self, command: Command) -> None:
         """Another command, or another wait."""
+        if command.app()[0] != self.command.app()[0]:
+            self.without("TryExec")                     # the program of before, without which GNOME would not open this one
         self.file.set_string(GROUP, "Exec", command.written())
         self.without("DBusActivatable")                 # with it GNOME asks the app to open, and does not look at the command
         self.save()
@@ -193,6 +197,8 @@ class Entry:
 
     def save(self) -> None:
         """Written whole. A link (GNOME's Settings makes them) gives its place to a file: the app's own launcher is not to be changed."""
+        if not self.well:
+            raise OSError(f"{self.path.name} could not be read: what it says would be lost")
         data = self.file.to_data()[0]
         if self.path.is_symlink():
             beside = self.path.with_suffix(".kinobu")
@@ -250,9 +256,13 @@ def plain(name: str) -> str:
 
 
 def app_of(entry: Entry, apps: list[GioUnix.DesktopAppInfo]) -> GioUnix.DesktopAppInfo | None:
-    """The installed app that an entry opens, for its icon and its name in the person's language: many entries have neither."""
-    by_name = [one for one in apps if one.get_id() == entry.path.name]
-    return next(iter(by_name or [one for one in apps if entry.command.same(Command.read(one.get_commandline() or ""))]), None)
+    """The installed app that an entry opens, for its icon and its name in the person's language: many entries have neither. Of several
+    of one program (a browser and its web apps), the one whose words are most alike."""
+    if by_name := next((one for one in apps if one.get_id() == entry.path.name), None):
+        return by_name
+    alike = [(len({*command.app()[1]} ^ {*entry.command.app()[1]}), one) for one in apps
+             if entry.command.same(command := Command.read(one.get_commandline() or ""))]
+    return min(alike, key=lambda pair: pair[0])[1] if alike else None
 
 
 def free(name: str) -> Path:
