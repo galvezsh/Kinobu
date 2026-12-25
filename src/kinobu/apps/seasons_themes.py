@@ -198,7 +198,7 @@ class ColourEditor(Adw.Dialog):
         self.choice.connect("notify::selected", self.on_palette)
         left.append(self.choice)
         frame = Gtk.Box(css_classes=["card"], overflow=Gtk.Overflow.HIDDEN)
-        self.preview = Canvas(lambda p, w, h: draw_preview(self.look(), p, w, h), 320, 192)
+        self.preview = Canvas(lambda p, w, h: draw_preview(self.look(), p, w, h), 320, 192, hexpand=True)
         frame.append(self.preview)
         left.append(frame)
         self.verdict = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
