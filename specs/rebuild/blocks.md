@@ -37,6 +37,7 @@ One rule for every step: **the list knows what Kinobu put, so what is not there 
 - The list keeps it as an `out` ("kind:name") from the run that finds it missing until it is there again; not after a run that was cut, when nobody can say who it was, nor for
   what Kinobu's own windows delete (`adopt.ENDS`: the start of the welcome tour, the scroll speed back at GNOME's).
 - **The dock and the order of the apps are the person's alone** (the author, 2026-12-25): no run writes `favorite-apps` nor `app-picker-layout`. Until 0.8.0 an install did.
+  Where the dock is stays Kinobu's (the author, 2026-12-26): at the bottom, not a panel, hiding behind the windows that reach it (`files/desktop/dconf.ini`).
 - What is only a beginning (the gestures, the account picture, Handy's settings, the three folders of the app grid) is for a user's first time (`Ctx.first`).
 
 ## Check (before anything) — `check_requirements`, `check_hardware` (check.sh)
