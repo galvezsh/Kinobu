@@ -27,3 +27,4 @@ In order; each one leaves `bash tests/run` green and is one signed commit. Read 
   - `lock.sh calm`, `fast` and `odd`; a rollback and the update again; `kinobu remove`; a first install from `clean`
 - [x] W7: The documents: `look.md` and `desktop.md` of the skill, README (the licence), AGENTS.md (the layout), themes.md (its row of the wallpapers: the lock shows that of the workspace in use), facts.md, trust.md (the list: broken, or with an address of the net), quick-lock's D1, rebuild/blocks.md
 - [ ] W8: The author, on both computers: the slide by keys and by fingers, a pick in GNOME's Settings, a suspend, above all with an NVIDIA card, and the memory of GNOME Shell after a day
+  - 2026-12-25, their laptop (Intel): the slides, a pick in GNOME's Settings that stays in its workspace alone, the lock and a suspend, all well. Left: the computer with the NVIDIA card, and the memory after a day

@@ -1,5 +1,5 @@
 # The wallpaper of each workspace, in Kinobu's own extension
-Status: **built and tried in the test VM** (2026-12-24, for 0.7.1); W8, by hand, is the author's. Agreed by them that day, after the review of the original's code that they asked for. How it is built: [plan.md](plan.md); in what order: [tasks.md](tasks.md). It undoes D1 of [../quick-lock/](../quick-lock/spec.md), which looked only at the time of a lock.
+Status: **built and tried in the test VM** (2026-12-24, for 0.7.1); W8, by hand, is the author's: done on a laptop with Intel graphics, left on one with an NVIDIA card. Agreed by them that day, after the review of the original's code that they asked for. How it is built: [plan.md](plan.md); in what order: [tasks.md](tasks.md). It undoes D1 of [../quick-lock/](../quick-lock/spec.md), which looked only at the time of a lock.
 
 ## Goal
 Each workspace keeps its wallpaper without the extension `workspace-wallpapers`: one author, one version, for GNOME 50 alone. It is built better than the original, not copied. A theme is put on in half the time, and the faults of the original (below) are not brought along.

@@ -1,5 +1,5 @@
 # The Mac's pinch: the thumb and three fingers
-Status: **built** and tried in the test VM (2026-12-25; agreed by the author on 2026-12-24), for 0.7.1, the last of its three parts, after [../cleanup-070/](../cleanup-070/spec.md) and [../wallpapers/](../wallpapers/spec.md). Small: the plan and the tasks are here.
+Status: **done** (2026-12-25: tried in the test VM and by the author with their hand; agreed on 2026-12-24), for 0.7.1, the last of its three parts, after [../cleanup-070/](../cleanup-070/spec.md) and [../wallpapers/](../wallpapers/spec.md). Small: the plan and the tasks are here.
 
 ## Goal
 Closing the thumb and three fingers on the touchpad shows all the apps, and opening them shows the desktop, as on a Mac. Both are chosen in Ripple, as the swipes.
@@ -40,7 +40,7 @@ It reaches GNOME as `TOUCHPAD_PINCH` of four fingers, nothing uses it, and it wa
 - **Willow**: `gesture` takes the slots of `SLOTS`; its line in the tool `setting` names `4-pinch` and `4-spread`. A tool's text changes: the evals are run again.
 
 ## What the trials changed (2026-12-25, the test VM)
-- **Cancelled is let go.** libinput cancels a pinch when its fingers leave more than a tenth of a second one after another, which hands do: going back would take the apps away from who had just opened them. GNOME's own swipe does the same. Who changes their mind opens the hand again, as before. **To be confirmed by the author** with their hand (P4).
+- **Cancelled is let go.** libinput cancels a pinch when its fingers leave more than a tenth of a second one after another, which hands do: going back would take the apps away from who had just opened them. GNOME's own swipe does the same. Who changes their mind opens the hand again, as before. The author tried it with their hand that day and found nothing to change (P4).
 - **No jump at the beginning**: the place counts from the 0.12 where it starts to follow. As it was written it would have begun at 0.29.
 - `_gestureUpdate` takes no heed of 0, and an overview that has not begun to show throws when it is ended: the least place that it is given is 0.001.
 - Whether one is inside the overview is looked at when the hand has moved enough, and not when it lands: a second pinch often begins while the first one's overview is still closing.
@@ -55,5 +55,6 @@ It reaches GNOME as `TOUCHPAD_PINCH` of four fingers, nothing uses it, and it wa
   - Does too: `tests/vm/touchpad.py` learns to pinch (`p4:1.3:0.45`, from `drafts/pinch/pinchpad.py`)
   - Check: in the test VM, each criterion with the pretend touchpad, and the swipes of before: `bash tests/vm/pinch.sh`
 - [x] P3: Willow (AC9): `settings_tools.py`, `test_willow_tools.py`, a case more in `tests/evals/willow.py`; `python3 tests/evals/willow.py automatic`
-- [ ] P4: The author's hand: whether it follows well, does not start by itself and does not get in the way of the swipes; the figures are set with it
+- [x] P4: The author's hand: whether it follows well, does not start by itself and does not get in the way of the swipes; the figures are set with it
+  - 2026-12-25, on their laptop: "they work perfectly". The figures stay as they are
 - [x] P5: The documents: README, `SKILL.md` and `desktop.md` of the skill, daily-use/spec.md (I1 says that the pinches were not taken), willow/plan.md, facts.md
