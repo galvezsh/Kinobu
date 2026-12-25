@@ -22,7 +22,7 @@ By `system/net.py`: HTTPS only, wherever a site sends it, and without the person
 | What | Checked by | What somebody with its maker's account would have |
 |---|---|---|
 | Ubuntu's packages and drivers | Ubuntu's key | root, as in any Ubuntu |
-| Helium, Spotify, Microsoft, Cursor, Docker | APT, with a key pinned by its fingerprint | root |
+| Helium, Spotify, Microsoft, Cursor, Docker, Valve (Steam) | APT, with a key pinned by its fingerprint | root |
 | Snaps | snapd's assertions | the person's session (`--classic`), or less |
 | Handy, Ollama | GitHub's digest; without one, not installed | root: the digest comes from the same account |
 | Chrome, LM Studio (the `.deb`) | HTTPS and the package's name (accepted, AC11 of [rebuild/spec.md](rebuild/spec.md)) | root |

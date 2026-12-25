@@ -736,7 +736,7 @@ class TestMenus(unittest.TestCase):
     def test_ticks_back_and_quit(self):
         """Space ticks, B goes back keeping the ticks, Q quits."""
         answers = iter([(cl.CONFIRMED, ["vlc"]), (cl.BACK, []), (cl.CONFIRMED, ["vlc", "gimp"]),
-                        (cl.CONFIRMED, []), (cl.CONFIRMED, ["claude"]), (cl.CONFIRMED, [])])
+                        (cl.CONFIRMED, []), (cl.CONFIRMED, ["claude"]), (cl.CONFIRMED, []), (cl.CONFIRMED, [])])
         seen = []
 
         def fake(ui, title, text, step, lines):
@@ -745,10 +745,20 @@ class TestMenus(unittest.TestCase):
 
         chosen = menus.choose_software(self.m.sys.ui, self.m.ctx, checklist=fake, has_tty=lambda: True)
         self.assertEqual(chosen, {"vlc", "gimp", "claude"})
-        self.assertEqual(seen[:3], ["1/4", "2/4", "1/4"])
+        self.assertEqual(seen[:3], ["1/5", "2/5", "1/5"])
         quit_all = menus.choose_software(self.m.sys.ui, self.m.ctx, checklist=lambda *a: (cl.QUIT, []),
                                          has_tty=lambda: True)
         self.assertIsNone(quit_all)
+
+    def test_steam(self):
+        """Its box is there and does not come ticked, but where Steam is already (specs/gaming/, AC1)."""
+        def ticked() -> list[tuple[str, bool]]:
+            """The boxes of the menu."""
+            return [(i.id, i.on) for i in menus.items(self.m.ctx, "gaming", menus.preselected(self.m.ctx)) if not i.heading]
+        self.assertEqual(ticked(), [("steam", False)])
+        self.m.write(self.m.paths.system_version, "0.8.1")
+        self.m.sys.apt.pkgs["steam-launcher"] = "1"
+        self.assertEqual(ticked(), [("steam", True)])
 
     def test_face_unlock(self):
         """Offered always, ticked only with an infrared camera; not where Howdy is the person's own (specs/face/)."""
@@ -969,15 +979,16 @@ class TestAptRepair(unittest.TestCase):
         """Before it is done, and not if it was not: the list on the disk has it when dpkg starts."""
         proc, ledger, written = self.m.sys.proc, self.m.sys.ledger, []
         ledger.open(self.m.paths, "1.0", writing=True)
+        ledger.program = "steam"
 
         def add(_argv: list[str]) -> None:
             """What the list on the disk says then."""
             written.append("i386" in self.m.sys.files.read_text(self.m.paths.system_list))
         proc.on("dpkg", "--add-architecture", effect=add)
-        self.apt.allow("i386", "steam")
+        self.apt.allow("i386")
         self.assertEqual((written, ledger.items("arch")), ([True], []))
         proc.on("dpkg", "--print-foreign-architectures", out="i386\n")
-        self.apt.allow("i386", "steam")
+        self.apt.allow("i386")
         self.assertEqual([(item.name, item.program) for item in ledger.items("arch")], [("i386", "steam")])
 
     def test_cut_while_it_installs(self):

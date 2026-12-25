@@ -34,6 +34,7 @@ from kinobu.look.wallpapers import EACH, ORIGINAL
 from kinobu.paths import files_dir
 from kinobu.system.dconf import from_gvariant, to_gvariant
 from kinobu.tools.boot_splash import TARGET as SPLASH
+from tests.unit.fake import HOME
 from tests.unit.world import HANDY_API, HANDY_DEB, World
 
 
@@ -404,6 +405,62 @@ class TestApps(unittest.TestCase):
         self.assertEqual([w.split(":")[0] for w in self.w.ctx.ui.report.warnings], ["Spotify could not be installed"])
         self.assertTrue(self.w.m.sys.apt.installed("ripgrep"))
         self.assertFalse(self.w.m.sys.apt.installed("spotify-client"))
+
+    def steam(self, **there) -> World:
+        """A desktop where Steam is ticked, and what it has already."""
+        w = World(chosen={"steam"})
+        self.addCleanup(w.close)
+        w.m.sys.apt.pkgs.update(there)
+        return w
+
+    def test_steam(self):
+        """Programs of 32 bits are allowed before the sources are asked for, and are the list's; a second run does nothing. Not ticked, nothing of it."""
+        w = self.steam()
+        w.m.sys.ledger.open(w.ctx.paths, VERSION, writing=True)
+        run(w)
+        asked = [" ".join(argv) for argv, _root in w.proc.calls]
+        self.assertLess(asked.index("dpkg --add-architecture i386"), next(i for i, line in enumerate(asked) if line.startswith("apt-get") and "update" in line))
+        self.assertLessEqual({"steam-launcher", "steam-libs-i386:i386"}, set(w.m.sys.apt.pkgs))
+        self.assertEqual({(i.kind, i.name) for i in w.m.sys.ledger.items() if i.program == "steam"}, {
+            ("arch", "i386"), ("apt", "steam-launcher"), ("apt", "steam-libs-i386:i386"), ("file", "/usr/share/keyrings/steam.gpg"),
+            ("file", "/etc/apt/sources.list.d/steam-stable.list")})
+        self.assertEqual((w.ctx.ui.report.warnings, planned(w)), ([], []))
+        run(self.w)
+        self.assertEqual(self.w.proc.ran("dpkg", "--add-architecture"), [])
+        self.assertFalse(self.w.m.real("/etc/apt/sources.list.d/steam-stable.list").exists())
+
+    def test_steams_source_is_its_makers(self):
+        """The file is one of the package's too: with another text there, dpkg would ask which one stays, or leave two."""
+        own = "[arch=amd64,i386 signed-by=/usr/share/keyrings/steam.gpg] https://repo.steampowered.com/steam/ stable steam\n"
+        self.assertEqual(files_dir().joinpath("apt/steam-stable.list").read_text(), f"deb {own}deb-src {own}")
+
+    def test_steam_in_another_way(self):
+        """Ubuntu's package, the snap or a Flatpak: it stays, no second one comes, and nothing of 32 bits is allowed for it."""
+        for way in ("Ubuntu's own package", "a snap", "a Flatpak", "a Flatpak of theirs"):
+            with self.subTest(way):
+                w = self.steam(**({"steam-installer": "1"} if way.startswith("Ubuntu") else {}))
+                w.snaps |= {"steam"} if way == "a snap" else set()
+                if "Flatpak" in way:
+                    w.m.write(f"{f'{HOME}/.local/share' if 'theirs' in way else '/var/lib'}/flatpak/app/com.valvesoftware.Steam/current", "")
+                run(w)
+                self.assertIn(f"Steam: you have it already, as {way.removesuffix(' of theirs')}, and it stays as it is", w.ctx.ui.out.getvalue())
+                self.assertEqual((w.m.sys.apt.foreign, w.m.sys.apt.installed("steam-launcher")), (set(), False))
+                self.assertFalse(w.m.real("/etc/apt/sources.list.d/steam-stable.list").exists())
+                self.assertEqual((w.ctx.ui.report.warnings, planned(w)), ([], []))
+
+    def test_steam_that_cannot_be_put(self):
+        """Its source does not answer, or 32 bits cannot be allowed: a warning, the rest is there, and the next run tries again."""
+        key = next(r.key_url for r in apps.catalogue.REPOS if r.software == "steam")
+        w = self.steam()
+        good = w.m.sys.net.data.pop(key)
+        w.m.sys.apt.missing_from_repos = {"steam-launcher", "steam-libs-i386:i386"}
+        run(w)
+        self.assertEqual([text.split(":")[0] for text in w.ctx.ui.report.warnings], ["The source of Steam could not be added", "Steam could not be installed"])
+        self.assertTrue(w.m.sys.apt.installed("ripgrep"))
+        w.m.sys.net.data[key], w.m.sys.apt.missing_from_repos = good, set()
+        w.ctx.ui.report.warnings.clear()
+        run(w)
+        self.assertEqual((w.ctx.ui.report.warnings, w.m.sys.apt.installed("steam-launcher")), ([], True))
 
     def test_a_deb_that_is_something_else(self):
         """Root installs only the package it should be: another one, or a page that is not even one, no."""
@@ -1118,6 +1175,20 @@ class TestTakenOut(unittest.TestCase):
     def pack(self) -> Path:
         """The folder of an icon pack."""
         return self.w.m.real(look.pack_folders(self.w.ctx, look.PACKS[0][3])[0])
+
+    def test_steam(self):
+        """Taken out, with its 32 bits, no update brings anything of it back; an install where it is ticked does."""
+        apt = self.w.m.sys.apt
+        ours = {name for name in apt.pkgs if name.startswith("steam-") or name.endswith(":i386")}
+        self.assertLessEqual({"steam-launcher", "steam-libs-i386:i386"}, ours)
+        for name in ours:
+            del apt.pkgs[name]
+        apt.foreign.clear()
+        for _again in range(2):
+            self.run_as(UPDATE)
+            self.assertEqual((ours & set(apt.pkgs), apt.foreign), (set(), set()))
+        self.run_as(INSTALL)
+        self.assertEqual((ours - set(apt.pkgs), apt.foreign), (set(), {"i386"}))
 
     def test_what_they_take_out(self):
         """No update brings it back, one after another; the rest is there. An install does: it is the way to have all of it again."""

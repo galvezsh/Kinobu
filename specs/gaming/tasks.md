@@ -15,7 +15,7 @@ T5 goes before T6: nothing of this is put on the author's computer before the te
   - Does: `architectures`, `allow`, `disallow`, `wanted32`; the kind `arch`. A list rebuilt from the computer writes it down with `sure=False`, and then `kinobu remove` leaves it.
   - Like: the kind `group`
   - Check: unit tests: allowed before Kinobu → it stays after a removal; allowed by Kinobu → it goes, but not with a 32-bit package there; a run cut between the note and the command leaves the list right.
-- [ ] T3: The menu "Gaming" and Steam (AC1, AC2, AC3, AC8, AC10, AC11)
+- [x] T3: The menu "Gaming" and Steam (AC1, AC2, AC3, AC8, AC10, AC11)
   - Files: `catalogue.py`, `files/apt/steam-stable.list`, `blocks/apps.py`, `tests/unit/test_blocks.py`
   - Does: the menu, `steam`, its `Repo`, `i386_step`, `there_in_another_way`.
   - Like: `spotify` in `REPOS`

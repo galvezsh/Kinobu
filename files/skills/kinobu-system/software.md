@@ -39,6 +39,12 @@ sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin dock
 Use `sudo docker …`. The `docker` group avoids sudo but equals passwordless root: only if the user
 explicitly asks (`sudo usermod -aG docker $USER`, then log out and in). GPUs inside containers also need the NVIDIA Container Toolkit.
 
+## Games
+
+Steam, when chosen at setup, is Valve's own package (`steam-launcher`) from Valve's source, with 32-bit packages allowed
+(`dpkg --print-foreign-architectures`). A game that does not open: first the 32-bit half of the driver, which must have the version of
+the other (`dpkg -l 'libnvidia-gl-*'`; with AMD or Intel, `mesa-vulkan-drivers:i386`). The games and their saves are in `~/.local/share/Steam`: never delete it unasked.
+
 ## Virtual machines
 
 virt-manager with QEMU and KVM, when chosen at setup: `virsh -c qemu:///system list --all`, disks

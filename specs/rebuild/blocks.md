@@ -94,6 +94,9 @@ configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs i
   written (or goes): with another key for the same address APT reads no source of the computer.
   The fingerprints are looked up from the vendor's official page and recorded in facts.md with
   the date; a vendor that rotates keys gets a warning and its app is skipped.
+- **Steam** (specs/gaming/; the menu "Gaming", not ticked): `apps.i386` lets Ubuntu install 32-bit packages before the sources, only when it was not
+  allowed; then its source and its two packages, like any maker's app. Its source file and its key are, byte for byte, the ones of its own package, so that
+  there is one of each. When it is there in another way (Ubuntu's package, the snap, a Flatpak) nothing of it is put, and a line says which.
 - Handy: the release's `.deb` asset is verified against the GitHub asset `digest` (sha256) when
   the API gives it; without a digest it is not installed automatically (warning + link).
 - Chrome and LM Studio: their makers publish no checksum for their `.deb`, so it comes by HTTPS from its maker's own address and the name of its

@@ -51,14 +51,17 @@ class Program:
     only_kinobu: bool = False        # nobody uses it once Kinobu is gone
 
 
-MENUS = ("apps", "dev", "ai", "extra")
-MENU_TITLE = {"apps": "Applications", "dev": "Development", "ai": "AI agents", "extra": "Extra tools"}
+MENUS = ("apps", "dev", "ai", "extra", "gaming")
+MENU_TITLE = {"apps": "Applications", "dev": "Development", "ai": "AI agents", "extra": "Extra tools", "gaming": "Gaming"}
 MENU_TEXT = {
     "apps": "Everyday apps. Firefox always stays installed; the first browser you pick here becomes the default one.",
     "dev": "Editors and IDEs. Python, Node.js, the GraalVM JDK and the build tools are always installed.",
     "ai": "The coding agent that Kinobu integrates into the system. It opens with Super+Shift+Enter.",
     "extra": "Containers, virtual machines, local AI and office suites.",
+    "gaming": "To play on this computer too. What the games need of your graphics card comes with it.",
 }
+
+STEAM, BITS_32 = "steam-launcher", "i386"        # Steam's package, and what the games of 32 bits are for
 
 S, W = Section, Software
 CATALOGUE: tuple[Software | Section, ...] = (
@@ -112,6 +115,8 @@ CATALOGUE: tuple[Software | Section, ...] = (
     W("extra", "onlyoffice", "OnlyOffice", "suite that looks like Microsoft Office", source="snap:onlyoffice-desktopeditors"),
     S("extra", "This computer"),
     W("extra", "face", "Face unlock", "open the locked screen by looking at it"),
+    S("gaming", "Shops"),
+    W("gaming", "steam", "Steam", "Valve's shop, with many games made for Windows too", source=f"apt:{STEAM} steam-libs-{BITS_32}:{BITS_32}"),
 )
 AI_TOOLS = ("claude", "ollama", "lmstudio")   # installed by the ai block; the rest by apps
 AGENT_TOOLS = ("claude",)                     # coding agents, in the order they become the default one
@@ -128,8 +133,11 @@ REPOS = (
          "/usr/share/keyrings/anysphere.gpg", "cursor.sources", ("380FF4BCDC34A4BD92A3565342A1772E62E492D6",)),
     Repo("docker", "Docker", "https://download.docker.com/linux/ubuntu/gpg",
          "/etc/apt/keyrings/docker.asc", "docker.sources", ("9DC858229FC7DD38854AE2D88D81803C0EBFCD88",)),
+    # The source and the key are files of Steam's package too, byte for byte: there is one of each, and dpkg finds its own
+    Repo("steam", "Steam", "https://repo.steampowered.com/steam/archive/stable/steam.gpg",
+         "/usr/share/keyrings/steam.gpg", "steam-stable.list",
+         ("BA1816EF8E75005FCF5E27A1F24AEA9FB05498B7", "DB23C56BF0F377FD02970A2A84706F31879D59CB")),
 )
-STEAM, BITS_32 = "steam-launcher", "i386"        # Steam's package, and what the games of 32 bits are for
 # What is installed always, and the packages of each one (a package is written only here)
 PROGRAMS = (
     Program("cli", "Command line tools", "curl, git, ripgrep and others",

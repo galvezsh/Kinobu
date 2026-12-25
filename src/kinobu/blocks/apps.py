@@ -4,6 +4,7 @@ snaps and vendor .debs, Handy, the GraalVM JDK, cleanup and the default browser.
 import os
 import shutil
 import tarfile
+from pathlib import Path
 
 from kinobu import APP_ID, NAME, catalogue
 from kinobu.blocks.common import AGAIN, LATER, packages_step, render
@@ -102,6 +103,24 @@ def key_step(repo: catalogue.Repo) -> Step:
 
     return Step(f"apps.key.{repo.software}", f"The key of {repo.name}'s source", check, apply, optional=True, root=True, program=repo.software,
                 failed=f"The key of {repo.name}'s source could not be renewed", hint=f"until then {repo.name} is not updated")
+
+
+# --- Steam ---
+def steam_elsewhere(ctx: Ctx) -> str:
+    """How Steam is there already, when it is not in Kinobu's way; "" when it is not there, or in that way."""
+    if ctx.sys.apt.installed(catalogue.STEAM):
+        return ""
+    flatpak = "flatpak/app/com.valvesoftware.Steam"
+    return "Ubuntu's own package" if ctx.sys.apt.installed("steam-installer") else "a snap" if ctx.sys.snap_installed("steam") else \
+        "a Flatpak" if any(ctx.sys.files.exists(folder / flatpak) for folder in (Path("/var/lib"), ctx.paths.home / ".local/share")) else ""
+
+
+def i386_step() -> Step:
+    """Ubuntu may install programs of 32 bits, that Steam and many games still are."""
+    return Step("apps.i386", "Ubuntu may install 32-bit programs",
+                lambda c: None if catalogue.BITS_32 in c.sys.apt.architectures() else Change("Ubuntu may install 32-bit programs, for the games"),
+                lambda c: c.sys.apt.allow(catalogue.BITS_32), optional=True, root=True, program="steam",
+                failed="Ubuntu could not be told that it may install 32-bit programs", hint=f"Steam will not be installed; {LATER}")
 
 
 # --- upgrade ---
@@ -383,10 +402,15 @@ def steps(ctx: Ctx):
         yield from update_steps(ctx)
         return
     yield Heading("Software sources for the apps you chose")
-    repos = [r for r in catalogue.REPOS if r.software in ctx.chosen]
+    other_steam = steam_elsewhere(ctx) if "steam" in ctx.chosen else ""
+    repos = [r for r in catalogue.REPOS if r.software in ctx.chosen and not (r.software == "steam" and other_steam)]
+    if other_steam:
+        yield Note(f"Steam: you have it already, as {other_steam}, and it stays as it is")
+    if any(r.software == "steam" for r in repos):
+        yield i386_step()
     for repo in repos:
         yield repo_step(repo)
-    if not repos:
+    if not repos and not other_steam:
         yield Note("None needed")
     yield Heading("Updating Ubuntu (this can take a while)")
     yield Step("apps.upgrade", "Ubuntu is up to date", lambda c: Change("Ubuntu is up to date"), upgrade,

@@ -321,9 +321,9 @@ class Apt:
         """The other ones whose packages Ubuntu may install here, besides its own."""
         return set(self.proc.ask(["dpkg", "--print-foreign-architectures"]).split())
 
-    def allow(self, arch: str, program: str = "") -> None:
+    def allow(self, arch: str) -> None:
         """Let Ubuntu install the packages of another architecture (`i386`, of 32 bits). What there is of it is asked of the sources again."""
-        with self.ledger.announced("arch", [arch], user=False, arrived=lambda name: name in self.architectures(), program=lambda _: program):
+        with self.ledger.announced("arch", [arch], user=False, arrived=lambda name: name in self.architectures()):
             self.dpkg_architecture("add", arch)
         self.fresh = False
 
