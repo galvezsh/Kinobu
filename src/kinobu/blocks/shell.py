@@ -28,7 +28,7 @@ OMB_PLUGINS = ["git"]
 OMB_COMPLETIONS = ["git", "ssh"]
 OMB_ALIASES = ["general"]
 # Used by files/shell/bashrc.sh, each if it is there; wl-clipboard, by the agents to read and write the clipboard
-TERMINAL_TOOLS = ("fzf", "zoxide", "eza", "bat", "btop", "tealdeer", "wl-clipboard")
+TERMINAL_TOOLS = ("fzf", "zoxide", "eza", "bat", "tealdeer", "wl-clipboard")
 SHELL_ALIASES = {"ll": "ls -lhav"}      # loaded after Oh My Bash, so they win
 NERD_FONT_VERSION = "v3.5.1"
 NERD_FONT_ARCHIVE = "UbuntuSans"       # https://github.com/ryanoasis/nerd-fonts/releases
@@ -328,7 +328,7 @@ def picture_step() -> Step:
 
 def steps(ctx: Ctx):
     """The block's steps, or its update form."""
-    yield Heading("Terminal tools (fzf, zoxide, eza, bat, btop, tldr)")
+    yield Heading("Terminal tools (fzf, zoxide, eza, bat, tldr)")
     yield tools_step()
     if ctx.updating:
         yield Heading("Shell profile (.bashrc)")

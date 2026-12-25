@@ -30,13 +30,14 @@ One rule for every step: **the list knows what Kinobu put, so what is not there 
 - *Another value* (a GNOME setting, an extension turned off or on, the default browser, a service, Claude Code's `verbose`, Handy's settings, a package Kinobu had
   taken out): neither an update nor another install touches it (`Dconf.theirs`, `Dconf.undone`, `Ledger.undone`).
   A setting of the desktop that has another value than Kinobu's and that the list says nothing of is theirs too, where the user was set up before (`desktop.theirs`): it was so when the list
-  began, or Kinobu found it as it wanted it. One with no value at all is put. Where the folders of the app grid are theirs in that way, a folder of Kinobu's that is not among them is not brought.
+  began, or Kinobu found it as it wanted it. One with no value at all is put.
 - *Taken out* (the block of `~/.bashrc`, a note, a link, a hook, the subagent, a program put with APT, the login screen, the boot splash, a group): an update
   leaves it so and says it (`Ctx.left_out`, `unless_out`); an install puts it back, which is the way to have all of Kinobu's again.
 - What Kinobu needs to work (its own files for every user, its mandatory packages) is not in this: it comes back.
 - The list keeps it as an `out` ("kind:name") from the run that finds it missing until it is there again; not after a run that was cut, when nobody can say who it was, nor for
   what Kinobu's own windows delete (`adopt.ENDS`: the start of the welcome tour, the scroll speed back at GNOME's).
-- What is only a beginning (the gestures, the account picture, Handy's settings) is for a user's first time (`Ctx.first`).
+- **The dock and the order of the apps are the person's alone** (the author, 2026-12-25): no run writes `favorite-apps` nor `app-picker-layout`. Until 0.8.0 an install did.
+- What is only a beginning (the gestures, the account picture, Handy's settings, the three folders of the app grid) is for a user's first time (`Ctx.first`).
 
 ## Check (before anything) — `check_requirements`, `check_hardware` (check.sh)
 Same checks and texts: regular user (not root), administrator rights (sudo/admin group; in a
@@ -150,7 +151,7 @@ ydotool retry (for a new user too), and the font when Ptyxis names it and it is 
 Extensions (EGO download for the GNOME Shell major + Ubuntu's own; merged with the user's
 enabled/disabled lists; Ubuntu's two searches in the app grid turned off, `OFF_EXTENSIONS`; the list of those that are off is written first and alone, facts.md), dconf.ini (clock, weather city from the time zone, by `zone.tab`, that has them all
 (`zone1970.tab` lacks Amsterdam, Stockholm and 104 more), workspaces, power,
-files), dock favourites (installed ones only), Geary in the background (its login entry, changed by somebody, is theirs). A setting or a dock the user
+files), Geary in the background (its login entry, changed by somebody, is theirs). A setting the user
 changed after Kinobu set it, or had already before the list, stays theirs in another install (`desktop.theirs`).
 **Change (F4)**: each EGO extension is its own optional step: a failed download or install is a
 warning ("<uuid> could not be installed: try again later"), the run goes on.
@@ -217,7 +218,7 @@ address, Write and Edit the path and what is written; any other tool all its inp
 return, other blanks) is written as `⟨U+202E⟩`. It goes in a 0600 file. The box scrolls, with its bar in sight and "There is more below" until the end is reached. When an input cannot be told there is no "Allow". `short` is only for notices. The scene to look at it: `tests/desktop/scenes/gate.sh`.
 
 ## Finish — `finish_run` (core.sh)
-App grid (install only, when desktop ran), welcome tour once after the first install,
+The three folders for Ubuntu's own apps (System, Settings, Utilities: a user's first time only, also in `kinobu user`; an app that the person has in a folder of their own stays there), welcome tour once after the first install,
 `SYSTEM_DIR/version` (system runs) and `~/.config/kinobu/version`, next steps.
 
 ## Decisions that go through all of them

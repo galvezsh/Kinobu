@@ -186,10 +186,10 @@ def names_of_the_four(ctx: Ctx) -> tuple[dict[str, str], list[Line]]:
 
 
 def forget_the_four(ctx: Ctx) -> None:
-    """Out of all of them. A list that the person has made theirs goes on being theirs."""
+    """Out of all of them. A list that is the person's, or that they have made theirs, goes on being so."""
     lists, lines = names_of_the_four(ctx)
     for key, value in lists.items():
-        with ctx.sys.ledger.quiet() if ctx.sys.dconf.theirs(key) else nullcontext():
+        with ctx.sys.ledger.quiet() if ctx.sys.dconf.theirs(key) or not ctx.sys.ledger.find("setting", key) else nullcontext():
             ctx.sys.dconf.write(key, value)
     for line in lines:
         line.data.update({what: without_the_four(line.data[what]) for what in ("was", "now") if what in line.data})

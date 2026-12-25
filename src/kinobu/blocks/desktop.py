@@ -27,16 +27,10 @@ IDLE_DELAY = 300                    # seconds before the screen turns off (AC an
 SLEEP_ON_AC = 1800                  # seconds before suspending on AC power
 SLEEP_ON_BATTERY = 900              # seconds before suspending on battery
 WORKSPACES = 4                      # fixed number of workspaces
-FAVORITE_APPS = (                   # dock, only the ones that are installed
-    "helium.desktop", "google-chrome.desktop", "org.gnome.Nautilus.desktop", "org.gnome.Ptyxis.desktop",
-    "org.gnome.Calculator.desktop", "com.microsoft.VSCode.desktop", "code.desktop",
-    "intellij-idea_intellij-idea.desktop", "pycharm_pycharm.desktop", "android-studio_android-studio.desktop",
-    "spotify.desktop",
-)
 APP_DIRS = ("/usr/share/applications", "/usr/local/share/applications", "/var/lib/snapd/desktop/applications")
 GROVE = "os.kinobu.Grove.desktop"
 # App grid (full install only): these folders first; anything else where GNOME or the user puts it
-APP_FOLDERS = (   # (id, name, translate the name, apps)
+APP_FOLDERS = (   # (id, name, translate the name, apps): what a user begins with. Neither their order nor the dock is Kinobu's
     ("System", "X-GNOME-Shell-System.directory", "true", (
         "update-manager.desktop", "firmware-updater_firmware-updater.desktop",
         "desktop-security-center_desktop-security-center.desktop", "nvidia-settings.desktop",
@@ -77,12 +71,6 @@ for line in open("/usr/share/zoneinfo/zone.tab"):
     print("<" + city.serialize().print_(True) + ">")
     break
 """
-
-
-def has_app(ctx: Ctx, desktop: str) -> bool:
-    """True when an app's launcher is present (APT, snap, Kinobu's or the user's own)."""
-    dirs = (*APP_DIRS, str(ctx.paths.applications), str(ctx.paths.home / ".local/share/applications"))
-    return any(ctx.sys.files.is_file(f"{d}/{desktop}") for d in dirs)
 
 
 def theirs(c: Ctx, key: str) -> bool:
@@ -227,19 +215,6 @@ def settings_step() -> Step:
     return Step("desktop.settings", "Clock, weather, workspaces and power already set", check, apply, always=True)
 
 
-def favorites_step() -> Step:
-    """The dock's favourites: the installed ones, the first time. Once the user moves them the dock is theirs."""
-
-    def wanted(c: Ctx) -> str:
-        """The installed favourites."""
-        return to_gvariant([a for a in FAVORITE_APPS if has_app(c, a)])
-
-    return Step("desktop.dock", "Dock favourites already pinned",
-                lambda c: None if c.sys.dconf.read(DOCK_KEY) == wanted(c)
-                or wanted(c) == to_gvariant([]) or theirs(c, DOCK_KEY) else Change(f"{len(from_gvariant(wanted(c)))} apps pinned"),
-                lambda c: c.sys.dconf.write(DOCK_KEY, wanted(c)))
-
-
 def geary_steps(ctx: Ctx):
     """Geary's "Watch for new mail when closed": the setting plus the autostart entry it ships."""
     yield Heading("Geary in the background")
@@ -266,60 +241,48 @@ def geary_steps(ctx: Ctx):
 
 
 # --- the app grid (finish block) ---
-def grid_values(c: Ctx, folders: tuple = APP_FOLDERS) -> dict[str, str]:
-    """Every dconf value the grid needs, with these folders of Kinobu's."""
+def grid_values(c: Ctx) -> dict[str, str]:
+    """Every dconf value that the folders need. An app that the person has in a folder of their own stays there, and a folder that would have
+    one app is not made (GNOME takes it out)."""
+    ids, children = [f[0] for f in APP_FOLDERS], from_gvariant(c.sys.dconf.read(CHILDREN))
+    placed = {app for other in children if other not in ids for app in from_gvariant(c.sys.dconf.read(f"{FOLDERS}/{other}/apps"))}
     values: dict[str, str] = {}
-    ids = [f[0] for f in folders]
-    mine = [app for f in folders for app in f[3]]
-    children = from_gvariant(c.sys.dconf.read(CHILDREN))
-    for other in children:
-        if other in ids:
-            continue
-        current = from_gvariant(c.sys.dconf.read(f"{FOLDERS}/{other}/apps"))
-        kept = [a for a in current if a not in mine]
-        if len(kept) != len(current):
-            values[f"{FOLDERS}/{other}/apps"] = to_gvariant(kept)
-    for folder_id, name, translate, apps in folders:
-        values[f"{FOLDERS}/{folder_id}/name"] = f"'{name}'"
-        values[f"{FOLDERS}/{folder_id}/translate"] = translate
-        values[f"{FOLDERS}/{folder_id}/apps"] = to_gvariant(list(apps))
-    values[CHILDREN] = to_gvariant(
-        children + [i for i in ids if i not in children])
-    layout = ", ".join(f"'{i}': <{{'position': <{n}>}}>" for n, i in enumerate(ids))
-    values["/org/gnome/shell/app-picker-layout"] = f"[{{{layout}}}]"
+    made = []
+    for folder_id, name, translate, apps in APP_FOLDERS:
+        left = [app for app in apps if app not in placed]
+        if len(left) > 1:
+            made.append(folder_id)
+            values.update({f"{FOLDERS}/{folder_id}/name": f"'{name}'", f"{FOLDERS}/{folder_id}/translate": translate,
+                           f"{FOLDERS}/{folder_id}/apps": to_gvariant(left)})
+    values[CHILDREN] = to_gvariant(children + [i for i in made if i not in children])
     return values
 
 
 def grid_differs(c: Ctx) -> dict[str, str]:
-    """What of the grid is not as Kinobu has it, but for what the person moved. Where the folders are theirs, one of Kinobu's that is not among
-    them is not brought: it would take its apps out of the one where they have them."""
-    there = from_gvariant(c.sys.dconf.read(CHILDREN))
-    folders = tuple(f for f in APP_FOLDERS if f[0] in there) if theirs(c, CHILDREN) else APP_FOLDERS
-    return {key: value for key, value in grid_values(c, folders).items() if c.sys.dconf.read(key) != value and not theirs(c, key)}
+    """What of the folders is not there yet."""
+    return {key: value for key, value in grid_values(c).items() if c.sys.dconf.read(key) != value and not c.sys.dconf.theirs(key)}
+
+
+def folder_name_step(ctx: Ctx) -> Step:
+    """What the Settings folder is called in each language. GNOME reads it as it starts and when an app comes or goes: it is put here, long before
+    the folder and before the launchers of `own`, or the folder would be called as its file until the next login."""
+    path = ctx.paths.home / ".local/share/desktop-directories/Kinobu-Settings.directory"
+    return Step("desktop.settings-folder", "The Settings folder has its name",
+                lambda c: None if c.sys.files.read_text(path) == render("desktop/settings.directory") else Change("The Settings folder's name in your language"),
+                lambda c: c.sys.files.put_user(path, render("desktop/settings.directory")))
 
 
 def app_grid(ctx: Ctx):
-    """Only the APP_FOLDERS first, with their apps; an app lives in one folder only, so Kinobu's apps
-    are taken out of other folders (GNOME drops a folder left with a single app)."""
-    yield Heading("App grid")
-    yield Step("desktop.settings-folder", "The Settings folder has its name",
-               lambda c: None if c.sys.files.read_text(c.paths.home / ".local/share/desktop-directories/"
-                                                          "Kinobu-Settings.directory") == render("desktop/settings.directory")
-               else Change("The Settings folder's name in your language"),
-               lambda c: c.sys.files.put_user(c.paths.home / ".local/share/desktop-directories/Kinobu-Settings.directory",
-                                              render("desktop/settings.directory")))
-
-    yield Step("desktop.app-grid", f"Folders {' '.join(f[0] for f in APP_FOLDERS)} first",
-               lambda c: Change(f"Folders {' '.join(f[0] for f in APP_FOLDERS)} first; the apps after them, where "
-                                "GNOME puts them") if grid_differs(c)
-               else None, lambda c: c.sys.dconf.write_all(grid_differs(c)), always=True)
+    """The three folders for Ubuntu's own apps, the first time of each user. From then on they are theirs, and where each thing goes always is."""
+    yield Heading("Folders for Ubuntu's own apps")
+    yield Step("desktop.app-grid", "The folders are among your apps", lambda c: Change("The folders System, Settings and Utilities, for Ubuntu's own apps")
+               if grid_differs(c) else None, lambda c: c.sys.dconf.write_all(grid_differs(c)), optional=True,
+               failed="The folders for Ubuntu's own apps could not be made")
 
 
 def keys(ctx: Ctx) -> list[str]:
-    """The GNOME settings this block writes (the app folders of the user's own too: Kinobu's apps leave them)."""
-    folders = [f"{FOLDERS}/{child}/apps" for child in from_gvariant(ctx.sys.dconf.read(CHILDREN))]
-    return list(dict.fromkeys([*EXTENSION_KEYS, *ini_values(settings_text(ctx)), DOCK_KEY, GEARY_KEY, *grid_values(ctx),
-                               *folders]))
+    """The GNOME settings this block writes."""
+    return list(dict.fromkeys([*EXTENSION_KEYS, *ini_values(settings_text(ctx)), GEARY_KEY, *grid_values(ctx)]))
 
 
 def steps(ctx: Ctx):
@@ -330,9 +293,9 @@ def steps(ctx: Ctx):
     yield extensions_step()
     yield Heading("Clock, weather, workspaces, power and files")
     yield settings_step()
-    yield Heading("Dock favourites")
-    yield favorites_step()
     yield from geary_steps(ctx)
+    if ctx.first or "Settings" in from_gvariant(ctx.sys.dconf.read(CHILDREN)):
+        yield folder_name_step(ctx)
 
 
-BLOCK = Block("desktop", "Desktop", "Extensions, dock, workspaces, clock and weather", steps, extra=True)
+BLOCK = Block("desktop", "Desktop", "Extensions, workspaces, clock and weather", steps, extra=True)

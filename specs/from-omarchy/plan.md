@@ -41,7 +41,7 @@ The way of it: key → `kinobu-launch text` → the extension marks → the PNG 
 What it gave (49 pictures, the six languages, letters wrong): pages at 12 to 19 px 0.3 %, light on dark 0.5 %, subtitles 2.5 %, a crooked photo of a paper with a shadow 13 %, a picture without text: nothing. With the reader as it was built, from its order to its answer: a quarter of a screen full of text 1.9 s, half 2.3, a whole one of 1920 × 1200 4.6. From letting go to the notice, on a screen of 1280 × 800 with letters of 10 px (twice what a page has): a quarter 1.8 s, half 3.3. Open 0.12 to 0.15 s after the key. Two columns side by side are read line by line across both.
 
 ## The terminal
-- Packages: `fzf`, `zoxide`, `eza`, `bat`, `btop`, `tealdeer`; in `ELSEWHERE` and with `packages_step` in the block `shell`.
+- Packages: `fzf`, `zoxide`, `eza`, `bat`, `tealdeer` (`btop` was one until 0.8.0: out at the author's word, 2026-12-25; where it is, it stays); in `ELSEWHERE` and with `packages_step` in the block `shell`.
 - `files/shell/bashrc.sh`, after Oh My Bash, only in interactive shells, each one behind its `command -v`: `eval "$(fzf --bash)"`, `eval "$(zoxide init bash)"`, and the names that Ubuntu changes: `bat` → `batcat`, `fd` → `fdfind`; `lt` → `eza --tree --level=2`.
 - Colours: `FZF_DEFAULT_OPTS=--color=16`, `BAT_THEME=ansi`; a value of the person's own is kept.
 - **`ble.sh` is out** (D3): ready to type in 0.14 s without it and 0.47 with it (ten terminals each, twice, in a pseudo-terminal: `drafts/screen-text/prompt.py`).

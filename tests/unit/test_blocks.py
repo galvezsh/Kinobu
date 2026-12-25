@@ -1434,27 +1434,33 @@ class TestTakenOut(unittest.TestCase):
             entry.touch()
 
     def test_what_was_theirs_before_the_list(self):
-        """The dock, a setting and the folders of the apps that the person had already in another way when the list began: another install leaves
-        them. What has no value at all it puts, and a new user begins with all of Kinobu's."""
+        """A setting that the person had already in another way when the list began: another install leaves it. What has no value at all it puts,
+        and a new user begins with all of Kinobu's."""
         w, db, ledger = self.w, self.w.m.sys.dconf.db, self.w.m.sys.ledger
         view, asks = "/org/gnome/nautilus/preferences/default-folder-viewer", "/org/gnome/desktop/screensaver/lock-enabled"
-        layout, own_one, settings = "/org/gnome/shell/app-picker-layout", f"{desktop.FOLDERS}/mine/apps", f"{desktop.FOLDERS}/Settings/apps"
-        kinobus = {key: db[key] for key in (desktop.DOCK_KEY, view, asks, layout, desktop.CHILDREN)}
-        mine = {desktop.DOCK_KEY: "['x.desktop', 'org.gnome.Nautilus.desktop']", view: "'icon-view'", layout: "[{'mine': <{'position': <0>}>}]",
-                desktop.CHILDREN: "['System', 'mine']", own_one: f"['org.gnome.Settings.desktop', '{desktop.GROVE}']"}
+        kinobus = {key: db[key] for key in (view, asks)}
         open_list(w.ctx, writing=True)
-        for key in [*kinobus, settings, own_one, f"{desktop.FOLDERS}/Settings/name", f"{desktop.FOLDERS}/Settings/translate"]:
+        for key in kinobus:
             ledger.lists["user"].pop(("setting", key), None)
-            db.pop(key, None)
-        db.update(mine)
+            db.pop(key)
+        db[view] = "'icon-view'"
         ledger.save()
         self.run_as(INSTALL)
-        self.assertEqual({key: db.get(key) for key in mine}, mine)
-        self.assertEqual((db[asks], settings in db), (kinobus[asks], False))
-        self.w.m.sys.files.remove_user(w.ctx.paths.user_version)
+        self.assertEqual((db[view], db[asks]), ("'icon-view'", kinobus[asks]))
+        w.m.sys.files.remove_user(w.ctx.paths.user_version)
         self.run_as(INSTALL)
-        self.assertEqual([db[key] for key in (desktop.DOCK_KEY, view, layout)], [kinobus[key] for key in (desktop.DOCK_KEY, view, layout)])
-        self.assertEqual((from_gvariant(db[own_one]), "Settings" in from_gvariant(db[desktop.CHILDREN])), ([], True))
+        self.assertEqual(db[view], kinobus[view])
+
+    def test_the_apps_are_theirs(self):
+        """Neither the dock nor the order of the apps is ever written; the folders, once: taken out or changed, no run brings them back."""
+        db, layout = self.w.m.sys.dconf.db, "/org/gnome/shell/app-picker-layout"
+        self.assertEqual(({desktop.DOCK_KEY, layout} & set(db), set(from_gvariant(db[desktop.CHILDREN])) >= {"System", "Settings", "Utilities"}), (set(), True))
+        mine = {desktop.DOCK_KEY: "['x.desktop']", layout: "[{'mine': <{'position': <0>}>}]", desktop.CHILDREN: "['Utilities', 'mine']",
+                f"{desktop.FOLDERS}/Utilities/apps": "['org.gnome.Papers.desktop', 'x.desktop']", f"{desktop.FOLDERS}/mine/apps": "['org.gnome.Settings.desktop']"}
+        db.update(mine)
+        for mode in (UPDATE, INSTALL, UPDATE):
+            self.run_as(mode)
+            self.assertEqual({key: db[key] for key in mine}, mine, mode)
 
     def test_the_four_are_forgotten(self):
         """The apps that Grove took the place of are not named any more in the dock, in the app grid nor in the list, where a removal would put
@@ -1471,6 +1477,7 @@ class TestTakenOut(unittest.TestCase):
             dconf.write(settings, value)
         dconf.db.update({desktop.CHILDREN: to_gvariant([*from_gvariant(dconf.read(desktop.CHILDREN)), "Mine"]), mine: to_gvariant(["x.desktop", four[0], desktop.GROVE])})
         dconf.write(mine, to_gvariant(["x.desktop", desktop.GROVE, four[0]]))
+        dconf.write(dock, to_gvariant([desktop.GROVE, "a.desktop"]))                         # until 0.8.0 Kinobu wrote the dock
         w.m.sys.ledger.save()
         dconf.db.update({dock: to_gvariant(["a.desktop", desktop.GROVE, four[1], "b.desktop"])})      # the person's
         self.assertTrue(dconf.theirs(dock))
@@ -1482,6 +1489,11 @@ class TestTakenOut(unittest.TestCase):
         for part in ("user_list", "system_list"):
             self.assertEqual([one for one in four if one in w.m.real(getattr(w.ctx.paths, part)).read_text()], [])
         self.assertNotIn("Seasons", self.run_as(UPDATE))
+        w.m.sys.ledger.lists["user"].pop(("setting", dock))                                  # one that Kinobu never wrote is not its own for this
+        w.m.sys.ledger.save()
+        dconf.db[dock] = to_gvariant([four[1], "b.desktop"])
+        self.run_as(UPDATE)
+        self.assertEqual((from_gvariant(dconf.read(dock)), w.m.sys.ledger.find("setting", dock)), (["b.desktop"], None))
 
     def test_no_touchpad(self):
         """The gestures are put all the same, for one that is plugged in later, and it is said."""
@@ -1635,15 +1647,24 @@ class TestTemplates(unittest.TestCase):
                 self.assertEqual(common.unfilled(path.read_text()), [], str(path))
 
     def test_app_grid_folders(self):
-        """The grid's folders come first and Kinobu's apps leave other folders."""
-        w = World()
-        self.addCleanup(w.close)
-        db = w.m.sys.dconf.db
-        db["/org/gnome/desktop/app-folders/folder-children"] = "['Old']"
-        db[desktop.FOLDERS + "/Old/apps"] = "['org.gnome.Settings.desktop', 'x.desktop']"
-        run(w)
-        self.assertEqual(db[desktop.FOLDERS + "/Old/apps"], "['x.desktop']")
-        self.assertIn("'System': <{'position': <0>}>", db["/org/gnome/shell/app-picker-layout"])
+        """The three folders, for a new user of the computer too. An app stays in the folder where the person has it, and one that would have a
+        single app is not made."""
+        for mode in (INSTALL, USER):
+            for theirs, settings in ((["x.desktop"], ["org.gnome.Settings.desktop", desktop.GROVE, "org.gnome.Extensions.desktop"]),
+                                     (["org.gnome.Settings.desktop", "x.desktop"], [desktop.GROVE, "org.gnome.Extensions.desktop"]),
+                                     (["org.gnome.Settings.desktop", "org.gnome.Extensions.desktop"], None)):
+                with self.subTest(mode=mode, theirs=theirs):
+                    w = World()
+                    self.addCleanup(w.close)
+                    db, w.ctx.mode = w.m.sys.dconf.db, mode
+                    db[desktop.CHILDREN], db[desktop.FOLDERS + "/Old/apps"] = "['Old']", to_gvariant(theirs)
+                    run(w, mode)
+                    self.assertEqual(from_gvariant(db[desktop.FOLDERS + "/Old/apps"]), theirs)
+                    self.assertEqual(from_gvariant(db[desktop.CHILDREN]), ["Old", "System", *(["Settings"] if settings else []), "Utilities"])
+                    self.assertEqual(from_gvariant(db.get(desktop.FOLDERS + "/Settings/apps", "")), settings or [])
+                    names = [step.id for step in desktop.steps(w.ctx) if hasattr(step, "id")]
+                    self.assertEqual(("desktop.settings-folder" in names, blocks.ORDER.index("desktop") < blocks.ORDER.index("own")), (bool(settings), True))
+                    self.assertTrue(w.home(".local/share/desktop-directories/Kinobu-Settings.directory").exists())
 
     def test_files_dir(self):
         """The templates exist where render reads them."""

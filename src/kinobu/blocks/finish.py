@@ -79,7 +79,7 @@ def versions(ctx: Ctx):
 
 def steps(ctx: Ctx):
     """The block's steps."""
-    if ctx.mode == INSTALL and ctx.planned("desktop"):
+    if ctx.first and ctx.planned("desktop"):
         from kinobu.blocks import desktop
         yield from desktop.app_grid(ctx)
     if ctx.mode == INSTALL and ctx.first and ctx.planned("shortcuts"):
