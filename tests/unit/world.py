@@ -119,7 +119,8 @@ class World:
         w(f"{HOME}/.local/share/gnome-shell/extensions/mine@tester/metadata.json", "{}")
         self.m.sys.dconf.db.update({"/org/gnome/shell/enabled-extensions": "['mine@tester', 'ding@rastersoft.com']",
                                     "/org/gnome/desktop/interface/clock-format": "'12h'"})
-        self.m.sys.apt.pkgs.update({"gimp": "3.0", "cloud-init": "25.4", "yelp": "49.0"})
+        self.m.sys.apt.pkgs.update({"gimp": "3.0", "cloud-init": "25.4", "yelp": "49.0", "libc6": "2.43"})
+        self.m.sys.apt.along["steam-libs-i386:i386"] = {"libc6:i386"}         # APT does not take it out again
         self.m.sys.apt.brings["spotify-client"] = "/etc/apt/trusted.gpg.d/spotify-2027-01-01-A.gpg"
         net = self.m.sys.net
         for repo in catalogue.REPOS:

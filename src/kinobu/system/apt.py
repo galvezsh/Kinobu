@@ -328,8 +328,21 @@ class Apt:
         self.fresh = False
 
     def disallow(self, arch: str) -> None:
-        """No more of them. dpkg refuses while there is one."""
+        """No more of them, and out with those that nobody needs. dpkg refuses while there is any other."""
+        if left := self.of_nobody(arch):
+            self.take_out("purge", "--allow-remove-essential", *sorted(left))
         self.dpkg_architecture("remove", arch)
+
+    def of_nobody(self, arch: str) -> set[str]:
+        """What there is of another architecture, when nobody needs any of it: APT never takes out by itself what has the name of something
+        that the computer cannot be without (`libc6:i386`). Empty as soon as somebody asked for one, a program of here names one, one has no
+        twin of this computer's (Wine's), or something else would go with them."""
+        left, named = self.there_for(arch), set()
+        for line in self.proc.ask(["dpkg-query", "-W", "-f=${Package}:${Architecture} ${Pre-Depends} ${Depends} ${Recommends}\\n"]).splitlines():
+            if not line.partition(" ")[0].endswith(f":{arch}"):
+                named.update(re.findall(rf"[\w.+-]+:{arch}\b", line))
+        twins = all(any(self.installed(f"{name.partition(':')[0]}:{one}") for one in OF_HERE) for name in left)
+        return left if left and twins and not left & (self.manual() | named) and self.simulate("purge", *sorted(left)) <= left else set()
 
     def dpkg_architecture(self, action: str, arch: str) -> None:
         """Add one, or remove it."""

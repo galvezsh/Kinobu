@@ -84,7 +84,7 @@ Question: `Press Enter to take it out, or Q to leave everything as it is.`
 | `extension` | | Its folder under `~/.local/share/gnome-shell/extensions/` |
 | `unit` | The state is not `now` → `you changed it` | `enabled` → `disable` (`user:` with `--now`); `masked` → `unmask`, then `start` if it was `enabled`; `disabled` → `enable` |
 | `group` | | `gpasswd -d <user> <group>` |
-| `arch` | Not sure (a list made again) → `it may be older than Kinobu`; a package of it is there → `there are still some` | `dpkg --remove-architecture <name>` |
+| `arch` | Not sure (a list made again) → `it may be older than Kinobu`; a package of it that somebody may need is there → `there are still some` | `Apt.disallow`: what is left and nobody needs goes (`Apt.of_nobody`: APT keeps it for ever), then `dpkg --remove-architecture <name>` |
 | `choice` | The value is not `now` | `browser`: `xdg-settings set default-web-browser <was>`; `npm-prefix`: `npm config set prefix <was>`, or `npm config delete prefix` with `""` |
 | `tool` | | `claude`: `~/.local/bin/claude`, `~/.local/share/claude`. `uv`: `~/.local/bin/uv`, `uvx`, `~/.local/share/uv`, `~/.cache/uv`, `~/.config/uv/uv-receipt.json`. `ollama` (root): `systemctl disable --now ollama`; `/etc/systemd/system/ollama.service`, `/etc/systemd/system/ollama.service.d`, `/usr/local/bin/ollama`, `/usr/local/lib/ollama`, `/usr/share/ollama`; `userdel ollama`; `groupdel ollama` (both `check=False`) |
 | `apt`, `snap` | | By their steps: `Apt.remove`, `snap remove <name>` |

@@ -154,6 +154,7 @@ class FakeApt(Apt):
         self.in_the_way: set[str] = set()        # what the updates would take out
         self.brings: dict[str, str] = {}         # a package → a file that its script makes, which no package owns
         self.foreign: set[str] = set()           # the other architectures that are allowed
+        self.along: dict[str, set[str]] = {}     # a package → what APT puts with it by itself
 
     def lock_holder(self):
         """Nobody holds apt."""
@@ -168,6 +169,8 @@ class FakeApt(Apt):
                 name = Path(pkg).stem.split("_")[0] if pkg.endswith(".deb") else pkg
                 name = self.deb_names.get(name, name)
                 self.pkgs[name] = self.deb_versions.get(name, "1.0")
+                self.automatic |= self.along.get(name, set()) - set(self.pkgs)
+                self.pkgs.update(dict.fromkeys(self.along.get(name, ()), "1.0"))
                 if name in self.brings:
                     self.files.p(self.brings[name]).parent.mkdir(parents=True, exist_ok=True)
                     self.files.p(self.brings[name]).write_text("x")
@@ -191,8 +194,8 @@ class FakeApt(Apt):
         return out & set(self.pkgs)
 
     def states(self, package: str) -> set[str]:
-        """From the set."""
-        return {"installed"} if package in self.pkgs else set()
+        """From the set, where what is of this computer's own has no more than its name."""
+        return {"installed"} if package.removesuffix(":amd64") in self.pkgs else set()
 
     def all_there(self) -> set[str]:
         """The set."""

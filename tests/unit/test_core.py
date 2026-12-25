@@ -975,6 +975,30 @@ class TestAptRepair(unittest.TestCase):
         proc.on(dpkg, "--print-foreign-architectures", code=1)
         self.assertRaises(KinobuError, self.apt.architectures)
 
+    def test_what_nobody_needs_of_another_architecture(self):
+        """What APT never takes out by itself goes when they stop being allowed; all of it stays as soon as somebody may need one."""
+        proc, whole = self.m.sys.proc, "libc6:amd64 installed\nlibc6:i386 installed\nzlib1g:amd64 installed\nzlib1g:i386 installed\n"
+        deps = ("dpkg-query", "-W", "-f=${Package}:${Architecture} ${Pre-Depends} ${Depends} ${Recommends}\\n")
+        both = {"libc6:i386", "zlib1g:i386"}
+        for there, needs, asked, goes, wanted in (
+                ("", "gamemode:amd64 libc6 libgamemode0:i386", "libc6", "", both),
+                ("", "printer:amd64 libc6:i386 (>= 2.4)", "", "", set()),                            # a program of here needs it
+                ("", "", "zlib1g:i386", "", set()),                                                  # the person asked for it
+                ("wine32:i386 installed\n", "", "", "", set()),                                      # there is none for this computer
+                ("", "", "", "Purg printer [1]\n", set())):                                          # something else would go too
+            with self.subTest(there=there, needs=needs, asked=asked, goes=goes):
+                proc.calls.clear()
+                proc.on("dpkg-query", "-W", "-f=${Package}:${Architecture} ${db:Status-Status}\\n", out=whole + there)
+                proc.on(*deps, out=f"libc6:i386 libgcc-s1:i386\n{needs}\n")
+                proc.on("apt-mark", "showmanual", out=f"{asked}\n")
+                proc.on("apt-get", "-s", "purge", out=f"Purg libc6:i386 [2]\nPurg zlib1g:i386 [1]\n{goes}")
+                self.assertEqual(self.apt.of_nobody("i386"), wanted)
+                self.apt.disallow("i386")
+                gone = [call for call in self.root_calls() if " purge " in call]
+                self.assertEqual([call.split(" purge ")[1] for call in gone], ["--allow-remove-essential libc6:i386 zlib1g:i386"] if wanted else [])
+        proc.on("dpkg-query", "-W", "-f=${Package}:${Architecture} ${db:Status-Status}\\n", out="libc6:amd64 installed\n")
+        self.assertEqual(self.apt.of_nobody("i386"), set())
+
     def test_another_architecture_is_written_down(self):
         """Before it is done, and not if it was not: the list on the disk has it when dpkg starts."""
         proc, ledger, written = self.m.sys.proc, self.m.sys.ledger, []

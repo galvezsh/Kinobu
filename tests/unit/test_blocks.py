@@ -703,7 +703,7 @@ class TestGaming(unittest.TestCase):
 
     def halves(self) -> set[str]:
         """The packages of 32 bits that there are, but Steam's own."""
-        return self.apt.there_for("i386") - {"steam-libs-i386:i386"}
+        return self.apt.there_for("i386") - {"steam-libs-i386:i386", "libc6:i386"}
 
     def updated(self) -> None:
         """An update, with the list read again, as the command does it."""

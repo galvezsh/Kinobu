@@ -435,6 +435,10 @@ All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubun
 - What Steam itself looks for each time it starts (`steamdeps`, of `steam-launcher` 1.0.0.87, read): the packages of a list that comes with its own download, and, with NVIDIA's module loaded, `libnvidia-gl-<branch>:i386` or
   its `-server`. Something missing: a terminal opens and asks for the password. `steamdeps --dry-run FILE` only says it, and `SL_TEST_NVIDIA_VERSION=620.1` makes it believe that there is a card.
 - Valve's package conflicts with Ubuntu's `steam-installer` and `steam-devices`.
+- **Of another architecture, APT never takes out by itself what has the name of something that the computer cannot be without** (`apt-get -s -o Debug::pkgAutoRemove=1 autoremove`: "Required"): after Steam is purged, 22 stay
+  (`libc6:i386`, `zlib1g:i386`…), all automatic, needed by nobody, and dpkg then refuses to forget the architecture ("currently in use by the database"). `apt-get purge --allow-remove-essential` with their names takes out only them
+  (`libgcc-s1` is `Protected: yes`, also for `i386`); then `dpkg --remove-architecture i386` works (the test VM, 2026-12-25).
+- A program of this computer that needs a 32-bit one names it with `:i386` (`gamemode`, which Ubuntu's desktop has, recommends `libgamemode0:i386`), or by a name that only that architecture has (`wine32`).
 - Ubuntu's NVIDIA branches do not wait for the hardware enablement of each February: 620.73.04 came to 26.04 on 2026-12-03, with its module signed by Canonical (`linux-modules-nvidia-620-open-generic-hwe-26.04`). The kernel 7.3 is there too, as `linux-generic-hwe-26.04-edge`.
 - `ubuntu-drivers install` puts a driver where there is none; Kinobu does not move a computer from one branch to another (`drivers.missing`).
 

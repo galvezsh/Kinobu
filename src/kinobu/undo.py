@@ -71,7 +71,7 @@ def stays(ctx: Ctx, item: Item) -> str:
                 return ""
             return CHANGED if ctx.sys.unit_state(unit, scope) not in (data.get("now"), data.get("was"), "") else ""
         case "arch":
-            return MAY_BE_OLDER if not item.sure else IN_USE if ctx.sys.apt.there_for(name) else ""
+            return MAY_BE_OLDER if not item.sure else IN_USE if ctx.sys.apt.there_for(name) - ctx.sys.apt.of_nobody(name) else ""
         case "choice":
             return CHANGED if ctx.sys.choice(name) not in (data.get("now"), data.get("was")) else ""
     return ""

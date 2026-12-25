@@ -301,14 +301,15 @@ class TestTheRest(UndoTest):
     def test_programs_of_32_bits(self):
         """They stop being allowed, but not with one there, nor when it may have been so before Kinobu; already so, nothing is done."""
         apt, proc = self.m.sys.apt, self.m.sys.proc
-        for sure, there, allowed, reasons, done in ((True, False, True, [], 1), (True, True, True, [undo.IN_USE], 0),
-                                                    (False, False, True, [undo.MAY_BE_OLDER], 0), (True, False, False, [], 0)):
+        for sure, there, allowed, reasons, done in ((True, "", True, [], 1), (True, "wine32:i386", True, [undo.IN_USE], 0), (True, "libgl1:i386", True, [], 1),
+                                                    (False, "", True, [undo.MAY_BE_OLDER], 0), (True, "", False, [], 0)):
             with self.subTest(sure=sure, there=there, allowed=allowed):
                 proc.calls.clear()
-                apt.foreign, apt.pkgs = {"i386"} if allowed else set(), {"libgl1": "1", **({"libgl1:i386": "1"} if there else {})}
+                apt.foreign, apt.pkgs = {"i386"} if allowed else set(), {"libgl1": "1", **({there: "1"} if there else {})}
+                apt.automatic = {there}
                 self.ledger.record("arch", "i386", user=False, program="steam").sure = sure
                 self.assertEqual((self.back(), len(proc.ran("dpkg", "--remove-architecture"))), (reasons, done))
-                self.assertEqual(apt.foreign, {"i386"} if allowed and not done else set())
+                self.assertEqual((apt.foreign, there in apt.pkgs), ({"i386"} if allowed and not done else set(), bool(there) and not done))
 
     def test_choices(self):
         """The browser and npm's folder go back, unless the person chose another."""
