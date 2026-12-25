@@ -11,13 +11,13 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from kinobu import look as engine  # noqa: E402
 from kinobu.apps import wallhaven  # noqa: E402
+from kinobu.apps.page import named  # noqa: E402
 from kinobu.apps.seasons_drawn import PICTURES, Canvas, draw_wallpaper  # noqa: E402
 from kinobu.apps.seasons_parts import (  # noqa: E402
     FollowRow,
     badge,
     black,
     flow,
-    named,
     notice,
     page_box,
     t,
@@ -95,7 +95,7 @@ class WallpaperCard(Gtk.Box):
             except GLib.Error:
                 return
             self.win.run(lambda: engine.pick(wallpaper=(self.index, path)), t("wallpaper_set", n=self.index + 1))
-        dialog.open(self.win, None, done)
+        dialog.open(self.win.get_root(), None, done)
 
     def refresh(self, state, busy=False):
         """The picture that there is: theirs, the theme's, or another one that they put in GNOME."""
@@ -119,8 +119,7 @@ class WallpapersPage:
         find.connect("clicked", lambda b: WallhavenWindow(self.win).present())
         page.append(find)
         self.grid = flow()
-        self.grid.set_min_children_per_line(2)   # 2 × 2, one card per workspace
-        self.grid.set_max_children_per_line(2)
+        self.grid.set_max_children_per_line(2)   # 2 × 2, one card per workspace; one under another in a narrow window
         page.append(self.grid)
         self.cards = []
 
@@ -281,7 +280,7 @@ class WallhavenWindow(Adw.Window):
 
     def __init__(self, win):
         """The ways of looking, the words, and the first search."""
-        super().__init__(transient_for=win, modal=False, title="Wallhaven",
+        super().__init__(transient_for=win.get_root(), modal=False, title="Wallhaven",
                          default_width=1000, default_height=780)
         self.win, self.next, self.busy, self.generation = win, None, False, 0
         self.asked = dict.fromkeys(range(engine.WALL_SLOTS))      # the last picture asked for on each workspace

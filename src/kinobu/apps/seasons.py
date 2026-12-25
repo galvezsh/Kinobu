@@ -12,36 +12,35 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from kinobu import look as engine  # noqa: E402
+from kinobu.apps import page as pages  # noqa: E402
 from kinobu.apps import wallhaven  # noqa: E402
 from kinobu.apps.player import Player  # noqa: E402
 from kinobu.apps.seasons_drawn import Look  # noqa: E402
 from kinobu.apps.seasons_packs import FontsPage, PacksPage  # noqa: E402
-from kinobu.apps.seasons_parts import flow, next_to, notice, page_box, section, t, told  # noqa: E402
+from kinobu.apps.seasons_parts import flow, notice, page_box, section, t, told  # noqa: E402
 from kinobu.apps.seasons_sounds import SoundsPage  # noqa: E402
 from kinobu.apps.seasons_themes import ColourEditor, DuplicateDialog, ThemeCard  # noqa: E402
 from kinobu.apps.seasons_wallpapers import WallpapersPage  # noqa: E402
 
 APP_ID = "os.kinobu.Themes"
+TABS = ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds")
 
 
-class Window(Adw.ApplicationWindow):
-    """The window: its pages, what is in use, and the work that is done out of sight."""
-    def __init__(self, app):
+class LookPage(pages.Page):
+    """Its own pages, what is in use, and the work that is done out of sight."""
+    def __init__(self):
         """The pages, with nothing in them until the first look at what is in use."""
-        super().__init__(application=app, title="Seasons", default_width=1120, default_height=820)
-        view = Adw.ToolbarView()
-        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Seasons"))
+        super().__init__()
+        provider = Gtk.CssProvider()
+        provider.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         folder = Gtk.Button(icon_name="folder-open-symbolic", tooltip_text=t("folder"))
         folder.connect("clicked", self.open_folder)
-        header.pack_end(folder)
-        view.add_top_bar(header)
-
         self.stack = Adw.ViewStack()
+        self.tabs, self.buttons = self.stack, (folder,)
         self.player, self.working = Player(), 0            # the engine's calls that have not ended
         self.toasts = Adw.ToastOverlay(child=self.stack)
-        view.set_content(self.toasts)
-        view.add_bottom_bar(Adw.ViewSwitcherBar(stack=self.stack, reveal=True))
-        self.set_content(view)
+        self.set_child(self.toasts)
 
         threading.Thread(target=wallhaven.tidy, daemon=True).start()
         self.state = self.read_state()
@@ -68,20 +67,26 @@ class Window(Adw.ApplicationWindow):
         self.refresh()
         # Others change the look too: Willow and the command, with this window in front, and GNOME's own Settings and dark-style switch
         self.written = Gio.File.new_for_path(engine.LOOK_FILE).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
-        self.written.connect("changed", lambda *_: self.look_again())
-        self.connect("notify::is-active", lambda *_: self.look_again())
-        self.connect("close-request", self.on_close)
+        self.written.connect("changed", lambda *_: self.look())
 
-    def on_close(self, _win):
-        """Closed while something is being changed, it goes out of sight with Wallhaven's, and closes when that ends."""
-        if self.working:
-            for one in Gtk.Window.list_toplevels():
-                if one.get_transient_for() is self:
-                    one.close()
-            self.set_visible(False)
+    def asked(self, tab, theme):
+        """One of its pages; and the colours of the user's own theme (or Duplicate for another one)."""
+        if tab in TABS:
+            self.stack.set_visible_child_name(tab)
+        if theme:
+            try:
+                found = engine.load(theme)
+            except engine.ThemeError as e:
+                notice(self.toasts, t("failed", error=e), 8)
+            else:
+                dialog = ColourEditor(self, found, engine.resolve(found)) if found["own"] else DuplicateDialog(self, found)
+                dialog.present(self)
+
+    def close(self):
+        """What is being changed ends first."""
         return self.working > 0
 
-    def look_again(self):
+    def look(self):
         """What there is now, unless something is being changed: then it is seen at its end."""
         if not self.working:
             self.refresh()
@@ -171,9 +176,10 @@ class Window(Adw.ApplicationWindow):
         gives False. While it works the pointer says so, and waiting (a text) stays on screen until it ends; the keyboard comes back to
         what was pressed. `done` is given the error, or None. `toasts` says where to tell it, when it is not here."""
         self.working += 1
-        pressed = self.get_focus()
+        window = self.window
+        pressed = window.get_focus()
         self.refresh()
-        self.set_cursor(Gdk.Cursor.new_from_name("progress"))
+        window.set_cursor(Gdk.Cursor.new_from_name("progress"))
         said = notice(self.toasts, waiting, 0) if waiting else None
 
         def worker():
@@ -190,17 +196,17 @@ class Window(Adw.ApplicationWindow):
             """What came out of it, said in the window."""
             self.working -= 1
             if not self.working:
-                self.set_cursor(None)
-                if not self.get_visible():
-                    self.destroy()
+                window.set_cursor(None)
+                if not window.get_visible():
+                    self.done()
                     return False
             if said:
                 said.dismiss()
             if after:
                 after(error)
             self.refresh()
-            if pressed and not self.get_focus() and pressed.get_root() is self and not pressed.grab_focus():
-                next_to(pressed)
+            if pressed and not window.get_focus() and pressed.get_root() is window and not pressed.grab_focus():
+                pages.next_to(pressed)
             here = toasts() if toasts else self.toasts
             if error:
                 notice(here, t("failed", error=error), 8)
@@ -247,32 +253,16 @@ def option(argv, name):
 
 
 def main(argv=None):
-    """Open Seasons: --page icons|cursors|fonts|wallpapers|sounds opens on that section; --edit THEME opens
-    the colours of the user's own theme (or Duplicate for another one). Open already, it does it in its window."""
+    """Open Seasons: --page icons|cursors|fonts|wallpapers|sounds opens on that section; --edit THEME, on a theme's colours.
+    Open already, it does it in its window."""
     app = Adw.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
 
     def called(app, line):
         """Seasons is asked for, the first time or once more, with these words."""
         words = line.get_arguments()[1:]
-        page, edit = option(words, "--page"), option(words, "--edit")
-        win = app.get_active_window()
-        if not win:
-            provider = Gtk.CssProvider()
-            provider.load_from_string(CSS)
-            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
-                                                      Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-            win = Window(app)
-        if page in ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds"):
-            win.stack.set_visible_child_name(page)
+        win = app.get_active_window() or pages.Alone(app, LookPage(), "Seasons", "", 1120, 820)
         win.present()
-        if edit:
-            try:
-                theme = engine.load(edit)
-            except engine.ThemeError as e:
-                notice(win.toasts, t("failed", error=e), 8)
-            else:
-                dialog = ColourEditor(win, theme, engine.resolve(theme)) if theme["own"] else DuplicateDialog(win, theme)
-                dialog.present(win)
+        win.page.asked(option(words, "--page"), option(words, "--edit"))
         return 0
 
     app.connect("command-line", called)

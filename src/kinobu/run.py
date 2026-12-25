@@ -27,12 +27,13 @@ TOOLS = {
     "welcome": "kinobu.apps.welcome",
     "keys": "kinobu.apps.keys",
     "gate": "kinobu.apps.gate",
+    "grove": "kinobu.apps.grove",
     "notice": "kinobu.apps.notice",
     "screenshot": "kinobu.apps.screenshot",
     "text": "kinobu.apps.screen_text",
 }
 # Those that somebody opens with a key or an icon, and what they are called
-WINDOWS = {"seasons": "Seasons", "ripple": "Ripple", "willow": "Willow", "welcome": "Sprout", "keys": "Trail", "echo": "Echo", "repair": "Echo", "iris": "Iris"}
+WINDOWS = {"seasons": "Seasons", "ripple": "Ripple", "willow": "Willow", "welcome": "Sprout", "keys": "Trail", "echo": "Echo", "repair": "Echo", "iris": "Iris", "grove": "Grove"}
 HALF = 1000                                    # ms: a fault with no window after them is of one that could not be made
 SOON = 10                                      # seconds: one that had a fault and ends before them could not open
 

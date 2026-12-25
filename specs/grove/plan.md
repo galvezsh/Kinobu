@@ -1,39 +1,40 @@
 # Grove: how
-Status: draft (2026-12-25). What and why: [spec.md](spec.md). What is here was looked at; what is missing for the tasks is in §5.
+What and why: [spec.md](spec.md). In what order: [tasks.md](tasks.md).
 
 ## 1. The window
-- `Adw.NavigationSplitView` with an `Adw.Sidebar` (libadwaita 1.9, which Ubuntu 26.04 has) and an `Adw.NavigationPage` for each section, made the first time. A breakpoint folds it.
-- Tried in a drawing made with the real pages (2026-12-25): those of Ripple, Echo, Seasons and Willow's settings come out of their windows and work inside another one with no change of their own. Seasons' six tabs go to the header (`Adw.ViewSwitcher`).
-- `apps/grove.py` has the window and the column only. Each section is a module with one function that gives its page, and says what it is when there is nothing to set up.
-- `run.py` and `tools/launch.py`: `themes`, `gestures`, `notices` and `face` become `grove --page X`; one instance (`os.kinobu.Grove`), and the page asked for goes to it with the command line.
+- `apps/grove.py` has the window, the column and nothing else: an `Adw.NavigationSplitView` with an `Adw.Sidebar` (libadwaita 1.9, which Ubuntu 26.04 has), and a `Section` for each page: its bar, with the page's tabs and buttons, and the page. A section is made the first time that it is seen (AC6).
+- Two breakpoints, both in `sp`, so that large letters count as a narrow window: under 1080 the tabs of Look go from the bar to the foot; under 720 there is one thing at a time. The window is never under 440: the widest thing of a page, a theme's card, needs 418.
+- One instance, `os.kinobu.Grove`: `run.py grove [SECTION [TAB]] [--edit THEME]`. A second call brings the open window to that section.
 
-## 2. What each one needs
-| Section | From | To be done |
+## 2. A page that lives in any window
+`apps/page.py`. A `Page` (an `Adw.Bin`) knows neither its window nor whether there are others beside it. What it offers to whoever holds it: `tabs`, `buttons`, `close()` (True: it is still changing something, and the window goes out of sight until `done()`) and `asked(tab, theme)`. What it is told: `look()` when it comes to sight, when it goes, and when its window is in use again; `watch()` each 2 seconds while it is in sight, for what is plugged in. `in_use()` is what the camera needs (AC11).
+A `Host` is a window of pages: Grove, or `Alone`, which is each one of today's four windows. When Grove takes their place, `Alone` goes (G10).
+
+| Section | Its page | What it had to change |
 |---|---|---|
-| Look | `seasons*.py` | Its window lends its place for dialogs, for messages, and for "closed while something is being changed" (`on_close`, `working`): what it asks of `self` as a window goes to a small object that Grove gives |
-| Touchpad | `ripple.py`, `choices.py` | `Choices` gives a page and not a window. The banner "no touchpad" becomes the empty page; `has_touchpad` is asked again when the window is in use |
-| Notices | `echo.py`, `choices.py` | The same |
-| Willow | `willow_settings.py` | The hard one. It is a window of Willow's process and asks it (`talk`) for the models and what is left of the plan. In another process: `voice.json` is what both read, and Willow has to follow it while it is open |
-| Face unlock | `iris.py` | The camera follows the page that is seen, and not only the window |
-| At login | new, `autostart.py` (no window) and its page | §3 |
+| Look | `seasons.LookPage` | Dialogs, the pointer and the keyboard's place are asked of its window; its pages can be scrolled to the sides, and the wallpapers go one under another when there is no room for two |
+| Notices | `echo.NoticesPage`, on `choices.Choices` | Nothing |
+| Startup apps | `startup_page.StartupPage`, new; `startup.py` has no window | §3 |
+| Touchpad | `ripple.TouchpadPage`, on `choices.Choices` | Without a touchpad, the page that says so in place of the banner over options that do nothing. Ripple does it already |
+| Face unlock | `iris.FacePage` | The camera follows the page. A third state: a camera, and face unlock not installed |
 
-## 3. At login
-- **GNOME 50.1 pays no heed to `X-GNOME-Autostart-Delay`**: the word is not in `gnome-session-service` nor in systemd's generator, and an entry with 10 began in the same second as those with none (2026-12-25, by the journal of a login). So the wait is in the command: `Exec=sh -c "sleep 10; exec …"`, as [../daily-use/spec.md](../daily-use/spec.md) already says for Spotify. It needs nothing of Kinobu (AC17).
-- Kept beside it, so that it can be shown and undone: `X-Kinobu-Exec` (the command as it was) and `X-Kinobu-Wait` (the seconds). If `Exec` is not the one that those two make, somebody else wrote it: what is shown is what it says now (AC18). Never `X-GNOME-Autostart-Delay`: a GNOME that read it again would wait twice.
-- Off is `X-GNOME-Autostart-enabled=false`, which `gnome-session-service` reads and GNOME's Settings write (each app's page has there a switch, "Autostart", with no wait and no list).
-- An app is added as a copy of its `.desktop` file, with no field codes (`%u`, `%F`) in its command.
-- The page of `~/.config/autostart` is a folder of the person's: nothing in it is ever written by a run of the installer that it did not write before, and Kinobu's own there (Geary's, the welcome's) are shown as any other.
+## 3. What opens at the login
+- **GNOME 50.1 pays no heed to `X-GNOME-Autostart-Delay`** (facts.md), so the wait is in the command: `Exec=sh -c "sleep 10; exec spotify"`. It needs nothing of Kinobu (AC17).
+- **The file is the only thing that counts** (AC18): nothing is kept beside it. `Command.read` understands that form, `sleep 10 && …` too, and says what is left without the wait: an app with its words, or a line of the shell. What Grove writes is read back the same, which is a test, and so is that GLib opens it with every word whole.
+- GNOME's Settings have a switch for each app (Apps, Autostart; a patch of Ubuntu's). On, it leaves in the folder a **link** to the app's launcher; off, it deletes the file, or writes `X-GNOME-Autostart-enabled=false`. So a change here of an entry that is a link puts a file in its place: written through the link, it would be the app's launcher that changes. And an entry of Grove's turned off in Settings is lost with its wait: it was their file as much as ours.
+- On, or off: what `gsm-app.c` looks at (`X-GNOME-Autostart-enabled`, `Hidden`, `OnlyShowIn`, `NotShowIn`, `X-systemd-skip`, `X-GNOME-HiddenUnderSystemd`, `X-GNOME-Autostart-Phase`). Turning one on takes out what was stopping it.
+- `DBusActivatable` goes when a command is written: with it GNOME asks the app to open itself, and does not look at the command.
+- An app is added as a short entry of its own (name, icon, command, `TryExec`, `Path`, `Terminal`) with the file name of its launcher, by which GNOME's Settings finds it. A whole copy would grow old: a snap's launcher has its revision in it.
+- Whose it is: one with the name of an entry of the system's (`/etc/xdg/autostart`) is the system's, changed by the person, and is not shown (D4).
+- The same thing twice: the same program, and all the words of one are in the other. Two scripts of one Python, or two web apps of one browser, are not the same.
+- A command is given to `sh -n`, which runs nothing, and its first word has to be there.
+- The command of an entry can be changed too, when it is not just what the app's own launcher says: then it would say nothing to anybody.
 
 ## 4. What names today's apps
-Some 45 files: the four `.desktop` files and their icons, `blocks/desktop.py` (the Settings folder of the app grid), `blocks/own.py`, `look.py`, `face.py`, `shortcuts.py`, `run.py` (`WINDOWS`), `launch.py`, `do.py`, `willow/settings_tools.py`, the welcome tour, the extension's texts, six languages, three skills, README, the tests of the windows. In an update the four old icons go and the new one takes the place of Seasons in the app grid, only if the person had not moved them out of the folder.
+Some 45 files: the four `.desktop` files and their icons, `blocks/desktop.py` (the Settings folder of the app grid), `blocks/own.py`, `look.py`, `face.py`, `shortcuts.py`, `run.py` (`WINDOWS`), `launch.py`, `do.py`, `willow/settings_tools.py`, the welcome tour, the extension's texts, six languages (also inside the pages: "Echo tells you…"), three skills, README, the tests of the windows. In an update the four old icons go and the new one takes the place of Seasons in the app grid, only if the person had not moved them out of the folder.
 
-## 5. To be looked at before the tasks
-- How Willow follows `voice.json`, and where the models and the plan come from when it is closed.
-- Whether the wait counts from the login or from the start of the session's services, and what a logout does to a `sleep` that is still waiting.
-- The entries that snaps leave (`~/snap/*/current/.config/autostart`), which another program of Ubuntu's opens.
-- The arrow of a row that opens points up when it is closed, with Yaru's icons: theirs, or something of the theme's.
-- How a rollback to 0.7.x finds the four icons again.
+## 5. To be looked at before it wakes (G7)
+- How a rollback to 0.7.x finds the four icons again: the version that comes back has to put them, for its `kinobu update --restore` runs its own steps.
 
-## 6. In what order
-1. The window, with Touchpad and Notices; the old names open it. 2. Look. 3. Willow and Face unlock. 4. At login, with Willow's tool. 5. The installer, the documents and the whole trial in the VM. Each one leaves the program working.
-It shares almost nothing with [../gaming/](../gaming/spec.md) (APT, the catalogue, the drivers): either can go first.
+## 6. Not ours
+- The arrow of a row that opens points up when it is closed, with Yaru's icons: Ubuntu's link sends the new arrow of libadwaita to the old "down" one, in every app.

@@ -32,25 +32,6 @@ def told(what):
     return SENTENCES[said.key].format(**said.values) if isinstance(said, engine.Said) else str(what)
 
 
-def named(widget, text):
-    """What a screen reader says of a control that has no text, or one that many others have too ("Use")."""
-    target = widget.get_first_child() if isinstance(widget, Gtk.MenuButton) else widget
-    target.update_property([Gtk.AccessibleProperty.LABEL], [text])
-    return widget
-
-
-def next_to(widget):
-    """The keyboard goes to the control that is nearest to one that cannot have it any more."""
-    while widget and not isinstance(widget, Gtk.Window):
-        for step in (Gtk.Widget.get_next_sibling, Gtk.Widget.get_prev_sibling):
-            other = step(widget)
-            while other:
-                if other.child_focus(Gtk.DirectionType.TAB_FORWARD):
-                    return
-                other = step(other)
-        widget = widget.get_parent()
-
-
 def rgba(colour, alpha=1.0):
     """A colour of a theme, for GTK."""
     r, g, b = engine.rgb(colour)
@@ -90,7 +71,7 @@ def badge(text, css="season-badge"):
 
 def page_box(intro):
     """A scrolling page: a short explanation, then its content (returned)."""
-    scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+    scroll = Gtk.ScrolledWindow()                   # also to the sides: with very large letters a card may not fit
     clamp = Adw.Clamp(maximum_size=1180, margin_top=18, margin_bottom=24, margin_start=18, margin_end=18)
     scroll.set_child(clamp)
     page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)

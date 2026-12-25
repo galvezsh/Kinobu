@@ -14,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
-from kinobu.apps import choices  # noqa: E402
+from kinobu.apps import choices, page  # noqa: E402
 from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.apps.ripple_settings import (  # noqa: E402
     FASTEST,
@@ -42,12 +42,14 @@ def t(key: str) -> str:
     return T.get(key, key)
 
 
-class Window(choices.Choices):
-    """One group for each number of fingers and one for the hand, with a row for each way."""
+class TouchpadPage(choices.Choices):
+    """One group for each number of fingers and one for the hand, with a row for each way; without a touchpad, only that there is none."""
 
-    def __init__(self, app: Adw.Application) -> None:
-        """Build the window from the file."""
-        super().__init__(app, "Ripple", t, 760)
+    def __init__(self) -> None:
+        """Build the page from the file."""
+        super().__init__(t)
+        self.none = page.nothing("input-touchpad-symbolic", t("none"), t("none_desc"))
+        self.there = has_touchpad()
         self.rows: dict[str, tuple[Adw.ComboRow, tuple[str, ...]]] = {}        # by slot, with what each one offers
         groups: dict[str, Adw.PreferencesGroup] = {}
         for slot, offered in SLOTS.items():
@@ -62,15 +64,15 @@ class Window(choices.Choices):
             self.rows[slot] = row, offered
         self.page.add(Adw.PreferencesGroup(description=t("overview_note")))
         self.scale: Gtk.Scale | None = None
+        self.waiting = 0
         if LIBRARY.is_file():
             self.page.add(self.scrolling())
         self.reset = Adw.ButtonRow(title=t("reset"))
         self.reset.connect("activated", lambda _r: self.keep(clear))
-        self.finish("mouse", "" if has_touchpad() else t("no_touchpad"), self.reset)
+        self.finish("mouse", self.reset)
 
     def scrolling(self) -> Adw.PreferencesGroup:
         """The slider of the scroll speed: it saves a moment after it stops, or with the window."""
-        self.waiting = 0
         self.loaded = scroll_works()
         self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, SLOWEST, FASTEST, 5)
         self.scale.add_mark(USUAL, Gtk.PositionType.BOTTOM, "GNOME")
@@ -78,13 +80,10 @@ class Window(choices.Choices):
         self.scale.set_draw_value(True)
         self.scale.set_value_pos(Gtk.PositionType.RIGHT)
         self.scale.update_property([Gtk.AccessibleProperty.LABEL], [t("scroll")])
-        for one in list(self.scale.observe_controllers()):
-            if isinstance(one, Gtk.EventControllerScroll):         # the page moves over it too, and the speed stays as it was
-                one.set_propagation_phase(Gtk.PropagationPhase.NONE)
+        page.still(self.scale)
         for side in ("top", "bottom", "start", "end"):
             getattr(self.scale, f"set_margin_{side}")(12)
         self.scale.connect("value-changed", self.on_scale)
-        self.connect("close-request", self.on_close)
         group = Adw.PreferencesGroup(title=t("scroll"), description=t("scroll_desc"))
         group.add(Adw.PreferencesRow(child=self.scale, activatable=False, title=t("scroll")))
         self.later = Gtk.Label(label=t("scroll_log_out"), wrap=True, xalign=0, margin_top=8, css_classes=["dim-label"])
@@ -106,7 +105,18 @@ class Window(choices.Choices):
         self.keep(lambda: set_scroll_speed(round(self.scale.get_value())))
         return GLib.SOURCE_REMOVE
 
-    def on_close(self, _win: Adw.ApplicationWindow) -> bool:
+    def watch(self) -> None:
+        """One is plugged in, or taken out."""
+        if has_touchpad() != self.there:
+            self.look()
+
+    def look(self) -> None:
+        """The gestures, or that there is no touchpad to make them on."""
+        self.there = has_touchpad()
+        self.set_child(self.view if self.there else self.none)
+        super().look()
+
+    def close(self) -> bool:
         """What was still waiting is saved with it."""
         if self.waiting:
             GLib.source_remove(self.waiting)
@@ -130,7 +140,7 @@ class Window(choices.Choices):
 
 def main(_argv: list[str] | None = None) -> int:
     """Open the window (or bring the open one to the front)."""
-    return choices.main(APP_ID, Window)
+    return page.main(APP_ID, lambda app: page.Alone(app, TouchpadPage(), "Ripple", t("subtitle"), 620, 760))
 
 
 if __name__ == "__main__":

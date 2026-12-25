@@ -8,8 +8,9 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from kinobu import look as engine  # noqa: E402
+from kinobu.apps.page import named  # noqa: E402
 from kinobu.apps.seasons_drawn import xcursor_texture  # noqa: E402
-from kinobu.apps.seasons_parts import FollowRow, badge, flow, named, page_box, section, t  # noqa: E402
+from kinobu.apps.seasons_parts import FollowRow, badge, flow, page_box, section, t  # noqa: E402
 
 # Each sample is the first name the pack has (packs name some icons differently)
 SAMPLE_ICONS = [["folder"], ["folder-download"], ["user-home", "folder-home"],

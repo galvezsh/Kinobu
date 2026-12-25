@@ -14,6 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
+from kinobu.apps import page  # noqa: E402
 from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.paths import Paths  # noqa: E402
 from kinobu.system.camera import NO_PICTURE, infrared  # noqa: E402
@@ -108,26 +109,23 @@ class Camera:
         return GLib.SOURCE_REMOVE
 
 
-class Window(Adw.ApplicationWindow):
+class FacePage(page.Page):
     """The camera's picture and what can be done with the face."""
 
-    def __init__(self, app: Adw.Application) -> None:
-        """Build both pages and look for the camera."""
-        super().__init__(application=app, title="Iris", default_width=460, default_height=640)
+    def __init__(self) -> None:
+        """Build what there is with a camera and without one."""
+        super().__init__()
+        provider = Gtk.CssProvider()
+        provider.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.working = False
         self.camera = Camera(self.on_picture, self.on_ended)
         self.pages = Gtk.Stack()
-        self.pages.add_named(Adw.StatusPage(icon_name="camera-web-symbolic", title=t("no_camera"),
-                                            description=t("no_camera_desc")), "none")
+        self.pages.add_named(page.nothing("camera-web-symbolic", t("no_camera"), t("no_camera_desc")), "none")
+        self.pages.add_named(page.nothing("camera-web-symbolic", t("not_here"), t("not_here_desc")), "not here")
         self.pages.add_named(self.face_page(), "face")
-        view = Adw.ToolbarView(content=self.pages)
-        view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Iris", subtitle=t("subtitle"))))
-        self.set_content(view)
-        self.connect("notify::is-active", lambda *_: self.look())
-        self.connect("close-request", self.on_close)
-        self.timer = GLib.timeout_add_seconds(2, self.look)
+        self.set_child(self.pages)
         self.show_state()
-        self.look()
 
     def face_page(self) -> Gtk.Widget:
         """The picture in a circle, what it is about, and the buttons."""
@@ -170,20 +168,22 @@ class Window(Adw.ApplicationWindow):
         self.add_face.set_sensitive(not self.working)
         self.rows.set_sensitive(not self.working)
 
-    def look(self) -> bool:
-        """Is there a camera? Its picture is shown while the window is the one in use: the lock screen needs the camera at once, and GNOME
-        says that a window is not seen three seconds later."""
+    def look(self) -> None:
+        """Is there a camera, and face unlock? Its picture is shown while the page is the one in use: the lock screen needs the camera
+        at once, and GNOME says that a window is not seen three seconds later."""
         if self.working:
-            return GLib.SOURCE_CONTINUE
-        if not self.is_active():
+            return
+        used = self.in_use()
+        if not used:
             self.camera.stop()
             self.picture.set_paintable(None)
-        elif self.camera.thread is None:
-            path = infrared()
-            self.pages.set_visible_child_name("face" if path else "none")
-            if path:
+        if self.get_mapped() and self.camera.thread is None:
+            path, installed = infrared(), os.path.exists(COMMAND)
+            self.pages.set_visible_child_name("none" if not path else "face" if installed else "not here")
+            if path and installed and used:
                 self.camera.start(path)
-        return GLib.SOURCE_CONTINUE
+
+    watch = look                    # one is plugged in, or another program lets it go
 
     def on_picture(self, texture: Gdk.Texture) -> None:
         """What the camera sees."""
@@ -236,28 +236,10 @@ class Window(Adw.ApplicationWindow):
         dialog.connect("response", lambda _d, answer: self.ask("clear") if answer == "delete" else None)
         dialog.present(self)
 
-    def on_close(self, *_args) -> bool:
-        """The camera off with the window."""
-        GLib.source_remove(self.timer)
-        self.camera.stop()
-        return False
 
-
-def activate(app: Adw.Application) -> None:
+def main(_argv: list[str] | None = None) -> int:
     """Open the window, or bring the open one to the front."""
-    if app.get_active_window() is None:
-        provider = Gtk.CssProvider()
-        provider.load_from_string(CSS)
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
-                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-    (app.get_active_window() or Window(app)).present()
-
-
-def main(argv: list[str] | None = None) -> int:
-    """Run the app."""
-    app = Adw.Application(application_id=APP_ID)
-    app.connect("activate", activate)
-    return app.run([])
+    return page.main(APP_ID, lambda app: page.Alone(app, FacePage(), "Iris", t("subtitle"), 460, 640))
 
 
 if __name__ == "__main__":

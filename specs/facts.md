@@ -406,6 +406,13 @@ All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubun
 - Blur my Shell has `unlock-dialog` among its modes and stays on through a lock; `shell@kinobu.os` does not.
 - The test VM starts with GNOME's animations off (it has no card): `St.Settings.get().uninhibit_animations()` before looking at a slide.
 
+## What opens at the login (2026-12-25: gnome-session 50.1 and Ubuntu's gnome-control-center 50.3 read; tried in the test VM)
+- **`X-GNOME-Autostart-Delay` does nothing any more**: the word is neither in gnome-session's code nor in systemd's generator, and an entry with 10 began in the same second as the rest. With the wait in the command (`sh -c "sleep 10; exec app"`) one of 5 s opened 4.97 s after those with none, and one of 10 s, 9.98 s: it counts from when the session opens them all, at the login.
+- What leaves an entry closed (`gsm-app.c`): `X-GNOME-Autostart-enabled=false`, `Hidden`, `OnlyShowIn`/`NotShowIn`, a `TryExec` that is not there, `X-GNOME-HiddenUnderSystemd`, `X-systemd-skip`, and any `X-GNOME-Autostart-Phase` but `Application`. Each one is started with GLib in a scope of its own, `app-gnome-NAME-PID.scope`; one with `DBusActivatable=true` is asked to open by D-Bus, and its `Exec` is not looked at.
+- **GNOME's Settings have a switch, "Autostart"** (Apps, each app; a patch of Ubuntu's, there is no list and no wait). On, it leaves in `~/.config/autostart` a **link** to the app's launcher. Off, it **deletes** the file, whoever wrote it, if the app is installed; if not, it writes `X-GNOME-Autostart-enabled=false`. Pressed in the VM over an entry of Grove's with its wait: the file goes, and on again it is a link with no wait.
+- GTK 4 gives no action nor focus through AT-SPI for a row's switch: it is reached with the letter of its title (Alt+S twice, Space), with a pretend keyboard of GNOME Shell's.
+- The arrow of an `Adw.ExpanderRow` is upside down with Yaru's icons, in every app: libadwaita 1.9 draws it pointing up and turns it, and Yaru's `adw-expander-arrow-symbolic` is a link to its "down" one.
+
 ## Reading mail through GNOME's accounts (2026-12-22, read, not tried)
 - GNOME Online Accounts 3.58, introspected: a Google account has the interfaces `Mail` (`ImapSupported`, `ImapHost`, `ImapUserName`, `ImapUseSsl`, `ImapUseTls`) and `OAuth2Based` (`GetAccessToken() → token, seconds`). No token was asked for and no mail was read.
 - [Gmail's IMAP extensions](https://developers.google.com/workspace/gmail/imap/imap-extensions): `X-GM-EXT-1` in `CAPABILITY`; `UID SEARCH X-GM-RAW "…"` is the search of its web page; `X-GM-MSGID`, `X-GM-THRID`. The folders are known by their attribute in `LIST` (`\All`, `\Junk`, `\Trash`, `\Drafts`). It does not say how a quote is written inside `X-GM-RAW`.

@@ -93,13 +93,18 @@ def by_keyboard(win):
 
 
 def short(win):
-    """Whether the least size that it needs, with letters of twice their size, is no more than what it has."""
+    """Whether the least size that it needs, with letters of twice their size, is no more than what it has; or than the least of the
+    window, for one that changes with its width."""
     settings = Gtk.Settings.get_default()
     before = settings.props.gtk_xft_dpi
     settings.props.gtk_xft_dpi = 2 * 96 * 1024
     rest(0.05)
     least = win.get_first_child().measure(Gtk.Orientation.HORIZONTAL, -1)[0]
     high = win.get_first_child().measure(Gtk.Orientation.VERTICAL, win.get_width())[0]
+    if split := getattr(win, "split", None):
+        least, has = max(one.get_child().measure(Gtk.Orientation.HORIZONTAL, -1)[0] for one in (split.get_sidebar(), split.get_content())), win.props.width_request
+        settings.props.gtk_xft_dpi = before
+        return "fits" if least <= has else f"does not fit: {least} of {has}"
     settings.props.gtk_xft_dpi = before
     return "fits" if least <= win.get_width() and high <= win.get_height() else f"does not fit: {least}×{high} of {win.get_width()}×{win.get_height()}"
 
@@ -129,28 +134,33 @@ def ripple():
     def use(app, _argv):
         """What somebody does with it."""
         win = seen(app)
+        page = win.page
         draw(win, "ripple")
         print("ripple, big letters:", short(win), "| by keyboard:", by_keyboard(win))
-        print("ripple, as the file says:", win.rows["4-down"][0].get_selected_item().get_string(), "|", win.rows["3-up"][0].get_selected())
-        print("ripple, the hand:", *(win.rows[slot][0].get_selected_item().get_string() for slot in ("4-pinch", "4-spread")))
+        print("ripple, as the file says:", page.rows["4-down"][0].get_selected_item().get_string(), "|", page.rows["3-up"][0].get_selected())
+        print("ripple, the hand:", *(page.rows[slot][0].get_selected_item().get_string() for slot in ("4-pinch", "4-spread")))
         kept.choose("4-up", "terminal")
-        win.rows["3-sides"][0].set_selected(1)
+        page.rows["3-sides"][0].set_selected(1)
         print("ripple, the file:", " ".join(config.read_text().split()).replace("{ ", "{").replace(" }", "}"))
-        print("ripple, what Willow did is seen:", win.rows["4-up"][0].get_selected_item().get_string())
-        win.reset.emit("activated")
-        print("ripple, all of GNOME:", kept.written(), win.rows["4-up"][0].get_selected(), win.reset.get_sensitive())
+        print("ripple, what Willow did is seen:", page.rows["4-up"][0].get_selected_item().get_string())
+        page.reset.emit("activated")
+        print("ripple, all of GNOME:", kept.written(), page.rows["4-up"][0].get_selected(), page.reset.get_sensitive())
         with mock.patch.object(kept.whole, "write", side_effect=OSError(28, "no space")):
-            win.rows["3-sides"][0].set_selected(1)
-            print("ripple, not kept:", win.rows["3-sides"][0].get_selected(), words(win.toasts)[-1:])
-        win.scale.set_value(50)
-        until(lambda: not win.waiting, "the speed")
-        print("ripple, a speed:", kept.scroll_speed(), "log out:", win.later.get_visible())
-        wheel = [one.get_propagation_phase() for one in win.scale.observe_controllers() if isinstance(one, Gtk.EventControllerScroll)]
+            page.rows["3-sides"][0].set_selected(1)
+            print("ripple, not kept:", page.rows["3-sides"][0].get_selected(), words(page.toasts)[-1:])
+        page.scale.set_value(50)
+        until(lambda: not page.waiting, "the speed")
+        print("ripple, a speed:", kept.scroll_speed(), "log out:", page.later.get_visible())
+        wheel = [one.get_propagation_phase() for one in page.scale.observe_controllers() if isinstance(one, Gtk.EventControllerScroll)]
         print("ripple, a wheel over the speed:", *{one.value_nick for one in wheel})
-        win.scale.set_value(60)
+        for there in (False, True):
+            with mock.patch.object(app_module, "has_touchpad", lambda there=there: there):
+                page.watch()
+                print("ripple, a touchpad:", there, words(page)[:2])
+        page.scale.set_value(60)
         win.close()
         print("ripple, closed at once:", kept.scroll_speed(), kept.DROP_IN.is_file())
-    with mock.patch.object(app_module, "LIBRARY", library), mock.patch.object(kept, "LIBRARY", library):
+    with mock.patch.object(app_module, "LIBRARY", library), mock.patch.object(kept, "LIBRARY", library), mock.patch.object(app_module, "has_touchpad", lambda: True):
         opened(app_module.main, [], use)
 
 
@@ -162,20 +172,21 @@ def echo():
     def use(app, _argv):
         """What somebody does with it."""
         win = seen(app)
+        page = win.page
         draw(win, "echo")
         for why in ("log_out", "part_off", "part_old", ""):
             with mock.patch.object(app_module.shellext, "problem", return_value=why):
-                win.look()
-            print(f"echo, {why or 'it works'}:", win.banner.get_revealed() and win.banner.get_title(), "|", win.banner.get_button_label())
+                page.look()
+            print(f"echo, {why or 'it works'}:", page.banner.get_revealed() and page.banner.get_title(), "|", page.banner.get_button_label())
         with mock.patch.object(app_module.shellext, "problem", return_value=""), mock.patch.object(app_module.shellext, "turn_on") as on:
-            win.banner.emit("button-clicked")
+            page.banner.emit("button-clicked")
         print("echo, turned on:", on.called)
         print("echo, big letters:", short(win), "| by keyboard:", by_keyboard(win))
-        win.rows["disk"].set_active(False)
-        win.rows["usb"].set_active(True)
-        win.sounds.set_active(False)
+        page.rows["disk"].set_active(False)
+        page.rows["usb"].set_active(True)
+        page.sounds.set_active(False)
         print("echo, the file:", app_module.shellext.read(app_module.CONFIG))
-        with mock.patch.object(win.player, "play") as play:
+        with mock.patch.object(page.player, "play") as play:
             next(one for one in inside(win, Gtk.Button) if one.get_icon_name() == "media-playback-start-symbolic").emit("clicked")
         print("echo, heard:", Path(play.call_args.args[0]).name)
     opened(app_module.main, [], use)
@@ -246,46 +257,51 @@ def iris():
     def use(app, _argv):
         """What somebody does with it."""
         win = seen(app)
+        page = win.page
         used = {"now": True}
         win.is_active = lambda: used["now"] and win.get_visible()        # nobody uses a window of Broadway
 
         def ended(action):
             """A press, and what it says at the end."""
             action()
-            print("iris, meanwhile:", win.working, win.spinner.get_visible(), win.add_face.get_sensitive(), win.rows.get_sensitive())
-            until(lambda: not win.working, "kinobu-face")
-            return win.title.get_label(), win.said.get_label()
-        print("iris:", win.pages.get_visible_child_name())
+            print("iris, meanwhile:", page.working, page.spinner.get_visible(), page.add_face.get_sensitive(), page.rows.get_sensitive())
+            until(lambda: not page.working, "kinobu-face")
+            return page.title.get_label(), page.said.get_label()
+        print("iris:", page.pages.get_visible_child_name())
         state["camera"] = "/dev/video9"
-        win.look()
-        until(win.picture.get_paintable, "its picture")
+        with mock.patch.object(app_module, "COMMAND", "/nothing"):
+            page.look()
+            print("iris, a camera and no face unlock:", page.pages.get_visible_child_name(), state.get("on"))
+        page.look()
+        until(page.picture.get_paintable, "its picture")
         draw(win, "iris-none")
-        print("iris, a camera:", win.pages.get_visible_child_name(), "| big letters:", short(win), "| by keyboard:", by_keyboard(win))
+        print("iris, a camera:", page.pages.get_visible_child_name(), "| big letters:", short(win), "| by keyboard:", by_keyboard(win))
         state["says"] = "dark"
-        print("iris, not seen:", ended(lambda: win.add_face.emit("clicked")))
+        print("iris, not seen:", ended(lambda: page.add_face.emit("clicked")))
         state["says"] = "ok"
-        print("iris, added:", ended(lambda: win.add_face.emit("clicked")), win.rows.get_visible())
+        print("iris, added:", ended(lambda: page.add_face.emit("clicked")), page.rows.get_visible())
         draw(win, "iris-added")
-        until(win.picture.get_paintable, "its picture again")
-        win.on_delete()
+        until(page.picture.get_paintable, "its picture again")
+        page.on_delete()
         until(win.get_visible_dialog, "the question")
         ended(lambda: next(one for one in inside(win.get_visible_dialog(), Gtk.Button) if one.get_label() == app_module.t("delete")).emit("clicked"))
-        print("iris, deleted:", win.add_face.get_visible(), "| what was asked, and the camera then:", asked)
+        print("iris, deleted:", page.add_face.get_visible(), "| what was asked, and the camera then:", asked)
         state["sees"] = False
-        until(lambda: win.said.get_label() == app_module.t("why_busy"), "that somebody else has it")
+        until(lambda: page.said.get_label() == app_module.t("why_busy"), "that somebody else has it")
         state["sees"] = True
-        win.look()
-        until(lambda: win.picture.get_paintable() and not win.said.get_label(), "its picture, a third time")
+        page.look()
+        until(lambda: page.picture.get_paintable() and not page.said.get_label(), "its picture, a third time")
         used["now"] = False
         win.notify("is-active")
-        print("iris, the screen is locked: the camera is", "on" if state["on"] else "off", win.picture.get_paintable())
+        print("iris, the screen is locked: the camera is", "on" if state["on"] else "off", page.picture.get_paintable())
         used["now"] = True
         win.notify("is-active")
-        until(win.picture.get_paintable, "its picture, back at the desktop")
+        until(page.picture.get_paintable, "its picture, back at the desktop")
         win.close()
         print("iris, closed: the camera is", "on" if state["on"] else "off", os.environ["OPENCV_VIDEOIO_V4L_SELECT_TIMEOUT"])
     with mock.patch.dict(sys.modules, cv2=cv2), mock.patch.object(app_module, "infrared", lambda: state["camera"]), \
-            mock.patch.object(app_module, "has_face", lambda: state["face"]), mock.patch.object(app_module.subprocess, "run", command):
+            mock.patch.object(app_module, "has_face", lambda: state["face"]), \
+            mock.patch.object(app_module, "COMMAND", "/bin/true"), mock.patch.object(app_module.subprocess, "run", command):
         opened(app_module.main, [], use)
 
 
@@ -427,7 +443,7 @@ def half():
     sys.__excepthook__ = lambda _kind, fault, _where: print("half,", fault)
     broken = mock.Mock(side_effect=ValueError("no more"))
     with mock.patch.object(launcher, "tell", told.append), mock.patch.object(choices.Choices, "finish", broken), \
-            mock.patch.object(iris.Window, "face_page", broken), mock.patch.object(repair.Window, "show_state", broken), \
+            mock.patch.object(iris.FacePage, "face_page", broken), mock.patch.object(repair.Window, "show_state", broken), \
             mock.patch.object(shellext, "problem", return_value=""), mock.patch.object(repair.Gio, "bus_get_sync"), \
             mock.patch.object(Adw.Application, "run", lambda app, argv: (apps.append(app), run(app, argv))[1]), \
             mock.patch.object(Gio.Application, "get_default", lambda: apps[-1]):        # each one is a program of its own
@@ -489,6 +505,167 @@ def sprout():
     opened(app_module.main, [], use)
 
 
+def in_sight(win):
+    """What is under a window's breakpoints, which wait for a frame before they show it; wide again, for large letters make it narrow."""
+    def shown():
+        """Whether the keyboard gets there."""
+        win.split.set_collapsed(False)
+        one = win.split
+        while one is not win:
+            one.set_child_visible(True)
+            one = one.get_parent()
+        return win.child_focus(Gtk.DirectionType.TAB_FORWARD)
+    until(shown, "what is in the window")
+
+
+def startup():
+    """The apps that open at the login: as others wrote them, each thing that can be done with one, and the two ways of adding another."""
+    from kinobu.apps import grove, startup_page
+    from kinobu.apps import startup as kept
+    apps = HOME / ".local/share/applications"
+    apps.mkdir(parents=True)
+    for name, more in (("spotify", "Icon=spotify"), ("Ñandú", ""), ("notes", "Comment=x")):
+        (apps / f"{name}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName={name.capitalize()} & <co>\nExec=true --{name} %U\n{more}\n")
+    folder = kept.FOLDER
+    folder.mkdir(parents=True)
+    (folder / "spotify.desktop").symlink_to(apps / "spotify.desktop")
+    for name, rest_of_it in (("mine", "Name=Mine\nExec=sh -c \"sleep 10 && true --mine\""), ("gone", "Name=Gone\nExec=not-there"),
+                             ("twice", "Name=Twice\nExec=true --spotify"), ("bad", "Name=Bad"), ("off", "Name=Off\nExec=true --off\nHidden=true")):
+        (folder / f"{name}.desktop").write_text(f"[Desktop Entry]\nType=Application\n{rest_of_it}\n")
+
+    def use(app, argv):
+        """What somebody does with it."""
+        ask(argv)
+        win = app.get_active_window()
+        page = win.sections["startup"].page
+        until(lambda: len(page.rows) == 6, "the list")
+
+        def rows():
+            """What the list says, in its order."""
+            return [f"{row.get_title()}: {row.get_subtitle()}{' !' * row.warning.get_visible()}" for row in page.list if isinstance(row, startup_page.Row)]
+
+        def row(name):
+            """One of them."""
+            return page.rows[folder / f"{name}.desktop"]
+        in_sight(win)
+        draw(win, "startup")
+        print("startup:", rows())
+        print("startup, big letters:", short(win), in_sight(win) or "| by keyboard:", by_keyboard(win), "| named:", Gtk.test_accessible_has_property(row("gone").switch, Gtk.AccessibleProperty.LABEL))
+        print("startup, its command is shown:", {name: row(name).command.get_visible() for name in ("spotify", "mine", "twice")}, row("mine").command.get_text())
+        row("mine").set_expanded(True)
+        row("mine").wait.set_value(20)
+        row("mine").wait.set_value(25)
+        row("off").switch.set_active(True)
+        print("startup, while a wait is chosen:", kept.Entry(folder / "mine.desktop").command.wait, row("mine").wait.get_value())
+        until(lambda: not row("mine").waiting, "the wait")
+        print("startup, waits:", kept.Entry(folder / "mine.desktop").command, "| on:", rows()[3], "| still open:", row("mine").get_expanded())
+        row("spotify").wait.set_value(5)
+        row("spotify").save_wait()
+        print("startup, a link:", (folder / "spotify.desktop").is_symlink(), (apps / "spotify.desktop").read_text().count("sleep"), kept.Entry(folder / "spotify.desktop").command)
+        row("twice").switch.set_active(False)
+        print("startup, only one of the two:", rows()[-1:], [one for one in rows() if one.startswith("Spotify")])
+        command = row("mine").command
+        for text in ("true 'a", "not-there", "cd /tmp && true"):
+            command.set_text(text)
+            command.emit("apply")
+            print("startup, another command:", kept.Entry(folder / "mine.desktop").command.shown(), words(page.toasts)[-1:] if text != "cd /tmp && true" else "")
+        command.set_text("half ty")
+        (folder / "new.desktop").write_text("[Desktop Entry]\nType=Application\nName=New\nExec=true --new\n")
+        until(lambda: len(page.rows) == 7, "one that somebody else puts")
+        print("startup, half typed:", command.get_text(), "| another's:", rows()[3])
+        with mock.patch.object(kept.whole, "write", side_effect=OSError(28, "no space")):
+            row("new").switch.set_active(False)
+            print("startup, not kept:", row("new").switch.get_active(), words(page.toasts)[-1:])
+        with mock.patch.object(kept.Gio.File, "trash", lambda file, _stop: os.unlink(file.get_path())):
+            row("new").out.emit("clicked")
+        print("startup, taken out:", len(page.rows), (folder / "new.desktop").exists(), end=" ")
+        next(one for one in inside(page.toasts, Gtk.Button) if one.get_label() == "Undo").emit("clicked")
+        print("and back:", len(page.rows), kept.Entry(folder / "new.desktop").command.shown())
+
+        dialog = startup_page.AppDialog(page)
+        dialog.present(page)
+        rest()
+        there = [one.get_title() for one in dialog.list if "<co>" in one.get_title()]
+        dialog.search.set_text("NANDU co")
+        dialog.look_for()
+        draw(win, "startup-add")
+        print("startup, to be added:", there, "| looked for:", [one.get_title() for one in dialog.list if one.get_child_visible()], end=" ")
+        dialog.search.set_text("nobody")
+        dialog.look_for()
+        print(dialog.stack.get_visible_child_name())
+        dialog.search.set_text("nandu")
+        dialog.search.emit("activate")
+        until(lambda: folder / "Ñandú.desktop" in page.rows, "the app")
+        print("startup, an app:", kept.Entry(folder / "Ñandú.desktop").command, row("Ñandú").get_expanded())
+        dialog = startup_page.CommandDialog(page)
+        dialog.present(page)
+        rest()
+        print("startup, a command: ready:", dialog.ready.get_sensitive(), end=" ")
+        dialog.name.set_text("Copy <my> notes")
+        dialog.command.set_text("cp 'a")
+        dialog.ready.emit("clicked")
+        print(dialog.ready.get_sensitive(), dialog.wrong.get_label(), end=" ")
+        draw(win, "startup-command")
+        dialog.command.set_text("cd ~ && true $HOME")
+        print(dialog.wrong.get_visible())
+        dialog.ready.emit("clicked")
+        until(lambda: folder / "copy-my-notes.desktop" in page.rows, "the command")
+        print("startup, added:", [one for one in rows() if one.startswith("Copy")], kept.Entry(folder / "copy-my-notes.desktop").command.line)
+        row("mine").wait.set_value(3)
+        win.close()
+        print("startup, closed at once:", kept.Entry(folder / "mine.desktop").command.wait)
+    opened(grove.main, ["startup"], use)
+
+
+def grove():
+    """Grove: a section is made when it is seen, a second call brings another one, and each page is told when it is looked at and when not."""
+    from kinobu import look as engine
+    from kinobu.apps import grove as app_module
+    from kinobu.apps import iris, ripple
+    from kinobu.apps import ripple_settings as kept
+    library, state = HOME / "libkinobu-scroll.so", {"touchpad": True}
+    library.write_text("")
+
+    def use(app, argv):
+        """What somebody does with it."""
+        ask(argv)
+        win = app.get_active_window()
+        until(lambda: win.get_width() > 0, "the window")
+        win.is_active = win.get_visible                             # nobody uses a window of Broadway
+        print("grove:", [win.column.get_item(at).get_title() for at in range(len(app_module.SECTIONS))], "| made:", [*win.sections], "| seen:", win.split.get_content().get_tag())
+        for words_of in (["touchpad"], ["look", "icons"], ["nothing"], [], ["face"], ["notices"], ["startup"]):
+            ask(["grove", *words_of])
+            in_sight(win)
+            now = win.split.get_content()
+            print("grove, asked for", *words_of, "|", now.get_tag(), now.page.tabs and now.page.tabs.get_visible_child_name(), "windows:", len(app.get_windows()),
+                  "in the column:", win.column.get_selected_item().get_title(), "| in use:", [name for name, one in win.sections.items() if one.page.in_use()])
+            draw(win, f"grove-{now.get_tag()}")
+            print("grove, big letters:", short(win), in_sight(win) or "| by keyboard:", by_keyboard(win))
+        print("grove, with the arrows:", *(win.column.set_selected(at) or win.split.get_content().get_tag() for at in range(5)))
+        look, touchpad = win.sections["look"], win.sections["touchpad"].page
+        win.split.set_collapsed(True)
+        win.narrow(True)
+        ask(["grove", "look"])
+        print("grove, narrow: the tabs below:", look.tabs.get_reveal(), look.bar.get_title_widget(), "| the page over the column:", win.split.get_show_content(), end=" ")
+        win.split.set_show_content(False)
+        win.column.set_selected(1)
+        print("| an arrow brings nothing:", win.split.get_show_content(), end=" ")
+        win.column.emit("activated", 0)
+        print("| a press does:", win.split.get_show_content(), win.split.get_content().get_tag())
+        win.narrow(False)
+        print("grove, wide again:", look.tabs.get_reveal(), look.bar.get_title_widget() is look.above)
+        touchpad.scale.set_value(65)
+        card = next(one for one in look.page.theme_cards if one.theme["id"] == "nord")
+        card.button.emit("clicked")
+        win.close()
+        print("grove, closed while a theme is put:", win.get_visible(), len(app.get_windows()), "| the speed that was being moved:", kept.scroll_speed())
+        until(lambda: not app.get_windows(), "the end of it")
+        print("grove, and it is put:", engine.current()[0])
+    with mock.patch.object(ripple, "LIBRARY", library), mock.patch.object(kept, "LIBRARY", library), mock.patch.object(ripple, "has_touchpad", lambda: state["touchpad"]), \
+            mock.patch.object(iris, "infrared", lambda: ""):
+        opened(app_module.main, [], use)
+
+
 def turned(path, width, height):
     """A photo made with the camera on its side: it says so, and its dots are as they came."""
     GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, width, height).savev(str(path), "jpeg", [], [])
@@ -524,34 +701,35 @@ def seasons():
             """What somebody does with it."""
             ask(argv)
             win = app.get_active_window()
+            page = win.page
             until(lambda: win.get_width() > 0, "the window")
             print("said:", said)
-            print("cards:", sorted(card.theme["id"] for card in win.theme_cards))
-            pages = [win.stack.get_visible_child_name()]
-            packs = win.pages[0].cards
+            print("cards:", sorted(card.theme["id"] for card in page.theme_cards))
+            pages = [page.stack.get_visible_child_name()]
+            packs = page.pages[0].cards
             print("samples of a page that nobody sees:", sum(card.drawn_for is not None for card in packs))
-            for page in ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds"):
-                win.stack.set_visible_child_name(page)
+            for tab in ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds"):
+                page.stack.set_visible_child_name(tab)
                 rest()
-                draw(win, f"seasons-{page}")
+                draw(win, f"seasons-{tab}")
             until(lambda: all(card.drawn_for for card in packs), "the icons")
             photo = turned(HOME / "photo.jpg", 3000, 1500)
-            here, broken = win.pages[3].cards[:2]
+            here, broken = page.pages[3].cards[:2]
             here.path, broken.path = str(photo), str(HOME / "none.jpg")
-            win.stack.set_visible_child_name("wallpapers")
+            page.stack.set_visible_child_name("wallpapers")
             for card in (here, broken):
                 card.canvas.queue_draw()
             until(lambda: len(drawn.PICTURES.there) == 2, "the photo")
             read = drawn.PICTURES.there
             print("a photo that was turned:", read[str(photo)].get_width(), read[str(photo)].get_height(), "one that is gone:", read[broken.path])
             ask(["seasons"])
-            pages.append(win.stack.get_visible_child_name())
+            pages.append(page.stack.get_visible_child_name())
             ask(["seasons", "--page", "icons"])
-            print("pages:", *pages, win.stack.get_visible_child_name(), "windows:", len(app.get_windows()))
-            rock = next(card for card in win.theme_cards if card.theme["id"] == "rock")
+            print("pages:", *pages, page.stack.get_visible_child_name(), "windows:", len(app.get_windows()))
+            rock = next(card for card in page.theme_cards if card.theme["id"] == "rock")
             rock.button.emit("clicked")
             print("while it works:", rock.more.get_sensitive(), rock.button.get_sensitive())
-            until(lambda: engine.current()[0] == "rock" and not win.working, "the theme")
+            until(lambda: engine.current()[0] == "rock" and not page.working, "the theme")
             rest()
             print("applied:", [one for one in said if "Rock" in one[0]], engine.current(), "in use:", rock.badge.get_visible())
         opened(app_module.main, ["--page", "cursors"], use)
@@ -578,14 +756,15 @@ def pressed():
         """What somebody does with it."""
         ask(argv)
         win = app.get_active_window()
+        page = win.page
         until(lambda: win.get_width() > 0, "the window")
-        icons, _cursors, fonts, _walls, sounds = win.pages
+        icons, _cursors, fonts, _walls, sounds = page.pages
 
         def press(what, act, now):
             """Once; then, how many things were asked for, and how it is."""
             asked.clear()
             act()
-            until(lambda: not win.working, what)
+            until(lambda: not page.working, what)
             rest(0.02)
             print(f"{what}:", len(asked), now())
         press("icons of their own", lambda: icons.follow.row.set_active(False), lambda: (bool(engine.read_look()["icons"]), icons.follow.row.get_active()))
@@ -595,30 +774,30 @@ def pressed():
         press("larger letters", lambda: size.set_value(13), lambda: (engine.read_look()["interface_font"].rsplit(" ")[-1], size.get_value()))
         login = sounds.groups[0]
         press("no sound", lambda: login.switch.set_active(False), lambda: (engine.read_look()["login_sound"], login.switch.get_active()))
-        press("panels", lambda: win.panels.set_active(False), lambda: (engine.read_look()["panels"], win.panels.get_active()))
+        press("panels", lambda: page.panels.set_active(False), lambda: (engine.read_look()["panels"], page.panels.get_active()))
 
         def card(name):
             """The card of a theme."""
-            return next(one for one in win.theme_cards if one.theme["id"] == name)
+            return next(one for one in page.theme_cards if one.theme["id"] == name)
         card("gruvbox").chips["light"].set_active(True)
         engine.apply("nord", "snow-storm")
         engine.pick(interface_font="Ubuntu Sans 15")
         until(lambda: card("nord").palette == "snow-storm" and size.get_value() == 15, "what somebody else changed")
         engine.settings("org.gnome.desktop.interface").set_string("font-name", "Ubuntu Sans 17")
-        win.look_again()
+        page.look()
         print("a font of GNOME's Settings:", size.get_value(), fonts.follow.row.get_active())
         print("what others did is seen: in use:", not card("nord").button.get_sensitive(), "| another palette can be chosen, and stays:", end=" ")
         card("nord").chips["polar-night"].set_active(True)
-        win.refresh()
+        page.refresh()
         print(card("nord").palette, card("nord").button.get_sensitive())
         engine.new_theme("nord", "Mine")
-        win.reload_themes()
+        page.reload_themes()
         print("the cards again:", card("nord").palette, card("gruvbox").palette, card("mine").palette)
         engine.settings("org.gnome.desktop.interface").set_string("color-scheme", "prefer-dark")
         engine.apply("mine", "snow-storm")
         engine.settings("org.gnome.desktop.interface").set_string("color-scheme", "prefer-dark")
-        win.refresh()
-        editor = app_module.ColourEditor(win, engine.load("mine"), "snow-storm")
+        page.refresh()
+        editor = app_module.ColourEditor(page, engine.load("mine"), "snow-storm")
         editor.present(win)
         editor.edits["snow-storm"]["accent"] = "#3B5B8A"
         press("a colour of the light palette, with GNOME in dark", lambda: editor.on_save(None),
@@ -630,14 +809,14 @@ def pressed():
         there = {"id": "slow", "resolution": "1x1", "url": "", "thumb": ""}
         with mock.patch.object(wallhaven, "search", lambda *_args: ([], None)), \
                 mock.patch.object(wallhaven, "download", lambda one, _to: str(second) if one["id"] == "quick" else slow.wait(20) and str(HOME / "first.png")):
-            finder = walls.WallhavenWindow(win)
+            finder = walls.WallhavenWindow(page)
             finder.present()
             asked.clear()
             finder.use(there, 0)
             finder.use({**there, "id": "quick"}, 0)
-            until(lambda: win.working == 1, "the second picture")
+            until(lambda: page.working == 1, "the second picture")
             slow.set()
-            until(lambda: not win.working, "the first picture")
+            until(lambda: not page.working, "the first picture")
             print("of two pictures, the last one that was asked for:", Path(engine.read_look()["wallpapers"][0]).name, len(asked))
             slow.clear()
             finder.use(there, None)
@@ -666,26 +845,27 @@ def kept():
         """What somebody does with it."""
         ask(argv)
         win = app.get_active_window()
+        page = win.page
         until(lambda: win.get_width() > 0, "the window")
         print("its least width, with a long name and large letters:", win.measure(Gtk.Orientation.HORIZONTAL, -1)[0] < 700)
         named = [one for one in inside(win, Gtk.Button) if one.get_mapped() and one.get_label() == "Apply" or "palette-chip" in one.get_css_classes()]
         print("named for who does not see:", len(named) > 20, all(Gtk.test_accessible_has_property(one, Gtk.AccessibleProperty.LABEL) for one in named))
 
-        win.stack.set_visible_child_name("icons")
+        page.stack.set_visible_child_name("icons")
         rest()
-        card = next(one for one in win.pages[0].cards if not one.button.get_sensitive() or one.button.get_visible())
-        win.pages[0].follow.row.set_active(False)
-        until(lambda: not win.working, "icons of their own")
+        card = next(one for one in page.pages[0].cards if not one.button.get_sensitive() or one.button.get_visible())
+        page.pages[0].follow.row.set_active(False)
+        until(lambda: not page.working, "icons of their own")
         rest()
         card.button.grab_focus()
         card.button.emit("clicked")
-        until(lambda: not win.working, "the icons")
+        until(lambda: not page.working, "the icons")
         rest()
         near = win.get_focus()
         print("used with the keyboard, it goes on beside it:", card.button.get_visible(), near is not None and near.get_ancestor(Gtk.FlowBox) is not None)
 
         theme = engine.load(mine.name)
-        editor = app_module.ColourEditor(win, theme, "polar-night")
+        editor = app_module.ColourEditor(page, theme, "polar-night")
         editor.present(win)
         rest()
         print("the editor's least height:", editor.get_child().measure(Gtk.Orientation.VERTICAL, -1)[0] < 420, "to be closed:", editor.get_can_close())
@@ -701,13 +881,13 @@ def kept():
         rest()
         mine.chmod(0o500)
         editor.save.emit("clicked")
-        until(lambda: not win.working, "what cannot be saved")
+        until(lambda: not page.working, "what cannot be saved")
         rest()
         print("not saved:", editor.status.get_label().split(":")[:2], editor.edits["polar-night"], editor.save.get_sensitive(), editor.get_can_close())
         mine.chmod(0o700)
         editor.side_buttons["left"].set_active(True)
         editor.save.emit("clicked")
-        until(lambda: not win.working, "the colours")
+        until(lambda: not page.working, "the colours")
         rest(0.4)
         made = engine.load(mine.name)
         print("saved:", made["palettes"]["polar-night"]["accent"], engine.button_side(made), len(inside(win, app_module.ColourEditor)))
@@ -723,7 +903,7 @@ def kept():
             return said
         with mock.patch.object(wallhaven, "search", search), mock.patch.object(wallhaven, "thumbnail", mock.Mock(side_effect=cut)), \
                 mock.patch.object(wallhaven, "full", mock.Mock(side_effect=cut)):
-            finder = walls.WallhavenWindow(win)
+            finder = walls.WallhavenWindow(page)
             finder.present()
             until(lambda: not finder.busy and len(answers) == 3, "the first answer")
             print("cut:", finder.stack.get_visible_child_name(), finder.again.get_visible(), end=" ")

@@ -54,7 +54,8 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/face.py`, `blocks/face.py`, `files/face/` | Face unlock (Iris): Howdy repacked on the computer as `kinobu-face`, with its own PAM profile |
 | `src/kinobu/catalogue.py` | The software menus (data) and the vendors' sources with their key fingerprints |
 | `src/kinobu/ollama.py` | Ollama put, renewed and served without its installer |
-| `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo, Iris) and the reader of the screen's text (`screen_text.py`: no window). A big one is in several files: `seasons_*.py`, `willow_*.py` |
+| `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo, Iris) and the reader of the screen's text (`screen_text.py`: no window). A big one is in several files: `seasons_*.py`, `willow_*.py`. The ones of settings are a `Page` (`page.py`), which lives in a window of its own or in Grove |
+| `src/kinobu/apps/grove.py`, `startup*.py` | Grove (specs/grove/), one window for all the settings, **asleep**: nothing opens it until it takes the place of Seasons, Ripple, Echo and Iris. What opens at the login (`startup.py`: no window) and its page |
 | `src/kinobu/look/` | The theme engine and `kinobu-theme` (`command.py`), without a window: a module for each part, none asks for one that is below it, and what the apps use is in its `__init__.py`. In a test, `tests/unit/engine.py` has them all as one |
 | `src/kinobu/willow/` | Willow without its windows (the talk, `talk.py`, that decides, and its parts; settings, prompt, Claude Code, hearing, speaking; its tools, the desk that decides which ask first, and the MCP server that brings the calls): no GTK, tested alone |
 | `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash`, `kinobu-face` |
@@ -170,6 +171,6 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 - **Looking at the desktop**: `bash tests/desktop/shots.sh SCENE OUT_DIR` runs a headless GNOME
   Shell with a fake home and takes screenshots (`tests/desktop/scenes/`). Willow's capsule in each of its moments, with nothing real behind:
   `scenes/willow.sh`, or `python3 tests/desktop/willow_scene.py SCENE` on any desktop. What the extension does with the person's text, when it goes wrong: `scenes/hands.sh`; GNOME's "Dark Style": `scenes/dark-style.sh`. The wallpaper of each workspace: `scenes/wallpapers.sh` (its `wallpapers.txt`, every line `ok` and the last `END`; its parts at once, with `KINOBU_PARTS`, a minute). With another extension: its folder in `KINOBU_EXTENSIONS`. With Ubuntu's dock on two screens: `KINOBU_SCREENS="1280x800 1600x900"` and
-  `scenes/willow-dock.sh` (its `places.txt`). How quick and how light Willow is: `scenes/willow-figures.sh` (its
+  `scenes/willow-dock.sh` (its `places.txt`). Grove, page by page, with no camera looked for: `scenes/grove.sh`. How quick and how light Willow is: `scenes/willow-figures.sh` (its
   `figures.txt`; `KINOBU_LEAKS=100` opens and closes it so many times first), to be compared before and after a change inside.
 - **A clean computer**: the test VM of testing.md §5 (Ubuntu's own ISO, autoinstall, snapshots).

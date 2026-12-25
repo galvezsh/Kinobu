@@ -85,7 +85,7 @@ class SoundGroup:
                 self.refresh(self.win.state)
                 return
             self.pick(path, t("sound_now_own"))
-        dialog.open(self.win, None, chosen)
+        dialog.open(self.win.get_root(), None, chosen)
 
     def refresh(self, state, busy=False):
         """The sound that is chosen. While something is being changed the controls stay as they were put."""

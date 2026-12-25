@@ -2,6 +2,7 @@
 
 import contextlib
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -95,7 +96,10 @@ class TestWindows(unittest.TestCase):
                      'ripple, the file: {"later": 1, "gestures": {"3-up": "explode", "5-up": "apps", "4-down": "lock", "4-pinch": "apps", "4-up": "terminal", "3-sides": "windows"}}',
                      "ripple, what Willow did is seen: Terminal", "ripple, all of GNOME: {} 0 False",
                      "ripple, not kept: 0 ['It could not be saved: the disk may be full']", "ripple, a speed: 50 log out: True", "ripple, closed at once: 60 True",
-                     "ripple, a wheel over the speed: none", "echo, log_out: Log out and in once so that these notices start working. | None",
+                     "ripple, a wheel over the speed: none",
+                     "ripple, a touchpad: False ['No touchpad was found', 'Connect one and its gestures will appear here.']",
+                     "ripple, a touchpad: True ['Choose what happens when you swipe, close or open your fingers on the touchpad. It works as soon as you choose it.', 'Three fingers']",
+                     "echo, log_out: Log out and in once so that these notices start working. | None",
                      "echo, part_off: Kinobu's part in GNOME is off, and this does not work without it | Turn it on",
                      "echo, part_old: Kinobu's part in GNOME is not made for this version of GNOME yet | ", "echo, it works: False | ", "echo, turned on: True",
                      "echo, big letters: fits | by keyboard: 15", "echo, the file: {'off': ['of a newer one', 'disk'], 'agent_sounds': False}",
@@ -103,7 +107,7 @@ class TestWindows(unittest.TestCase):
                      "repair, big letters: fits | by keyboard: 3", "repair, failed: ['R&D <2026>', 'It could not be repaired here. Plug it into a Windows computer, open "
                      "its Properties > Tools and choose Check.'] ['Close']", "repair, done: ['It opens again', 'R&D <2026>'] ['Close', 'Open folder']",
                      "repair, gone: ['The drive is no longer plugged in']",
-                     "iris: none", "iris, a camera: face | big letters: fits | by keyboard: 1", "iris, meanwhile: True True False False",
+                     "iris: none", "iris, a camera and no face unlock: not here None", "iris, a camera: face | big letters: fits | by keyboard: 1", "iris, meanwhile: True True False False",
                      "iris, not seen: ('Look at the camera', 'The picture is too dark. Come closer, or the infrared light of this camera does not work in Linux.')",
                      "iris, added: ('Your face opens the lock screen', 'Done: your face opens the lock screen. Try it with Super+L.') True",
                      "iris, deleted: True | what was asked, and the camera then: [('add', False), ('add', False), ('clear', False)]",
@@ -115,6 +119,46 @@ class TestWindows(unittest.TestCase):
                      "sprout, its end: False False"):
             with self.subTest(line=line):
                 self.assertIn(f"{line}\n", out)
+        self.assertNotRegex(out, "markup|Traceback|CRITICAL")
+
+    def test_startup(self):
+        """What opens at the login: each entry as it is, whoever wrote it; each change goes to its file and to nothing else; what is half
+        typed is not lost, what is wrong is told, and what is taken out comes back."""
+        out = windows("startup")
+        for line in ("['Bad: Its file is not well written: it does not open !', 'Gone: Not installed any more: it does not open !', 'Mine: Opens 10 seconds after you log in', "
+                     "'Off: Off: it does not open', 'Spotify & <co>: It opens twice: “Twice” opens the same !', 'Twice: It opens twice: “Spotify & <co>” opens the same !']",
+                     "its command is shown: {'spotify': False, 'mine': True, 'twice': False} true --mine", "while a wait is chosen: 10 25.0",
+                     "waits: Command(words=('true', '--mine'), line='', wait=25) | on: Off: Opens when you log in | still open: True",
+                     "a link: False 0 Command(words=('true', '--spotify'), line='', wait=5)",
+                     "only one of the two: ['Twice: Off: it does not open'] ['Spotify & <co>: Opens 5 seconds after you log in']",
+                     "another command: true --mine ['Something is missing in the command: look for a quotation mark that is not closed.']",
+                     "another command: true --mine ['This computer has no program with that name: look at the first word.']", "another command: cd /tmp && true ",
+                     "half typed: half ty | another's: New: Opens when you log in", "not kept: True ['It could not be saved: the disk may be full']",
+                     "taken out: 6 False and back: 7 true --new", "to be added: ['Ñandú & <co>', 'Notes & <co>'] | looked for: ['Ñandú & <co>'] none",
+                     "an app: Command(words=('true', '--Ñandú'), line='', wait=0) True",
+                     "a command: ready: False True Something is missing in the command: look for a quotation mark that is not closed. False",
+                     "added: ['Copy <my> notes: Opens when you log in'] cd ~ && true $HOME", "closed at once: 3"):
+            with self.subTest(line=line):
+                self.assertRegex(out, rf"(?m)^startup(, |: ){re.escape(line)}$")
+        self.assertIn("startup, big letters: fits | by keyboard: 15 | named: True\n", out)
+        self.assertNotRegex(out, "markup|Traceback|CRITICAL")
+
+    def test_grove(self):
+        """One window for all: a section is made when it is seen; a second call, the arrows and a press bring another one; only the one that
+        is seen is in use, for the camera; and closed while a theme is put on, that ends."""
+        out = windows("grove")
+        for line in ("grove: ['Look', 'Notices', 'Startup apps', 'Touchpad', 'Face unlock'] | made: ['look'] | seen: look",
+                     "grove, asked for touchpad | touchpad None windows: 1 in the column: Touchpad | in use: ['touchpad']",
+                     "grove, asked for look icons | look icons windows: 1 in the column: Look | in use: ['look']",
+                     "grove, asked for nothing | look icons windows: 1 in the column: Look | in use: ['look']",
+                     "grove, asked for face | face None windows: 1 in the column: Face unlock | in use: ['face']",
+                     "grove, with the arrows: look notices startup touchpad face",
+                     "grove, narrow: the tabs below: True None | the page over the column: True | an arrow brings nothing: False | a press does: True look",
+                     "grove, wide again: False True", "grove, closed while a theme is put: False 1 | the speed that was being moved: 65", "grove, and it is put: nord"):
+            with self.subTest(line=line):
+                self.assertIn(f"{line}\n", out)
+        self.assertEqual([line.rpartition(": ")[2] for line in out.splitlines() if "by keyboard" in line], ["12", "40", "40", "40", "2", "16", "3"])
+        self.assertEqual(out.count("grove, big letters: fits |"), 7)
         self.assertNotRegex(out, "markup|Traceback|CRITICAL")
 
     def test_half(self):

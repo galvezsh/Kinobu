@@ -9,8 +9,9 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from kinobu import look as engine  # noqa: E402
+from kinobu.apps.page import named  # noqa: E402
 from kinobu.apps.seasons_drawn import Canvas, Look, draw_chip, draw_preview, draw_swatches  # noqa: E402
-from kinobu.apps.seasons_parts import T, badge, named, notice, t, told  # noqa: E402
+from kinobu.apps.seasons_parts import T, badge, notice, t, told  # noqa: E402
 
 
 class ThemeCard(Gtk.Box):

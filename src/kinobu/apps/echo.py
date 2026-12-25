@@ -1,4 +1,4 @@
-"""Echo's window: the sounds of the agents' notices and which notices about the computer Kinobu gives. It writes
+"""Echo's page: the sounds of the agents' notices and which notices about the computer Kinobu gives. It writes
 ~/.config/kinobu/echo.json ({"off": [...], "agent_sounds": true}). Kinobu's GNOME extension (files/extension,
 notices.js) follows "off" and gives the computer's; kinobu-notify gives the agents' and reads "agent_sounds"."""
 
@@ -11,7 +11,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GObject, Gtk  # noqa: E402
 
-from kinobu.apps import choices, shellext  # noqa: E402
+from kinobu.apps import choices, page, shellext  # noqa: E402
 from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.apps.player import Player  # noqa: E402
 from kinobu.paths import files_dir  # noqa: E402
@@ -50,12 +50,12 @@ def agent_sounds() -> bool:
     return shellext.read(CONFIG).get("agent_sounds") is not False
 
 
-class Window(choices.Choices):
+class NoticesPage(choices.Choices):
     """The agents' sounds, and one switch per notice about the computer."""
 
-    def __init__(self, app: Adw.Application) -> None:
-        """Build the window from the file."""
-        super().__init__(app, "Echo", t, 790)
+    def __init__(self) -> None:
+        """Build the page from the file."""
+        super().__init__(t)
         self.player = Player()
         self.rows: dict[str, Adw.SwitchRow] = {}
         group = Adw.PreferencesGroup(title=t("computer"))
@@ -66,7 +66,7 @@ class Window(choices.Choices):
             self.rows[name] = row
         self.page.add(self.agents_group())
         self.page.add(group)
-        self.finish("notifications", "")
+        self.finish("notifications")
 
     def agents_group(self) -> Adw.PreferencesGroup:
         """The switch of the agents' sounds, and each sound with Listen."""
@@ -99,7 +99,7 @@ class Window(choices.Choices):
 
 def main(_argv: list[str] | None = None) -> int:
     """Open the window (or bring the open one to the front)."""
-    return choices.main(APP_ID, Window)
+    return page.main(APP_ID, lambda app: page.Alone(app, NoticesPage(), "Echo", t("subtitle"), 620, 790))
 
 
 if __name__ == "__main__":
