@@ -288,6 +288,9 @@ class World:
         if cmd == "ubuntu-drivers":
             if rest[0] == "install":
                 self.m.sys.apt.pkgs.update({d: "1.0" for d in self.drivers})
+                brought = {d.replace("nvidia-driver", "libnvidia-gl").removesuffix("-open") for d in self.drivers if d.startswith("nvidia-")}
+                self.m.sys.apt.pkgs.update(dict.fromkeys(brought, "1.0"))
+                self.m.sys.apt.automatic |= brought
                 return (0, "")
             return (0, "".join(DEVICE.format(d) for d in self.drivers))
         if cmd == "pgrep":

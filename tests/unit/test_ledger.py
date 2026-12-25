@@ -308,7 +308,7 @@ class TestEverythingIsWrittenDown(unittest.TestCase):
         differs = {kind: {n for n in {**self.before[kind], **now} if self.before[kind].get(n, 0) != now.get(n, 0)}
                    for kind, now in after.items()}
         self.assertEqual([p for p in differs["file"] | differs["link"] if not self.covered(p)], [])
-        self.assertEqual(differs["apt"], self.names("apt", "gone", "driver"))
+        self.assertEqual(differs["apt"] - self.w.m.sys.apt.automatic, self.names("apt", "gone", "driver"))
         self.assertEqual(differs["setting"], {i.name for i in self.ledger.items("setting") if not i.data.get("look")})
         differs["group"] = {name for name in differs["group"] if "ollama" not in name}
         for kind in ("snap", "unit", "group", "arch"):
@@ -506,6 +506,7 @@ class TestRebuilt(TestEverythingIsWrittenDown):
             apt.foreign = {"i386"} if allowed else set()
             self.rebuild()
             self.assertEqual([(item.name, item.sure, item.program) for item in self.ledger.items("arch")], found, (steam, allowed))
+            self.assertEqual(("libgl1:i386" in self.names("apt")), steam)
         for cut in (True, False):
             self.ledger.record("arch", "i386", user=False, program="steam")
             self.ledger.begin("20260102-100000") if cut else self.ledger.end()

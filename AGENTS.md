@@ -50,7 +50,7 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/{adopt,listing}.py` | That list rebuilt from the computer when it is missing, and without what is gone; `kinobu list` |
 | `src/kinobu/{removal,undo}.py`, `blocks/remove.py` | `kinobu remove`: the question and the screen; one thing of the list put back; the steps |
 | `src/kinobu/rollback.py` | `kinobu rollback`: the version to go back to and the hand-over to it (`update --restore`) |
-| `src/kinobu/blocks/` | One module per block (`kinobu`, `apt`, `apps`, `ai`, `voice`, `drivers`, `face`, `services`, `shell`, `desktop`, `own`, `look`, `branding`, `shortcuts`, `context`, `finish`) |
+| `src/kinobu/blocks/` | One module per block (`kinobu`, `apt`, `apps`, `ai`, `voice`, `drivers`, `gaming`, `face`, `services`, `shell`, `desktop`, `own`, `look`, `branding`, `shortcuts`, `context`, `finish`) |
 | `src/kinobu/face.py`, `blocks/face.py`, `files/face/` | Face unlock: Howdy repacked on the computer as `kinobu-face`, with its own PAM profile |
 | `src/kinobu/catalogue.py` | The software menus (data) and the vendors' sources with their key fingerprints |
 | `src/kinobu/ollama.py` | Ollama put, renewed and served without its installer |

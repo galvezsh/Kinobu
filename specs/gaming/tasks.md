@@ -20,7 +20,7 @@ T5 goes before T6: nothing of this is put on the author's computer before the te
   - Does: the menu, `steam`, its `Repo`, `i386_step`, `there_in_another_way`.
   - Like: `spotify` in `REPOS`
   - Check: a whole run in `world.py` with it ticked, again (nothing to do), with none (no `dpkg --add-architecture`), and with each of the other three Steams there; a line in `TestTakenOut`.
-- [ ] T4: The 32-bit half of the driver (AC5, AC6, AC7)
+- [x] T4: The 32-bit half of the driver (AC5, AC6, AC7)
   - Files: `blocks/gaming.py`, `blocks/__init__.py`, `tests/unit/test_blocks.py`
   - Check: unit tests with no NVIDIA, with one put in that same run, and with the branch changed between two updates.
 - [ ] T5: For real in the test VM (AC1 to AC14 but AC5 to AC7 with a card) `[high]`

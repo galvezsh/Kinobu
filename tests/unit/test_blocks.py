@@ -19,6 +19,7 @@ from kinobu.blocks import (
     context,
     desktop,
     drivers,
+    gaming,
     look,
     own,
     services,
@@ -423,7 +424,7 @@ class TestApps(unittest.TestCase):
         self.assertLessEqual({"steam-launcher", "steam-libs-i386:i386"}, set(w.m.sys.apt.pkgs))
         self.assertEqual({(i.kind, i.name) for i in w.m.sys.ledger.items() if i.program == "steam"}, {
             ("arch", "i386"), ("apt", "steam-launcher"), ("apt", "steam-libs-i386:i386"), ("file", "/usr/share/keyrings/steam.gpg"),
-            ("file", "/etc/apt/sources.list.d/steam-stable.list")})
+            ("file", "/etc/apt/sources.list.d/steam-stable.list"), *(("apt", f"{name}:i386") for name in gaming.MESA)})
         self.assertEqual((w.ctx.ui.report.warnings, planned(w)), ([], []))
         run(self.w)
         self.assertEqual(self.w.proc.ran("dpkg", "--add-architecture"), [])
@@ -689,6 +690,82 @@ class TestDrivers(unittest.TestCase):
         w.m.sys.proc.handler = handle
         run(w)
         self.assertIn('"nvidia-driver-595"', written[0])
+
+
+class TestGaming(unittest.TestCase):
+    """What the games of 32 bits need of the graphics card (specs/gaming/, AC5, AC6, AC7)."""
+
+    def setUp(self):
+        """A desktop with Steam ticked, its list open."""
+        self.w = World(chosen={"steam"})
+        self.addCleanup(self.w.close)
+        self.apt = self.w.m.sys.apt
+
+    def halves(self) -> set[str]:
+        """The packages of 32 bits that there are, but Steam's own."""
+        return self.apt.there_for("i386") - {"steam-libs-i386:i386"}
+
+    def updated(self) -> None:
+        """An update, with the list read again, as the command does it."""
+        self.w.ctx.mode = UPDATE
+        open_list(self.w.ctx, writing=True)
+        run(self.w, UPDATE)
+
+    def test_without_nvidia(self):
+        """Mesa's half alone, and a second run has nothing to do. A driver whose settings are all that is left does not count."""
+        self.w.m.sys.ledger.open(self.w.ctx.paths, VERSION, writing=True)
+        run(self.w)
+        self.assertEqual(self.halves(), {f"{name}:i386" for name in gaming.MESA})
+        self.assertEqual({i.program for i in self.w.m.sys.ledger.items("apt") if i.name in self.halves()}, {"steam"})
+        self.assertEqual((self.w.ctx.ui.report.warnings, planned(self.w)), ([], []))
+
+    def test_with_the_driver_of_the_same_run(self):
+        """NVIDIA's half too, of the version that has just been put; a server's one has its own."""
+        for driver, half in (("nvidia-driver-620-open", "libnvidia-gl-620"), ("nvidia-driver-595-server", "libnvidia-gl-595-server")):
+            w = World(chosen={"steam"})
+            self.addCleanup(w.close)
+            w.drivers = [driver]
+            run(w)
+            self.assertEqual({name for name in w.m.sys.apt.pkgs if name.startswith("libnvidia-gl")}, {half, f"{half}:i386"})
+            self.assertEqual(w.ctx.ui.report.warnings, [])
+
+    def test_another_branch(self):
+        """Ubuntu moves the driver to another branch, and back: the next update brings the half of the one that there is. It is not taken
+        for something that the person took out, though Mesa's is."""
+        self.w.drivers = ["nvidia-driver-595-open"]
+        self.w.m.sys.ledger.open(self.w.ctx.paths, VERSION, writing=True)
+        run(self.w)
+        del self.apt.pkgs["libgl1:i386"]
+        for old, new in (("595", "620"), ("620", "595")):
+            for name in (f"libnvidia-gl-{old}", f"libnvidia-gl-{old}:i386"):
+                del self.apt.pkgs[name]
+            self.apt.pkgs[f"libnvidia-gl-{new}"] = "1"
+            self.updated()
+            self.assertEqual(self.halves(), {"mesa-vulkan-drivers:i386", "libgl1-mesa-dri:i386", f"libnvidia-gl-{new}:i386"})
+        self.assertEqual(self.w.ctx.ui.report.warnings, [])
+
+    def test_versions_that_do_not_match(self):
+        """Ubuntu's archive has not the two halves alike yet: a warning, Mesa's comes, and the next update tries again."""
+        self.w.drivers = ["nvidia-driver-620-open"]
+        answer = self.w.proc.handler
+        self.w.proc.handler = lambda argv: (100, "") if argv[:3] == ["apt-get", "-s", "install"] and "libnvidia-gl-620:i386" in argv else answer(argv)
+        run(self.w)
+        self.assertEqual(self.halves(), {f"{name}:i386" for name in gaming.MESA})
+        self.assertEqual([text.split(" (")[0] for text in self.w.ctx.ui.report.warnings], ["Libnvidia-gl-620:i386 cannot be put with what this computer has"])
+        self.w.proc.handler = answer
+        self.updated()
+        self.assertIn("libnvidia-gl-620:i386", self.apt.pkgs)
+
+    def test_without_steam(self):
+        """Nothing of 32 bits: not with Steam unticked, nor in an update when it is there and they are not allowed. A plan with it ticked says it."""
+        w = World(chosen=set())
+        self.addCleanup(w.close)
+        w.drivers = ["nvidia-driver-620-open"]
+        run(w)
+        w.m.sys.apt.pkgs["steam-launcher"] = "1"
+        run(w, UPDATE)
+        self.assertEqual((w.m.sys.apt.there_for("i386"), w.m.sys.apt.foreign), (set(), set()))
+        self.assertIn("Install: mesa-vulkan-drivers:i386 libgl1-mesa-dri:i386 libgl1:i386", planned(self.w))
 
 
 class TestWhatIsNotEssential(unittest.TestCase):

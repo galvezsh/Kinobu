@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from kinobu import APP_ID, NAME, VERSION, catalogue, ollama
-from kinobu.blocks import ai, apt, branding, context, desktop, look, own, services, shell, shortcuts
+from kinobu.blocks import ai, apt, branding, context, desktop, gaming, look, own, services, shell, shortcuts
 from kinobu.blocks import kinobu as kinobu_block
 from kinobu.blocks.apps import door_files, repo_source
 from kinobu.blocks.common import render
@@ -34,7 +34,8 @@ def open_list(ctx: Ctx, writing: bool) -> set[str]:
         ledger.lists[part].update(found(ctx, part))
     for part, run in ledger.cut.items():
         complete(ledger.lists[part], found(ctx, part, run))
-    ledger.prune(gone(ctx), [str(ctx.paths.home / one) for one in ENDS])
+    drivers = [item.name for item in ledger.items("apt") if gaming.of_the_driver(item.name)]
+    ledger.prune(gone(ctx), [*(str(ctx.paths.home / one) for one in ENDS), *drivers])
     ledger.save()
     return rebuilt
 
@@ -210,6 +211,8 @@ def system_programs(ctx: Ctx, add: Adder) -> None:
     if catalogue.STEAM in asked:
         for arch in ctx.sys.apt.architectures():
             add("arch", arch, sure=False, program="steam")
+        for name in set(gaming.halves(ctx)) & asked:
+            add("apt", name, sure=False, program="steam")
     if ctx.sys.files.exists(ollama.PROGRAM):
         add("tool", "ollama", sure=False, program="ollama")
         add_file(ctx, add, ollama.UNIT, ollama.UNIT_TEXT, "ollama")              # not the one that its own installer writes
