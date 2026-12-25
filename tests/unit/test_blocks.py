@@ -1202,6 +1202,20 @@ class TestTakenOut(unittest.TestCase):
             self.assertFalse(w.m.real("/var/lib/AccountsService/icons/tester").exists(), mode)
         self.assertEqual(w.ctx.ui.report.warnings, [])
 
+    def test_geary_at_the_login(self):
+        """Its entry, changed by somebody (off, or with a wait), is theirs in an install too; taken out, only an install puts it back."""
+        entry = self.w.home(".config/autostart/geary-autostart.desktop")
+        ours = entry.read_text()
+        for mode in (UPDATE, INSTALL):
+            entry.write_text(ours + "X-GNOME-Autostart-enabled=false\n")
+            self.run_as(mode)
+            self.assertEqual(entry.read_text(), ours + "X-GNOME-Autostart-enabled=false\n", mode)
+        for mode, there in ((UPDATE, False), (INSTALL, True)):
+            entry.unlink()
+            self.run_as(mode)
+            self.assertIs(entry.exists(), there, mode)
+            entry.touch()
+
     def with_the_other_one(self, on: bool = True, disabled: bool = False, folder: bool = True) -> Path:
         """As 0.7.0 left it: another extension puts the wallpaper of each workspace. Where Kinobu's list of them goes."""
         db, dconf, ledger = self.w.m.sys.dconf.db, self.w.m.sys.dconf, self.w.m.sys.ledger

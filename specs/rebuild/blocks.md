@@ -142,7 +142,7 @@ ydotool retry (for a new user too), and the font when Ptyxis names it and it is 
 Extensions (EGO download for the GNOME Shell major + Ubuntu's own; merged with the user's
 enabled/disabled lists; Ubuntu's two searches in the app grid turned off, `OFF_EXTENSIONS`; the list of those that are off is written first and alone, facts.md), dconf.ini (clock, weather city from the time zone, by `zone.tab`, that has them all
 (`zone1970.tab` lacks Amsterdam, Stockholm and 104 more), workspaces, power,
-files), dock favourites (installed ones only), Geary in the background. A setting or a dock the user
+files), dock favourites (installed ones only), Geary in the background (its login entry, changed by somebody, is theirs). A setting or a dock the user
 changed after Kinobu set it stays theirs in another install (`Dconf.theirs`, from the list of what was done).
 **Change (F4)**: each EGO extension is its own optional step: a failed download or install is a
 warning ("<uuid> could not be installed: try again later"), the run goes on.

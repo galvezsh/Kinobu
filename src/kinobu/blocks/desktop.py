@@ -238,16 +238,17 @@ def geary_steps(ctx: Ctx):
     target = ctx.paths.home / ".config/autostart/geary-autostart.desktop"
 
     def check(c: Ctx) -> Change | None:
-        """Setting off or entry missing → a change, but for who turned it off in Geary, which takes the entry out too."""
-        same = c.sys.dconf.theirs(GEARY_KEY) or c.sys.dconf.read(GEARY_KEY) == "true" and \
-            c.sys.files.read_bytes(target) == c.sys.files.read_bytes(entry)
+        """Setting off or entry missing → a change, but for who turned it off in Geary, which takes the entry out too. An entry that
+        somebody changed (off, or with a wait) is theirs."""
+        same = c.sys.dconf.theirs(GEARY_KEY) or c.sys.dconf.read(GEARY_KEY) == "true" and c.sys.files.is_file(target)
         return None if same else Change("Watches for new mail when closed and starts hidden at login (add your "
                                         "account in Online Accounts)")
 
     def apply(c: Ctx) -> None:
         """Turn it on as Geary itself does."""
         c.sys.dconf.write(GEARY_KEY, "true")
-        c.sys.files.put_user(target, c.sys.files.read_bytes(entry) or b"")
+        if not c.sys.files.is_file(target):
+            c.sys.files.put_user(target, c.sys.files.read_bytes(entry) or b"")
 
     yield Step("desktop.geary", "Geary watches for new mail when closed", check, apply, program="geary")
 
