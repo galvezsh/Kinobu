@@ -24,7 +24,7 @@ OUT = "out"                                                   # what somebody el
 # What each list may hold. Any program of the person's can write in theirs, and a run with administrator rights does
 # what the lists say: nothing in it that is of the whole computer counts
 KINDS = {
-    SYSTEM: {"file", "tree", "link", "apt", "snap", "driver", "gone", "group", "tool", "unit", OUT},
+    SYSTEM: {"file", "tree", "link", "apt", "snap", "driver", "gone", "group", "arch", "tool", "unit", OUT},
     USER: {"file", "tree", "link", "block", "json", "setting", "extension", "choice", "tool", "unit", OUT},
 }
 SCOPES = {SYSTEM: ("system", "global"), USER: ("user",)}      # of the units in each
@@ -84,6 +84,8 @@ def belongs(item: Item, part: str) -> bool:
             return bool(item.data.get("begin") and item.data.get("end"))
         case "group":
             return ":" in item.name.strip("-:")
+        case "arch":
+            return item.name.isalnum()
     return True
 
 

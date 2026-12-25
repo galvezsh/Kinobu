@@ -89,7 +89,7 @@ def spoken_date(text: str) -> str:
 
 
 def system_changes(ctx: Ctx) -> list[tuple[str, str]]:
-    """Services (Kinobu's own left out), the default browser, npm's folder and the groups."""
+    """Services (Kinobu's own left out), the default browser, npm's folder, the groups and the programs of 32 bits."""
     ledger, lines = ctx.sys.ledger, []
     for item in ledger.items("unit"):
         unit = item.name.partition(":")[2].removesuffix(".service")
@@ -104,6 +104,8 @@ def system_changes(ctx: Ctx) -> list[tuple[str, str]]:
     for item in ledger.items("group"):
         name = item.name.rpartition(":")[2]
         lines.append(("Groups", f"{name} ({GROUPS[name]})" if name in GROUPS else name))
+    if ledger.items("arch"):
+        lines.append(("32-bit programs", "Ubuntu may install them"))
     return lines
 
 

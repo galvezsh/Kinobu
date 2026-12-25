@@ -119,15 +119,15 @@ class TestLists(unittest.TestCase):
             return found
 
         for kind, name, data in (("unit", "system:debug-shell.service", {}), ("unit", "global:x.service", {}), ("unit", "root=/tmp:x.service", {}),
-                                 ("unit", "--root=/tmp:x.service", {}), ("group", "tester:sudo", {}), ("tool", "ollama", {}), ("apt", "sudo", {}),
+                                 ("unit", "--root=/tmp:x.service", {}), ("group", "tester:sudo", {}), ("tool", "ollama", {}), ("apt", "sudo", {}), ("arch", "i386", {}),
                                  ("snap", "x", {}), ("gone", "x", {}), ("driver", "x", {}), ("unit", "user:--x", {}), ("file", "/x", {"version": None}),
                                  ("file", "/x", {"made": 3}), ("block", "/x", {"begin": "a"}), ("setting", "/org/x", {"added": "all"})):
             self.assertFalse(there("user", kind, name, **data), (kind, name, data))
         for kind, name, data in (("unit", "user:x.service", {}), ("setting", "/org/x", {}), ("block", "/x", {"begin": "a", "end": "b"}),
-                                 ("json", "/x", {}), ("extension", "x@y", {}), ("choice", "browser", {}), ("tool", "claude", {}), ("group", "tester", {})):
+                                 ("json", "/x", {}), ("extension", "x@y", {}), ("choice", "browser", {}), ("tool", "claude", {}), ("group", "tester", {}), ("arch", "--root=/x", {})):
             self.assertFalse(there("system", kind, name, **data), (kind, name))
-            self.assertTrue(kind == "group" or there("user", kind, name, **data), (kind, name))
-        for kind, name in (("unit", "system:x.service"), ("unit", "global:x.service"), ("group", "tester:adm"), ("tool", "ollama"), ("apt", "x"),
+            self.assertTrue(kind in ("group", "arch") or there("user", kind, name, **data), (kind, name))
+        for kind, name in (("unit", "system:x.service"), ("unit", "global:x.service"), ("group", "tester:adm"), ("tool", "ollama"), ("apt", "x"), ("arch", "i386"),
                            ("file", "/x"), ("moon", "x")):
             self.assertTrue(there("system", kind, name), (kind, name))
         self.assertTrue(there("user", "moon", "x"))
@@ -256,7 +256,7 @@ def state(world: World) -> dict[str, dict]:
     groups = {f"{member}:{line.split(':')[0]}": True for line in m.sys.files.read_text("/etc/group").splitlines()
               for member in line.split(":")[3].split(",") if member}
     return {"file": files, "link": links, "apt": dict(m.sys.apt.pkgs), "snap": dict.fromkeys(world.snaps),
-            "setting": dict(m.sys.dconf.db), "unit": units, "group": groups}
+            "setting": dict(m.sys.dconf.db), "unit": units, "group": groups, "arch": dict.fromkeys(m.sys.apt.foreign, True)}
 
 
 class TestEverythingIsWrittenDown(unittest.TestCase):
@@ -311,7 +311,7 @@ class TestEverythingIsWrittenDown(unittest.TestCase):
         self.assertEqual(differs["apt"], self.names("apt", "gone", "driver"))
         self.assertEqual(differs["setting"], {i.name for i in self.ledger.items("setting") if not i.data.get("look")})
         differs["group"] = {name for name in differs["group"] if "ollama" not in name}
-        for kind in ("snap", "unit", "group"):
+        for kind in ("snap", "unit", "group", "arch"):
             self.assertEqual(differs[kind], self.names(kind), kind)
         self.assertEqual(self.names("choice"), {"browser", "npm-prefix"})
         self.assertEqual(self.names("extension"), set(desktop.EGO_EXTENSIONS))
@@ -494,6 +494,24 @@ class TestRebuilt(TestEverythingIsWrittenDown):
         self.assertEqual(self.ledger.cut, {"system": "20260102-100000", "user": "20260102-100000"})
         self.ledger.end()
         self.assertEqual(Ledger(files).open(self.paths, VERSION, writing=False), set())
+
+    def test_programs_of_32_bits(self):
+        """That they are allowed: found again when Steam is there, and then nobody knows who did it. Announced by a run that was cut before dpkg,
+        it is not there, and nobody took it out; taken back by the person, it was them."""
+        self.install()
+        apt = self.w.m.sys.apt
+        for steam, allowed, found in ((True, True, [("i386", False, "steam")]), (False, True, []), (True, False, [])):
+            apt.pkgs.pop("steam-launcher", None)
+            apt.pkgs.update({"steam-launcher": "1"} if steam else {})
+            apt.foreign = {"i386"} if allowed else set()
+            self.rebuild()
+            self.assertEqual([(item.name, item.sure, item.program) for item in self.ledger.items("arch")], found, (steam, allowed))
+        for cut in (True, False):
+            self.ledger.record("arch", "i386", user=False, program="steam")
+            self.ledger.begin("20260102-100000") if cut else self.ledger.end()
+            self.ledger.save()
+            adopt.open_list(self.w.ctx, writing=True)
+            self.assertEqual((self.ledger.items("arch"), self.ledger.undone("arch", "i386")), ([], not cut))
 
     def test_what_cannot_be_known_stays(self):
         """snapd that starts again, a session without systemd, dpkg that is broken: it is not that everything is gone."""

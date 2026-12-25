@@ -10,7 +10,7 @@ T5 goes before T6: nothing of this is put on the author's computer before the te
   - Does: the two fingerprints of plan.md are looked for in a place that is not `repo.steampowered.com` (Debian's or Arch's packaging of Steam, Valve's repositories in GitHub). Not found: said to the author, who decides whether that server alone is enough.
   - Check: facts.md has both, with where and when.
   - Found (2026-12-25): the old one in Arch's packaging; the new one by a chain that begins in Arch's copy of the old one (facts.md, "Steam's own source"). Both are pinned.
-- [ ] T2: APT allows and stops allowing 32-bit packages, and the list knows it (AC2, AC4, AC12, AC14) `[high]`
+- [x] T2: APT allows and stops allowing 32-bit packages, and the list knows it (AC2, AC4, AC12, AC14) `[high]`
   - Files: `system/apt.py`, `system/ledger.py`, `adopt.py`, `undo.py`, `listing.py`, `tests/unit/fake.py`, `world.py`
   - Does: `architectures`, `allow`, `disallow`, `wanted32`; the kind `arch`. A list rebuilt from the computer writes it down with `sure=False`, and then `kinobu remove` leaves it.
   - Like: the kind `group`

@@ -153,6 +153,7 @@ class FakeApt(Apt):
         self.unused: set[str] = set()            # what autoremove takes
         self.in_the_way: set[str] = set()        # what the updates would take out
         self.brings: dict[str, str] = {}         # a package → a file that its script makes, which no package owns
+        self.foreign: set[str] = set()           # the other architectures that are allowed
 
     def lock_holder(self):
         """Nobody holds apt."""
@@ -196,6 +197,17 @@ class FakeApt(Apt):
     def all_there(self) -> set[str]:
         """The set."""
         return set(self.pkgs)
+
+    def architectures(self) -> set[str]:
+        """The set."""
+        return set(self.foreign)
+
+    def dpkg_architecture(self, action: str, arch: str) -> None:
+        """Written in the set. dpkg takes none out while there is a package of it."""
+        if action == "remove" and self.there_for(arch):
+            raise KinobuError(E_COMMAND, f"dpkg: {arch} is in use")
+        super().dpkg_architecture(action, arch)
+        (self.foreign.add if action == "add" else self.foreign.discard)(arch)
 
     def manual(self) -> set[str]:
         """What nobody marked as automatic."""

@@ -129,6 +129,7 @@ REPOS = (
     Repo("docker", "Docker", "https://download.docker.com/linux/ubuntu/gpg",
          "/etc/apt/keyrings/docker.asc", "docker.sources", ("9DC858229FC7DD38854AE2D88D81803C0EBFCD88",)),
 )
+STEAM, BITS_32 = "steam-launcher", "i386"        # Steam's package, and what the games of 32 bits are for
 # What is installed always, and the packages of each one (a package is written only here)
 PROGRAMS = (
     Program("cli", "Command line tools", "curl, git, ripgrep and others",

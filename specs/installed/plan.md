@@ -39,6 +39,7 @@ Part of [spec.md](spec.md). Names, signatures and data here are decided.
 | `extension` | uuid | | user | `desktop.extension_step` | its folder is missing |
 | `unit` | `system:`, `user:` or `global:` + unit | `was`, `now` (`enabled`, `disabled`, `masked`) | `user:` user, the rest system | `System.unit` | the state is not `now` |
 | `group` | `<user>:<group>` | | system | `System.join_group` | the user is not in it |
+| `arch` | `i386`: Ubuntu may install the packages of another architecture (since 0.8.1) | | system | `Apt.allow`, only when it was not allowed | dpkg does not say it |
 | `choice` | `browser`, `npm-prefix` | `was`, `now` | user | `System.choose` | the value is not `now` |
 | `gone` | package taken out | | system | `Apt.remove` | it is installed again |
 | `out` | `kind:name` of what somebody else took out | what that had | both | `Ledger.prune` (not after a run that was cut) | it is there again, or Kinobu puts it |
@@ -168,6 +169,7 @@ is there is the person's. `plan` and `list` do the same with `writing=False`.
 | Settings: every key of `keys(ctx)` of the blocks `desktop`, `shell`, `own`, `shortcuts` and of `theme.SETTINGS_KEYS` (`look`), whose value now is not the one in the oldest `dconf-*.ini` | yes | from that file; not there → `null` |
 - `keys(ctx) -> list[str]` is new in those four blocks: the dconf keys their steps write (the steps use the same functions). For the shared lists: `added` = Kinobu's items that are there now and not in the file; `taken` = the file's items of
   Kinobu's own lists that are gone.
+- `arch` is found again, not sure, when `steam-launcher` is there and somebody asked for it.
 - Not rebuilt, because it cannot be known: `group`, `gone`, `driver`, `there`, `made`.
 
 ## The screen (`kinobu list`)
@@ -178,7 +180,7 @@ is there is the person's. `plan` and `list` do the same with `writing=False`.
 | `Programs` | The program's name · its packages when there is more than one, `snap` for snaps · the date (`12 Dec 2026`) |
 | `Programs that may be older than Kinobu` | The same, the not sure ones |
 | `GNOME extensions` | One line: the uuids without what follows the `@` |
-| `Changed in the system` | `openvpn · turned off`, `ydotool · turned on`, `Default browser · Google Chrome`, `npm · global tools in ~/.local`, `Groups · adm (reads the system logs)` |
+| `Changed in the system` | `openvpn · turned off`, `ydotool · turned on`, `Default browser · Google Chrome`, `npm · global tools in ~/.local`, `32-bit programs · Ubuntu may install them`, `Groups · adm (reads the system logs)` |
 | `Taken out of Ubuntu` | The packages · `sudo apt install <them>` brings them back |
 | `Drivers` | The packages |
 | `Kinobu's own` | `<n> files for every user, <n> files and <n> settings of yours` · `kinobu list all shows them` |

@@ -36,7 +36,7 @@ def state_of(world: World) -> dict:
         "files": {"/" + str(p.relative_to(root)): str(p.readlink()).encode() if p.is_symlink() else p.read_bytes()
                   for p in root.rglob("*") if p.is_file() or p.is_symlink()},
         "folders": {"/" + str(p.relative_to(root)) for p in root.rglob("*") if p.is_dir() and not p.is_symlink()},
-        "packages": set(world.m.sys.apt.pkgs), "snaps": set(world.snaps), "settings": dict(world.m.sys.dconf.db),
+        "packages": set(world.m.sys.apt.pkgs), "architectures": set(world.m.sys.apt.foreign), "snaps": set(world.snaps), "settings": dict(world.m.sys.dconf.db),
         "units": {u: s for u, s in world.units.items() if s != "disabled"}, "browser": world.browser, "npm": world.npm_prefix,
         "user units": {u for u, s in world.user_units.items() if s == "enabled"},
         "global units": {u for u, s in world.global_units.items() if s == "enabled"},
@@ -85,7 +85,7 @@ class RemoveTest(unittest.TestCase):
         self.assertEqual({f for f in empty if not any(p.startswith(f + "/") for p in after["files"])}, set())
         self.assertEqual(before["packages"] - after["packages"], {"cloud-init"})     # Kinobu's cleaning: the end says how
         self.assertEqual(after["packages"] - before["packages"], set())
-        for what in ("snaps", "settings", "units", "browser", "npm", "user units", "global units"):
+        for what in ("architectures", "snaps", "settings", "units", "browser", "npm", "user units", "global units"):
             self.assertEqual(after[what], before[what], what)
 
 

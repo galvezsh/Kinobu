@@ -20,6 +20,7 @@ PROTECTED = ("ubuntu-desktop-minimal", "ubuntu-desktop", "ubuntu-minimal", "ubun
              "systemd", "python3", "linux-generic")
 # What dpkg says of a package that is not there: never, or only its settings are left
 OUT = {"not-installed", "config-files"}
+OF_HERE = ("amd64", "all")            # what a package of this computer is for: dpkg names the others with theirs ("libgl1:i386")
 # What APT says of a source that has nothing for this Ubuntu, or that is not signed as it should: "E: … 'https://… name Release' …"
 NO_SOURCE = re.compile(r"E: [^\n]*?https?://([^/\s'’»”]+)")
 # A source whose key has ended or is not the one that signs it: only a warning for APT, and nothing of it is brought any more
@@ -307,9 +308,32 @@ class Apt:
         return bool(self.states(package) - OUT)
 
     def all_there(self) -> set[str]:
-        """Every package on the computer, the ones left halfway too."""
+        """Every package on the computer, the ones left halfway too; one of another architecture also with it, as it is asked for."""
         self.states("")
-        return {name for name, states in self.told.items() if states - OUT and ":" not in name}
+        return {name for name, states in self.told.items() if states - OUT and name.partition(":")[2] not in OF_HERE}
+
+    def there_for(self, arch: str) -> set[str]:
+        """The packages of another architecture that there are."""
+        return {name for name in self.all_there() if name.endswith(f":{arch}")}
+
+    # --- other architectures ---
+    def architectures(self) -> set[str]:
+        """The other ones whose packages Ubuntu may install here, besides its own."""
+        return set(self.proc.ask(["dpkg", "--print-foreign-architectures"]).split())
+
+    def allow(self, arch: str, program: str = "") -> None:
+        """Let Ubuntu install the packages of another architecture (`i386`, of 32 bits). What there is of it is asked of the sources again."""
+        with self.ledger.announced("arch", [arch], user=False, arrived=lambda name: name in self.architectures(), program=lambda _: program):
+            self.dpkg_architecture("add", arch)
+        self.fresh = False
+
+    def disallow(self, arch: str) -> None:
+        """No more of them. dpkg refuses while there is one."""
+        self.dpkg_architecture("remove", arch)
+
+    def dpkg_architecture(self, action: str, arch: str) -> None:
+        """Add one, or remove it."""
+        self.proc.run(["dpkg", f"--{action}-architecture", arch], root=True)
 
     def manual(self) -> set[str]:
         """The packages someone asked for (APT marks as automatic the ones Ubuntu's installer and the

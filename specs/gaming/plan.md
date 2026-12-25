@@ -24,8 +24,8 @@ Read and simulated with a private copy of APT's lists, for Ubuntu 26.04; nothing
 |---|---|
 | `catalogue.py` | `MENUS` gets `"gaming"` at its end; its title ("Gaming") and its text; `Software` for `steam` (`apt:steam-launcher steam-libs-i386:i386`), not ticked; the `Repo` of Steam |
 | `files/apt/steam-stable.list` | Byte for byte the file of Valve's package, so that dpkg finds its own and there is one source and not two |
-| `system/apt.py` | `architectures() -> set[str]` (`dpkg --print-foreign-architectures`, with `proc.ask`), `allow(arch)` and `disallow(arch)` (`dpkg --add-architecture`, `--remove-architecture`); `wanted32() -> set[str]`: the packages there of 32 bits |
-| `system/ledger.py`, `adopt.py`, `undo.py`, `listing.py` | The kind `arch` (system part, name `i386`): written before the command, only when it was not allowed; it `stays` while a package of 32 bits is there; its `undo` is `disallow` |
+| `system/apt.py` | `architectures() -> set[str]` (`dpkg --print-foreign-architectures`, with `proc.ask`), `allow(arch)` and `disallow(arch)` (`dpkg --add-architecture`, `--remove-architecture`); `there_for(arch) -> set[str]`: the packages there of it. `all_there()` names them too, as `libgl1:i386`: without them the list would have taken them for taken out by the person |
+| `system/ledger.py`, `adopt.py`, `undo.py`, `listing.py` | The kind `arch` (system part, name `i386`): written before the command, only when it was not allowed, with `steam` as its program (it goes with it, and a rollback passes over it); it `stays` while a package of 32 bits is there; its `undo` is `disallow` |
 | `blocks/apps.py` | `i386_step`, before the sources; `there_in_another_way` for Steam |
 | `blocks/gaming.py` | New block, after `drivers`, in `INSTALL` and `UPDATE`: the 32-bit half of the driver |
 | `blocks/remove.py` | The step that puts `arch` back, after the packages |

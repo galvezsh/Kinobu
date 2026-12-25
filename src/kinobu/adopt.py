@@ -111,6 +111,8 @@ def gone(ctx: Ctx) -> Callable[[Item], bool]:
                 return sys.unit_state(unit, scope) != data.get("now")
             case "group":
                 return name not in groups
+            case "arch":
+                return without(sys.apt.architectures, name)
             case "choice":
                 now = sys.choice(name)
                 return now != data.get("now") and bool(now or name != "browser")       # there is always one
@@ -205,6 +207,9 @@ def system_programs(ctx: Ctx, add: Adder) -> None:
         for name in names:
             if name in (asked if kind == "apt" else snaps):
                 add(kind, name, sure=False, program=program)
+    if catalogue.STEAM in asked:
+        for arch in ctx.sys.apt.architectures():
+            add("arch", arch, sure=False, program="steam")
     if ctx.sys.files.exists(ollama.PROGRAM):
         add("tool", "ollama", sure=False, program="ollama")
         add_file(ctx, add, ollama.UNIT, ollama.UNIT_TEXT, "ollama")              # not the one that its own installer writes

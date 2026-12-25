@@ -51,7 +51,8 @@ def put_back(ctx: Ctx, items: list[Item]) -> None:
 
 def note_stays(ctx: Ctx, item: Item, why: str) -> None:
     """A line for the end; the settings are only counted there, their keys are in the log."""
-    text = f"{tilde(Path(item.name), ctx.paths.home)}: {why}"
+    what = "Ubuntu may install 32-bit programs" if item.kind == "arch" else tilde(Path(item.name), ctx.paths.home)
+    text = f"{what}: {why}"
     if item.kind == "setting":
         ctx.ui.report.settings_kept += 1
         ctx.ui.log(f"  stays · {text}")
@@ -157,6 +158,8 @@ def program_steps(ctx: Ctx):
     yield Step("remove.unused", "What nothing needs any more", lambda c: Change("What nothing needs any more is out"),
                remove_unused, always=True, optional=True, root=True,
                failed="What nothing needs any more could not be taken out")
+    yield part_step("remove.arch", "Ubuntu installs no 32-bit programs, as before", lambda c: things(c, SYSTEM, ["arch"]), root=True, optional=True,
+                    failed="Ubuntu could not be told to install no more 32-bit programs")
     for item in things(ctx, SYSTEM, ["snap"]):
         yield snap_step(item)
     yield part_step("remove.ollama", "Ollama and its models", lambda c: things(c, SYSTEM, ["tool"]), root=True)

@@ -16,6 +16,7 @@ from kinobu.system.files import json_text
 from kinobu.system.ledger import OUT, USER, Item
 
 CHANGED, OLDER, THEIRS = "you changed it", "it was there before Kinobu", "there is something of yours in it"
+MAY_BE_OLDER, IN_USE = f"it may be older than {NAME}", "there are still some"
 ELSEWHERE = f"{NAME} writes nothing there: its list is wrong"
 PATHS = ("file", "tree", "link", "block", "json")
 HOOKS = "hooks."                                 # the keys of an agent's settings that are its hooks
@@ -69,6 +70,8 @@ def stays(ctx: Ctx, item: Item) -> str:
             if unit.startswith(f"{APP_ID}-"):
                 return ""
             return CHANGED if ctx.sys.unit_state(unit, scope) not in (data.get("now"), data.get("was"), "") else ""
+        case "arch":
+            return MAY_BE_OLDER if not item.sure else IN_USE if ctx.sys.apt.there_for(name) else ""
         case "choice":
             return CHANGED if ctx.sys.choice(name) not in (data.get("now"), data.get("was")) else ""
     return ""
@@ -295,6 +298,12 @@ def undo_group(ctx: Ctx, item: Item) -> None:
     ctx.sys.leave_group(user, group)
 
 
+def undo_arch(ctx: Ctx, item: Item) -> None:
+    """Ubuntu has only packages of this computer's architecture again."""
+    if item.name in ctx.sys.apt.architectures():
+        ctx.sys.apt.disallow(item.name)
+
+
 def undo_choice(ctx: Ctx, item: Item) -> None:
     """The default browser, or npm's folder."""
     was = item.data.get("was", "")
@@ -324,5 +333,5 @@ def undo_out(ctx: Ctx, item: Item) -> None:
 
 
 PUT_BACK = {"out": undo_out, "file": remove_path, "tree": remove_path, "link": remove_path, "block": undo_block, "json": undo_json,
-            "setting": undo_setting, "extension": undo_extension, "unit": undo_unit, "group": undo_group,
+            "setting": undo_setting, "extension": undo_extension, "unit": undo_unit, "group": undo_group, "arch": undo_arch,
             "choice": undo_choice, "tool": undo_tool}

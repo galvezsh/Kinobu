@@ -948,7 +948,37 @@ class TestAptRepair(unittest.TestCase):
         self.m.sys.proc.on("dpkg-query", "-W", "-f=${Package}:${Architecture} ${db:Status-Status}\\n",
                            out="a:amd64 installed\nb:i386 installed\nc:amd64 config-files\nc:i386 unpacked\n")
         self.assertEqual({one for one in ("a", "a:i386", "b", "b:i386", "c", "c:amd64", "c:i386") if self.apt.there(one)}, {"a", "b", "b:i386", "c", "c:i386"})
-        self.assertEqual(self.apt.all_there(), {"a", "b", "c"})
+        self.assertEqual(self.apt.all_there(), {"a", "b", "b:i386", "c", "c:i386"})
+        self.assertEqual((self.apt.there_for("i386"), self.apt.there_for("arm64")), ({"b:i386", "c:i386"}, set()))
+
+    def test_another_architecture(self):
+        """What dpkg is told and what it says; what the sources have is asked for again. One that cannot say it is not "none"."""
+        dpkg, proc = "dpkg", self.m.sys.proc
+        self.assertEqual(self.apt.architectures(), set())
+        self.apt.fresh = True
+        self.apt.allow("i386")
+        self.assertFalse(self.apt.fresh)
+        proc.on(dpkg, "--print-foreign-architectures", out="i386\narm64\n")
+        self.assertEqual(self.apt.architectures(), {"i386", "arm64"})
+        self.apt.disallow("i386")
+        self.assertEqual(self.root_calls(), ["dpkg --add-architecture i386", "dpkg --remove-architecture i386"])
+        proc.on(dpkg, "--print-foreign-architectures", code=1)
+        self.assertRaises(KinobuError, self.apt.architectures)
+
+    def test_another_architecture_is_written_down(self):
+        """Before it is done, and not if it was not: the list on the disk has it when dpkg starts."""
+        proc, ledger, written = self.m.sys.proc, self.m.sys.ledger, []
+        ledger.open(self.m.paths, "1.0", writing=True)
+
+        def add(_argv: list[str]) -> None:
+            """What the list on the disk says then."""
+            written.append("i386" in self.m.sys.files.read_text(self.m.paths.system_list))
+        proc.on("dpkg", "--add-architecture", effect=add)
+        self.apt.allow("i386", "steam")
+        self.assertEqual((written, ledger.items("arch")), ([True], []))
+        proc.on("dpkg", "--print-foreign-architectures", out="i386\n")
+        self.apt.allow("i386", "steam")
+        self.assertEqual([(item.name, item.program) for item in ledger.items("arch")], [("i386", "steam")])
 
     def test_cut_while_it_installs(self):
         """What was left halfway stays written down; what did not arrive, not."""
