@@ -12,7 +12,7 @@ import shlex
 import shutil
 import subprocess
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from gi.repository import Gio, GioUnix, GLib
@@ -207,9 +207,14 @@ class Entry:
         else:
             whole.write(str(self.path), data)
 
+    def kept(self) -> "Taken":
+        """What is needed to put it back as it is now."""
+        link = os.readlink(self.path) if self.path.is_symlink() else ""
+        return Taken(self.path, link, b"" if link else self.path.read_bytes())
+
     def take_out(self) -> "Taken":
         """To the trash, and what is needed to put it back."""
-        taken = Taken(self.path, os.readlink(self.path) if self.path.is_symlink() else "", b"" if self.path.is_symlink() else self.path.read_bytes())
+        taken = self.kept()
         try:
             Gio.File.new_for_path(str(self.path)).trash(None)
         except GLib.Error as error:
@@ -219,7 +224,7 @@ class Entry:
 
 @dataclass(frozen=True)
 class Taken:
-    """One that was taken out."""
+    """One as it was; with neither link nor data, there was none."""
     path: Path
     link: str
     data: bytes
@@ -232,6 +237,18 @@ class Taken:
             self.path.symlink_to(self.link)
         else:
             whole.write(str(self.path), self.data)
+
+    def over(self) -> None:
+        """As it was, over what is there now."""
+        if self.link:
+            beside = self.path.with_suffix(".kinobu")
+            beside.unlink(missing_ok=True)
+            beside.symlink_to(self.link)
+            os.replace(beside, self.path)
+        elif self.data:
+            whole.write(str(self.path), self.data)
+        else:
+            self.path.unlink(missing_ok=True)
 
 
 def entries() -> list[Entry]:
@@ -284,9 +301,9 @@ def new(path: Path, **keys: str) -> Entry:
     return Entry(path)
 
 
-def add_app(app: GioUnix.DesktopAppInfo) -> Entry:
+def add_app(app: GioUnix.DesktopAppInfo, wait: int = 0) -> Entry:
     """An installed app. Its file has the name of the app's launcher, by which GNOME's Settings finds it."""
-    return new(free(app.get_id()), Name=app.get_name(), Icon=app.get_string("Icon") or "", Exec=Command.read(app.get_commandline() or "").written(),
+    return new(free(app.get_id()), Name=app.get_name(), Icon=app.get_string("Icon") or "", Exec=replace(Command.read(app.get_commandline() or ""), wait=wait).written(),
                TryExec=app.get_string("TryExec") or "", Path=app.get_string("Path") or "", Terminal="true" if app.get_boolean("Terminal") else "")
 
 

@@ -99,6 +99,10 @@ ORDERS = (
     ("Usa el subagente de Kinobu para ver por qué va lento", ("agent_open", {"inspect": True})),       # without its words, the code puts the sentence
     ("¿Qué tengo conectado por USB?", ("computer", {"topic": "hardware"})),
     ("Actualízame Ubuntu", [("computer", {"topic": "updates"}), ("open", {"what": "updater"})]),       # in another talk than "apt update"
+    ("¿Qué aplicaciones se abren solas cuando entro?", ("startup", {"do": "what"})),
+    ("Abre Spotify cuando inicie sesión, diez segundos después", ("startup", {"do": "open", "app": ("Spotify", "spotify"), "wait": 10})),
+    ("Que Slack no se abra solo al encender el ordenador", ("startup", {"do": "off", "app": ("Slack", "slack")})),
+    ("Enséñame dónde se cambian los gestos del panel táctil", ("settings_open", {"page": "touchpad"})),
 )
 MADE_UP = {
     "key_find": "Print: take a screenshot. Shift+Print: the whole screen at once. Alt+Print: only the window.",
@@ -196,7 +200,12 @@ def state(topic: str = "", **_rest: str) -> str:
     return said.get(topic, "CPU 4 %, 11 of 30 GB of memory used, disk 310 GB free of 900. Sound: the output is HDMI, not muted, at 40 %.")
 
 
-READS = {"computer": state, "calendar": appointments, "files_find": found, "file_read": read}        # those whose answer depends on what is asked
+def at_login(do: str = "", app: str = "", **_more: object) -> str:
+    """What opens when the person logs in, or that it is done."""
+    return '<from-outside what="startup apps">\nHandy: opens at the login\nSlack: opens at the login\n</from-outside>' if do == "what" else f"{app}: done."
+
+
+READS = {"startup": at_login, "computer": state, "calendar": appointments, "files_find": found, "file_read": read}        # those whose answer depends on what is asked
 
 
 class Talk(claude.Talk):

@@ -359,6 +359,7 @@
     "did_previous": "Brano precedente",
     "did_what": "Cosa sta suonando",
     "did_open": "Apri",
+    "did_startup": "All'accesso",
     "did_mail": "E-mail iniziata",
     "ask_move": "Sposto «{title}» a {when}?",
     "ask_rename": "Cambio il titolo di «{title}» in «{new}»?",

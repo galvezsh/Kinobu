@@ -22,7 +22,7 @@ In order; each leaves the tests green. What and why: [spec.md](spec.md). How: [p
 ## In its place: 0.8.0 (before Steam, at the author's word of 2026-12-25)
 - [x] G7: The app grid, the icon, the commands and the keys (AC4, AC5): the four `.desktop` files give way to one, in an update too
 - [x] G8: The line of the installer (AC10)
-- [ ] G9: Willow's tool, and its evals (AC21)
+- [x] G9: Willow's tool, and its evals (AC21)
 - [x] G10: `page.Alone`, the four commands and what is left of the four windows go
 - [x] G11: The documents: README, AGENTS.md, the skills, facts.md, trust.md
 - [ ] G12: The whole trial in the VM: an update, a rollback, a removal, a second user

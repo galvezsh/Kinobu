@@ -18,7 +18,7 @@ from . import NOBODY, Reached
 ROOT = Path(__file__).resolve().parents[2]
 WILLOW, APPS = ROOT / "src/kinobu/willow", ROOT / "src/kinobu/apps"
 WINDOWS = {"Gtk", "Gdk", "Adw"}
-OF_APPS = {"i18n", "ripple_settings"}                      # what willow/ may use of kinobu.apps
+OF_APPS = {"i18n", "ripple_settings", "startup"}                 # what willow/ may use of kinobu.apps
 # Words of Claude Code's: its flags, its messages, its tools. "initialize" is MCP's too, and is of the server
 CLAUDE = re.compile(r"--(mcp-config|strict-mcp-config|output-format|input-format|system-prompt-file|setting-sources|tools|model|effort"
                     r"|permission-prompt-tool|disable-slash-commands|no-session-persistence|include-partial-messages|continue|resume)"

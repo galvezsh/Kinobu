@@ -359,6 +359,7 @@
     "did_previous": "Faixa anterior",
     "did_what": "O que está a tocar",
     "did_open": "Abrir",
+    "did_startup": "Ao iniciar sessão",
     "did_mail": "E-mail começado",
     "ask_move": "Passo «{title}» para {when}?",
     "ask_rename": "Mudo o título de «{title}» para «{new}»?",

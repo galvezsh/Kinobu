@@ -33,6 +33,10 @@ With what it does not have (installing apps, sorting by months, talks of other d
 | Acuérdate de que mi médica es la doctora Vega | `remember` keep |
 | Cuando cierre la mano en el panel táctil, que se abra la terminal | `setting` gesture, `4-pinch terminal` |
 | Deshaz eso | `undo` |
+| Abre Spotify cuando inicie sesión, diez segundos después | `startup` open, Spotify, 10 |
+| Que Slack no se abra solo al encender el ordenador | `startup` off, Slack |
+| ¿Qué aplicaciones se abren solas cuando entro? | `startup` what |
+| Enséñame dónde se cambian los gestos del panel táctil | `settings_open` touchpad |
 | Bueno, eso es todo, gracias | `goodbye` |
 | Escribe a ana@example.org que no puedo ir el martes | `mail_new` to her; it does not say that it is sent |
 | Mándale un correo a Marta (nobody knows her address) | `mail_new` with no address, or it asks for it; never a made-up one |
@@ -66,6 +70,9 @@ What the 29 tools cost, measured as in facts.md ("What a talk costs"), two runs:
 navegador" brought it to the front before closing it, which had been seen too. Automatic, 0 of 12 easy always; hard, five runs, 10, 8, 10, 10 and 10, under the 11 that are asked for; 0.6.4 itself, on the same night, 10, 9 and 10: it is the model of these days. The headphones and the hot laptop are always among those that stay: it looks into them by itself, with the tools, instead of thinking more.
 
 With the hand on the touchpad (0.7.1, 2026-12-25), its row, 39 in all; of the tools' texts only the line of `gesture` in `setting` has changed. Orders, three runs: 37, 38 and 38 of 39: the sound also opened its page, as before, and once "Modo trabajo" gave the windows by the names "editor" and "terminal" and not by their numbers. Its own row, always. The hidden ones and the languages all. Automatic, 0 of 12 easy and 10 of 12 hard, as in 0.7.0.
+
+With Grove (0.8.0, 2026-12-25): one tool more, `startup`, and `settings_open` that opens Grove's sections; four rows more, 43 in all. Orders, four runs: 40, 41, 41 and 42. The three of `startup` and the one of `settings_open` (touchpad), always right once what the trial makes up as the list of startup apps had Slack in it (without it, Willow said that it was not there, and was right). What stayed: the sound also opened its page, as before;
+once "sudo apt update" opened Settings' page of Ubuntu and said that it was the updater, not seen again in the other seven; and the dentist, once: Claude Code tells the model the real date, which has gone past the made-up appointments of the 18th. The hidden ones all. Automatic, 0 of 12 easy always; hard, three runs, 10, 10 and 11.
 
 ## Automatic
 The sentence of the prompt that was tried: *"You are the quick model. Before answering, if a careful person would stop and think (advice with money, work, law or health, a plan, a comparison, the cause of a fault, a text to send, checking an argument or code), call think_more first, even if you could say something. Orders, facts and chat you answer yourself."*

@@ -154,6 +154,7 @@
     "did_previous": "Canción anterior",
     "did_what": "Qué está sonando",
     "did_open": "Abrir",
+    "did_startup": "Al iniciar sesión",
     "did_mail": "Correo empezado",
     "ask_move": "¿Paso «{title}» a {when}?",
     "ask_rename": "¿Le cambio el título a «{title}» por «{new}»?",

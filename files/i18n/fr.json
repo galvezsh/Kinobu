@@ -359,6 +359,7 @@
     "did_previous": "Morceau précédent",
     "did_what": "Ce qui passe",
     "did_open": "Ouvrir",
+    "did_startup": "À l'ouverture de session",
     "did_mail": "E-mail commencé",
     "ask_move": "Déplacer « {title} » à {when} ?",
     "ask_rename": "Changer le titre de « {title} » en « {new} » ?",

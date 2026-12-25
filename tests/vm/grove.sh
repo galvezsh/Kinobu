@@ -167,7 +167,7 @@ use() {
 
 quick() {
     local app
-    for app in "seasons" "ripple" "grove look" "grove touchpad" "grove startup" "grove"; do
+    for app in "grove look" "grove touchpad" "grove startup" "grove"; do
         # shellcheck disable=SC2086  # an app and its words
         set -- $app
         for _ in 1 2 3; do session "QUICK=$1 timeout 20 python3 -X utf8 ~/kinobu/tests/vm/driven.py ${2:-} 2>/dev/null"; done | sort | sed -n 2p

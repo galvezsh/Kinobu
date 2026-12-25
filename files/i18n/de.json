@@ -359,6 +359,7 @@
     "did_previous": "Vorheriger Titel",
     "did_what": "Was gerade läuft",
     "did_open": "Öffnen",
+    "did_startup": "Beim Anmelden",
     "did_mail": "E-Mail begonnen",
     "ask_move": "„{title}“ auf {when} verschieben?",
     "ask_rename": "Den Titel „{title}“ in „{new}“ ändern?",

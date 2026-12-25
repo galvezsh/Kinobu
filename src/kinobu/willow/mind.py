@@ -17,6 +17,7 @@ from kinobu.willow import (
     settings,
     settings_tools,
     shell,
+    startup_tools,
     tools,
     web,
     windows,
@@ -29,11 +30,11 @@ from kinobu.willow.server import Calls
 from kinobu.willow.tools import DO
 
 # All that Willow can do, and what its window says while it looks
-TOOLS = (*settings_tools.TOOLS, *agenda.TOOLS, *computer.TOOLS, *projects.TOOLS, *memory.TOOLS, *web.TOOLS, *files.TOOLS, *file_changes.TOOLS,
+TOOLS = (*settings_tools.TOOLS, *startup_tools.TOOLS, *agenda.TOOLS, *computer.TOOLS, *projects.TOOLS, *memory.TOOLS, *web.TOOLS, *files.TOOLS, *file_changes.TOOLS,
          *mail.TOOLS, *windows.TOOLS, *tools.TOOLS)
 LOOKING = {"web_ask": "using_web", "computer": "using_computer", "screen": "looking", "guide": "looking",
            "key_find": "looking", "windows": "looking", "selected": "looking",
-           "files_find": "looking", "file_read": "looking", "calendar": "using_calendar"}
+           "startup": "looking", "files_find": "looking", "file_read": "looking", "calendar": "using_calendar"}
 
 
 class Mind:

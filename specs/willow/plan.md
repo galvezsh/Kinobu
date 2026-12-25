@@ -59,7 +59,7 @@ Nothing of the web, no Node, no Electron, one new package.
 
 ## The table of tools
 Level as in spec.md. "Voice": whether a yes by voice is enough. Every row has its test in `test_willow_tools.py`: its level, its undo, and what it refuses.
-30 tools in all.
+31 tools in all.
 
 | Tool | Inputs | Level | Voice | Undo | On |
 |---|---|---|---|---|---|
@@ -84,6 +84,7 @@ Level as in spec.md. "Voice": whether a yes by voice is enough. Every row has it
 | `music` | `do`: play, pause, next, previous, what | 2, `outside` (a title may be that of any page); `what` is not a thing done | | None | `do.py` |
 | `setting` | `name`: brightness, night_light, do_not_disturb, style, theme, wallpaper, icons, font, power_mode, scroll_speed, gesture, wifi, bluetooth; `value` | 2; wifi and bluetooth off, 3 | yes | The value of before | `do.py`, `look/`, Ripple's `save`. The look is undone whole (`look.toml`, applied again), and only on top of a theme. `wallpaper`: a picture's path that is not hidden, and that can be opened within `documents.py`'s limits (GNOME opens it whole at each login), on all the workspaces; `wallpaper`, `icons`, `font`: `theme` goes back to the theme's. `gesture`: `3-up apps`; the slots are Ripple's own list (`SLOTS`), with `4-pinch` (closing the hand) and `4-spread` (opening it) |
 | `settings_open` | `page`: of Settings or of Grove | 2 | | None | `do.py` `PANELS`, `LOOK_PAGES`, `SECTIONS` |
+| `startup` | `do`: open, off, what; `app`, `wait` (0 to 120 s) | 2; `what` is not a thing done, `outside` (names that others wrote) | | Each file as it was, if nobody changed it since | `startup_tools.py`, `apps/startup.py`: the same files as Grove's page. Only an installed app, found by its name as `open` does: never a command, which would run at every login with nobody looking. Without `wait`, the one that it had. `off` is every one that opens the same, and none is taken out |
 | `computer` | `topic`: summary, disk, memory, battery, network, sound, graphics, updates, hardware, errors, processes, kinobu | 1; errors and processes, private; those, disk, sound and hardware, `outside` (names that others gave) | | | `computer.py` `TOPICS`: a fixed list of commands per topic, none with words of the model. The Wi-Fi's name is never read. `updates` says how many in all, and whether a restart waits. `hardware`: the screens, the USB, the cameras (their names: none is opened), the Bluetooth, the disks and the printers, without what tells one device from another (`UNIQUE`: addresses, serial numbers) |
 | `guide` | `name`: the names of the guides of `skills/kinobu-system/` | 1 | | | `Paths.installed().skills`; nothing else by this way |
 | `key_find` | `words` | 1 | | | `shortcuts.tsv` with the keys that the person has now (`sheet.py`); with none that fits, the whole list |
