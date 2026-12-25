@@ -1,5 +1,5 @@
 # Games: Steam
-Status: **draft, agreed** by the author (2026-12-24): Steam alone, for 0.8.1 (after [../grove/](../grove/spec.md), 0.8.0: the author, 2026-12-25). How: [plan.md](plan.md). In what order: [tasks.md](tasks.md). Not a line of code before 0.8.0 is on the author's computers and [../cleanup-070/](../cleanup-070/spec.md) is done.
+Status: **done** (0.8.1, concluded by the author on 2026-12-25; agreed on 2026-12-24): Steam alone. How: [plan.md](plan.md). In what order, what was seen and what was not tried: [tasks.md](tasks.md).
 
 ## Goal
 Who works on this computer can also play on it: they tick a box in the installer, and Steam opens and runs games without looking for drivers or typing commands. Kinobu does not become a system for gamers.

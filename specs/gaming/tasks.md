@@ -32,9 +32,11 @@ T5 goes before T6: nothing of this is put on the author's computer before the te
     Valve's server down: a warning, the rest goes on, and the next install puts it (AC11). A removal with everything ticked: nothing of 32 bits left, not even allowed, and a game in the home is still there (AC12, AC13). A rollback to 0.8.0 and back (AC14).
   - With NVIDIA's packages and no card (AC5, AC6): 595, then 620, then 595 again: each update brings the half of the one that there is, of the same version, and `steamdeps`, told that there is a card, stops asking for it.
   - Four faults found and mended: the 32-bit packages that APT keeps for nobody (`Apt.of_nobody`), those that 0.8.0 took for taken out (`adopt.seen_again`), Ubuntu's `steam-libs-i386` put alone (`packages_step`), and the half of a driver that goes and comes back (`gaming.of_the_driver`, in T4).
-- [ ] T6: With an NVIDIA card (AC5, AC6), by the author, with an agent that only reads
+- [x] T6: With an NVIDIA card (AC5, AC6), by the author, with an agent that only reads
   - Does: on the branch that the computer has: `kinobu install` with Steam ticked, a free game of 64 bits and one of 32 (Steam's own store says which), each with Proton and without. Then the branch changed with Ubuntu's own "Additional Drivers", a restart, `kinobu update`, and both games again.
   - Check: `vulkaninfo` names the card; `dpkg -l 'libnvidia-gl-*'` has the same version for `amd64` and `i386`; the two games open.
+  - Seen (2026-12-25, NVIDIA's 595): the same version for `amd64` and `i386`, `vulkaninfo` names the card, Steam opens and asks for nothing, and a large game of 64 bits with Proton is installed and played on that card with no fault in the journal. It is slower than on Windows and takes far more memory: neither is Kinobu's (facts.md, "Playing on a real NVIDIA card").
+  - **Not tried on a real card**, and closed so by the author: a game of 32 bits, one without Proton, and the change to another branch (AC6), whose packages the test VM did change both ways (595, 620, 595).
 - [x] T7: The documents
   - Files: `README.md`, `AGENTS.md` (layout, the kind `arch`), `specs/facts.md`, `specs/trust.md` (Valve's source), `specs/rebuild/blocks.md`, `files/skills/kinobu-system/software.md`
   - Check: `bash tests/run`.
