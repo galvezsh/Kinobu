@@ -1632,6 +1632,15 @@ class TestContext(unittest.TestCase):
         self.assertTrue(w.m.real("/home/tester/.claude/skills/kinobu-dev").is_symlink())
 
 
+class TestMenus(unittest.TestCase):
+    """What a computer begins with."""
+
+    def test_ticked_by_default(self):
+        """Only these; the rest is for who looks for it (the author, 2026-12-25: no Spotify, OBS, Audacity, HandBrake nor MKVToolNix)."""
+        self.assertEqual({one.id for one in catalogue.software() if one.on}, {"chrome", "missioncenter", "vscode", "intellij", "pycharm", "claude"})
+        self.assertEqual([one.source for one in catalogue.software() if one.id == "mkvtoolnix"], ["apt:mkvtoolnix-gui"])
+
+
 class TestTemplates(unittest.TestCase):
     """Every template Kinobu renders is filled completely."""
 

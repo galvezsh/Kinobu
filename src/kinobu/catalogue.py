@@ -76,6 +76,7 @@ CATALOGUE: tuple[Software | Section, ...] = (
     W("apps", "obs", "OBS Studio", "screen recording and streaming", source="apt:obs-studio"),
     W("apps", "audacity", "Audacity", "audio editor", source="apt:audacity"),
     W("apps", "handbrake", "HandBrake", "video converter", source="apt:handbrake"),
+    W("apps", "mkvtoolnix", "MKVToolNix", "joins, splits and edits MKV videos", source="apt:mkvtoolnix-gui"),
     W("apps", "blender", "Blender", "3D modelling and animation", source="snap:blender --classic"),
     W("apps", "gimp", "GIMP", "photo editing", source="apt:gimp"),
     W("apps", "krita", "Krita", "digital painting", source="apt:krita"),
