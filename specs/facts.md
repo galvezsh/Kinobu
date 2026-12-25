@@ -436,6 +436,7 @@ All of Unicode that has a use, sign by sign, with Pango 1.57 and six fonts (Ubun
   `xdg-desktop-portal-gtk` and, with NVIDIA's module loaded, `libnvidia-gl-<branch>:i386` or its `-server`. Something missing: a terminal opens and asks for the password. `steamdeps --dry-run` only says it, and
   `SL_TEST_NVIDIA_VERSION=620.1` makes it believe that there is a card.
 - Valve's package conflicts with Ubuntu's `steam-installer` and `steam-devices`.
+- **It depends on `xterm | gnome-terminal | konsole`**, and APT brings the first, whose package has two launchers, XTerm and UXTerm; taking it out takes `steam-launcher` out. With Steam purged, `autoremove` leaves it (simulated on a real computer, 2026-12-25).
 - **Of another architecture, APT never takes out by itself what has the name of something that the computer cannot be without** (`apt-get -s -o Debug::pkgAutoRemove=1 autoremove`: "Required"): after Steam is purged, 22 stay
   (`libc6:i386`, `zlib1g:i386`…), all automatic, needed by nobody, and dpkg then refuses to forget the architecture ("currently in use by the database"). `apt-get purge --allow-remove-essential` with their names takes out only them
   (`libgcc-s1` is `Protected: yes`, also for `i386`); then `dpkg --remove-architecture i386` works (the test VM, 2026-12-25).

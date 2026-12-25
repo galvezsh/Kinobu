@@ -769,6 +769,74 @@ class TestGaming(unittest.TestCase):
         self.assertIn("Install: mesa-vulkan-drivers:i386 libgl1-mesa-dri:i386 libgl1:i386", planned(self.w))
 
 
+class TestSteamsTerminal(unittest.TestCase):
+    """XTerm, which Steam's package brings and Ubuntu shows as two apps (specs/gaming/, AC15)."""
+
+    def setUp(self):
+        """A computer with Steam, put by Kinobu."""
+        self.w = World(chosen={"steam"})
+        self.addCleanup(self.w.close)
+        self.apt, self.ledger = self.w.m.sys.apt, self.w.m.sys.ledger
+        self.apt.along["steam-launcher"] = {"xterm"}
+        for name in gaming.SHOWN_AS:
+            self.w.m.write(f"{gaming.LAUNCHERS}/{name}", "# whose it is\n[Desktop Entry]\nName=XTerm\nExec=xterm\n")
+        self.paths = [self.w.ctx.paths.applications / name for name in gaming.SHOWN_AS]
+        self.run_as(INSTALL)
+
+    def run_as(self, mode: str) -> None:
+        """A whole run as the command does it."""
+        self.w.ctx.mode = mode
+        open_list(self.w.ctx, writing=True)
+        self.ledger.begin("a run")
+        run(self.w, mode)
+        self.ledger.end()
+
+    def there(self) -> list[bool]:
+        """Which of the two are put."""
+        return [self.w.m.real(path).exists() for path in self.paths]
+
+    def test_hidden(self):
+        """Both are there and not shown, the rest of them as the package has it; the terminal is Steam's in the list; a second run does nothing."""
+        for path in self.paths:
+            self.assertEqual(self.w.m.real(path).read_text(), "# whose it is\n[Desktop Entry]\nNoDisplay=true\nName=XTerm\nExec=xterm\n")
+            self.assertTrue(self.ledger.find("file", str(path)))
+        self.assertEqual((self.ledger.find("apt", "xterm").program, self.w.ctx.ui.report.warnings, planned(self.w)), ("steam", [], []))
+
+    def test_an_update_does_it_too(self):
+        """Where Steam was before this: an update hides it. Taken out by somebody it stays so, until an install."""
+        for path in self.paths:
+            self.w.m.real(path).unlink()
+            self.ledger.lists["system"].pop(("file", str(path)))
+        self.ledger.lists["system"].pop(("apt", "xterm"))
+        self.ledger.save()
+        self.run_as(UPDATE)
+        self.assertEqual((self.there(), self.ledger.find("apt", "xterm").program), ([True, True], "steam"))
+        self.w.m.real(self.paths[0]).unlink()
+        for mode, wanted in ((UPDATE, [False, True]), (UPDATE, [False, True]), (INSTALL, [True, True])):
+            self.run_as(mode)
+            self.assertEqual(self.there(), wanted, mode)
+
+    def test_somebodys_own(self):
+        """Who asks for the terminal has it among the apps again, and so has who takes Steam out. A launcher that Kinobu did not put is not touched."""
+        self.apt.automatic.discard("xterm")
+        self.run_as(UPDATE)
+        self.assertEqual(self.there(), [False, False])
+        self.w.m.write(str(self.paths[0]), "theirs")
+        self.apt.automatic.add("xterm")
+        self.run_as(UPDATE)
+        self.assertEqual((self.w.m.real(self.paths[0]).read_text(), self.there()), ("theirs", [True, True]))
+        del self.apt.pkgs["steam-launcher"]
+        self.run_as(UPDATE)
+        self.assertEqual((self.there(), gaming.to_hide(self.w.ctx)), ([True, False], {}))
+
+    def test_a_list_made_again(self):
+        """It knows them, by what they say."""
+        self.w.m.real(self.w.ctx.paths.system_list).unlink()
+        open_list(self.w.ctx, writing=True)
+        self.assertEqual({self.ledger.find("file", str(path)).program for path in self.paths}, {"steam"})
+        self.assertEqual((self.ledger.find("apt", "xterm").sure, self.ledger.find("apt", "steam-launcher").sure), (False, False))
+
+
 class TestWhatIsNotEssential(unittest.TestCase):
     """A package that one of the apps can do without, and that cannot be put now, does not stop an update."""
 

@@ -100,6 +100,7 @@ configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs i
 - **Steam** (specs/gaming/; the menu "Gaming", not ticked): `apps.i386` lets Ubuntu install 32-bit packages before the sources, only when it was not
   allowed; then its source and its two packages, like any maker's app. Its source file and its key are, byte for byte, the ones of its own package, so that
   there is one of each. The block `gaming`, after `drivers` and in updates too, brings the 32-bit half of Mesa and of the NVIDIA driver that there is.
+  `gaming.terminal` hides XTerm's two launchers with copies of them that say `NoDisplay=true`, in `$PREFIX/share/applications`, while it is there only because of Steam; it goes in the list, so that it goes with Steam.
   When it is there in another way (Ubuntu's package, the snap, a Flatpak) nothing of it is put, and a line says which.
 - Handy: the release's `.deb` asset is verified against the GitHub asset `digest` (sha256) when
   the API gives it; without a digest it is not installed automatically (warning + link).

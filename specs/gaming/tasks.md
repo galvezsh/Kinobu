@@ -35,6 +35,9 @@ T5 goes before T6: nothing of this is put on the author's computer before the te
 - [ ] T6: With an NVIDIA card (AC5, AC6), by the author, with an agent that only reads
   - Does: on the branch that the computer has: `kinobu install` with Steam ticked, a free game of 64 bits and one of 32 (Steam's own store says which), each with Proton and without. Then the branch changed with Ubuntu's own "Additional Drivers", a restart, `kinobu update`, and both games again.
   - Check: `vulkaninfo` names the card; `dpkg -l 'libnvidia-gl-*'` has the same version for `amd64` and `i386`; the two games open.
-- [ ] T7: The documents
+- [x] T7: The documents
   - Files: `README.md`, `AGENTS.md` (layout, the kind `arch`), `specs/facts.md`, `specs/trust.md` (Valve's source), `specs/rebuild/blocks.md`, `files/skills/kinobu-system/software.md`
   - Check: `bash tests/run`.
+- [x] T8: XTerm out of sight (AC15)
+  - Files: `blocks/gaming.py` (`hidden`, `to_hide`, `hide`; the step `gaming.terminal`), `adopt.py`, `TestSteamsTerminal`
+  - Seen (2026-12-25): GNOME's own library (`Gio.DesktopAppInfo.should_show`) says no to both with the files of Kinobu before those of the package, and still opens them. Not tried in the test VM.

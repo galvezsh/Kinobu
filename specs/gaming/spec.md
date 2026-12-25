@@ -31,6 +31,7 @@ Who works on this computer can also play on it: they tick a box in the installer
 - AC12: `kinobu remove` takes out the program, the source and the 32-bit packages that it brought. 32-bit packages stop being allowed only if it was Kinobu that allowed them and none is left.
 - AC13: The games and their saves, in the person's folder, are never touched.
 - AC14: `kinobu rollback` to 0.8.0 leaves Steam where it is, and works.
+- AC15 (the author, 2026-12-25): XTerm and UXTerm, the old terminal that Steam's package brings to say what it lacks, are not among the apps, neither in the grid nor in its search; Steam and a terminal still open it. Who asks for `xterm` themselves sees it, and a removal of Steam takes it out too.
 
 ## Out of scope
 - Fortnite and any anti-cheat that asks for changes in how the computer starts (the author, 2026-12-24): it is a beta, and Kinobu does not touch GRUB. To be looked at again when it is stable.

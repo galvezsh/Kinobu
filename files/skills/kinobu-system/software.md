@@ -44,6 +44,8 @@ explicitly asks (`sudo usermod -aG docker $USER`, then log out and in). GPUs ins
 Steam, when chosen at setup, is Valve's own package (`steam-launcher`) from Valve's source, with 32-bit packages allowed
 (`dpkg --print-foreign-architectures`). A game that does not open: first the 32-bit half of the driver, which must have the version of
 the other (`dpkg -l 'libnvidia-gl-*'`; with AMD or Intel, `mesa-vulkan-drivers:i386`). The games and their saves are in `~/.local/share/Steam`: never delete it unasked.
+XTerm and UXTerm are the terminal that Steam needs (taking `xterm` out takes Steam out): Kinobu hides them from the apps with two files in `/usr/local/share/applications/` (`debian-xterm.desktop`, `debian-uxterm.desktop`).
+To see them again: `sudo rm` those two; an update leaves it so.
 
 ## Virtual machines
 

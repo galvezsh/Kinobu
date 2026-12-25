@@ -195,6 +195,10 @@ def system_files(ctx: Ctx, add: Adder) -> None:
             for folder in look.pack_folders(ctx, folders):
                 if files.is_dir(folder):
                     add("tree", folder)
+    for name in gaming.SHOWN_AS:
+        if text := gaming.hidden(ctx, name):
+            add_file(ctx, add, paths.applications / name, text, "steam")
+            add("apt", gaming.TERMINAL, sure=False, program="steam")
     for repo in catalogue.REPOS:
         source, text = repo_source(ctx, repo)
         if files.read_text(source) == text:
