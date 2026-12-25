@@ -514,6 +514,27 @@ class TestRebuilt(TestEverythingIsWrittenDown):
             adopt.open_list(self.w.ctx, writing=True)
             self.assertEqual((self.ledger.items("arch"), self.ledger.undone("arch", "i386")), ([], not cut))
 
+    def test_what_an_older_one_could_not_see(self):
+        """Back at 0.8.0, a package of 32 bits passes for taken out: the next update has it again. One that the person took out and put again is
+        theirs, and one that is not there stays out."""
+        self.install()
+        name, paths = "steam-libs-i386:i386", self.paths
+        for last, there, ours in (("0.8.0", True, True), ("0.8.0", False, False), (VERSION, True, False)):
+            with self.subTest(last=last, there=there):
+                self.w.m.write(str(paths.system_version), last)
+                self.w.m.sys.apt.pkgs.pop(name, None)
+                self.w.m.sys.apt.pkgs.update({name: "1"} if there else {})
+                self.ledger.lists["system"].pop(("out", f"apt:{name}"), None)
+                item = self.ledger.record("apt", name, user=False, program="steam")
+                self.ledger.drop(item)
+                item.version = VERSION
+                self.ledger.lists["system"][("out", f"apt:{name}")] = item.taken_out()
+                self.ledger.end()
+                adopt.open_list(self.w.ctx, writing=True)
+                found = self.ledger.find("apt", name)
+                self.assertEqual((found is not None, self.ledger.undone("apt", name)), (ours, not there))
+                self.assertEqual(found.program if found else "steam", "steam")
+
     def test_what_cannot_be_known_stays(self):
         """snapd that starts again, a session without systemd, dpkg that is broken: it is not that everything is gone."""
         self.install()

@@ -76,7 +76,7 @@ configured; Ubuntu's Help, yelp, is left alone: `ubuntu-desktop-minimal` needs i
   internet still renews the rest.
 - `packages_step`: before asking for them, one simulation (`apt.that_fit`): APT puts all or none, so when they clash with what the computer has, or
   would take out something that the person asked for, they are tried one by one, and the ones that cannot be are a warning. `whole` (a maker's app,
-  face unlock): all or none. What no source has is a change and a warning, never "already installed". Ubuntu's `npm` is not asked for when there is
+  face unlock): all or none, also when no source has one of them. What no source has is a change and a warning, never "already installed". Ubuntu's `npm` is not asked for when there is
   another one (the Node.js of its maker, nvm).
 - **virt-manager asks for the password** (`door_step`, 2026-12-23; AC13). Ubuntu lets in whoever is in the group `libvirt`, without a password and with
   root's power, and its package puts every administrator there at each of its updates; out of the group nobody is asked anything: it does not connect.

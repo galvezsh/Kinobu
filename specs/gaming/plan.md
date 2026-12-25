@@ -22,7 +22,9 @@ What was checked before writing it is in [facts.md](../facts.md), "Steam's own s
 - **What stays out** (AC3): the packages go by `ctx.left_out("apt", …)`, as everywhere, but for the 32-bit half of NVIDIA's driver: APT takes it out by itself
   with each change of branch, so that it is gone does not say that the person did it, and going 595 → 620 → 595 between two updates would have left it out for
   ever (`gaming.of_the_driver`, `adopt.open_list`). Who takes it out by hand and keeps Steam has it again with the next update: without it the games do not open.
-- **Going back to 0.8.0**: the kind `arch` is not one that it knows, so it keeps it and does nothing with it. The menu's new key is one that it does not read.
+- **Going back to 0.8.0**: the kind `arch` is not one that it knows, so it keeps it and does nothing with it. The menu's new key is one that it does not read. It does not see the packages of 32 bits (its `all_there` left them out)
+  and takes them for taken out by the person: the next update has them again, by the version that wrote them down (`adopt.seen_again`, until `ROLLBACK_FROM` is 0.8.1; found in the test VM, 2026-12-25).
+- **All or none**: Ubuntu has a `steam-libs-i386` of its own, that came alone when Valve's source did not answer. What is `whole` in `packages_step` is not begun when no source has a part of it.
 
 ## Risks
 | Risk | What is done |

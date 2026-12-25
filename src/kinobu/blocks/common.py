@@ -98,7 +98,7 @@ def packages_step(id: str, title: str, packages: Callable[[Ctx], list[str]], don
         if nobody and not ctx.sys.apt.fresh:
             ctx.sys.apt.update()
             todo, nobody = missing(ctx)
-        fit, why = ctx.sys.apt.that_fit(todo, lean, whole) if todo else ([], "")
+        fit, why = ctx.sys.apt.that_fit(todo, lean, whole) if todo and not (whole and nobody) else ([], "")
         if fit:
             ctx.sys.apt.install(fit, lean=lean)
         why = "; ".join(filter(None, (why, f"no source of programs has {' '.join(nobody)}" if nobody else "")))

@@ -16,6 +16,7 @@ from kinobu.engine.step import Ctx
 from kinobu.errors import KinobuError
 from kinobu.look.base import SETTINGS_KEYS
 from kinobu.look.wallpapers import EACH, ORIGINAL
+from kinobu.selfupdate import as_tuple
 from kinobu.system.dconf import SHARED, from_gvariant, ini_values
 from kinobu.system.ledger import OUT, SYSTEM, Item, once
 
@@ -34,10 +35,23 @@ def open_list(ctx: Ctx, writing: bool) -> set[str]:
         ledger.lists[part].update(found(ctx, part))
     for part, run in ledger.cut.items():
         complete(ledger.lists[part], found(ctx, part, run))
+    seen_again(ctx)
     drivers = [item.name for item in ledger.items("apt") if gaming.of_the_driver(item.name)]
     ledger.prune(gone(ctx), [*(str(ctx.paths.home / one) for one in ENDS), *drivers])
     ledger.save()
     return rebuilt
+
+
+def seen_again(ctx: Ctx) -> None:
+    """After a `kinobu rollback` to 0.8.0, which does not see the packages of 32 bits and took them for taken out: what a newer Kinobu than
+    the one that was here put, and is there, was never out. It goes when `ROLLBACK_FROM` is 0.8.1."""
+    ledger, there = ctx.sys.ledger, gone(ctx)                          # of something taken out, "gone" is that it is there
+    last = as_tuple(ctx.sys.files.read_text(ctx.paths.system_version).strip())
+    for out in ledger.items(OUT):
+        item = out.before()
+        if item.kind == "apt" and as_tuple(out.version) > last and there(out):
+            ledger.drop(out)
+            ledger.lists[SYSTEM][(item.kind, item.name)] = item
 
 
 def complete(there: dict[tuple[str, str], Item], more: dict[tuple[str, str], Item]) -> None:

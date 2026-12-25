@@ -454,8 +454,9 @@ class TestApps(unittest.TestCase):
         key = next(r.key_url for r in apps.catalogue.REPOS if r.software == "steam")
         w = self.steam()
         good = w.m.sys.net.data.pop(key)
-        w.m.sys.apt.missing_from_repos = {"steam-launcher", "steam-libs-i386:i386"}
+        w.m.sys.apt.missing_from_repos = {"steam-launcher"}                 # Ubuntu has a steam-libs-i386 of its own
         run(w)
+        self.assertEqual(w.m.sys.apt.there_for("i386"), set())
         self.assertEqual([text.split(":")[0] for text in w.ctx.ui.report.warnings], ["The source of Steam could not be added", "Steam could not be installed"])
         self.assertTrue(w.m.sys.apt.installed("ripgrep"))
         w.m.sys.net.data[key], w.m.sys.apt.missing_from_repos = good, set()
