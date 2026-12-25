@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A touchpad that does not exist, for the test VM (as root there: it needs /dev/uinput). GNOME takes it as a
-real one, so Ripple's gestures are tested from the fingers to the window.
+real one, so Kinobu's gestures are tested from the fingers to the window.
 
 Usage: touchpad.py MOVE...   each MOVE is FINGERS:DX:DY in millimetres (3:-40:0 three fingers to the left),
                              pFINGERS:OPENING:OPENING... a hand that closes or opens (p4:1.3:0.45, the thumb and three; p4:1.3:0.7:1.3, there

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -106,17 +107,16 @@ class TestWholeRuns(unittest.TestCase):
         self.assertEqual([i for i, always in runner.applied if not always], [])
 
     def test_update_brings_what_is_new(self):
-        """A computer set up before Ripple, Echo and the extension gets them by updating; an extension the
+        """A computer set up before Grove and the extension gets them by updating; an extension the
         user turned off stays off."""
         run(self.w)
         files, dconf = self.w.ctx.sys.files, self.w.ctx.sys.dconf
         new = ("/usr/local/share/gnome-shell/extensions/shell@kinobu.os", "/usr/local/lib/kinobu",
-               "/usr/local/share/applications/os.kinobu.Ripple.desktop",
-               "/usr/local/share/applications/os.kinobu.Echo.desktop")
+               "/usr/local/share/applications/os.kinobu.Grove.desktop")
         for path in new:
             self.assertTrue(files.exists(path), path)
             files.remove(path)
-        # Echo, for the USB devices; Willow, for the calendar; the agents, for the clipboard; the text of the screen
+        # The notices, for the USB devices; Willow, for the calendar; the agents, for the clipboard; the text of the screen
         needs = ("gir1.2-gudev-1.0", "gir1.2-ecal-2.0", "wl-clipboard", *catalogue.packages_of("screentext")[1])
         self.assertEqual(len(needs), 6)
         self.w.ctx.sys.apt.get("remove", *needs)
@@ -132,7 +132,7 @@ class TestWholeRuns(unittest.TestCase):
         self.assertEqual(from_gvariant(dconf.read(own.ENABLED)), others)
 
     def test_the_touchpad_from_the_start(self):
-        """Ripple's gestures and scroll speed come with the first install and with each new user, whole or not at all; what a
+        """The touchpad's gestures and scroll speed come with the first install and with each new user, whole or not at all; what a
         person chose is theirs, and an update brings nothing."""
         files, home = self.w.ctx.sys.files, self.w.ctx.paths.home
         gestures, speed, unit = home / ".config/kinobu/ripple.json", home / ".config/kinobu/scroll-speed", home / own.SCROLL_UNIT
@@ -150,12 +150,12 @@ class TestWholeRuns(unittest.TestCase):
         for mode in (UPDATE, INSTALL):
             run(self.w, mode)
             self.assertEqual(files.read_text(gestures), '{"gestures": {"4-up": "lock"}}', mode)
-        files.put_user(gestures, '{"gestures": {}}')                    # GNOME's, chosen in Ripple: its own speed too
+        files.put_user(gestures, '{"gestures": {}}')                    # GNOME's, chosen in Grove: its own speed too
         files.remove_user(speed)
         files.remove_user(unit)
         run(self.w, INSTALL)
         self.assertEqual((files.read_text(gestures), files.exists(speed), files.exists(unit)), ('{"gestures": {}}', False, False))
-        files.remove_user(gestures)                                     # somebody who had Kinobu before Ripple had a beginning
+        files.remove_user(gestures)                                     # somebody who had Kinobu before its gestures had a beginning
         run(self.w, INSTALL)
         self.assertFalse(files.exists(gestures))
 
@@ -1215,6 +1215,68 @@ class TestTakenOut(unittest.TestCase):
             self.run_as(mode)
             self.assertIs(entry.exists(), there, mode)
             entry.touch()
+
+    def test_grove_takes_the_place_of_four(self):
+        """From 0.7.1: their launchers and icons go, and Grove is where Seasons was, in the folder and in the dock. What the person had made
+        theirs goes on being theirs; and the names of before stay in the lists, for who goes back."""
+        w, dconf, dock = self.w, self.w.m.sys.dconf, desktop.DOCK_KEY
+        settings, own_folder = (f"{desktop.FOLDERS}/{one}/apps" for one in ("Settings", "Mine"))
+        four = [*own.BEFORE_GROVE]
+        grove = [w.ctx.paths.applications / desktop.GROVE, w.ctx.paths.icons / "hicolor/scalable/apps/os.kinobu.Grove.svg"]
+        icons = [w.ctx.paths.icons / "hicolor/scalable/apps" / one.replace(".desktop", ".svg") for one in four]
+        gnomes, last = "org.gnome.Settings.desktop", "org.gnome.Extensions.desktop"
+        clean = from_gvariant(dconf.read(settings))
+        self.assertEqual(clean, [gnomes, desktop.GROVE, last])
+
+        def before(folder: list[str], pinned: list[str], theirs: bool) -> None:
+            """As 0.7.1 left it, and what the person did."""
+            open_list(w.ctx, writing=True)
+            for path in grove:
+                w.m.sys.files.remove(path)
+            for path in (*(w.ctx.paths.applications / one for one in four), *icons):
+                w.m.sys.files.put(path, "x")
+            for key, value in ((settings, [gnomes, *four, last]), (dock, ["a.desktop"])):
+                dconf.write(key, "@as []")
+                dconf.write(key, to_gvariant(value))
+            w.m.sys.ledger.save()
+            if theirs:
+                dconf.db.update({settings: to_gvariant(folder), dock: to_gvariant(pinned)})
+            w.m.write(str(w.ctx.paths.user_version), "0.7.1\n")
+
+        def now() -> tuple[list[str], list[str]]:
+            """The folder and the dock."""
+            return from_gvariant(dconf.read(settings)), from_gvariant(dconf.read(dock))
+        before([], [], False)
+        self.assertIn("one app now: Grove", self.run_as(UPDATE))
+        self.assertEqual(([path.exists() for path in map(w.m.real, grove)], own.before_grove(w.ctx)), ([True, True], []))
+        self.assertEqual([one for one in four if w.m.sys.ledger.find("file", str(w.ctx.paths.applications / one))], [])
+        self.assertEqual(now(), ([gnomes, desktop.GROVE, *four, last], ["a.desktop"]))
+        self.assertFalse(dconf.theirs(settings))
+        self.assertNotIn("Grove is where", self.run_as(UPDATE))
+        self.run_as(INSTALL)
+        self.assertEqual(now()[0], clean)
+
+        before([last, four[2]], ["a.desktop", four[1], "b.desktop", four[0]], True)          # Seasons is loose in the grid, and two are in the dock
+        self.run_as(UPDATE)
+        changed = ([last, desktop.GROVE, four[2]], ["a.desktop", desktop.GROVE, four[1], "b.desktop", four[0]])
+        self.assertEqual((now(), dconf.theirs(settings), dconf.theirs(dock)), (changed, True, True))
+        self.run_as(INSTALL)
+        self.assertEqual(now(), changed)
+
+        before([gnomes, four[1]], [], True)                                                  # Seasons is in a folder of their own
+        dconf.db.update({desktop.CHILDREN: to_gvariant([*from_gvariant(dconf.read(desktop.CHILDREN)), "Mine"]), own_folder: to_gvariant(["x.desktop", four[0]])})
+        self.run_as(UPDATE)
+        self.assertEqual((now(), from_gvariant(dconf.read(own_folder))), (([gnomes, four[1]], []), ["x.desktop", desktop.GROVE, four[0]]))
+
+    def test_no_touchpad(self):
+        """The gestures are put all the same, for one that is plugged in later, and it is said."""
+        self.assertNotIn("No touchpad was found", self.run_as(INSTALL))
+        self.w.ctx.hw = replace(self.w.ctx.hw, touchpad=False)
+        self.w.home(".config/kinobu/ripple.json").unlink()
+        self.w.m.sys.files.remove_user(self.w.ctx.paths.user_version)
+        self.assertIn("No touchpad was found", self.run_as(INSTALL))
+        self.assertEqual(json.loads(self.w.home(".config/kinobu/ripple.json").read_text()), {"gestures": own.GESTURES})
+        self.assertNotIn("No touchpad was found", self.run_as(UPDATE))
 
     def with_the_other_one(self, on: bool = True, disabled: bool = False, folder: bool = True) -> Path:
         """As 0.7.0 left it: another extension puts the wallpaper of each workspace. Where Kinobu's list of them goes."""

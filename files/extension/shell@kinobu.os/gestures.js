@@ -1,4 +1,4 @@
-// Touchpad swipes with 3 and 4 fingers, and the hand that closes and opens (pinch.js): what Ripple wrote in ~/.config/kinobu/ripple.json.
+// Touchpad swipes with 3 and 4 fingers, and the hand that closes and opens (pinch.js): what Grove wrote in ~/.config/kinobu/ripple.json.
 // GNOME's own swipes (change workspace, overview) keep their animation that follows the fingers: those
 // events are let through untouched. Any other action takes the swipe before GNOME sees it.
 import Clutter from 'gi://Clutter';

@@ -30,7 +30,7 @@ LOOK_FILE = os.path.join(CONFIG, "kinobu", "look.toml")
 # improve the themes and never touch this file. An empty value means "the theme's".
 LOOK_KEYS = ("theme", "palette", "icons", "cursor", "interface_font", "monospace_font")
 SOUND_KEYS = {"login": "login_sound", "logout": "logout_sound"}
-LOOK_HEADER = """# Your look: written by Seasons and kinobu-theme, read on every Kinobu update.
+LOOK_HEADER = """# Your look: written by Grove and kinobu-theme, read on every Kinobu update.
 # Kinobu's updates never change this file. An empty value means "the theme's".
 """
 LOCK = os.path.join(STATE, "kinobu", "look.lock")
@@ -42,7 +42,7 @@ HOLDS = threading.local()
 
 @contextlib.contextmanager
 def alone():
-    """The look is changed by one at a time: Seasons, the command, Willow and an update may be at it together, and each one reads
+    """The look is changed by one at a time: Grove, the command, Willow and an update may be at it together, and each one reads
     it whole and writes it whole. Whoever holds it may ask for it again."""
     if getattr(HOLDS, "it", False):
         yield

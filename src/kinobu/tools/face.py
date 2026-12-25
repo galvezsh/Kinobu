@@ -1,4 +1,4 @@
-"""kinobu-face: the part of Iris (face unlock, specs/face/) that needs the administrator. Iris runs it with pkexec,
+"""kinobu-face: the part of the face unlock (specs/face/) that needs the administrator. Grove runs it with pkexec,
 which asks for the person's own password, and it only touches the face of who asked.
 
   pkexec kinobu-face add      add a look of the person and try it

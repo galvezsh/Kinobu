@@ -126,7 +126,7 @@ def palettes(ctx: Ctx) -> list[str]:
 
 
 def remove_scroll(ctx: Ctx) -> None:
-    """Ripple's scroll speed: the file that loads its library."""
+    """The touchpad's scroll speed: the file that loads its library."""
     path = ctx.paths.home / SCROLL_UNIT
     ctx.sys.files.remove_user(path)
     ctx.sys.files.prune_made(path, str(path.parent), user=True)

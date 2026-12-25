@@ -1,9 +1,9 @@
 # Grove: one window for Kinobu's settings
-Status: **agreed** by the author (2026-12-25: the idea, the drawings with their corrections, and the way of doing it). How: [plan.md](plan.md). In what order: [tasks.md](tasks.md).
-It is built in `dev` **asleep**: nothing opens it and the installer does not know it, until Steam ([../gaming/](../gaming/spec.md), 0.7.2) is done. Then it takes the place of the four apps, as 0.8.0.
+Status: **built** (0.8.0), agreed by the author on 2026-12-25: the idea, the drawings with their corrections, and the way of doing it. How: [plan.md](plan.md). In what order: [tasks.md](tasks.md).
+It was built in `dev` with nothing that opened it, and then it took the place of the four apps. The author put it before Steam ([../gaming/](../gaming/spec.md), 0.8.1) once they saw it.
 
 ## Goal
-What GNOME's Settings leave out is in one place, laid out as they are: a column of sections and the page of each one at its right. Today it is in four apps (Seasons, Ripple, Echo and Iris), with names that say nothing to somebody new. It brings one page more: the apps that open at the login.
+What GNOME's Settings leave out is in one place, laid out as they are: a column of sections and the page of each one at its right. Until 0.7.1 it was in four apps (Seasons, Ripple, Echo and Iris), with names that say nothing to somebody new. It brings one page more: the apps that open at the login.
 
 ## User stories
 - As somebody new, I look for a setting of Kinobu in one place, by a name that says what it is.
@@ -14,11 +14,11 @@ What GNOME's Settings leave out is in one place, laid out as they are: a column 
 ### The window
 - AC1: The column has two groups. What one sees and uses: Look, Notices, Startup apps. The hardware: Touchpad, Face unlock.
 - AC2: In a narrow window there is the column, and each page comes over it with a way back. With letters of twice their size everything can still be reached.
-- AC3: Everything that Seasons, Ripple, Echo and Iris do today is done in its page, with the same files behind: nobody's choices change.
+- AC3: Everything that Seasons, Ripple, Echo and Iris did is done in its page, with the same files behind: nobody's choices change.
 - AC4: The app grid has one icon in place of the four. Typing "Seasons", "Ripple", "Echo" or "Iris" in the overview still finds it.
-- AC5: `kinobu-launch themes [page] | gestures | notices | face` and their keys open it on their section, also when it is already open.
+- AC5: `kinobu-launch grove [section [page]]` and Super+Ctrl+T open it on their section, also when it is already open.
 - AC6: A page is made the first time that it is seen: opening on Touchpad does not wait for the themes to be drawn.
-- AC7: Closed while a theme is being put on, that ends (as Seasons does today); and what was being moved in Touchpad is kept.
+- AC7: Closed while a theme is being put on, that ends (as Seasons did); and what was being moved in Touchpad is kept.
 
 ### What this computer does not have
 - AC8: With no touchpad, Touchpad stays in the column, and its page says only that none was found. One that is plugged in with the window open makes its options appear, without closing anything.
@@ -46,7 +46,7 @@ What GNOME's Settings leave out is in one place, laid out as they are: a column 
 - What GNOME's Settings already have, and the rest of GNOME Tweaks (one by one later, with a reason).
 - The order in which the apps open, conditions, and what opens for every user.
 - What an app that is a snap keeps in its own folder to open by itself (`~/snap/*/current/.config/autostart`): Ubuntu's `snap userd` opens it, and it is changed in that app.
-- What is not a setting stays apart: Gate, Trail, Sprout, Willow's capsule, and Echo's window that repairs a drive.
+- What is not a setting stays apart: Gate, Trail, Sprout, Willow's capsule, and the window that repairs a drive.
 
 ## Decisions
 - D1 (the author, 2026-12-25): one big app, and not one more small one. Its name is Grove, and under it "Kinobu's settings".

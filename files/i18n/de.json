@@ -266,7 +266,7 @@
     "p5.assistant": " Mit <b>Super+Umschalt+Leertaste</b> sprichst du mit <b>Willow</b>, dem Sprachassistenten: Er antwortet laut und gibt größere Aufgaben an deinen Agenten weiter.",
     "sc.help": "Diese Tour, jederzeit",
     "p7.face": "Entsperre den Bildschirm mit deinem Gesicht",
-    "p7.face.sub": "<b>Iris</b> fügt es mit deiner Infrarotkamera hinzu. Dein Passwort funktioniert weiterhin immer."
+    "p7.face.sub": "<b>Grove</b> fügt es mit deiner Infrarotkamera hinzu. Dein Passwort funktioniert weiterhin immer."
   },
   "voice": {
     "app": "Willow",
@@ -544,7 +544,6 @@
     "no_words": "nein, nein nein, nee, nö, nein danke, nee danke, jetzt nicht, nicht jetzt, nein jetzt nicht, noch nicht, lieber nicht, nein lieber nicht, besser nicht, bitte nicht, nein bitte nicht, mach das nicht, nein mach das nicht, mach es nicht, nein mach es nicht, stopp, stop, nein stopp, nein stop, halt, abbrechen, lass es, nein lass es, lass das, nein lass das, auf keinen Fall, auf gar keinen Fall, natürlich nicht"
   },
   "ripple": {
-    "subtitle": "Touchpad-Gesten",
     "intro": "Wähle, was passiert, wenn du auf dem Touchpad wischst oder die Finger zusammenziehst oder spreizt. Es gilt, sobald du es auswählst.",
     "fingers_3": "Drei Finger",
     "fingers_4": "Vier Finger",
@@ -589,8 +588,7 @@
     "scroll_log_out": "Melde dich einmal ab und wieder an, damit diese Geschwindigkeit gilt. Danach wirkt der Regler, während du ihn bewegst."
   },
   "echo": {
-    "subtitle": "Hinweise",
-    "intro": "Echo sagt dir, wenn ein KI-Agent fertig ist oder dich braucht. Es kann dich auch auf Dinge an deinem Computer hinweisen.",
+    "intro": "Kinobu sagt dir, wenn ein KI-Agent fertig ist oder dich braucht. Es kann dich auch auf Dinge an deinem Computer hinweisen.",
     "agents": "Die Agenten",
     "sounds": "Töne",
     "sounds_desc": "An der Zahl der Töne erkennst du, was passiert ist. Stumm bei „Nicht stören“.",
@@ -641,7 +639,6 @@
     "gone": "Das Laufwerk ist nicht mehr angeschlossen"
   },
   "iris": {
-    "subtitle": "Entsperren mit dem Gesicht",
     "picture": "Was die Infrarotkamera sieht",
     "no_camera": "Keine Infrarotkamera gefunden",
     "no_camera_desc": "Schließe eine an, wie sie für Windows Hello gebaut werden, dann erscheint sie hier.",
@@ -770,7 +767,7 @@
     "Network": "Netzwerk",
     "Displays": "Bildschirme",
     "Power": "Energie",
-    "Themes (Seasons)": "Themen (Seasons)",
+    "Themes (Grove)": "Themen (Grove)",
     "Show this shortcut list": "Diese Liste der Tastenkürzel",
     "Help: the welcome tour (Sprout)": "Hilfe: die Willkommenstour (Sprout)",
     "Activities overview": "Aktivitäten-Übersicht",
@@ -850,7 +847,7 @@
     "no_terminal": "Es gibt keine Terminal-App: Installiere Ptyxis, die von Ubuntu",
     "no_dictation": "Die App Handy ist nicht installiert: Führe kinobu install in einem Terminal aus, um sie hinzuzufügen",
     "no_agent": "Es ist kein Agent gewählt: Führe kinobu install in einem Terminal aus und wähle einen",
-    "no_marking": "Der Text des Bildschirms kann gerade nicht kopiert werden: Kinobus Teil in GNOME läuft nicht. Öffne Echo, dort steht warum",
+    "no_marking": "Der Text des Bildschirms kann gerade nicht kopiert werden: Kinobus Teil in GNOME läuft nicht. Öffne Grove: unter Hinweise steht warum",
     "reminder": "Erinnerung"
   }
 }

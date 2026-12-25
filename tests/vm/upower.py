@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""A UPower that says what it is told, for the test VM (as root there, with upower.service masked): Echo's
-charger notices without a battery. Each line on stdin sets values: plugged=1 state=1 watts=6 percentage=40."""
+"""A UPower that says what it is told, for the test VM (as root there, with upower.service masked): the notices
+of the charger without a battery. Each line on stdin sets values: plugged=1 state=1 watts=6 percentage=40."""
 
 import sys
 

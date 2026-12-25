@@ -1,4 +1,4 @@
-"""Seasons' icons, cursors and fonts: a card per pack with a sample of its own pictures, and the letters."""
+"""The look's icons, cursors and fonts: a card per pack with a sample of its own pictures, and the letters."""
 
 
 import gi

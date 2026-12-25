@@ -1,4 +1,4 @@
-"""Seasons' wallpapers: the four of now, a picture of the person's, and those of wallhaven.cc."""
+"""The look's wallpapers: the four of now, a picture of the person's, and those of wallhaven.cc."""
 
 import os
 import threading

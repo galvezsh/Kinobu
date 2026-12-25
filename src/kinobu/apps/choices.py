@@ -1,4 +1,4 @@
-"""What the pages of Ripple and Echo have in common: choices that work at once, because Kinobu's GNOME extension follows the
+"""What the pages of the touchpad and of the notices have in common: choices that work at once, because Kinobu's GNOME extension follows the
 small file where they are kept."""
 
 import shlex

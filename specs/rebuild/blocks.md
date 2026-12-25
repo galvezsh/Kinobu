@@ -11,11 +11,11 @@ is what is not as it was in Bash (0.3.3), whose functions are named beside each 
 | ai | ✔ | ✔ (update form) | ✔ (agents only) | – | `install_ai_tools` / `update_ai_tools` (ai.sh) |
 | voice (Willow) | ✔ | ✔ | ✔ | ✔ | `install_voice` (ai.sh) — **Change**: its own block |
 | drivers | ✔ | – | – | – | `install_drivers` (drivers.sh) |
-| face (Face unlock) | ✔ (if chosen) | ✔ (if installed) | – | – | new: Howdy repacked as `kinobu-face`, its camera and Iris ([../face/plan.md](../face/plan.md)) |
+| face (Face unlock) | ✔ (if chosen) | ✔ (if installed) | – | – | new: Howdy repacked as `kinobu-face`, its camera; its page is in Grove ([../face/plan.md](../face/plan.md)) |
 | services | ✔ | – | – | – | `configure_services` (services.sh) |
 | shell (was "user") | ✔ | ✔ (update form) | ✔ | ✔ (update form) | `configure_user` / `update_user_files` (user.sh) |
 | desktop | ✔ | – | ✔ | – | `configure_desktop` (desktop.sh) without the look |
-| own (Kinobu's apps) | ✔ | ✔ | ✔ | ✔ | new: Ripple, Echo, the GNOME extension, the scroll library |
+| own (Kinobu's apps) | ✔ | ✔ | ✔ | ✔ | new: Grove, the GNOME extension, the scroll library |
 | look | ✔ | ✔ | ✔ | ✔ | `install_look` + `apply_look` (look.sh) |
 | branding | ✔ | ✔ | – | – | `install_login_screen`, `install_boot_splash`, `install_session_sounds` |
 | shortcuts | ✔ | ✔ | ✔ | ✔ | `configure_shortcuts` (shortcuts.sh) |
@@ -148,15 +148,15 @@ changed after Kinobu set it stays theirs in another install (`Dconf.theirs`, fro
 warning ("<uuid> could not be installed: try again later"), the run goes on.
 
 ## own — new with the daily-use list
-Ripple and Echo in the app grid; Kinobu's extension (`files/extension/shell@kinobu.os`, which also makes the lock and the unlock quicker: `restyle.js`) in
+Grove in the app grid, and in the place of the four apps that it was until 0.8.0 ([../grove/plan.md](../grove/plan.md) §5); Kinobu's extension (`files/extension/shell@kinobu.os`, which also makes the lock and the unlock quicker: `restyle.js`) in
 `$PREFIX/share/gnome-shell/extensions/`, for every user (GNOME sees it at the next login), turned on
-unless the user turned it off (it is said); the wallpapers of each workspace taken from the extension that did it until 0.7.0 (`own.wallpapers`, only for a user of that one; [../wallpapers/plan.md](../wallpapers/plan.md) §7); User Themes off when no theme is chosen in it (specs/quick-lock/); the scroll library built into `$PREFIX/lib/kinobu/`; what Ripple starts with, only the first
+unless the user turned it off (it is said); the wallpapers of each workspace taken from the extension that did it until 0.7.0 (`own.wallpapers`, only for a user of that one; [../wallpapers/plan.md](../wallpapers/plan.md) §7); User Themes off when no theme is chosen in it (specs/quick-lock/); the scroll library built into `$PREFIX/lib/kinobu/`; what the touchpad starts with, only the first
 time of each user (`own.touchpad`, [../daily-use/spec.md](../daily-use/spec.md) I1); the package
-`gir1.2-gudev-1.0` for Echo's USB notice and the three of the text of the screen, optional (a package an update must bring goes here: `apps` installs its own only the first time). Apart from
+`gir1.2-gudev-1.0` for the notice of the USB devices and the three of the text of the screen, optional (a package an update must bring goes here: `apps` installs its own only the first time). Apart from
 desktop because updates run it: desktop's settings are the user's after the first install.
 
 ## look — `install_look`, `install_look_packs`, `apply_look` (look.sh)
-System part: Seasons' `.desktop` and icon, the `kinobu-theme` wrapper, the Show Apps icon
+System part: the `kinobu-theme` wrapper, the Show Apps icon
 (Yaru + hicolor), the LOOK_PACKS (pinned SHA-256, unchanged). **Change**: the themes, the CSS
 templates and the translations are no longer copied: the engine reads them from
 `current/files/`. User part: the Custom Accent Colors leftover cleanup, then

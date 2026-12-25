@@ -9,12 +9,12 @@ folders = "pink"                          # Papirus' folders in rose (else the a
 icons = "Papirus"
 cursor = { dark = "phinger-cursors-dark", light = "phinger-cursors-light" }
 button_layout = "appmenu:minimize,maximize,close"
-wallhaven = "pink flowers"                # Seasons' "For this theme" search on Wallhaven (in English)
+wallhaven = "pink flowers"                # Grove's "For this theme" search on Wallhaven (in English)
 # Its four wallpapers, from Wallhaven: downloaded by the user when the theme is applied
 wallpapers = ["wallhaven:3z86od", "wallhaven:7pyqqy", "wallhaven:x8zqlo", "wallhaven:rq3d3j"]
 intensity = 1
 
-# The palettes, in the order Seasons shows them (the first is the default). Each one is dark
+# The palettes, in the order Grove shows them (the first is the default). Each one is dark
 # or light; "pair" is the palette of the other mode the dark-style switch moves to.
 
 [palettes.main]

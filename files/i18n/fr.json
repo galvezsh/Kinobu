@@ -266,7 +266,7 @@
     "p5.assistant": " Avec <b>Super+Maj+Espace</b>, tu parles à <b>Willow</b>, l'assistant vocal : il répond à voix haute et confie les gros travaux à ton agent.",
     "sc.help": "Cette visite, à tout moment",
     "p7.face": "Ouvre l'écran de verrouillage avec ton visage",
-    "p7.face.sub": "<b>Iris</b> l'ajoute avec ta caméra infrarouge. Ton mot de passe fonctionne toujours aussi."
+    "p7.face.sub": "<b>Grove</b> l'ajoute avec ta caméra infrarouge. Ton mot de passe fonctionne toujours aussi."
   },
   "voice": {
     "app": "Willow",
@@ -544,7 +544,6 @@
     "no_words": "non, non non, nan, non merci, pas maintenant, non pas maintenant, pas encore, plutôt pas, ne le fais pas, non ne le fais pas, ne fais pas ça, non ne fais pas ça, arrête, non arrête, stop, annule, non annule, laisse, non laisse, laisse tomber, non laisse tomber, pas la peine, surtout pas, non surtout pas, mais non, bien sûr que non"
   },
   "ripple": {
-    "subtitle": "Gestes du pavé tactile",
     "intro": "Choisis ce qui se passe quand tu fais glisser, resserres ou écartes les doigts sur le pavé tactile. C'est actif dès que tu le choisis.",
     "fingers_3": "Trois doigts",
     "fingers_4": "Quatre doigts",
@@ -589,8 +588,7 @@
     "scroll_log_out": "Ferme ta session et rouvre-la une fois pour que cette vitesse fonctionne. Ensuite, le curseur agit pendant que tu le déplaces."
   },
   "echo": {
-    "subtitle": "Avis",
-    "intro": "Echo te prévient quand un agent d'IA a fini ou a besoin de toi. Il peut aussi te signaler des choses sur ton ordinateur.",
+    "intro": "Kinobu te prévient quand un agent d'IA a fini ou a besoin de toi. Il peut aussi te signaler des choses sur ton ordinateur.",
     "agents": "Les agents",
     "sounds": "Sons",
     "sounds_desc": "Le nombre de notes te dit ce qui s'est passé. Muets avec Ne pas déranger.",
@@ -641,7 +639,6 @@
     "gone": "Le disque n'est plus branché"
   },
   "iris": {
-    "subtitle": "Déverrouillage par le visage",
     "picture": "Ce que voit la caméra infrarouge",
     "no_camera": "Aucune caméra infrarouge détectée",
     "no_camera_desc": "Branches-en une, comme celles conçues pour Windows Hello, et elle apparaîtra ici.",
@@ -770,7 +767,7 @@
     "Network": "Réseau",
     "Displays": "Écrans",
     "Power": "Énergie",
-    "Themes (Seasons)": "Thèmes (Seasons)",
+    "Themes (Grove)": "Thèmes (Grove)",
     "Show this shortcut list": "Cette liste de raccourcis",
     "Help: the welcome tour (Sprout)": "Aide : la visite de bienvenue (Sprout)",
     "Activities overview": "Vue d'ensemble des activités",
@@ -850,7 +847,7 @@
     "no_terminal": "Il n'y a pas d'application pour le terminal : installe Ptyxis, celle d'Ubuntu",
     "no_dictation": "Handy n'est pas installé : lance kinobu install dans un terminal pour l'ajouter",
     "no_agent": "Aucun agent n'est choisi : lance kinobu install dans un terminal et choisis-en un",
-    "no_marking": "Le texte de l'écran ne peut pas être copié pour le moment : la partie de Kinobu dans GNOME ne tourne pas. Ouvre Echo, qui dit pourquoi",
+    "no_marking": "Le texte de l'écran ne peut pas être copié pour le moment : la partie de Kinobu dans GNOME ne tourne pas. Ouvre Grove : Avis dit pourquoi",
     "reminder": "Rappel"
   }
 }

@@ -266,7 +266,7 @@
     "p5.assistant": " Com <b>Super+Shift+Espaço</b> falas com o <b>Willow</b>, o assistente de voz: responde em voz alta e passa os trabalhos maiores ao teu agente.",
     "sc.help": "Este tour, a qualquer momento",
     "p7.face": "Abre o ecrã de bloqueio com o rosto",
-    "p7.face.sub": "O <b>Iris</b> adiciona-o com a tua câmara de infravermelhos. A palavra-passe também funciona sempre."
+    "p7.face.sub": "O <b>Grove</b> adiciona-o com a tua câmara de infravermelhos. A palavra-passe também funciona sempre."
   },
   "voice": {
     "app": "Willow",
@@ -544,7 +544,6 @@
     "no_words": "não, não não, não obrigado, não obrigada, agora não, não agora não, ainda não, melhor não, é melhor não, não é melhor não, não faças, não faças isso, não não faças isso, não faça, não faça isso, não não faça isso, não quero, não é preciso, para, não para, pare, cancela, não cancela, cancele, deixa, não deixa, deixa estar, não deixa estar, deixa pra lá, nem pensar, de maneira nenhuma, claro que não"
   },
   "ripple": {
-    "subtitle": "Gestos do painel tátil",
     "intro": "Escolhe o que acontece ao deslizar, fechar ou abrir os dedos no painel tátil. Funciona assim que o escolhes.",
     "fingers_3": "Três dedos",
     "fingers_4": "Quatro dedos",
@@ -589,8 +588,7 @@
     "scroll_log_out": "Termina a sessão e volta a entrar uma vez para que esta velocidade funcione. Depois, o controlo atua enquanto o moves."
   },
   "echo": {
-    "subtitle": "Avisos",
-    "intro": "O Echo avisa-te quando um agente de IA termina ou precisa de ti. Também pode avisar-te sobre o teu computador.",
+    "intro": "O Kinobu avisa-te quando um agente de IA termina ou precisa de ti. Também pode avisar-te sobre o teu computador.",
     "agents": "Os agentes",
     "sounds": "Sons",
     "sounds_desc": "Pelo número de notas sabes o que aconteceu. Em silêncio com Não incomodar.",
@@ -641,7 +639,6 @@
     "gone": "A unidade já não está ligada"
   },
   "iris": {
-    "subtitle": "Desbloqueio com o rosto",
     "picture": "O que a câmara de infravermelhos vê",
     "no_camera": "Não foi detetada nenhuma câmara de infravermelhos",
     "no_camera_desc": "Liga uma, como as feitas para o Windows Hello, e ela aparecerá aqui.",
@@ -770,7 +767,7 @@
     "Network": "Rede",
     "Displays": "Ecrãs",
     "Power": "Energia",
-    "Themes (Seasons)": "Temas (Seasons)",
+    "Themes (Grove)": "Temas (Grove)",
     "Show this shortcut list": "Esta lista de atalhos",
     "Help: the welcome tour (Sprout)": "Ajuda: o tour de boas-vindas (Sprout)",
     "Activities overview": "Vista de atividades",
@@ -850,7 +847,7 @@
     "no_terminal": "Não há nenhuma aplicação de terminal: instala o Ptyxis, o do Ubuntu",
     "no_dictation": "O Handy não está instalado: executa kinobu install num terminal para o adicionar",
     "no_agent": "Nenhum agente foi escolhido: executa kinobu install num terminal e escolhe um",
-    "no_marking": "Agora não é possível copiar o texto do ecrã: a parte do Kinobu no GNOME não está a funcionar. Abre o Echo, que diz porquê",
+    "no_marking": "Agora não é possível copiar o texto do ecrã: a parte do Kinobu no GNOME não está a funcionar. Abre o Grove: em Avisos diz porquê",
     "reminder": "Lembrete"
   }
 }

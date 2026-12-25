@@ -1,4 +1,4 @@
-// Closing and opening the hand on the touchpad (the thumb and three fingers), as Ripple says: GNOME does nothing with it.
+// Closing and opening the hand on the touchpad (the thumb and three fingers), as Grove says: GNOME does nothing with it.
 // The app grid and the overview follow the hand, by the same way as GNOME's own swipe; any other action happens once.
 import Clutter from 'gi://Clutter';
 import Shell from 'gi://Shell';

@@ -6,13 +6,13 @@ gnome_accent = "orange"
 icons = "Papirus"
 cursor = "Bibata-Modern-Amber"
 button_layout = "appmenu:minimize,maximize,close"
-wallhaven = "autumn"                # Seasons' "For this theme" search on Wallhaven (in English)
+wallhaven = "autumn"                # Grove's "For this theme" search on Wallhaven (in English)
 wallhaven_colour = "996633"          # one of Wallhaven's colours
 # Its four wallpapers, from Wallhaven: downloaded by the user when the theme is applied
 wallpapers = ["wallhaven:8oev1j", "wallhaven:lm5w9r", "wallhaven:vgor6p", "wallhaven:dpv8lj"]
 intensity = 1
 
-# The palettes, in the order Seasons shows them (the first is the default). Each one is dark
+# The palettes, in the order Grove shows them (the first is the default). Each one is dark
 # or light; "pair" is the palette of the other mode the dark-style switch moves to.
 
 [palettes.dark]

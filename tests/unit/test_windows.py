@@ -8,6 +8,7 @@ import signal
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from kinobu.paths import ROOT
@@ -89,10 +90,11 @@ class TestWindows(unittest.TestCase):
         self.assertNotRegex(out, "markup|Traceback|CRITICAL")
 
     def test_the_small_ones(self):
-        """Ripple, Echo and the window of its drives, Iris, Trail and Sprout: with the keyboard alone, with letters of twice their size, and
+        """Grove's touchpad, notices and face unlock, the window of the drives, Trail and Sprout: with the keyboard alone, with letters of twice their size, and
         with what goes wrong in each one."""
-        out = windows("ripple,echo,repair,iris,trail,sprout")
-        for line in ("ripple, big letters: fits | by keyboard: 12", "ripple, as the file says: Lock the screen | 0", "ripple, the hand: All apps Nothing",
+        with ThreadPoolExecutor() as at_once:                     # each Grove in a session of its own: there is only one in each
+            out = "".join(at_once.map(windows, ("ripple", "echo", "iris", "repair,trail,sprout")))
+        for line in ("ripple, big letters: fits | by keyboard: 13", "ripple, as the file says: Lock the screen | 0", "ripple, the hand: All apps Nothing",
                      'ripple, the file: {"later": 1, "gestures": {"3-up": "explode", "5-up": "apps", "4-down": "lock", "4-pinch": "apps", "4-up": "terminal", "3-sides": "windows"}}',
                      "ripple, what Willow did is seen: Terminal", "ripple, all of GNOME: {} 0 False",
                      "ripple, not kept: 0 ['It could not be saved: the disk may be full']", "ripple, a speed: 50 log out: True", "ripple, closed at once: 60 True",
@@ -102,12 +104,12 @@ class TestWindows(unittest.TestCase):
                      "echo, log_out: Log out and in once so that these notices start working. | None",
                      "echo, part_off: Kinobu's part in GNOME is off, and this does not work without it | Turn it on",
                      "echo, part_old: Kinobu's part in GNOME is not made for this version of GNOME yet | ", "echo, it works: False | ", "echo, turned on: True",
-                     "echo, big letters: fits | by keyboard: 15", "echo, the file: {'off': ['of a newer one', 'disk'], 'agent_sounds': False}",
+                     "echo, big letters: fits | by keyboard: 16", "echo, the file: {'off': ['of a newer one', 'disk'], 'agent_sounds': False}",
                      "echo, heard: agent-finished.oga",
                      "repair, big letters: fits | by keyboard: 3", "repair, failed: ['R&D <2026>', 'It could not be repaired here. Plug it into a Windows computer, open "
                      "its Properties > Tools and choose Check.'] ['Close']", "repair, done: ['It opens again', 'R&D <2026>'] ['Close', 'Open folder']",
                      "repair, gone: ['The drive is no longer plugged in']",
-                     "iris: none", "iris, a camera and no face unlock: not here None", "iris, a camera: face | big letters: fits | by keyboard: 1", "iris, meanwhile: True True False False",
+                     "iris: none", "iris, a camera and no face unlock: not here None", "iris, a camera: face | big letters: fits | by keyboard: 2", "iris, meanwhile: True True False False",
                      "iris, not seen: ('Look at the camera', 'The picture is too dark. Come closer, or the infrared light of this camera does not work in Linux.')",
                      "iris, added: ('Your face opens the lock screen', 'Done: your face opens the lock screen. Try it with Super+L.') True",
                      "iris, deleted: True | what was asked, and the camera then: [('add', False), ('add', False), ('clear', False)]",
@@ -163,7 +165,7 @@ class TestWindows(unittest.TestCase):
 
     def test_half(self):
         """Apart, for they have the names of the others: a window that fails while it is made is told, and its program ends."""
-        self.assertIn("half, repair: ['Ripple', 'Echo', 'Iris', 'Echo']\n", windows("half"))
+        self.assertIn("half, repair sdb1: ['Grove', 'Grove', 'Grove', 'Kinobu']\n", windows("half"))
 
     def test_willows_settings(self):
         """Each choice changes what is kept and nothing else, once; what is not known has no row; what was half written is kept when it closes."""

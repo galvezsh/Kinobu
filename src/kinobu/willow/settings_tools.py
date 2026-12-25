@@ -1,5 +1,5 @@
 """Willow's hands on the settings: sound, music, the look, gestures, the radios, a page of Settings.
-Each thing is done by the code that already did it (`kinobu-do`, Seasons' engine, Ripple) and undone only if
+Each thing is done by the code that already did it (`kinobu-do`, the look's engine, the touchpad's file) and undone only if
 nobody has changed it since."""
 
 import difflib
@@ -27,7 +27,7 @@ CHANGED = "It has changed since. Nothing was touched."
 PICTURES = (".jpg", ".jpeg", ".png", ".webp", ".avif", ".jxl", ".heic", ".svg")
 BACKGROUNDS = Path("/usr/share/backgrounds")
 POWER_MODES = ("power-saver", "balanced", "performance")
-# What a theme writes in GNOME, and the person may have chosen in GNOME's own Settings instead of in Seasons
+# What a theme writes in GNOME, and the person may have chosen in GNOME's own Settings instead of in Grove
 WORN = (("org.gnome.desktop.interface", ("color-scheme", "accent-color", "gtk-theme", "icon-theme", "cursor-theme", "font-name",
                                          "document-font-name", "monospace-font-name")),
         ("org.gnome.desktop.wm.preferences", ("button-layout",)), ("org.gnome.Ptyxis", ("interface-style",)))
@@ -97,7 +97,7 @@ def brightness(value: str) -> Plan:
     return Plan(lambda _choice: by_do("brightness", "brightness", value), f"{t('set_brightness')}: {worded(value)}")
 
 
-# --- The look (Seasons) ----------------------------------------------------------------------------
+# --- The look --------------------------------------------------------------------------------------
 def worn() -> list[tuple[Any, str, Any]]:
     """What GNOME has of the look: where, its key, and the value that somebody gave it (None: GNOME's own)."""
     places = [(engine.settings(schema), keys) for schema, keys in WORN]
@@ -123,7 +123,7 @@ def wear(values: list[tuple[Any, str, Any]]) -> None:
 
 
 def look() -> tuple[dict, list[str], list[str]]:
-    """What the person chose in Seasons, and what there is in GNOME, which its own Settings change too."""
+    """What the person chose in Grove, and what there is in GNOME, which its own Settings change too."""
     there = [f"{key} {value and value.print_(True)}" for _place, key, value in worn() if key not in FOLLOWS]
     return engine.read_look(), there, engine.current_wallpapers()[:1]
 
@@ -211,7 +211,7 @@ def theme_names() -> dict[str, tuple[str, str | None, str | None]]:
 
 
 def theme(value: str) -> Plan:
-    """A theme of Seasons, with one of its palettes or its dark or light one."""
+    """A theme, with one of its palettes or its dark or light one."""
     found = theme_names().get(plain(value))
     if not found:
         listed = "; ".join(f"{one.get('name', one['id'])}: " + ", ".join(
@@ -293,7 +293,7 @@ def font(value: str) -> Plan:
                 f"{t('set_font')}: {chosen or t('is_theme')}")
 
 
-# --- Power, and the touchpad (Ripple) ----------------------------------------------------------------
+# --- Power, and the touchpad -------------------------------------------------------------------------
 def power_now() -> str:
     """The power mode in use, "" if this computer has none."""
     return do.out("powerprofilesctl", "get")
@@ -407,10 +407,13 @@ def setting(_desk: "Desk", name: str, value: str) -> Plan:
     return SETTINGS[name](value)
 
 
+GROVE = (*do.LOOK_PAGES, *(one for one in do.SECTIONS if one != "look"))
+
+
 def settings_open(_desk: "Desk", page: str) -> Plan:
-    """A page of Settings or of Seasons."""
-    if page in do.SEASONS_PAGES:
-        return Plan(lambda _choice: Done(did("seasons", page).text), f"{t('did_open')}: Seasons")
+    """A page of GNOME's Settings or of Grove."""
+    if page in GROVE:
+        return Plan(lambda _choice: Done(did("grove", page).text), f"{t('did_open')}: Grove")
     return Plan(lambda _choice: Done(did("settings", page).text), f"{t('did_open')}: {t('settings')}")
 
 
@@ -427,7 +430,8 @@ TOOLS = (
          "scroll_speed 25 to 200 (100 is the usual); gesture what one of the touchpad does, as 3-up apps "
          "(3 or 4 fingers; sides, up or down; also 4-pinch, closing the hand, and 4-spread, opening it; with a wrong one you get the list).",
          takes(("name", "value"), name={"type": "string", "enum": list(SETTINGS)}, value=WORDS), DO, setting),
-    Tool("settings_open", "Open a page of GNOME's Settings, or of Seasons, where the look is chosen by eye "
-         f"({', '.join(do.SEASONS_PAGES)}).",
-         takes(("page",), page={"type": "string", "enum": [*do.PANELS, *do.SEASONS_PAGES]}), DO, settings_open),
+    Tool("settings_open", "Open a page of GNOME's Settings, or of Grove, Kinobu's own: the look, chosen by eye "
+         f"({', '.join(do.LOOK_PAGES)}); notices (of agents and of the computer); startup (the apps that open at the login); "
+         "touchpad (gestures); face (unlocking with the face).",
+         takes(("page",), page={"type": "string", "enum": [*do.PANELS, *GROVE]}), DO, settings_open),
 )

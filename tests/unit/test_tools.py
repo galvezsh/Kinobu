@@ -301,7 +301,7 @@ class TestDoBefore(unittest.TestCase):
             self.assertEqual(self.did(*argv, says={}).before, (), argv)
         self.assertEqual(self.did("theme", "none-such", works=False).before, ())
         self.assertEqual(self.did("wifi", "off", works=False), do.Did(""))
-        for argv in (("media", "next"), ("settings", "sound"), ("seasons",), ("status",)):
+        for argv in (("media", "next"), ("settings", "sound"), ("grove",), ("status",)):
             self.assertEqual(self.did(*argv).before, (), argv)
 
     def test_nobody_answers(self):

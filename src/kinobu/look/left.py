@@ -1,4 +1,4 @@
-"""What Kinobu left in GNOME's settings the last time that the look was put on. When it is put on again (an update, a pick in Seasons), a
+"""What Kinobu left in GNOME's settings the last time that the look was put on. When it is put on again (an update, a pick in Grove), a
 setting with another value is the person's, who chose it in GNOME's own Settings: it stays, until they put another theme on."""
 
 import json
@@ -15,7 +15,7 @@ class Left:
 
     def __init__(self, file: str, again: bool, picked: Collection[str | int] = ()) -> None:
         """`again`: the look that is in use, and not another one: only then is anything the person's. `picked`: what they have just
-        chosen in Seasons goes over what they chose before in GNOME: the names of its settings, and the places in a list."""
+        chosen in Grove goes over what they chose before in GNOME: the names of its settings, and the places in a list."""
         self.file, self.again, self.picked = file, again, set(picked)
         self.before: dict[str, Any] = {}       # nothing: a look of a Kinobu that did not write it down, and nothing is taken for theirs
         with suppress(OSError, ValueError):

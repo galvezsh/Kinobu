@@ -80,7 +80,7 @@ SHORTCUTS = (
     ("Settings", "<Super><Primary>n", "Network", "launch:settings network"),
     ("Settings", "<Super><Primary>d", "Displays", "launch:settings display"),
     ("Settings", "<Super><Primary>p", "Power", "launch:settings power"),
-    ("Settings", "<Super><Primary>t", "Themes (Seasons)", "launch:themes"),
+    ("Settings", "<Super><Primary>t", "Themes (Grove)", "launch:themes"),
     ("System", "<Super><Shift>t", "Copy the text of the screen", "launch:text"),
 )
 GROUPS = ("Apps", "System", "Settings", "Windows", "Workspaces", "Terminal")        # as they are listed

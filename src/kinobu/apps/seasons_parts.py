@@ -1,4 +1,4 @@
-"""What the pages of Seasons share: its words, its boxes, and the row that follows the theme or chooses another thing."""
+"""What the tabs of the look share: its words, its boxes, and the row that follows the theme or chooses another thing."""
 
 
 import gi
@@ -17,7 +17,7 @@ T, SENTENCES = texts("seasons"), texts("look")
 
 
 def t(key, **values):
-    """A text of Seasons, with its values."""
+    """A text of the look, with its values."""
     text = T.get(key, key)
     return text.format(**values) if values else text   # some texts hold braces (code)
 

@@ -1,4 +1,4 @@
-"""Block "look": Seasons and the theme engine for every user, the icon and cursor packs Ubuntu lacks,
+"""Block "look": the theme engine for every user, the icon and cursor packs Ubuntu lacks,
 and each user's look (their look.toml decides; a new user starts with the Kinobu theme).
 The themes, their CSS templates and the translations are read from the active version's files/."""
 
@@ -13,7 +13,7 @@ from kinobu.engine.step import Block, Change, Ctx, Heading, Note, Step
 from kinobu.errors import E_CHECKSUM, KinobuError
 from kinobu.look.base import SETTINGS_KEYS
 
-THEME = "kinobu"                    # the theme a new user starts with; Seasons changes it
+THEME = "kinobu"                    # the theme a new user starts with; Grove changes it
 # Packs not in Ubuntu's archive that ship ready-made: (name, URL, SHA-256, folders "path[:installed name]")
 PACKS = (
     ("kora", "https://codeload.github.com/bikass/kora/tar.gz/refs/tags/v2.0.6",
@@ -92,13 +92,8 @@ def pack_step(name: str, url: str, sha256: str, folders: str) -> Step:
 
 
 def system_steps(ctx: Ctx):
-    """Seasons in the app grid, Kinobu's Show Apps icon and the packs."""
-    yield Heading("Themes: Seasons and the theme engine")
-    launcher = ctx.paths.command("kinobu-launch")
-    yield system_file("look.seasons", str(ctx.paths.applications / "os.kinobu.Themes.desktop"),
-                      lambda c: render("apps/seasons.desktop", LAUNCHER=launcher), "Seasons is in the app grid")
-    yield system_file("look.seasons-icon", str(ctx.paths.icons / "hicolor/scalable/apps/os.kinobu.Themes.svg"),
-                      lambda c: render("apps/seasons.svg"), "Seasons' icon is installed")
+    """Kinobu's Show Apps icon and the packs."""
+    yield Heading("What the themes need")
     # Ubuntu Dock's Show Apps button looks for view-app-grid-ubuntu-symbolic: Kinobu's logo in its place,
     # in Yaru (found before Ubuntu's own in /usr/share) and in hicolor (for the other packs)
     for theme in SHOW_APPS_THEMES:
@@ -142,12 +137,12 @@ def user_steps(ctx: Ctx):
     yield Heading("Your look")
     if ctx.plan or ctx.sys.files.is_file(ctx.paths.command("kinobu-theme")):
         new = not has_theme(ctx)
-        yield Step("look.apply", "Your theme and your picks are kept (Seasons changes them)",
+        yield Step("look.apply", "Your theme and your picks are kept (Grove changes them)",
                    lambda c: Change(f"The {THEME} theme: choose another one, and your icons, cursor, fonts and "
-                                    "wallpapers, in Seasons" if new else
-                                    "Your theme and your picks are kept (Seasons changes them)"),
+                                    "wallpapers, in Grove" if new else
+                                    "Your theme and your picks are kept (Grove changes them)"),
                    apply_look, always=True, optional=True, failed="The theme could not be applied",
-                   hint="open Seasons to choose one")
+                   hint="open Grove to choose one")
     else:
         ctx.ui.warn("The theme engine is not installed: run kinobu install")
 
@@ -159,5 +154,5 @@ def steps(ctx: Ctx):
     yield from user_steps(ctx)
 
 
-BLOCK = Block("look", "Look", "Themes (Seasons), icons, cursors and your look", steps,
+BLOCK = Block("look", "Look", "Themes, icons, cursors and your look", steps,
               update_desc="The themes, icons and cursors, and your look (your choices are kept)", extra=True)

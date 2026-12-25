@@ -117,13 +117,29 @@ def seen(app):
     return win
 
 
+def section(name):
+    """Grove's main(), to be opened on one of its sections."""
+    from kinobu.apps import grove as app_module
+    return lambda argv: app_module.main([name, *argv])
+
+
+def on_it(app, argv):
+    """Grove's window, once it is there, with the page that is seen as its `page`."""
+    ask(argv)
+    win = app.get_active_window()
+    until(lambda: win.get_width() > 0, "the window")
+    in_sight(win)
+    win.page = win.split.get_content().page
+    return win
+
+
 def words(widget):
     """What is written in it."""
     return [one.get_text() for one in inside(widget, Gtk.Label) if one.get_mapped() and one.get_text()]
 
 
 def ripple():
-    """Ripple: a gesture, while somebody else changes another; the speed, with the window closed at once; and nowhere to write."""
+    """The touchpad: a gesture, while somebody else changes another; the speed, with the window closed at once; and nowhere to write."""
     from kinobu.apps import ripple as app_module
     from kinobu.apps import ripple_settings as kept
     library, config = HOME / "libkinobu-scroll.so", Path(kept.CONFIG)
@@ -131,9 +147,9 @@ def ripple():
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text('{"later": 1, "gestures": {"3-up": "explode", "5-up": "apps", "4-down": "lock", "4-pinch": "apps"}}')
 
-    def use(app, _argv):
+    def use(app, argv):
         """What somebody does with it."""
-        win = seen(app)
+        win = on_it(app, argv)
         page = win.page
         draw(win, "ripple")
         print("ripple, big letters:", short(win), "| by keyboard:", by_keyboard(win))
@@ -161,17 +177,17 @@ def ripple():
         win.close()
         print("ripple, closed at once:", kept.scroll_speed(), kept.DROP_IN.is_file())
     with mock.patch.object(app_module, "LIBRARY", library), mock.patch.object(kept, "LIBRARY", library), mock.patch.object(app_module, "has_touchpad", lambda: True):
-        opened(app_module.main, [], use)
+        opened(section("touchpad"), [], use)
 
 
 def echo():
-    """Echo: a notice off, with one of a newer Kinobu that is off too; the agents' sounds; and one that is heard."""
+    """The notices: one off, with one of a newer Kinobu that is off too; the agents' sounds; and one that is heard."""
     from kinobu.apps import echo as app_module
     app_module.shellext.write(app_module.CONFIG, off=["usb", "of a newer one"])
 
-    def use(app, _argv):
+    def use(app, argv):
         """What somebody does with it."""
-        win = seen(app)
+        win = on_it(app, argv)
         page = win.page
         draw(win, "echo")
         for why in ("log_out", "part_off", "part_old", ""):
@@ -189,7 +205,7 @@ def echo():
         with mock.patch.object(page.player, "play") as play:
             next(one for one in inside(win, Gtk.Button) if one.get_icon_name() == "media-playback-start-symbolic").emit("clicked")
         print("echo, heard:", Path(play.call_args.args[0]).name)
-    opened(app_module.main, [], use)
+    opened(section("notices"), [], use)
 
 
 def repair():
@@ -222,7 +238,7 @@ def repair():
 
 
 def iris():
-    """Iris with a camera that is made up: none, one that is plugged in, a face added, tried and deleted, and one that another program has."""
+    """The face unlock with a camera that is made up: none, one that is plugged in, a face added, tried and deleted, and one that another program has."""
     from kinobu.apps import iris as app_module
     state, asked = {"camera": "", "face": False, "sees": True, "says": "ok"}, []
 
@@ -254,9 +270,9 @@ def iris():
         return subprocess.CompletedProcess(argv, 0, f"{state['says']}\n", "")
     cv2 = mock.Mock(VideoCapture=Capture, flip=Frame(), cvtColor=Frame())
 
-    def use(app, _argv):
+    def use(app, argv):
         """What somebody does with it."""
-        win = seen(app)
+        win = on_it(app, argv)
         page = win.page
         used = {"now": True}
         win.is_active = lambda: used["now"] and win.get_visible()        # nobody uses a window of Broadway
@@ -302,7 +318,7 @@ def iris():
     with mock.patch.dict(sys.modules, cv2=cv2), mock.patch.object(app_module, "infrared", lambda: state["camera"]), \
             mock.patch.object(app_module, "has_face", lambda: state["face"]), \
             mock.patch.object(app_module, "COMMAND", "/bin/true"), mock.patch.object(app_module.subprocess, "run", command):
-        opened(app_module.main, [], use)
+        opened(section("face"), [], use)
 
 
 def settings():
@@ -447,9 +463,9 @@ def half():
             mock.patch.object(shellext, "problem", return_value=""), mock.patch.object(repair.Gio, "bus_get_sync"), \
             mock.patch.object(Adw.Application, "run", lambda app, argv: (apps.append(app), run(app, argv))[1]), \
             mock.patch.object(Gio.Application, "get_default", lambda: apps[-1]):        # each one is a program of its own
-        for name, args in (("ripple", []), ("echo", []), ("iris", []), ("repair", ["sdb1"])):
+        for name, args in (("grove", ["touchpad"]), ("grove", ["notices"]), ("grove", ["face"]), ("repair", ["sdb1"])):
             launcher.window(name, args)
-            print(f"half, {name}:", told)
+            print("half,", name, args[0] + ":", told)
 
 
 def trail():
@@ -677,9 +693,8 @@ def turned(path, width, height):
 
 
 def seasons():
-    """Seasons with things of the person's that are not right, each page, a second call, and a theme put on."""
+    """The look with things of the person's that are not right, each page, a second call, and a theme put on."""
     from kinobu import look as engine
-    from kinobu.apps import seasons as app_module
     from kinobu.apps import seasons_drawn as drawn
     nord = Path(engine.SYSTEM_THEMES, "nord/theme.toml").read_text()
     for name, text in (("wrong", nord.replace('name = "Nord"', "name = 3")), ("ended", nord.replace('"nord"', '"nord\\u0000"')), ("rock", nord.replace('"Nord"', '"Rock & <Roll>"'))):
@@ -700,10 +715,8 @@ def seasons():
                                                                               toast(overlay, one))[1]):
         def use(app, argv):
             """What somebody does with it."""
-            ask(argv)
-            win = app.get_active_window()
+            win = on_it(app, argv)
             page = win.page
-            until(lambda: win.get_width() > 0, "the window")
             print("said:", said)
             print("cards:", sorted(card.theme["id"] for card in page.theme_cards))
             pages = [page.stack.get_visible_child_name()]
@@ -723,9 +736,9 @@ def seasons():
             until(lambda: len(drawn.PICTURES.there) == 2, "the photo")
             read = drawn.PICTURES.there
             print("a photo that was turned:", read[str(photo)].get_width(), read[str(photo)].get_height(), "one that is gone:", read[broken.path])
-            ask(["seasons"])
+            ask(["grove"])
             pages.append(page.stack.get_visible_child_name())
-            ask(["seasons", "--page", "icons"])
+            ask(["grove", "look", "icons"])
             print("pages:", *pages, page.stack.get_visible_child_name(), "windows:", len(app.get_windows()))
             rock = next(card for card in page.theme_cards if card.theme["id"] == "rock")
             rock.button.emit("clicked")
@@ -733,11 +746,11 @@ def seasons():
             until(lambda: engine.current()[0] == "rock" and not page.working, "the theme")
             rest()
             print("applied:", [one for one in said if "Rock" in one[0]], engine.current(), "in use:", rock.badge.get_visible())
-        opened(app_module.main, ["--page", "cursors"], use)
+        opened(section("look"), ["cursors"], use)
 
 
 def pressed():
-    """Seasons: each control that is a switch or a number is pressed once, and stays as it was put; and what others change is seen."""
+    """The look: each control that is a switch or a number is pressed once, and stays as it was put; and what others change is seen."""
     from kinobu import look as engine
     from kinobu.apps import seasons as app_module
     from kinobu.apps import seasons_wallpapers as walls
@@ -755,10 +768,8 @@ def pressed():
 
     def use(app, argv):
         """What somebody does with it."""
-        ask(argv)
-        win = app.get_active_window()
+        win = on_it(app, argv)
         page = win.page
-        until(lambda: win.get_width() > 0, "the window")
         icons, _cursors, fonts, _walls, sounds = page.pages
 
         def press(what, act, now):
@@ -828,11 +839,11 @@ def pressed():
             until(lambda: not app.get_windows(), "the end of it")
             print("and what was asked for is done:", {Path(one).name for one in engine.read_look()["wallpapers"]})
     with noted("pick"), noted("pick_sound"), noted("change_theme"):
-        opened(app_module.main, [], use)
+        opened(section("look"), [], use)
 
 
 def kept():
-    """Seasons: what was edited is not lost, a cut in the connection has a way on, and it can be used with the keyboard, with a screen
+    """The look: what was edited is not lost, a cut in the connection has a way on, and it can be used with the keyboard, with a screen
     reader and in a small screen."""
     from kinobu import look as engine
     from kinobu.apps import seasons as app_module
@@ -844,11 +855,9 @@ def kept():
 
     def use(app, argv):
         """What somebody does with it."""
-        ask(argv)
-        win = app.get_active_window()
+        win = on_it(app, argv)
         page = win.page
-        until(lambda: win.get_width() > 0, "the window")
-        print("its least width, with a long name and large letters:", win.measure(Gtk.Orientation.HORIZONTAL, -1)[0] < 700)
+        print("its least width, with a long name and large letters:", page.measure(Gtk.Orientation.HORIZONTAL, -1)[0] <= win.props.width_request)
         named = [one for one in inside(win, Gtk.Button) if one.get_mapped() and one.get_label() == "Apply" or "palette-chip" in one.get_css_classes()]
         print("named for who does not see:", len(named) > 20, all(Gtk.test_accessible_has_property(one, Gtk.AccessibleProperty.LABEL) for one in named))
 
@@ -925,7 +934,7 @@ def kept():
             print("large:", large.failed.get_title(), large.failed.get_button_label())
         finder.destroy()
         win.destroy()
-    opened(app_module.main, [], use)
+    opened(section("look"), [], use)
 
 
 def gate():

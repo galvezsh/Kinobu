@@ -4,7 +4,7 @@ optional: without it the password is as always."""
 from dataclasses import replace
 
 from kinobu import catalogue
-from kinobu.blocks.common import AGAIN, LATER, packages_step, render, system_file
+from kinobu.blocks.common import AGAIN, LATER, packages_step
 from kinobu.engine.step import INSTALL, RESTORE, Block, Change, Ctx, Heading, Note, Step
 from kinobu.face import DARKNESS, PACKAGE, build, python_series, up_to_date
 from kinobu.system.files import sha256_of
@@ -75,19 +75,14 @@ def steps(ctx: Ctx):
                "Face unlock renewed, with the faces it had")
     yield Step("face.camera", "Its camera is set", camera_check,
                lambda c: howdy_set(c, "device_path", c.sys.infrared()), optional=True, root=True, program="face",
-               failed="Face unlock's camera could not be set", hint="Iris looks for it again") \
-        if ctx.sys.infrared() or ctx.sys.howdys_camera() else Note("No infrared camera was found: Iris looks for it again")
+               failed="Face unlock's camera could not be set", hint="Grove looks for it again") \
+        if ctx.sys.infrared() or ctx.sys.howdys_camera() else Note("No infrared camera was found: Grove looks for it again")
     # APT keeps the settings of an installed one: Howdy's own value in them is renewed here, another is the user's
     yield Step("face.darkness", "It works in a dark room",
                lambda c: Change("It works in a darker room") if setting(c, "dark_threshold") == "60"
                or c.plan and not c.sys.apt.installed(PACKAGE) else None,
                lambda c: howdy_set(c, "dark_threshold", DARKNESS), optional=True, root=True,
                failed="Face unlock could not be set for a dark room", program="face")
-    launcher = ctx.paths.command("kinobu-launch")
-    yield system_file("face.iris", str(ctx.paths.applications / "os.kinobu.Iris.desktop"),
-                      lambda c: render("apps/iris.desktop", LAUNCHER=launcher), "Iris is in the app grid")
-    yield system_file("face.iris-icon", str(ctx.paths.icons / "hicolor/scalable/apps/os.kinobu.Iris.svg"),
-                      lambda c: render("apps/iris.svg"), "Iris's icon is installed")
 
 
 BLOCK = Block("face", "Face unlock", "Opens the locked screen by looking at it, with an infrared camera", steps,

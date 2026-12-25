@@ -1,7 +1,7 @@
 <!-- Managed by Kinobu: rewritten on every run and update. Do not edit it, changes are lost: add your own skills next to this one. -->
 # Desktop (GNOME on Wayland)
 
-In this guide: Settings (workspaces, screen lock) · Extensions (gestures, Willow's window, text of the screen, Echo, dock,
+In this guide: Settings (workspaces, screen lock) · Extensions (gestures, Willow's window, text of the screen, notices, dock,
 clipboard) · Accounts, mail and calendar · Dictation (Handy) · Shell and terminal · Sounds · Power and startup.
 
 ## Settings
@@ -40,7 +40,7 @@ gnome-extensions prefs <uuid>
 The ones that @APP_NAME@ brings: Caffeine (its button in the quick settings keeps the screen on), clipboard-indicator, desktop-cube,
 CoverflowAltTab, blur-my-shell and weatheroclock; and its own, `shell@kinobu.os` (the theme in GNOME's panels, the gestures, a wallpaper for each workspace).
 
-Touchpad gestures with 3 and 4 fingers, and with the thumb and three as they close (`4-pinch`) or open (`4-spread`): Ripple writes `~/.config/kinobu/ripple.json`
+Touchpad gestures with 3 and 4 fingers, and with the thumb and three as they close (`4-pinch`) or open (`4-spread`): Grove > Touchpad (`@LAUNCHER@ grove touchpad`) writes `~/.config/kinobu/ripple.json`
 (`{"gestures": {"3-sides": "windows", "4-up": "desktop"}}`; a missing one is GNOME's own; `nothing` does nothing) and the
 extension `shell@kinobu.os` follows it at once. For up, down and those two also `overview`, `apps`, `maximise`, `minimise`, `close`, `notifications`,
 `quick-settings`, `screenshot`, `lock`, `play`, `terminal`, `browser`, `agent` and `willow`; for the sides, `windows` or `tracks`. With `apps` or `overview`
@@ -57,7 +57,7 @@ leaves it if they drag it, until the session ends. The window in front keeps the
 Super+Shift+T copies the text of an area of the screen, or what its QR code says (`@LAUNCHER@ text`): the same extension marks it and
 Tesseract reads it on this computer. It says so when a piece is missing: `kinobu update` brings the packages, a new login the extension.
 
-Echo's notices about the computer come from the same extension; the ones turned off are in
+The notices about the computer come from the same extension (Grove > Notices); the ones turned off are in
 `~/.config/kinobu/echo.json` (`{"off": ["charger", "disk", "usb", "unplugged", "windows"]}`). They sound like Ubuntu's alerts; the
 agents' have their own sounds ([agents.md](agents.md)). `disk` is the health of NVMe disks (UDisks' `SmartCriticalWarning`; see it
 with `udisksctl info -d DRIVE`). `windows` is an NTFS drive unplugged without ejecting it: its notice opens
@@ -107,8 +107,8 @@ changes on updates.
 @APP_NAME@ plays a soft chord when a session starts (`/etc/xdg/autostart/kinobu-login-sound.desktop`)
 and its goodbye when it ends (user service `kinobu-logout-sound.service`), both
 `@LAUNCHER@ sound login|logout`. GNOME's alert sounds switch
-(`org.gnome.desktop.sound event-sounds`) silences both. Each user chooses in Seasons > Sounds
-(`@LAUNCHER@ themes sounds`) or with `kinobu-theme pick login-sound|logout-sound kinobu|off|FILE`:
+(`org.gnome.desktop.sound event-sounds`) silences both. Each user chooses in Grove > Look > Sounds
+(`@LAUNCHER@ grove look sounds`) or with `kinobu-theme pick login-sound|logout-sound kinobu|off|FILE`:
 the choice is in `~/.config/kinobu/look.toml`, a file of their own is copied into
 `~/.local/share/kinobu/sounds/`; `kinobu-theme sound login` prints what will play.
 
@@ -119,5 +119,6 @@ the choice is in `~/.config/kinobu/look.toml`, a file of their own is copied int
   `sleep-inactive-battery-timeout` (seconds). The power button suspends. Never while reading or watching: Caffeine.
 - Night light: `org.gnome.settings-daemon.plugins.color night-light-enabled`, its hours (`night-light-schedule-automatic` and `-from`,
   `-to`) and `night-light-temperature` (lower is warmer).
-- Startup apps: `~/.config/autostart/*.desktop`. The welcome tour opens once after the setup;
+- Startup apps: Grove > Startup apps (`@LAUNCHER@ grove startup`), which writes `~/.config/autostart/*.desktop`. A wait is in the entry's own
+  command: `Exec=sh -c "sleep 10 || exit; exec APP"` (GNOME ignores `X-GNOME-Autostart-Delay`). The welcome tour opens once after the setup;
   again with Super+F1.

@@ -1,7 +1,7 @@
 /* Kinobu: the speed of two-finger scrolling, which GNOME has no setting for.
  *
  * GNOME Shell asks libinput how far the fingers moved; this small library, loaded into GNOME Shell only
- * for the users who chose a speed in Ripple, answers with that distance times the speed. Mouse wheels
+ * for the users who chose a speed in Grove, answers with that distance times the speed. Mouse wheels
  * ask another function and are not touched. Nothing else in GNOME Shell changes, and without the file,
  * or with anything odd in it, the answer is libinput's own.
  *

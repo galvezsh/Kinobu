@@ -257,7 +257,7 @@ class TestSettings(UndoTest):
         self.assertEqual(self.dconf.db[key], "'mine'")
 
     def test_look(self):
-        """The look goes back whole, also when it was changed in Seasons; a picture of the person's own stays."""
+        """The look goes back whole, also when it was changed in Grove; a picture of the person's own stays."""
         ours = f"file://{self.m.paths.user_data}/wallpapers/a%20b.jpg"
         kept = (str(self.m.paths.user_data / "wallpapers/a b.jpg"),)
         for now, keep, stays in ((ours, (), False), (ours, kept, True), (f"file://{HOME}/Pictures/a.jpg", (), True)):

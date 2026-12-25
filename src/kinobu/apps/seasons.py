@@ -1,8 +1,7 @@
-"""Seasons, Kinobu's themes app: a gallery of the themes, then icons, cursors, fonts and wallpapers, each with a switch to follow the theme
+"""Grove's section of the look (it was an app of its own, Seasons): a gallery of the themes, then icons, cursors, fonts and wallpapers, each with a switch to follow the theme
 or choose another one, and the login and logout sounds. The work is done by the engine (`kinobu/look/`)."""
 
 import os
-import sys
 import threading
 
 import gi
@@ -22,7 +21,6 @@ from kinobu.apps.seasons_sounds import SoundsPage  # noqa: E402
 from kinobu.apps.seasons_themes import ColourEditor, DuplicateDialog, ThemeCard  # noqa: E402
 from kinobu.apps.seasons_wallpapers import WallpapersPage  # noqa: E402
 
-APP_ID = "os.kinobu.Themes"
 TABS = ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds")
 
 
@@ -121,7 +119,7 @@ class LookPage(pages.Page):
         for theme in engine.load_all(lambda why: notice(self.toasts, why, 8)):
             try:
                 self.theme_cards.append(ThemeCard(self, theme, shown.get(theme["id"])))
-            except (AttributeError, KeyError, TypeError, ValueError) as e:       # one from others: Seasons opens without it
+            except (AttributeError, KeyError, TypeError, ValueError) as e:       # one from others: the page opens without it
                 notice(self.toasts, f"{theme['id']}: {e}", 8)
         for card in self.theme_cards:
             (self.user_grid if card.theme.get("own") else self.theme_grid).append(card)
@@ -245,29 +243,3 @@ CSS = """
   background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 """
-
-
-def option(argv, name):
-    """The value after --name in argv, or ""."""
-    return argv[argv.index(name) + 1] if name in argv[:-1] else ""
-
-
-def main(argv=None):
-    """Open Seasons: --page icons|cursors|fonts|wallpapers|sounds opens on that section; --edit THEME, on a theme's colours.
-    Open already, it does it in its window."""
-    app = Adw.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
-
-    def called(app, line):
-        """Seasons is asked for, the first time or once more, with these words."""
-        words = line.get_arguments()[1:]
-        win = app.get_active_window() or pages.Alone(app, LookPage(), "Seasons", "", 1120, 820)
-        win.present()
-        win.page.asked(option(words, "--page"), option(words, "--edit"))
-        return 0
-
-    app.connect("command-line", called)
-    return app.run(["seasons", *(sys.argv[1:] if argv is None else argv)])
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))

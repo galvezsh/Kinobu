@@ -182,9 +182,11 @@ class TestSound(Base):
         self.call("settings_open", page="wifi")
         self.call("settings_open", page="icons")
         self.assertEqual(self.computer.opened[0], ("gnome-control-center", "wifi"))
-        self.assertEqual(self.computer.opened[1][1:], ("themes", "icons"))
+        self.assertEqual(self.computer.opened[1][1:], ("grove", "look", "icons"))
+        self.call("settings_open", page="startup")
+        self.assertEqual(self.computer.opened[2][1:], ("grove", "startup"))
         self.refused("settings_open", page="--help")
-        self.assertEqual(len(self.computer.opened), 2)
+        self.assertEqual(len(self.computer.opened), 3)
 
 
 class TestSetting(Base):
@@ -234,7 +236,7 @@ class TestSetting(Base):
         self.assertIn("does not have", self.refused("setting", name="power_mode", value="performance"))
 
     def test_touchpad(self):
-        """Ripple's two: done, undone, and refused with no touchpad."""
+        """The touchpad's two: done, undone, and refused with no touchpad."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         place = Path(folder.name)
@@ -302,7 +304,7 @@ def drawn(path):
 
 
 class TestLook(Base):
-    """Theme, style, wallpaper, icons and font: the engine of Seasons, which here only writes its file."""
+    """Theme, style, wallpaper, icons and font: the look's engine, which here only writes its file."""
 
     def setUp(self):
         """A home of its own with the theme gruvbox, and nothing applied for real."""
@@ -406,7 +408,7 @@ class TestLook(Base):
             self.refused("setting", name="wallpaper", value=path)
 
     def test_wallpaper_of_gnome_settings(self):
-        """The one that was on the screen comes back, though it was not chosen in Seasons."""
+        """The one that was on the screen comes back, though it was not chosen in Grove."""
         photo, other = drawn(self.home / "sea.jpg"), drawn(self.home / "hill.jpg")
         self.walls[0] = str(other)
         for name, value in (("wallpaper", str(photo)), ("theme", "nord")):
@@ -449,7 +451,7 @@ class TestLook(Base):
         self.assertEqual(desktop["font-name"], "Inter 20")
 
     def test_changed_since(self):
-        """Another theme chosen in Seasons, or dark from GNOME's own switch: nothing is put back."""
+        """Another theme chosen in Grove, or dark from GNOME's own switch: nothing is put back."""
         self.call("setting", name="icons", value="kora")
         self.gnome["org.gnome.desktop.interface"]["color-scheme"] = "prefer-light"
         self.assertEqual(self.call("undo"), settings_tools.CHANGED)

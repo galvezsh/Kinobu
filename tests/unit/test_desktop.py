@@ -72,7 +72,7 @@ class TestThemesOnADesktop(unittest.TestCase):
 
     def test_chosen_in_gnomes_settings(self):
         """What is chosen in GNOME's own Settings, or in the terminal's, stays when the theme is put on again, with another pick or in its other
-        palette. What is picked in Seasons, or another theme, goes over it."""
+        palette. What is picked in Grove, or another theme, goes over it."""
         kept = ("'pink' 'Ubuntu Sans 15' 'Adwaita Sans 12' 'Adwaita' 'HighContrast' 'close:' mine.png mine.png 'dracula' 'dark' "
                 "new='kinobu-tokyo-night' red='red'")
         for line in (f"1 theirs-refresh {kept}", f"1 theirs-pick {kept}", f"2 theirs-set {kept}",

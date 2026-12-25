@@ -1,4 +1,4 @@
-"""Plays one sound at a time, for the Listen buttons of Seasons and Echo."""
+"""Plays one sound at a time, for the Listen buttons of Grove."""
 
 import os
 import subprocess

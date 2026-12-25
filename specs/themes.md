@@ -194,7 +194,7 @@ The icons and cursors of each theme are a first choice; anyone can change them i
 
 ## 8. The app
 
-**Seasons** (app ID `os.kinobu.Themes`, command `kinobu-launch themes` once it is installed): GTK 4 / libadwaita in Python, with the welcome tour's look, in the Settings folder of the app grid.
+**Look**, a section of Grove since 0.8.0 ([grove/](grove/spec.md); `kinobu-launch grove look`), until then an app of its own, Seasons: GTK 4 / libadwaita in Python, with the welcome tour's look, in the Settings folder of the app grid.
 
 A bar at the bottom with six sections (five decided on 2026-11-17; Sounds added on 2026-11-23):
 
@@ -273,7 +273,7 @@ Taken on 2026-11-17:
 - Every factory palette passes `validate --strict` (§5): readable before faithful.
 - Seasons' other sections have a **Follow the theme** switch (2026-11-18).
 - The CSS goes **in three layers** (§5), libadwaita's variables first.
-- The app is called **Seasons**; its app ID is `os.kinobu.Themes`.
+- The app was called **Seasons** (`os.kinobu.Themes`) until 0.8.0. In this document, its name is that of the section of the look.
 
 Open:
 

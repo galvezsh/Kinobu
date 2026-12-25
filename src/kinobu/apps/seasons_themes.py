@@ -1,4 +1,4 @@
-"""Seasons' themes: a card for each one, a copy of any of them and its colours."""
+"""The look's themes: a card for each one, a copy of any of them and its colours."""
 
 import os
 

@@ -457,7 +457,7 @@ class TestRebuilt(TestEverythingIsWrittenDown):
         """What a list made again has is Kinobu's, also when a later update writes it anew and finds it there; in the lists
         that an earlier version spoiled that way too."""
         self.install()
-        path = str(self.paths.applications / "os.kinobu.Themes.desktop")
+        path = str(self.paths.applications / "os.kinobu.Grove.desktop")
         self.rebuild()
         self.w.ctx.sys.files.put(path, "another version")
         item = self.ledger.find("file", path)
@@ -472,7 +472,7 @@ class TestRebuilt(TestEverythingIsWrittenDown):
         the run made; what is not Kinobu's stays out, and a program that was there before too."""
         self.install()
         files, dconf, clock = self.w.ctx.sys.files, self.w.ctx.sys.dconf, "/org/gnome/desktop/interface/clock-format"
-        lost = [("file", str(self.paths.applications / "os.kinobu.Echo.desktop")), ("setting", clock), ("block", "/home/tester/.bashrc"),
+        lost = [("file", str(self.paths.applications / "os.kinobu.Grove.desktop")), ("setting", clock), ("block", "/home/tester/.bashrc"),
                 ("json", "/home/tester/.claude/settings.json"), ("setting", "/org/gnome/desktop/interface/color-scheme")]
         whole = {key: item for lines in self.ledger.lists.values() for key, item in lines.items()}
         copy = dconf.dump("/").replace("clock-format='24h'", "clock-format='12h'")

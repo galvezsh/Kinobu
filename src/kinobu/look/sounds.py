@@ -16,7 +16,7 @@ from kinobu.look.choice import (
 
 KINOBU_SOUNDS = os.path.join(FILES, "branding", "sounds")
 # Kinobu's sound when the session starts and ends (kinobu-launch sound login|logout), the user's
-# own, or none: chosen in Seasons and kept in look.toml. A file of the user's is copied into
+# own, or none: chosen in Grove and kept in look.toml. A file of the user's is copied into
 # ~/.local/share/kinobu/sounds, so it keeps playing when the original is moved or deleted.
 SOUND_TYPES = (".oga", ".ogg", ".opus", ".wav", ".flac", ".mp3")   # what pw-play reads
 OWN_SOUNDS = os.path.join(DATA, "kinobu", "sounds")

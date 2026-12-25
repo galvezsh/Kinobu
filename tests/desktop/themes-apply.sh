@@ -194,7 +194,7 @@ k set gruvbox | grep -o 'the windows of GTK 4 keep the colours'
 echo "linked-css=$(now) $(get org.gnome.desktop.interface accent-color) $(test -e "$HOME/.local/state/kinobu/look.applying" && echo cut || echo whole)"
 rm "$XDG_CONFIG_HOME/gtk-4.0/gtk.css"
 # Willow's tools, from a thread as in a talk: done, and the whole desktop as it was with their undos, with what was
-# chosen in GNOME's own Settings and not in Seasons (the accent, the fonts, the cursor, the buttons, each wallpaper)
+# chosen in GNOME's own Settings and not in Grove (the accent, the fonts, the cursor, the buttons, each wallpaper)
 desktop_now() { dconf dump / | cksum; cksum <"$XDG_CONFIG_HOME/kinobu/look.toml"; cksum <"$XDG_CONFIG_HOME/gtk-4.0/kinobu.css"; }
 k set tokyo-night --palette storm >/dev/null
 gsettings set org.gnome.desktop.notifications show-banners true      # written, as their undo leaves them

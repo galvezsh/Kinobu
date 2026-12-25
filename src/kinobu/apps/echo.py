@@ -1,9 +1,8 @@
-"""Echo's page: the sounds of the agents' notices and which notices about the computer Kinobu gives. It writes
+"""Grove's section of the notices (it was an app of its own, Echo): the sounds of the agents' notices and which notices about the computer Kinobu gives. It writes
 ~/.config/kinobu/echo.json ({"off": [...], "agent_sounds": true}). Kinobu's GNOME extension (files/extension,
 notices.js) follows "off" and gives the computer's; kinobu-notify gives the agents' and reads "agent_sounds"."""
 
 import os
-import sys
 
 import gi
 
@@ -11,12 +10,11 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GObject, Gtk  # noqa: E402
 
-from kinobu.apps import choices, page, shellext  # noqa: E402
+from kinobu.apps import choices, shellext  # noqa: E402
 from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.apps.player import Player  # noqa: E402
 from kinobu.paths import files_dir  # noqa: E402
 
-APP_ID = "os.kinobu.Echo"
 CONFIG = os.path.join(shellext.FOLDER, "echo.json")
 NOTICES = ("charger", "disk", "usb", "unplugged", "windows")       # the names notices.js knows
 SOUNDS = ("finished", "failed", "answer", "permission")      # files/branding/sounds/agent-*.oga
@@ -95,12 +93,3 @@ class NoticesPage(choices.Choices):
     def on_switch(self, row: Adw.SwitchRow, _what: object, name: str) -> None:
         """Only that one is written: the extension follows the file."""
         self.keep(lambda: turn(name, row.get_active()))
-
-
-def main(_argv: list[str] | None = None) -> int:
-    """Open the window (or bring the open one to the front)."""
-    return page.main(APP_ID, lambda app: page.Alone(app, NoticesPage(), "Echo", t("subtitle"), 620, 790))
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))

@@ -1,12 +1,14 @@
-"""Block "own": Ripple, Echo and the text of the screen, and what Kinobu puts inside GNOME Shell for them and for the look. It runs in
+"""Block "own": Grove, the text of the screen, and what Kinobu puts inside GNOME Shell for them and for the look. It runs in
 updates too, unlike "desktop", whose settings are the user's after the first install."""
 
 import hashlib
 import json
+from contextlib import nullcontext
 from pathlib import Path
 
 from kinobu import catalogue
 from kinobu.blocks.common import AGAIN, packages_step, render, system_file
+from kinobu.blocks.desktop import CHILDREN, DOCK_KEY, FOLDERS, GROVE
 from kinobu.engine.step import INSTALL, USER, Block, Change, Ctx, Note, Step
 from kinobu.look.wallpapers import EACH, ORIGINAL
 from kinobu.paths import files_dir
@@ -16,7 +18,7 @@ from kinobu.system.dconf import from_gvariant, to_gvariant
 OWN_EXTENSION = "shell@kinobu.os"          # files/extension: the panels' colours, the gestures, the notices, the screen's text
 SCROLL_LIBRARY = "libkinobu-scroll.so"     # files/scroll; its name is also in apps/ripple_settings.py
 SCROLL_UNIT = ".config/systemd/user/org.gnome.Shell@.service.d/kinobu-scroll.conf"      # in the home folder: what loads it
-# What Ripple starts with (tried by the author, 2026-12-23): three fingers move between desktops and windows, as on a Mac
+# What the touchpad starts with (tried by the author, 2026-12-23): three fingers move between desktops and windows, as on a Mac
 # (what is not here is GNOME's own gesture), four handle the window in use, and two scroll at half of GNOME's speed.
 # The thumb and three fingers close to the apps and open to the desktop, as on a Mac too (2026-12-24)
 GESTURES = {"3-down": "desktop", "4-sides": "windows", "4-up": "maximise", "4-down": "minimise",
@@ -24,6 +26,7 @@ GESTURES = {"3-down": "desktop", "4-sides": "windows", "4-up": "maximise", "4-do
 SCROLL_SPEED = 50
 USER_THEMES = "user-theme@gnome-shell-extensions.gcampax.github.com"
 ENABLED, DISABLED = "/org/gnome/shell/enabled-extensions", "/org/gnome/shell/disabled-extensions"
+BEFORE_GROVE = tuple(f"os.kinobu.{name}.desktop" for name in ("Themes", "Ripple", "Echo", "Iris"))       # the apps of settings until 0.8.0
 
 
 def extension_dir(ctx: Ctx) -> Path:
@@ -52,7 +55,7 @@ def own_extension_step(ctx: Ctx) -> Step:
 
 
 def scroll_step(ctx: Ctx) -> Step:
-    """The small library Ripple's scroll speed needs (files/scroll), built here: GNOME Shell only loads it for
+    """The small library that the scroll speed needs (files/scroll), built here: GNOME Shell only loads it for
     the users who choose a speed."""
     source = files_dir() / "scroll" / "kinobu-scroll.c"
     folder = ctx.paths.prefix / "lib/kinobu"
@@ -61,7 +64,7 @@ def scroll_step(ctx: Ctx) -> Step:
     def check(c: Ctx) -> Change | None:
         """Not there, or built from another source → a change."""
         built = c.sys.files.is_file(folder / SCROLL_LIBRARY) and c.sys.files.read_text(folder / "scroll.sha256") == stamp
-        return None if built else Change("Ripple can change the scroll speed")
+        return None if built else Change("The touchpad's scroll speed can be changed")
 
     def apply(c: Ctx) -> None:
         """Build it and put it in place whole (GNOME Shell may have the old one open)."""
@@ -71,22 +74,22 @@ def scroll_step(ctx: Ctx) -> Step:
         c.sys.files.put(folder / SCROLL_LIBRARY, out.read_bytes())
         c.sys.files.put(folder / "scroll.sha256", stamp)
 
-    return Step("own.scroll", "Ripple's scroll speed", check, apply, root=True, optional=True,
-                failed="Ripple's scroll speed could not be prepared")
+    return Step("own.scroll", "The touchpad's scroll speed", check, apply, root=True, optional=True,
+                failed="The touchpad's scroll speed could not be prepared")
 
 
 def scroll_unit(library: Path) -> str:
-    """The drop-in that has GNOME Shell load the library, the same as Ripple's (apps/ripple_settings.py)."""
-    return f"# Kinobu: the scroll speed chosen in Ripple\n[Service]\nEnvironment=LD_PRELOAD={library}\n"
+    """The drop-in that has GNOME Shell load the library, the same as Grove's (apps/ripple_settings.py)."""
+    return f"# Kinobu: the scroll speed chosen in Grove\n[Service]\nEnvironment=LD_PRELOAD={library}\n"
 
 
 def touchpad_step(ctx: Ctx) -> Step:
-    """What Ripple starts with, once: with its file there, everything in it is the person's. The speed, only with a touchpad and the
+    """What the touchpad starts with, once: with its file there, everything in it is the person's. The speed, only with a touchpad and the
     library: without them GNOME Shell has nothing to load."""
     config, library = ctx.paths.config, ctx.paths.prefix / "lib/kinobu" / SCROLL_LIBRARY
 
     def check(c: Ctx) -> Change | None:
-        """Ripple has no file yet → a change."""
+        """There is no file of them yet → a change."""
         return None if c.sys.files.size(config / "ripple.json") else Change("Gestures with three and four fingers on the touchpad")
 
     def apply(c: Ctx) -> None:
@@ -98,7 +101,7 @@ def touchpad_step(ctx: Ctx) -> Step:
             c.sys.reload_units("user")
         files.put_user(config / "ripple.json", json.dumps({"gestures": GESTURES}, indent=2) + "\n")
 
-    return Step("own.touchpad", "Ripple's gestures and scroll speed are the person's", check, apply)
+    return Step("own.touchpad", "The touchpad's gestures and scroll speed are the person's", check, apply)
 
 
 def keys(_: Ctx) -> list[str]:
@@ -109,7 +112,7 @@ def keys(_: Ctx) -> list[str]:
 def enable_step(ctx: Ctx) -> Step | Note:
     """The extension turned on, unless the user turned it off."""
     if ctx.sys.dconf.undone(ENABLED, OWN_EXTENSION) or OWN_EXTENSION in from_gvariant(ctx.sys.dconf.read(DISABLED)):
-        return Note("Kinobu's GNOME extension is off, as you left it: Ripple, Echo's notices about the computer, the theme in GNOME's panels and a wallpaper for each workspace need it")
+        return Note("Kinobu's GNOME extension is off, as you left it: the touchpad's gestures, the notices about the computer, the theme in GNOME's panels and a wallpaper for each workspace need it")
 
     def check(c: Ctx) -> Change | None:
         """Not in the list → a change."""
@@ -144,14 +147,49 @@ def wallpapers_step(ctx: Ctx) -> Step:
             c.sys.dconf.write(ENABLED, to_gvariant([uuid for uuid in enabled if uuid != ORIGINAL]))
 
     return Step("own.wallpapers", "The wallpaper of each workspace", check, apply, optional=True,
-                failed="The wallpaper of each workspace could not be kept", hint="choose them again in Seasons")
+                failed="The wallpaper of each workspace could not be kept", hint="choose them again in Grove")
+
+
+def before_grove(ctx: Ctx) -> list[str]:
+    """What is still here of the four apps that Grove took the place of: their launchers and their icons."""
+    icons = ctx.paths.icons / "hicolor/scalable/apps"
+    paths = [path for app in BEFORE_GROVE for path in (ctx.paths.applications / app, icons / app.replace(".desktop", ".svg"))]
+    return [str(path) for path in paths if ctx.sys.files.exists(path)]
+
+
+def in_place_of(there: list[str]) -> list[str]:
+    """A list of apps with Grove where the first of the four was. They stay in it: GNOME shows only those that are installed, and who goes back
+    to a Kinobu of before has them where they were."""
+    at = next((i for i, app in enumerate(there) if app in BEFORE_GROVE), None)
+    return there if at is None or GROVE in there else [*there[:at], GROVE, *there[at:]]
+
+
+def place_step() -> Step:
+    """Grove in the dock and in the app grid's folder where the person had Seasons, or another of the four. What they had made theirs goes on
+    being theirs."""
+    def changes(c: Ctx) -> dict[str, str]:
+        """The dock; and of the folders only one, that of Seasons before any other."""
+        lists = {key: from_gvariant(c.sys.dconf.read(key)) for key in (DOCK_KEY, *(f"{FOLDERS}/{one}/apps" for one in from_gvariant(c.sys.dconf.read(CHILDREN))))}
+        having = [key for key in lists if key != DOCK_KEY and {*lists[key]} & {*BEFORE_GROVE}]
+        having.sort(key=lambda key: BEFORE_GROVE[0] not in lists[key])
+        if any(GROVE in lists[key] for key in lists if key != DOCK_KEY):
+            having = []
+        return {key: to_gvariant(in_place_of(lists[key])) for key in (DOCK_KEY, *having[:1]) if in_place_of(lists[key]) != lists[key]}
+
+    def apply(c: Ctx) -> None:
+        """Without a word in the list for one that is theirs, or it would be taken for Kinobu's."""
+        for key, value in changes(c).items():
+            with c.sys.ledger.quiet() if c.sys.dconf.theirs(key) else nullcontext():
+                c.sys.dconf.write(key, value)
+
+    return Step("own.grove-place", "Grove is where Seasons was", lambda c: Change("Grove is where Seasons was, in the app grid and in the dock") if changes(c) else None, apply)
 
 
 def steps(ctx: Ctx):
     """The block's steps."""
-    # Tells the extension when a USB device is plugged in (Echo). Here and not in "apps": updates must bring it too
-    yield packages_step("own.gudev", "Echo can see the USB devices", lambda c: ["gir1.2-gudev-1.0"], optional=True,
-                        failed="What tells Echo about the USB devices could not be installed", hint=AGAIN)
+    # Tells the extension when a USB device is plugged in. Here and not in "apps": updates must bring it too
+    yield packages_step("own.gudev", "Kinobu can see the USB devices", lambda c: ["gir1.2-gudev-1.0"], optional=True,
+                        failed="What tells Kinobu about the USB devices could not be installed", hint=AGAIN)
     yield packages_step("own.text", "The text of the screen can be copied", lambda c: list(catalogue.packages_of("screentext")[1]),
                         lean=True, optional=True, failed="What reads the text of the screen could not be installed", hint=AGAIN)
     yield own_extension_step(ctx)
@@ -159,15 +197,21 @@ def steps(ctx: Ctx):
     if () < as_tuple(ctx.sys.files.read_text(ctx.paths.user_version).strip()) < (0, 7, 1):
         yield wallpapers_step(ctx)
     yield scroll_step(ctx)
-    if ctx.mode in (INSTALL, USER) and ctx.first:
-        yield touchpad_step(ctx)
+    if ctx.mode in (INSTALL, USER):
+        if not ctx.hw.touchpad:
+            yield Note("No touchpad was found: its gestures wait until there is one")
+        if ctx.first:
+            yield touchpad_step(ctx)
     launcher = ctx.paths.command("kinobu-launch")
-    for name in ("Ripple", "Echo"):
-        app = name.lower()
-        yield system_file(f"own.{app}", str(ctx.paths.applications / f"os.kinobu.{name}.desktop"),
-                          lambda c, app=app: render(f"apps/{app}.desktop", LAUNCHER=launcher), f"{name} is in the app grid")
-        yield system_file(f"own.{app}-icon", str(ctx.paths.icons / f"hicolor/scalable/apps/os.kinobu.{name}.svg"),
-                          lambda c, app=app: render(f"apps/{app}.svg"), f"{name}'s icon is installed")
+    yield system_file("own.grove", str(ctx.paths.applications / GROVE), lambda c: render("apps/grove.desktop", LAUNCHER=launcher), "Grove is in the app grid")
+    yield system_file("own.grove-icon", str(ctx.paths.icons / "hicolor/scalable/apps/os.kinobu.Grove.svg"), lambda c: render("apps/grove.svg"), "Grove's icon is installed")
+    # Both go once every computer has passed 0.8.0
+    if before_grove(ctx):
+        yield Step("own.before-grove", "Seasons, Ripple, Echo and Iris are one app, Grove",
+                   lambda c: Change("Seasons, Ripple, Echo and Iris are one app now: Grove") if before_grove(c) else None,
+                   lambda c: [c.sys.files.remove(path) for path in before_grove(c)], root=True)
+    if () < as_tuple(ctx.sys.files.read_text(ctx.paths.user_version).strip()) < (0, 8):
+        yield place_step()
 
 
-BLOCK = Block("own", "Kinobu's apps", "Touchpad gestures, notices and the theme in GNOME's panels", steps, extra=True)
+BLOCK = Block("own", "Kinobu's settings", "Grove, touchpad gestures, notices and the theme in GNOME's panels", steps, extra=True)

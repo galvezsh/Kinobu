@@ -1,4 +1,4 @@
-"""Echo, Kinobu's agent notices: kinobu-notify runs it in the background for every notice, and Willow for its own. It
+"""Kinobu's agent notices: kinobu-notify runs it in the background for every notice, and Willow for its own. It
 sends the notification itself over D-Bus, so the header shows the agent's name with a small terminal icon (notify-send
 cannot set that icon), and waits for a click to bring back the terminal the agent runs in (or Willow).
 It ends when the notice is clicked or closed, or after a day; told to end (SIGTERM: another notice comes in its

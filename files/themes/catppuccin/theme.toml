@@ -9,12 +9,12 @@ folders = "violet"                        # Papirus' folders in mauve (else the 
 icons = "Papirus"
 cursor = { dark = "catppuccin-mocha-dark-cursors", light = "catppuccin-latte-light-cursors" }
 button_layout = "appmenu:minimize,maximize,close"
-wallhaven = "pastel"                # Seasons' "For this theme" search on Wallhaven (in English)
+wallhaven = "pastel"                # Grove's "For this theme" search on Wallhaven (in English)
 # Its four wallpapers, from Wallhaven: downloaded by the user when the theme is applied
 wallpapers = ["wallhaven:5ymyz7", "wallhaven:d65ppm", "wallhaven:j3l5om", "wallhaven:mlzgz9"]
 intensity = 1
 
-# The palettes, in the order Seasons shows them (the first is the default). Each one is dark
+# The palettes, in the order Grove shows them (the first is the default). Each one is dark
 # or light; "pair" is the palette of the other mode the dark-style switch moves to.
 
 [palettes.mocha]

@@ -42,7 +42,7 @@ LEFT_OUT = ("DEBIAN/preinst", "DEBIAN/postinst", "DEBIAN/prerm", "usr/share/pam-
 # face lit only by the infrared light. How alike the face must be ("certainty") is never touched
 DARKNESS = "80"
 SETTINGS = {"timeout": "3", "suppress_unknown": "true", "dark_threshold": DARKNESS}
-# What Howdy says on the lock screen, and its text among Iris's (files/i18n)
+# What Howdy says on the lock screen, and its text among the page's (files/i18n, "iris")
 MESSAGES = {"Failure, timeout reached": "lock_unknown", "Face detection image too dark": "lock_dark",
             "Unknown error: ": "lock_error", "Identified face as {}": "lock_hello"}
 # At the top of the program of Howdy's that the lock screen waits for: a password typed meanwhile waits too

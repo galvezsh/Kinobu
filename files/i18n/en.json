@@ -61,7 +61,7 @@
     "p5.assistant": " With <b>Super+Shift+Space</b> you talk to <b>Willow</b>, the voice assistant: it answers aloud and hands bigger jobs to your agent.",
     "sc.help": "This tour, any time",
     "p7.face": "Open the lock screen with your face",
-    "p7.face.sub": "<b>Iris</b> adds it with your infrared camera. Your password always works too."
+    "p7.face.sub": "<b>Grove</b> adds it with your infrared camera. Your password always works too."
   },
   "voice": {
     "app": "Willow",
@@ -544,7 +544,6 @@
     "try_again": "Try again"
   },
   "ripple": {
-    "subtitle": "Touchpad gestures",
     "intro": "Choose what happens when you swipe, close or open your fingers on the touchpad. It works as soon as you choose it.",
     "fingers_3": "Three fingers",
     "fingers_4": "Four fingers",
@@ -589,8 +588,7 @@
     "scroll_log_out": "Log out and in once so that this speed starts working. After that, the slider works while you move it."
   },
   "echo": {
-    "subtitle": "Notices",
-    "intro": "Echo tells you when an AI agent finishes or needs you. It can also warn you about your computer.",
+    "intro": "Kinobu tells you when an AI agent finishes or needs you. It can also warn you about your computer.",
     "agents": "The agents",
     "sounds": "Sounds",
     "sounds_desc": "The number of notes tells you what happened. Silent with Do Not Disturb.",
@@ -641,7 +639,6 @@
     "gone": "The drive is no longer plugged in"
   },
   "iris": {
-    "subtitle": "Face unlock",
     "picture": "What the infrared camera sees",
     "no_camera": "No infrared camera was found",
     "no_camera_desc": "Plug one in, like the ones made for Windows Hello, and it will appear here.",
@@ -770,7 +767,7 @@
     "Network": "Network",
     "Displays": "Displays",
     "Power": "Power",
-    "Themes (Seasons)": "Themes (Seasons)",
+    "Themes (Grove)": "Themes (Grove)",
     "Show this shortcut list": "Show this shortcut list",
     "Help: the welcome tour (Sprout)": "Help: the welcome tour (Sprout)",
     "Activities overview": "Activities overview",
@@ -850,7 +847,7 @@
     "no_terminal": "There is no app for the terminal: install Ptyxis, Ubuntu's own",
     "no_dictation": "Handy is not installed: run kinobu install in a terminal to add it",
     "no_agent": "No agent has been chosen: run kinobu install in a terminal and choose one",
-    "no_marking": "The text of the screen cannot be copied now: Kinobu's part in GNOME is not running. Open Echo, which says why",
+    "no_marking": "The text of the screen cannot be copied now: Kinobu's part in GNOME is not running. Open Grove, whose Notices say why",
     "reminder": "Reminder"
   }
 }

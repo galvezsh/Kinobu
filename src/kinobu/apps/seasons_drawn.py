@@ -1,4 +1,4 @@
-"""What Seasons draws: a theme's preview from its colours, the wallpapers small, and an icon pack's cursors."""
+"""What the look's page draws: a theme's preview from its colours, the wallpapers small, and an icon pack's cursors."""
 
 from concurrent.futures import ThreadPoolExecutor
 

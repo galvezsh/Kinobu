@@ -1,4 +1,4 @@
-"""Wallhaven (wallhaven.cc) for Seasons: searches its public API and downloads wallpapers.
+"""Wallhaven (wallhaven.cc) for Grove: searches its public API and downloads wallpapers.
 
 No account and no key: what Wallhaven shows anyone without signing in. Every category (general, anime, people), only pictures
 marked safe for work (purity=100: the others need an account), wide ones (ratios=landscape). They are downloaded by the
@@ -19,7 +19,7 @@ from kinobu import whole
 
 SAFE = "https://"                              # nothing is asked, nor followed, without it
 API = f"{SAFE}wallhaven.cc/api/v1"
-AGENT = "Kinobu-Seasons/0.1"
+AGENT = "Kinobu-Grove/0.1"
 TIMEOUT, LONGEST, MOST = 20, 300, 64 << 20     # seconds without a word and in all; bytes of one answer (its largest pictures have 20 MB)
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "kinobu", "wallhaven")
 MONTH = 30 * 86400

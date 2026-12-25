@@ -1,4 +1,4 @@
-"""Ripple, Kinobu's touchpad app: what a swipe with three or four fingers does, or the hand as it
+"""Grove's section of the touchpad (it was an app of its own, Ripple): what a swipe with three or four fingers does, or the hand as it
 closes or opens, and the scroll speed. It writes
 ~/.config/kinobu/ripple.json; Kinobu's GNOME extension (files/extension, gestures.js) follows the file, so a
 choice works at once. A gesture that is not in the file is GNOME's own.
@@ -6,7 +6,6 @@ choice works at once. A gesture that is not in the file is GNOME's own.
 The scroll speed, which GNOME has no setting for, is a small library in GNOME Shell (files/scroll): it is
 loaded at the next login, only for a user with a speed of their own, and then follows ~/.config/kinobu/scroll-speed."""
 
-import sys
 
 import gi
 
@@ -33,7 +32,6 @@ from kinobu.apps.ripple_settings import (  # noqa: E402
     set_scroll_speed,
 )
 
-APP_ID = "os.kinobu.Ripple"
 T = texts("ripple")
 
 
@@ -136,12 +134,3 @@ class TouchpadPage(choices.Choices):
     def on_choice(self, row: Adw.ComboRow, _what: object, slot: str) -> None:
         """Only that one is written: the extension follows the file."""
         self.keep(lambda: choose(slot, self.rows[slot][1][row.get_selected()]))
-
-
-def main(_argv: list[str] | None = None) -> int:
-    """Open the window (or bring the open one to the front)."""
-    return page.main(APP_ID, lambda app: page.Alone(app, TouchpadPage(), "Ripple", t("subtitle"), 620, 760))
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))

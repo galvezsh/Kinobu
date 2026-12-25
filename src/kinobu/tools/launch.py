@@ -2,7 +2,7 @@
 so changing the default browser needs no new setup. The terminal is Ptyxis, Ubuntu's, while it is there.
 
 Usage: kinobu-launch terminal|files|browser|mail|calendar|music|editor|monitor|agent|dictation|emoji|keys|welcome
-                     |voice|gestures|notices|themes [page]|text [read]|settings PAGE|repair DEVICE|sound login|logout|user-setup
+                     |voice|grove [section [page]]|themes [page]|gestures|notices|face|text [read]|settings PAGE|repair DEVICE|sound login|logout|user-setup
 """
 
 import contextlib
@@ -20,15 +20,15 @@ from kinobu.apps.i18n import texts
 from kinobu.paths import ROOT, Paths
 from kinobu.tools.do import AT_ONCE, LET_GO
 
-APPS = {"keys": "keys", "welcome": "welcome", "themes": "seasons", "gestures": "ripple", "notices": "echo",
-        "voice": "willow", "face": "iris"}
+APPS = {"keys": "keys", "welcome": "welcome", "voice": "willow"}
+SECTIONS = {"themes": "look", "gestures": "touchpad", "notices": "notices", "face": "face"}     # of Grove, by the word that a key or a link has
 # The person's own app for each of these, by what Settings > Default Apps sets for these kinds of content
 DEFAULTS = {"browser": ("x-scheme-handler/https", "x-scheme-handler/http"), "mail": ("x-scheme-handler/mailto",), "calendar": ("text/calendar",),
             "music": ("audio/x-vorbis+ogg", "audio/mpeg"), "editor": ("text/plain",)}
 MONITORS = ("mission-center", "resources", "gnome-system-monitor")
 SOUND_LIMIT = {"login": 10, "logout": 4}    # seconds: the session waits 5 s for the goodbye at most
 USAGE = ("Usage: kinobu-launch terminal|files|browser|mail|calendar|music|editor|monitor|agent|dictation|emoji|keys|welcome"
-         "|voice|gestures|notices|face|themes|text|settings|repair|sound|user-setup")
+         "|voice|grove|themes|gestures|notices|face|text|settings|repair|sound|user-setup")
 
 
 def notice(why: str) -> int:
@@ -126,7 +126,7 @@ def agent() -> int:
 
 
 def sound(which: str) -> int:
-    """The sound when the session starts or ends: Kinobu's, the user's own or none (Seasons > Sounds);
+    """The sound when the session starts or ends: Kinobu's, the user's own or none (Grove > Look > Sounds);
     silent when the alert sounds are off, or when this user took Kinobu out. A long file of the user's is cut."""
     if which not in SOUND_LIMIT:
         return 1
@@ -215,8 +215,9 @@ def main(argv: list[str]) -> int:
     if what == "voice" and pressed("os.kinobu.Voice"):
         return 0
     if what in APPS:
-        page = ["--page", argv[1]] if what == "themes" and len(argv) > 1 else []
-        return run_app(APPS[what], *page)
+        return run_app(APPS[what])
+    if what == "grove" or what in SECTIONS:
+        return run_app("grove", *([SECTIONS[what]] if what in SECTIONS else []), *argv[1:])
     if what == "repair" and len(argv) > 1 and re.fullmatch("[a-z0-9]+", argv[1]):
         return run_app("repair", argv[1])
     if what == "text":

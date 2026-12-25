@@ -36,7 +36,7 @@ Read and simulated with a private copy of APT's lists, for Ubuntu 26.04; nothing
 - **Block `gaming`**: only with `steam-launcher` installed, and `i386` allowed. It asks for `mesa-vulkan-drivers:i386`, `libgl1-mesa-dri:i386` and `libgl1:i386`, and one `libnvidia-gl-<branch>:i386` for each `libnvidia-gl-<branch>` that is installed (`^libnvidia-gl-(\d+(?:-server)?)$` over `apt.all_there()`). With `packages_step`, optional, `program="steam"`.
   In an update it is what brings the new branch's (AC6). If the two versions do not match yet in Ubuntu's archive, APT cannot do it: a warning, and the next update tries again.
 - **What stays out** (AC3): the packages go by `ctx.left_out("apt", …)`, as everywhere.
-- **Going back to 0.7.1**: the kind `arch` is not one that it knows, so it keeps it and does nothing with it. The menu's new key is one that it does not read.
+- **Going back to 0.8.0**: the kind `arch` is not one that it knows, so it keeps it and does nothing with it. The menu's new key is one that it does not read.
 
 ## Risks
 | Risk | What is done |

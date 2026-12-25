@@ -1,5 +1,4 @@
-"""A page of settings that lives in any window: Grove's, with the others in its column, or one of its own (`Alone`) while each app has
-its icon. It knows when somebody is looking at it, which is what the camera and what others may have changed need."""
+"""A page of settings, that knows nothing of the window where it is (Grove's) nor of the others beside it. It knows when somebody is looking at it, which is what the camera and what others may have changed need."""
 
 from collections.abc import Callable
 
@@ -83,31 +82,6 @@ class Host(Adw.ApplicationWindow):
                     one.close()
             self.set_visible(False)
         return any(waits)
-
-
-class Alone(Host):
-    """One page in a window of its own."""
-
-    def __init__(self, app: Adw.Application, page: Page, name: str, subtitle: str, width: int, height: int) -> None:
-        """Its bar and its page."""
-        super().__init__(app, title=name, default_width=width, default_height=height)
-        self.pages.append(page)
-        self.page = page
-        bar = Adw.HeaderBar(title_widget=Adw.WindowTitle(title=name, subtitle=subtitle))
-        for one in page.buttons:
-            bar.pack_end(one)
-        view = Adw.ToolbarView(content=page)
-        view.add_top_bar(bar)
-        if page.tabs:
-            view.add_bottom_bar(Adw.ViewSwitcherBar(stack=page.tabs, reveal=True))
-        self.set_content(view)
-
-
-def main(app_id: str, window: Callable[[Adw.Application], Adw.ApplicationWindow]) -> int:
-    """Open the window, or bring the open one to the front."""
-    app = Adw.Application(application_id=app_id)
-    app.connect("activate", lambda a: (a.get_active_window() or window(a)).present())
-    return app.run([])
 
 
 def nothing(icon: str, title: str, text: str) -> Adw.StatusPage:

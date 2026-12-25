@@ -1,4 +1,4 @@
-# A scene for tests/desktop/shots.sh: Seasons, then Files and a terminal in a few palettes.
+# A scene for tests/desktop/shots.sh: Grove's look, then Files and a terminal in a few palettes.
 # shellcheck shell=bash disable=SC2154  # start, stop, shot and $KINOBU come from shots.sh
 cd "$KINOBU" || exit 1
 mkdir -p ~/Documents ~/Pictures ~/Music ~/Projects ~/Downloads
@@ -12,8 +12,8 @@ look() {   # look NAME THEME [PALETTE]: apply a theme, then Files and a terminal
 }
 
 python3 -I -X utf8 src/kinobu/run.py theme set kinobu >/dev/null
-start python3 -I -X utf8 src/kinobu/run.py seasons; sleep 4; shot seasons; stop
-start python3 -I -X utf8 src/kinobu/run.py seasons --page icons; sleep 4; shot seasons-icons; stop
+start python3 -I -X utf8 src/kinobu/run.py grove look; sleep 4; shot seasons; stop
+start python3 -I -X utf8 src/kinobu/run.py grove look icons; sleep 4; shot seasons-icons; stop
 look kinobu-forest kinobu forest
 look kinobu-night kinobu night
 look kinobu-meadow kinobu meadow

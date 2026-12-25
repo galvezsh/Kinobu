@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Application
+Name=Grove
+GenericName=Kinobu's settings
+GenericName[es]=Ajustes de Kinobu
+GenericName[fr]=Réglages de Kinobu
+GenericName[de]=Kinobus Einstellungen
+GenericName[it]=Impostazioni di Kinobu
+GenericName[pt]=Definições do Kinobu
+Comment=Kinobu's settings: the look, the notices, the startup apps, the touchpad and face unlock
+Comment[es]=Los ajustes de Kinobu: el aspecto, los avisos, las aplicaciones de inicio, el panel táctil y el desbloqueo facial
+Comment[fr]=Les réglages de Kinobu : l'apparence, les avis, les applications au démarrage, le pavé tactile et le déverrouillage par le visage
+Comment[de]=Kinobus Einstellungen: Aussehen, Hinweise, Autostart-Apps, Touchpad und Entsperren mit dem Gesicht
+Comment[it]=Le impostazioni di Kinobu: l'aspetto, gli avvisi, le app all'avvio, il touchpad e lo sblocco con il volto
+Comment[pt]=As definições do Kinobu: o aspeto, os avisos, as aplicações de arranque, o painel tátil e o desbloqueio facial
+Exec=@LAUNCHER@ grove
+Icon=os.kinobu.Grove
+Terminal=false
+Categories=GNOME;GTK;Settings;DesktopSettings;
+Keywords=Kinobu;Settings;Preferences;Seasons;Ripple;Echo;Iris;Theme;Appearance;Icons;Cursor;Fonts;Wallpaper;Dark;Light;Sound;Notifications;Notices;Charger;USB;Startup;Autostart;Login;Touchpad;Gestures;Swipe;Fingers;Scroll;Face;Unlock;Camera;Howdy;
+Keywords[es]=Kinobu;Ajustes;Configuración;Preferencias;Seasons;Ripple;Echo;Iris;Tema;Apariencia;Aspecto;Iconos;Cursor;Fuentes;Fondo;Oscuro;Claro;Sonido;Notificaciones;Avisos;Cargador;USB;Inicio;Arranque;Autoarranque;Sesión;Panel táctil;Touchpad;Gestos;Deslizar;Dedos;Desplazamiento;Cara;Facial;Desbloquear;Cámara;Howdy;
+Keywords[fr]=Kinobu;Réglages;Paramètres;Préférences;Seasons;Ripple;Echo;Iris;Thème;Apparence;Icônes;Curseur;Polices;Fond;Sombre;Clair;Son;Notifications;Avis;Chargeur;USB;Démarrage;Session;Pavé tactile;Touchpad;Gestes;Glisser;Doigts;Défilement;Visage;Déverrouiller;Caméra;Howdy;
+Keywords[de]=Kinobu;Einstellungen;Seasons;Ripple;Echo;Iris;Thema;Design;Aussehen;Symbole;Mauszeiger;Schriften;Hintergrund;Dunkel;Hell;Klang;Benachrichtigungen;Hinweise;Ladegerät;USB;Autostart;Anmeldung;Touchpad;Gesten;Wischen;Finger;Scrollen;Gesicht;Entsperren;Kamera;Howdy;
+Keywords[it]=Kinobu;Impostazioni;Preferenze;Seasons;Ripple;Echo;Iris;Tema;Aspetto;Icone;Cursore;Caratteri;Sfondo;Scuro;Chiaro;Suono;Notifiche;Avvisi;Caricatore;USB;Avvio;Accesso;Touchpad;Gesti;Scorrere;Dita;Scorrimento;Volto;Viso;Sbloccare;Fotocamera;Howdy;
+Keywords[pt]=Kinobu;Definições;Preferências;Seasons;Ripple;Echo;Iris;Tema;Aspeto;Ícones;Cursor;Letra;Fundo;Escuro;Claro;Som;Notificações;Avisos;Carregador;USB;Arranque;Início;Sessão;Painel tátil;Touchpad;Gestos;Deslizar;Dedos;Deslocamento;Rosto;Cara;Desbloquear;Câmara;Howdy;
+StartupNotify=true
+StartupWMClass=os.kinobu.Grove

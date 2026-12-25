@@ -109,7 +109,7 @@ def wallhaven_file(wallhaven_id):
 
 
 def wallpapers_to_download(theme, pid):
-    """The theme's Wallhaven wallpapers not downloaded yet, when it has none of its own (Seasons warns that they take a while)."""
+    """The theme's Wallhaven wallpapers not downloaded yet, when it has none of its own (Grove warns that they take a while)."""
     mode = mode_of(theme, pid)
     return [] if in_its_folder(theme, mode) else [w for w in theme_wallhaven(theme, mode) if not wallhaven_file(w)]
 

@@ -20,7 +20,7 @@ from kinobu.system.dconf import SHARED, from_gvariant, ini_values
 from kinobu.system.ledger import OUT, SYSTEM, Item, once
 
 Adder = Callable[..., None]
-ENDS = (shortcuts.WELCOME, own.SCROLL_UNIT)      # in the home folder: Kinobu's own windows delete them, Sprout its first time and Ripple at GNOME's speed
+ENDS = (shortcuts.WELCOME, own.SCROLL_UNIT)      # in the home folder: Kinobu's own windows delete them, Sprout its first time and Grove at GNOME's speed
 
 
 def open_list(ctx: Ctx, writing: bool) -> set[str]:

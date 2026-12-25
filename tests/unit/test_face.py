@@ -327,7 +327,7 @@ class TestCommand(unittest.TestCase):
         self.assertEqual(self.asked, [])
 
     def test_texts(self):
-        """Iris has a text for every word, in every language."""
+        """The page has a text for every word, in every language."""
         for language in (files_dir() / "i18n").glob("*.json"):
             texts = json.loads(language.read_text(encoding="utf-8"))["iris"]
             for key in (*(f"why_{w}" for w in command.WORDS if w != "ok"), "done_add", "done_check", "done_clear"):

@@ -6,7 +6,7 @@
   <action id="os.kinobu.face">
 @DESCRIPTION@
 @MESSAGE@
-    <icon_name>os.kinobu.Iris</icon_name>
+    <icon_name>os.kinobu.Grove</icon_name>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

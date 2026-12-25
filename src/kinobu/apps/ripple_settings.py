@@ -1,4 +1,4 @@
-"""What Ripple saves, apart from its window (no GTK in it): the gestures and the scroll speed. Willow changes them too."""
+"""What the touchpad's page saves, apart from it (no GTK in it): the gestures and the scroll speed. Willow changes them too."""
 
 import glob
 import os
@@ -73,7 +73,7 @@ def set_scroll_speed(percent: int) -> None:
         SPEED.unlink(missing_ok=True)
     else:
         whole.write(str(SPEED), f"{percent}\n")
-    wanted = f"# Kinobu: the scroll speed chosen in Ripple\n[Service]\nEnvironment=LD_PRELOAD={LIBRARY}\n"
+    wanted = f"# Kinobu: the scroll speed chosen in Grove\n[Service]\nEnvironment=LD_PRELOAD={LIBRARY}\n"
     now = DROP_IN.read_text(errors="replace") if DROP_IN.is_file() else ""
     if now == (wanted if percent != USUAL else ""):
         return

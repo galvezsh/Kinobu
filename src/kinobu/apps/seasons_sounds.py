@@ -1,4 +1,4 @@
-"""Seasons' sounds: those of the login and the logout."""
+"""The look's sounds: those of the login and the logout."""
 
 import os
 

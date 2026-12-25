@@ -33,4 +33,4 @@ In order; each one leaves `bash tests/run` green and is one signed commit.
 
 ## Out of scope
 - What converts nothing and only is old: that was the review's.
-- The folder and the setting of `workspace-wallpapers`: 0.7.1 leaves them for a rollback, and 0.7.2 takes them out ([../gaming/tasks.md](../gaming/tasks.md), T0).
+- The folder and the setting of `workspace-wallpapers`: 0.7.1 leaves them for a rollback, and 0.8.1 takes them out ([../gaming/tasks.md](../gaming/tasks.md), T0).

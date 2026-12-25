@@ -1,4 +1,4 @@
-// Notices other systems give and GNOME does not, the ones left on in Echo: a charger that is not enough,
+// Notices other systems give and GNOME does not, the ones left on in Grove: a charger that is not enough,
 // a disk that is failing, a fast USB device in a slow port, a drive unplugged without ejecting it, a Windows
 // drive that does not open. Everything comes from what GNOME, UPower, UDisks and udev already announce: nothing here polls, except the minutes after plugging a charger in.
 import Gio from 'gi://Gio';
@@ -99,7 +99,7 @@ export class Notices {
         if (this._off.has(which) || !this._texts[title])
             return null;
         if (!this._source) {
-            this._source = new MessageTray.Source({title: 'Kinobu', iconName: 'os.kinobu.Echo'});
+            this._source = new MessageTray.Source({title: 'Kinobu', iconName: 'os.kinobu.Grove'});
             this._source.connect('destroy', () => (this._source = null));
             Main.messageTray.add(this._source);
         }
@@ -350,7 +350,7 @@ export class Notices {
 
     // The window that repairs it (apps/repair.py), in front: the click gives it the focus
     _repair(device) {
-        Gio.AppInfo.create_from_commandline(`${GLib.shell_quote(this._launcher)} repair ${device}`, 'Echo',
+        Gio.AppInfo.create_from_commandline(`${GLib.shell_quote(this._launcher)} repair ${device}`, 'Kinobu',
             Gio.AppInfoCreateFlags.SUPPORTS_STARTUP_NOTIFICATION).launch([], global.create_app_launch_context(0, -1));
     }
 }

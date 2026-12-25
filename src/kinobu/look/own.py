@@ -1,4 +1,4 @@
-"""The person's own themes: a copy of any theme, its colours and its window buttons changed (Seasons)."""
+"""The person's own themes: a copy of any theme, its colours and its window buttons changed (Grove)."""
 
 import os
 import re
@@ -47,7 +47,7 @@ def set_top_key(text, key, value):
 
 def new_theme(from_id, name, description=None):
     """Makes the user's own copy of a theme under a new name; returns its id. The copy keeps
-    everything (palettes, terminal, icons, wallpapers); Seasons then changes its colours."""
+    everything (palettes, terminal, icons, wallpapers); Grove then changes its colours."""
     source = load(from_id)
     name = " ".join(name.split()) or f"{source.get('name', from_id)} 2"
     theme_id = theme_slug(name)
@@ -64,7 +64,7 @@ def new_theme(from_id, name, description=None):
             for one in pictures_in(os.path.join(source["path"], "backgrounds", sub)):
                 os.makedirs(os.path.join(new, "backgrounds", sub), exist_ok=True)
                 shutil.copyfile(one, os.path.join(new, "backgrounds", sub, os.path.basename(one)))
-        rewrite(new, f"# Made in Seasons from {' '.join(source.get('name', from_id).split())}\n" + text, lambda made: made["name"] == name,
+        rewrite(new, f"# Made in Grove from {' '.join(source.get('name', from_id).split())}\n" + text, lambda made: made["name"] == name,
                 source["path"])
         os.rename(new, folder)                           # a theme from now on, and whole
     except OSError as e:

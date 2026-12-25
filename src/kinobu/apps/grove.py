@@ -1,5 +1,6 @@
 """Grove, one window for Kinobu's settings (specs/grove/): a column of sections, and the page of each one at its right, made the first
-time that it is seen. Nothing opens it yet: Seasons, Ripple, Echo and Iris go on until it takes their place.
+time that it is seen. It took the place of four apps, Seasons, Ripple, Echo and Iris: their names live on in
+those of its modules and of the files where the choices are kept.
 
 Usage: run.py grove [look|notices|startup|touchpad|face] [ONE OF ITS PAGES] [--edit THEME]"""
 

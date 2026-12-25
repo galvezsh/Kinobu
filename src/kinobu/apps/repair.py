@@ -1,4 +1,4 @@
-"""Echo's window for a Windows drive that does not open (NTFS, unplugged without ejecting it): repair.py DEVICE, such
+"""Kinobu's window for a Windows drive that does not open (NTFS, unplugged without ejecting it): repair.py DEVICE, such
 as sdb1. Kinobu's GNOME extension opens it from its notice. UDisks repairs the drive and opens it, without a password
 for who is at the computer; nothing is done before the person presses Repair."""
 
@@ -105,7 +105,7 @@ class Window(Adw.ApplicationWindow):
         box.append(self.page)
         box.append(buttons)
         view = Adw.ToolbarView(content=box)
-        view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Echo", subtitle=T["title"])))
+        view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Kinobu", subtitle=T["title"])))
         self.set_content(view)
         self.busy = False
         self.connect("close-request", lambda _win: self.busy)      # half a repair is left to its end, that is to open the drive again
@@ -160,8 +160,8 @@ def main(argv: list[str] | None = None) -> int:
     if not device or not re.fullmatch("[a-z0-9]+", device[0]):
         print("Usage: run.py repair DEVICE (such as sdb1)", file=sys.stderr)
         return 2
-    # Echo's own name, for its icon; not unique, or an open Echo would come to the front instead
-    app = Adw.Application(application_id="os.kinobu.Echo", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    # Grove's name, for its icon; not unique, or an open Grove would come to the front instead
+    app = Adw.Application(application_id="os.kinobu.Grove", flags=Gio.ApplicationFlags.NON_UNIQUE)
     app.connect("activate", lambda a: Window(a, device[0]).present())
     return app.run([])
 

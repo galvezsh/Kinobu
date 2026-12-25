@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Grove (Kinobu): several trees in one place, as its settings are -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2C5145"/>
+      <stop offset="1" stop-color="#14261F"/>
+    </linearGradient>
+    <clipPath id="disc"><circle cx="64" cy="64" r="60"/></clipPath>
+  </defs>
+  <circle cx="64" cy="64" r="60" fill="url(#sky)"/>
+  <g clip-path="url(#disc)">
+    <ellipse cx="64" cy="122" rx="74" ry="32" fill="#0F1C17"/>
+    <!-- autumn, at the left -->
+    <rect x="30" y="66" width="6" height="32" rx="3" fill="#EDE6D8"/>
+    <circle cx="33" cy="58" r="17" fill="#E5B83C"/>
+    <path d="M33,41 a17,17 0 0,1 0,34 a24,24 0 0,0 0,-34 Z" fill="#D2692E" opacity="0.55"/>
+    <!-- winter, at the right -->
+    <rect x="92" y="66" width="6" height="32" rx="3" fill="#EDE6D8"/>
+    <circle cx="95" cy="58" r="17" fill="#9DBFDD"/>
+    <path d="M95,41 a17,17 0 0,1 0,34 a24,24 0 0,0 0,-34 Z" fill="#6C9BC4" opacity="0.8"/>
+    <!-- spring, in front -->
+    <rect x="60" y="62" width="8" height="42" rx="4" fill="#EDE6D8"/>
+    <circle cx="64" cy="47" r="26" fill="#B7D47E"/>
+    <path d="M64,21 a26,26 0 0,1 0,52 a37,37 0 0,0 0,-52 Z" fill="#8DB255"/>
+  </g>
+</svg>

@@ -1,10 +1,9 @@
-"""Iris, Kinobu's face unlock app (specs/face/): it shows what the infrared camera sees, adds the person's face,
+"""Grove's section of the face unlock (it was an app of its own, Iris; specs/face/): it shows what the infrared camera sees, adds the person's face,
 tries it and deletes it. What needs the administrator is done by `kinobu-face` with pkexec."""
 
 import os
 import pwd
 import subprocess
-import sys
 import threading
 import time
 
@@ -19,7 +18,6 @@ from kinobu.apps.i18n import texts  # noqa: E402
 from kinobu.paths import Paths  # noqa: E402
 from kinobu.system.camera import NO_PICTURE, infrared  # noqa: E402
 
-APP_ID = "os.kinobu.Iris"
 COMMAND = str(Paths.installed().command("kinobu-face"))
 MODELS = "/etc/howdy/models"
 RATE = 15                           # pictures a second
@@ -235,12 +233,3 @@ class FacePage(page.Page):
         dialog.set_close_response("cancel")
         dialog.connect("response", lambda _d, answer: self.ask("clear") if answer == "delete" else None)
         dialog.present(self)
-
-
-def main(_argv: list[str] | None = None) -> int:
-    """Open the window, or bring the open one to the front."""
-    return page.main(APP_ID, lambda app: page.Alone(app, FacePage(), "Iris", t("subtitle"), 460, 640))
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))

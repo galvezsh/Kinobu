@@ -21,7 +21,8 @@ from kinobu.paths import ROOT, Paths
 PANELS = ("applications background bluetooth color display keyboard mouse multitasking network wifi notifications "
           "online-accounts power printers privacy search sharing sound system ubuntu universal-access wacom "
           "wellbeing").split()
-SEASONS_PAGES = ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds")
+LOOK_PAGES = ("themes", "icons", "cursors", "fonts", "wallpapers", "sounds")      # of Grove, in its section of the look
+SECTIONS = ("look", "notices", "startup", "touchpad", "face")
 # What each switch says when it is on and when it is off, and the command that says it
 SWITCHES = {
     "night-light": ("true", "false", "gsettings", "get", "org.gnome.settings-daemon.plugins.color", "night-light-enabled"),
@@ -42,7 +43,7 @@ kinobu-do night-light on|off                  warmer colours at night
 kinobu-do dnd on|off                          Do Not Disturb (no notification banners)
 kinobu-do style dark|light                    dark or light mode (the theme's palette for it)
 kinobu-do theme ID [PALETTE|dark|light] | themes   change the theme / list them and their palettes
-kinobu-do seasons [icons|cursors|fonts|wallpapers|sounds]   open Seasons
+kinobu-do grove [look|notices|startup|touchpad|face | themes|icons|cursors|fonts|wallpapers|sounds]   open Kinobu's settings
 kinobu-do media play|pause|toggle|next|previous|status
 kinobu-do settings PANEL                      open a page of Settings (kinobu-do settings list)
 kinobu-do wifi on|off | bluetooth on|off
@@ -282,12 +283,12 @@ def theme(args: list[str]) -> Did:
     return Did("\n".join((done.stdout + done.stderr).strip().splitlines()[-3:]), () if done.returncode else before)
 
 
-def seasons(page: str) -> Did:
-    """Opens Seasons, on one of its pages."""
-    if page and page not in SEASONS_PAGES:
-        raise Fail("icons, cursors, fonts, wallpapers or sounds")
-    background(str(Paths.installed().command("kinobu-launch")), "themes", *([page] if page else []))
-    return Did("Seasons is open.")
+def grove(page: str) -> Did:
+    """Opens Grove, Kinobu's settings: on a section, or on one of the pages of the look."""
+    if page and page not in (*SECTIONS, *LOOK_PAGES):
+        raise Fail(", ".join((*SECTIONS, *LOOK_PAGES)))
+    background(str(Paths.installed().command("kinobu-launch")), "grove", *(["look", page] if page in LOOK_PAGES else [page] if page else []))
+    return Did("Grove, Kinobu's settings, is open.")
 
 
 def settings(page: str) -> Did:
@@ -394,7 +395,7 @@ def of_first(do: Callable[[str], Did]) -> Callable[[list[str]], Did]:
 ACTIONS: dict[str, Callable[[list[str]], Did]] = {
     "volume": of_first(volume), "mic": of_first(mic), "brightness": of_first(brightness),
     "night-light": of_first(night_light), "dnd": of_first(dnd), "style": of_first(style), "theme": theme,
-    "themes": lambda _args: Did(out(theme_cmd(), "list")), "seasons": of_first(seasons), "media": of_first(media),
+    "themes": lambda _args: Did(out(theme_cmd(), "list")), "grove": of_first(grove), "media": of_first(media),
     "settings": of_first(settings), "wifi": of_first(wifi), "bluetooth": of_first(bluetooth), "remind": remind,
     "screenshot": lambda _args: screenshot(), "status": lambda _args: status(),
 }

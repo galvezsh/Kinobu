@@ -87,7 +87,7 @@ Second screens with workspaces only on the first (`workspaces-only-on-primary`):
 
 ## 7. The update, the first install, going back and removing
 - **The update** (`own.wallpapers`, a step of `blocks/own.py`, after `enable_step` and before the look). It is there only for a user whose version (`paths.user_version`) is older than 0.7.1. Its check: the file (`paths.wallpapers`) has something and the uuid is not in `enabled-extensions` (one that was cut in between is ended). Its apply, in this order: without a file, the extension's list goes to it from dconf, on the disk (`put_lasting`), with `"off": true` if the uuid was not in `enabled-extensions`, or was in `disabled-extensions`, or the person had taken the extension out (`ledger.undone`) (AC5); one that was never brought (no internet that day) is as if it were on. Then the uuid goes out of `enabled-extensions`, through `ctx.sys.dconf`. GNOME turns it off at that moment. `optional`: without it there is one wallpaper everywhere, and it is told.
-  - **Its folder and its setting stay**, for a rollback; 0.7.2 takes them out ([../gaming/tasks.md](../gaming/tasks.md), T0).
+  - **Its folder and its setting stay**, for a rollback; 0.8.1 takes them out ([../gaming/tasks.md](../gaming/tasks.md), T0).
   - The person's yes to it later (AC6): no later update has this step, so none turns it off.
   - Who has Kinobu's own extension off has one wallpaper everywhere, and the note that says what it is needed for names it.
 - **A first install**: `EGO_EXTENSIONS` without it. `adopt.py` names it by itself, with its setting, while it may be there: what 0.7.0 installed must still be in a list that is made again, to be taken out one day.

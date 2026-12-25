@@ -53,7 +53,7 @@ if (!St.Settings.get().enable_animations) St.Settings.get().uninhibit_animations
 1' >/dev/null
 }
 
-# What Ripple wrote; the extension follows the file
+# What Grove wrote; the extension follows the file
 chosen() { session "mkdir -p ~/.config/kinobu; printf '%s' '{\"gestures\": $1}' > ~/.config/kinobu/ripple.json"; sleep 0.7; }
 
 # hands 'MOVES' EXPECTED...: the moves of touchpad.py, and what each one must leave (a pattern for each gesture, in order)

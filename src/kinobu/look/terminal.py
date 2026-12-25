@@ -13,7 +13,7 @@ PTYXIS_PALETTES = os.path.join(DATA, "org.gnome.Ptyxis", "palettes")
 # The ANSI colours that carry text in a terminal (red to cyan, normal and bright); black and white
 # are meant to sit near the background or the text, so they are left as they are.
 ANSI_TEXT = [f"Color{i}" for i in (*range(1, 7), *range(9, 15))]
-PALETTES = {}                                  # each one is a process, and Seasons asks for them all
+PALETTES = {}                                  # each one is a process, and Grove asks for them all
 
 
 def ptyxis_palette(name):

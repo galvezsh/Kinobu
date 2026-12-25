@@ -51,11 +51,11 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/{removal,undo}.py`, `blocks/remove.py` | `kinobu remove`: the question and the screen; one thing of the list put back; the steps |
 | `src/kinobu/rollback.py` | `kinobu rollback`: the version to go back to and the hand-over to it (`update --restore`) |
 | `src/kinobu/blocks/` | One module per block (`kinobu`, `apt`, `apps`, `ai`, `voice`, `drivers`, `face`, `services`, `shell`, `desktop`, `own`, `look`, `branding`, `shortcuts`, `context`, `finish`) |
-| `src/kinobu/face.py`, `blocks/face.py`, `files/face/` | Face unlock (Iris): Howdy repacked on the computer as `kinobu-face`, with its own PAM profile |
+| `src/kinobu/face.py`, `blocks/face.py`, `files/face/` | Face unlock: Howdy repacked on the computer as `kinobu-face`, with its own PAM profile |
 | `src/kinobu/catalogue.py` | The software menus (data) and the vendors' sources with their key fingerprints |
 | `src/kinobu/ollama.py` | Ollama put, renewed and served without its installer |
-| `src/kinobu/apps/` | The GTK apps (Seasons, Ripple, Willow, Sprout, Trail, Gate, Echo, Iris) and the reader of the screen's text (`screen_text.py`: no window). A big one is in several files: `seasons_*.py`, `willow_*.py`. The ones of settings are a `Page` (`page.py`), which lives in a window of its own or in Grove |
-| `src/kinobu/apps/grove.py`, `startup*.py` | Grove (specs/grove/), one window for all the settings, **asleep**: nothing opens it until it takes the place of Seasons, Ripple, Echo and Iris. What opens at the login (`startup.py`: no window) and its page |
+| `src/kinobu/apps/` | The GTK apps (Grove, Willow, Sprout, Trail, Gate), the window that repairs a drive (`repair.py`) and the reader of the screen's text (`screen_text.py`: no window). A big one is in several files: `willow_*.py` |
+| `src/kinobu/apps/grove.py` | Grove (specs/grove/), the one window of all the settings: a section for each `Page` (`page.py`), in modules named after the four apps that they were until 0.8.0: the look (`seasons*.py`), the notices (`echo.py`), the touchpad (`ripple*.py`), face unlock (`iris.py`); and what opens at the login (`startup_page.py`, and `startup.py`, with no window) |
 | `src/kinobu/look/` | The theme engine and `kinobu-theme` (`command.py`), without a window: a module for each part, none asks for one that is below it, and what the apps use is in its `__init__.py`. In a test, `tests/unit/engine.py` has them all as one |
 | `src/kinobu/willow/` | Willow without its windows (the talk, `talk.py`, that decides, and its parts; settings, prompt, Claude Code, hearing, speaking; its tools, the desk that decides which ask first, and the MCP server that brings the calls): no GTK, tested alone |
 | `src/kinobu/tools/` | `kinobu-launch`, `kinobu-do`, `kinobu-notify`, `kinobu-login-screen`, `kinobu-boot-splash`, `kinobu-face` |
@@ -64,8 +64,8 @@ The design is in [specs/rebuild/](specs/rebuild/): `spec.md` (requirements and d
 | `src/kinobu/whole.py` | A file of the person's written whole or not at all: what the apps and Willow keep (the installer's own way is `system/files.py`) |
 | `src/kinobu/run.py` | What the `$PREFIX/bin` wrappers run: `run.py <tool or app> ARGS`. A window that cannot open is told by it, with a notice (`WINDOWS`) |
 | `src/kinobu/selfupdate.py` | `kinobu update`: the latest GitHub release, checked, unpacked, handed the run |
-| `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels, its other mode when "Dark Style" is pressed (`modes.js`), Ripple's gestures (the hand that closes and opens is `pinch.js`), Echo's notices about the computer, the blur behind Desktop Cube kept in place, a quicker lock and unlock, a wallpaper for each workspace (`wallpapers.js`, with its rules in `rules.js`), the marking of the screen's text (`marker.js`), Willow's capsule in its place and its door to GNOME, with the windows and the text), installed for every user |
-| `files/scroll/` | The small C library behind Ripple's scroll speed, built on the user's computer |
+| `files/extension/` | Kinobu's GNOME Shell extension (the theme's colours in GNOME's panels, its other mode when "Dark Style" is pressed (`modes.js`), the touchpad's gestures (the hand that closes and opens is `pinch.js`), the notices about the computer, the blur behind Desktop Cube kept in place, a quicker lock and unlock, a wallpaper for each workspace (`wallpapers.js`, with its rules in `rules.js`), the marking of the screen's text (`marker.js`), Willow's capsule in its place and its door to GNOME, with the windows and the text), installed for every user |
+| `files/scroll/` | The small C library behind the touchpad's scroll speed, built on the user's computer |
 | `files/` | Static files, read in place from the active version or rendered (`@NAME@` marks only in text files) |
 | `tools/` | Generators of the branding (logo, wordmark, splash frames, login background, the session's and the agents' sounds) and `release.py` |
 | `tests/` | `run` (all checks), `unit/` (fake system, whole runs), `desktop/` (real GNOME sessions), `vm/` (the test VM), `evals/` (what Willow does with the real model: by hand, it spends the plan) |
@@ -105,7 +105,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
   What nobody would see in it (`unseen.py`, one list for all) is written so that it is in Gate, and taken out of all that goes in or out of Willow.
 - **What opens a session or gives root never goes into `common-auth` without a gate of its own** (`files/face/`): Howdy's own profile would
   approve an agent's `sudo` because the person is sitting there. Only `pam-auth-update` writes `common-auth`, never Kinobu.
-- The author's camera is never read in a test: Iris is tried with a pretend one (the test VM's `v4l2loopback`).
+- The author's camera is never read in a test: face unlock is tried with a pretend one (the test VM's `v4l2loopback`).
 - **There must always be a login screen** (`tools/login_screen.py`, blocks.md): what touches its theme ends by asking whether somebody who is not root can read it.
 - What goes to a system folder is root's, never the user's (`files.put`, `install_tree`): root runs part of it. Root never reads in a folder of the person's: what it
   installs is handed to it by its input (`proc.feed`, `stdin=`), because a link left in its place would take it to what only it can see.
@@ -131,6 +131,7 @@ Per user: `~/.config/kinobu/`, `~/.local/share/kinobu/`, `~/.local/state/kinobu/
 - **A shortcut**: `SHORTCUTS` in `blocks/shortcuts.py`, at its end if it is a `launch:`, and keeping to the rule that Trail teaches (its comment); a `launch:<x>` also needs a case in
   `tools/launch.py`; a clash with a GNOME default goes in `RELEASES`; its text, as it is, in `trail` of `files/i18n/*.json`.
 - **A text or a language**: `files/i18n/<language>.json` (`en.json` has every key). Which one is used is said in one place, `i18n.language` (and `texts.js` in the extension): the first of the person's that Kinobu speaks.
+- **A setting for the person to change**: a row in its section of Grove (`apps/`), whose words are also what somebody types to find it (`Keywords` of `files/apps/grove.desktop`); a new section goes in `SECTIONS` (`grove.py`), `tools/do.py` and `willow/settings_tools.py`.
 - **A block**: its module in `blocks/`, then `ORDER` and the modes in `blocks/__init__.py`.
 - **An agent**: `CATALOGUE` and `AGENT_TOOLS`, `blocks/ai.py`, `blocks/context.py`
   (`AGENTS`), its name in `tools/notify.py`, a row in `files/skills/kinobu-system/agents.md`.

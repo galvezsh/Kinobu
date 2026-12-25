@@ -61,7 +61,7 @@
     "p5.assistant": " Con <b>Super+Mayús+Espacio</b> hablas con <b>Willow</b>, el asistente de voz: te responde en voz alta y delega lo grande en tu agente.",
     "sc.help": "Este tour, cuando quieras",
     "p7.face": "Abre la pantalla de bloqueo con la cara",
-    "p7.face.sub": "<b>Iris</b> la añade con tu cámara de infrarrojos. Tu contraseña también funciona siempre."
+    "p7.face.sub": "<b>Grove</b> la añade con tu cámara de infrarrojos. Tu contraseña también funciona siempre."
   },
   "voice": {
     "app": "Willow",
@@ -544,7 +544,6 @@
     "try_again": "Probar otra vez"
   },
   "ripple": {
-    "subtitle": "Gestos del panel táctil",
     "intro": "Elige qué pasa al deslizar, cerrar o abrir los dedos en el panel táctil. Funciona en cuanto lo eliges.",
     "fingers_3": "Tres dedos",
     "fingers_4": "Cuatro dedos",
@@ -589,8 +588,7 @@
     "scroll_log_out": "Cierra la sesión y vuelve a entrar una vez para que esta velocidad empiece a funcionar. Después, el control funciona mientras lo mueves."
   },
   "echo": {
-    "subtitle": "Avisos",
-    "intro": "Echo te avisa cuando un agente de IA termina o te necesita. También puede avisarte de cosas de tu equipo.",
+    "intro": "Kinobu te avisa cuando un agente de IA termina o te necesita. También puede avisarte de cosas de tu equipo.",
     "agents": "Los agentes",
     "sounds": "Sonidos",
     "sounds_desc": "Por el número de notas sabes qué ha pasado. No suenan con No molestar.",
@@ -641,7 +639,6 @@
     "gone": "La unidad ya no está conectada"
   },
   "iris": {
-    "subtitle": "Desbloqueo con la cara",
     "picture": "Lo que ve la cámara de infrarrojos",
     "no_camera": "No se ha detectado ninguna cámara de infrarrojos",
     "no_camera_desc": "Conecta una, como las que se hacen para Windows Hello, y aparecerá aquí.",
@@ -770,7 +767,7 @@
     "Network": "Red",
     "Displays": "Pantallas",
     "Power": "Energía",
-    "Themes (Seasons)": "Temas (Seasons)",
+    "Themes (Grove)": "Temas (Grove)",
     "Show this shortcut list": "Esta lista de atajos",
     "Help: the welcome tour (Sprout)": "Ayuda: el tour de bienvenida (Sprout)",
     "Activities overview": "Vista de actividades",
@@ -850,7 +847,7 @@
     "no_terminal": "No hay ninguna aplicación de terminal: instala Ptyxis, la de Ubuntu",
     "no_dictation": "Handy no está instalado: ejecuta kinobu install en una terminal para añadirlo",
     "no_agent": "No hay ningún agente elegido: ejecuta kinobu install en una terminal y elige uno",
-    "no_marking": "Ahora no se puede copiar el texto de la pantalla: la parte de Kinobu en GNOME no está en marcha. Abre Echo, que dice por qué",
+    "no_marking": "Ahora no se puede copiar el texto de la pantalla: la parte de Kinobu en GNOME no está en marcha. Abre Grove: en Avisos dice por qué",
     "reminder": "Recordatorio"
   }
 }

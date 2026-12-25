@@ -1,5 +1,5 @@
 // The theme's colours in the top bar, the calendar with the notifications and the quick settings: a
-// stylesheet Seasons writes for each mode, loaded over GNOME's own. Only colours; removing the file is undoing it.
+// stylesheet the look writes for each mode, loaded over GNOME's own. Only colours; removing the file is undoing it.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';

@@ -7,14 +7,14 @@ gnome_accent = "blue"
 icons = "Papirus"
 cursor = "Bibata-Modern-Ice"
 button_layout = "appmenu:minimize,maximize,close"
-wallhaven = "landscape"                # Seasons' "For this theme" search on Wallhaven (in English)
+wallhaven = "landscape"                # Grove's "For this theme" search on Wallhaven (in English)
 wallhaven_colour = "0066cc"          # one of Wallhaven's colours
 # Its four wallpapers, from Wallhaven: downloaded by the user when the theme is applied
 wallpapers = ["wallhaven:72rd8e", "wallhaven:ex9gwo", "wallhaven:2yxp16", "wallhaven:6o2zqx"]
 intensity = 0.5
 interface_font = "Inter 11"        # close to Segoe UI and SF Pro, which are not free
 
-# The palettes, in the order Seasons shows them (the first is the default). Each one is dark
+# The palettes, in the order Grove shows them (the first is the default). Each one is dark
 # or light; "pair" is the palette of the other mode the dark-style switch moves to.
 
 [palettes.light]

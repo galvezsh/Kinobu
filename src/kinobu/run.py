@@ -14,12 +14,8 @@ TOOLS = {
     "login-screen": "kinobu.tools.login_screen",
     "boot-splash": "kinobu.tools.boot_splash",
     "theme": "kinobu.look.command",
-    "seasons": "kinobu.apps.seasons",
-    "echo": "kinobu.apps.echo",
     "repair": "kinobu.apps.repair",
-    "iris": "kinobu.apps.iris",
     "face": "kinobu.tools.face",
-    "ripple": "kinobu.apps.ripple",
     "willow": "kinobu.apps.willow",
     "willow-server": "kinobu.willow.server",
     "picture": "kinobu.willow.pictures",
@@ -33,7 +29,7 @@ TOOLS = {
     "text": "kinobu.apps.screen_text",
 }
 # Those that somebody opens with a key or an icon, and what they are called
-WINDOWS = {"seasons": "Seasons", "ripple": "Ripple", "willow": "Willow", "welcome": "Sprout", "keys": "Trail", "echo": "Echo", "repair": "Echo", "iris": "Iris", "grove": "Grove"}
+WINDOWS = {"grove": "Grove", "willow": "Willow", "welcome": "Sprout", "keys": "Trail", "repair": "Kinobu"}
 HALF = 1000                                    # ms: a fault with no window after them is of one that could not be made
 SOON = 10                                      # seconds: one that had a fault and ends before them could not open
 

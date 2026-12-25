@@ -38,7 +38,7 @@ The logo is a trunk seen from above: the thick outer ring is the base, the inner
 - **AI agents, integrated.** Claude Code opens with **Super+Shift+Enter**, knows this system through Kinobu's skill, builds programs the right way (a spec agreed before the code and precise enough to think it out with a strong model and build it with a lighter one, today's documentation, git checkpoints, a context that survives a new conversation, an architecture that can grow), debates your ideas honestly with a council of independent advisors, can ask a read-only investigator for help and notifies you when it finishes or needs your permission. More agents will follow once this one is complete.
 - **Talk to your computer.** **Willow** (Super+Shift+Space) listens and answers aloud with voices that run on your computer: your voice never leaves it. The words, and what it reads to answer you, go to Claude with your own account. It answers in the language you speak to it. It changes the volume, the theme or the music, reads, writes and changes your calendar (that of your Google account too, if it is in GNOME, so it reaches your phone), reminds you of things on any day, puts your windows in their place, rewrites the text you have selected, finds your files, reads them and keeps them in order, begins a mail that you then send, remembers what you ask it to, looks at your computer, your screen or the web when you ask, and opens your projects in Claude Code for the real work. It asks before anything delicate, and it can undo nearly everything it does. Its menu has examples of what you can ask. **Handy** (Super+Space) types what you dictate.
 - **A terminal that helps.** Still bash, with **Ctrl+R** to find what you typed before, **Ctrl+T** to put a file in the line and `z` to go back to a folder by a few letters of its name; `bat` shows a file with colours, `lt` a folder as a tree, `btop` what the computer is doing and `tldr` a few examples of any command.
-- **Your look, your way.** **Seasons** changes the whole look at once with eight themes (Kinobu, Tokyo Night, Catppuccin with Dracula, Nord, Gruvbox, Rosé Pine, Windows and macOS), each with at least two dark and two light palettes: app colours, icons, cursor, terminal and window buttons. Pick your own icons, cursor, fonts and a wallpaper per workspace, and they stay when you change themes; make a theme of your own from any other and change its colours. The login screen wears Kinobu's own background, without Ubuntu's logo, Kinobu's small rings turn under the maker's logo while the computer starts, and a soft chord greets you when you log in (or a sound of your own, or none). With Papirus icons, the folders take the theme's colour.
+- **Your look, your way.** **Grove** changes the whole look at once with eight themes (Kinobu, Tokyo Night, Catppuccin with Dracula, Nord, Gruvbox, Rosé Pine, Windows and macOS), each with at least two dark and two light palettes: app colours, icons, cursor, terminal and window buttons. Pick your own icons, cursor, fonts and a wallpaper per workspace, and they stay when you change themes; make a theme of your own from any other and change its colours. The login screen wears Kinobu's own background, without Ubuntu's logo, Kinobu's small rings turn under the maker's logo while the computer starts, and a soft chord greets you when you log in (or a sound of your own, or none). With Papirus icons, the folders take the theme's colour.
 - **Easy to follow.** A quick check of your computer, menus to choose your software and a clean screen that shows each step, made for people who are new to the terminal.
 - **For every user of the computer.** Kinobu installs itself once for the whole system; each user gets their own part at their first login.
 - **Done right, then left alone.** Run it again at any time: it only does what is missing. It saves your GNOME settings first, logs every run and never touches disks or partitions.
@@ -78,11 +78,13 @@ They speak English, Spanish, German, French, Italian and Portuguese, following t
 | **Sprout** | The welcome tour | Super+F1 |
 | **Trail** | Every keyboard shortcut on screen | Super+K |
 | **Willow** | The voice assistant | Super+Shift+Space |
-| **Seasons** | Themes (GNOME's panels included), icons, cursors, fonts, wallpapers and sounds | The app grid |
-| **Ripple** | What the touchpad does when you swipe with three fingers (at first, to move between desktops and windows) or four (to change, maximise or minimise the window in use), what closing the thumb and three fingers does (at first, it shows all your apps) and opening them (the desktop), and how fast two fingers scroll | The app grid |
-| **Iris** | Opens the lock screen with your face, on a computer with an infrared camera like the ones of Windows Hello. Only the lock screen: turning the computer on and everything that asks for an administrator still want your password | The app grid, if you chose `Face unlock` |
+| **Grove** | All of Kinobu's settings, in one window with five parts: | Super+Ctrl+T, or the app grid ("Kinobu settings" finds it too) |
+| · Look | Themes (GNOME's panels included), icons, cursors, fonts, wallpapers and sounds | |
+| · Notices | What Kinobu tells you: that an agent finishes, fails or needs you (and Willow, when you are not looking at it), with sounds you can tell apart without looking (three notes, two or one); and a charger that is not enough, a disk that is failing, a USB device in a slow port, a drive unplugged without ejecting it, or a Windows drive that does not open, which it repairs if you say yes | |
+| · Startup apps | What opens when you log in: any app or command of yours, at once or some seconds later, and which ones are off | |
+| · Touchpad | What it does when you swipe with three fingers (at first, to move between desktops and windows) or four (to change, maximise or minimise the window in use), what closing the thumb and three fingers does (at first, it shows all your apps) and opening them (the desktop), and how fast two fingers scroll | |
+| · Face unlock | Opens the lock screen with your face, on a computer with an infrared camera like the ones of Windows Hello, if you chose `Face unlock`. Only the lock screen: turning the computer on and everything that asks for an administrator still want your password | |
 | **Gate** | Approves or denies what an agent, or Willow with its window closed, asks permission for | Opens by itself |
-| **Echo** | Tells you when an agent finishes, fails or needs you (and Willow, when you are not looking at it), with sounds you can tell apart without looking (three notes, two or one), and warns you about a charger that is not enough, a disk that is failing, a USB device in a slow port, a drive unplugged without ejecting it, or a Windows drive that does not open, which it repairs if you say yes | Works by itself; its switches and sounds, in the app grid |
 
 ## Undoing things
 
@@ -96,12 +98,12 @@ To undo only one thing (what you take out, or change, stays so in the updates; `
 |---|---|
 | All GNOME settings | `(dconf reset -f / && dconf load /) < ~/.local/state/kinobu/dconf-<date>.ini`, then log out and in. The oldest of those files, never deleted, is from before Kinobu |
 | Shell changes | Remove the `kinobu` block from `~/.bashrc` (a backup is in `~/.bashrc.kinobu.bak`) and `rm -rf ~/.oh-my-bash` |
-| App colours | Remove the `kinobu` block from `~/.config/gtk-4.0/gtk.css` and `~/.config/gtk-3.0/gtk.css` (applying a theme in Seasons puts it back) |
+| App colours | Remove the `kinobu` block from `~/.config/gtk-4.0/gtk.css` and `~/.config/gtk-3.0/gtk.css` (applying a theme in Grove puts it back) |
 | Agent context and notifications | Remove the `kinobu` links, block and hook entries in `~/.claude/` |
 | Kinobu's login screen | `sudo kinobu-login-screen --remove` |
 | Kinobu's boot splash | `sudo kinobu-boot-splash --remove` (Ubuntu's comes back at the next start) |
-| Face unlock | Iris > Delete my face; or `sudo apt purge kinobu-face`, which also deletes the faces of the other users |
-| The login and logout sounds | Seasons > Sounds, or turn the alert sounds off in Settings > Sound |
+| Face unlock | Grove > Face unlock > Delete my face; or `sudo apt purge kinobu-face`, which also deletes the faces of the other users |
+| The login and logout sounds | Grove > Look > Sounds, or turn the alert sounds off in Settings > Sound |
 
 ## Learn more
 

@@ -40,7 +40,7 @@ WAIT = 45               # seconds Gate waits before the terminal decides
 TEXTS = "KINOBU_TEXTS"  # see `private`
 APPROVALS = "dialog"    # dialog: Gate's Allow / Deny window | notify: a notification only
 SOUNDS = files_dir() / "branding" / "sounds"
-ECHO = Path.home() / ".config" / "kinobu" / "echo.json"       # Echo's window writes it (apps/echo.py)
+ECHO = Path.home() / ".config" / "kinobu" / "echo.json"       # Grove's Notices write it (apps/echo.py)
 AGENTS = {"claude": "Claude Code"}
 ERRORS = {"authentication_failed": "err_auth", "oauth_org_not_allowed": "err_org", "account_on_hold": "err_hold",
           "billing_error": "err_billing", "invalid_request": "err_request", "model_not_found": "err_model",
@@ -176,7 +176,7 @@ def setting(schema: str, key: str) -> str:
 
 
 def sounds_on() -> bool:
-    """Echo's switch, on unless the user turned it off."""
+    """The switch of Notices, on unless the user turned it off."""
     try:
         chosen = json.loads(ECHO.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -186,7 +186,7 @@ def sounds_on() -> bool:
 
 def chime(event: str) -> None:
     """The agents' own sound for what happened: finished, failed, answer or permission (tools/agent_sounds.py).
-    Silent with Do Not Disturb, with GNOME's alert sounds off or with Echo's switch off."""
+    Silent with Do Not Disturb, with GNOME's alert sounds off or with their switch off."""
     file = SOUNDS / f"agent-{event}.oga"
     if os.environ.get("KINOBU_NOTIFY_SOUND", "true") != "true" or not sounds_on():
         return

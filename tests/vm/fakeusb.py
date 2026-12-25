@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A pretend USB device for the test VM (Echo's slow port notice), served over USB/IP: fakeusb.py fast|usb2|hub|billboard.
+"""A pretend USB device for the test VM (the slow port's notice), served over USB/IP: fakeusb.py fast|usb2|hub|billboard.
 Left running as any user; then, as root, attachusb.py plugs it in."""
 
 import socket

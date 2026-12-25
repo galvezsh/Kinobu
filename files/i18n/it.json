@@ -266,7 +266,7 @@
     "p5.assistant": " Con <b>Super+Maiusc+Spazio</b> parli con <b>Willow</b>, l'assistente vocale: risponde ad alta voce e passa i lavori più grandi al tuo agente.",
     "sc.help": "Questo tour, in qualsiasi momento",
     "p7.face": "Apri la schermata di blocco con il volto",
-    "p7.face.sub": "<b>Iris</b> lo aggiunge con la tua fotocamera a infrarossi. Anche la password funziona sempre."
+    "p7.face.sub": "<b>Grove</b> lo aggiunge con la tua fotocamera a infrarossi. Anche la password funziona sempre."
   },
   "voice": {
     "app": "Willow",
@@ -544,7 +544,6 @@
     "no_words": "no, no no, no grazie, non ora, no non ora, non adesso, non ancora, meglio di no, no meglio di no, meglio no, non farlo, no non farlo, non lo fare, no non lo fare, fermo, ferma, fermati, no fermati, stop, basta, annulla, no annulla, lascia stare, no lascia stare, lascia perdere, no lascia perdere, assolutamente no, certo che no"
   },
   "ripple": {
-    "subtitle": "Gesti del touchpad",
     "intro": "Scegli cosa succede quando fai scorrere, chiudi o apri le dita sul touchpad. Funziona appena lo scegli.",
     "fingers_3": "Tre dita",
     "fingers_4": "Quattro dita",
@@ -589,8 +588,7 @@
     "scroll_log_out": "Esci dalla sessione e rientra una volta perché questa velocità funzioni. Poi il cursore agisce mentre lo muovi."
   },
   "echo": {
-    "subtitle": "Avvisi",
-    "intro": "Echo ti avvisa quando un agente di IA finisce o ha bisogno di te. Può anche segnalarti cose del tuo computer.",
+    "intro": "Kinobu ti avvisa quando un agente di IA finisce o ha bisogno di te. Può anche segnalarti cose del tuo computer.",
     "agents": "Gli agenti",
     "sounds": "Suoni",
     "sounds_desc": "Dal numero di note capisci che cosa è successo. Muti con Non disturbare.",
@@ -641,7 +639,6 @@
     "gone": "L'unità non è più collegata"
   },
   "iris": {
-    "subtitle": "Sblocco con il volto",
     "picture": "Ciò che vede la fotocamera a infrarossi",
     "no_camera": "Nessuna fotocamera a infrarossi rilevata",
     "no_camera_desc": "Collegane una, come quelle fatte per Windows Hello, e apparirà qui.",
@@ -770,7 +767,7 @@
     "Network": "Rete",
     "Displays": "Schermi",
     "Power": "Energia",
-    "Themes (Seasons)": "Temi (Seasons)",
+    "Themes (Grove)": "Temi (Grove)",
     "Show this shortcut list": "Questo elenco di scorciatoie",
     "Help: the welcome tour (Sprout)": "Aiuto: il tour di benvenuto (Sprout)",
     "Activities overview": "Panoramica attività",
@@ -850,7 +847,7 @@
     "no_terminal": "Non c'è nessuna app per il terminale: installa Ptyxis, quella di Ubuntu",
     "no_dictation": "Handy non è installato: esegui kinobu install in un terminale per aggiungerlo",
     "no_agent": "Nessun agente è stato scelto: esegui kinobu install in un terminale e scegline uno",
-    "no_marking": "Ora non si può copiare il testo dello schermo: la parte di Kinobu in GNOME non è in funzione. Apri Echo, che dice perché",
+    "no_marking": "Ora non si può copiare il testo dello schermo: la parte di Kinobu in GNOME non è in funzione. Apri Grove: in Avvisi dice perché",
     "reminder": "Promemoria"
   }
 }

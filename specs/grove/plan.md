@@ -32,11 +32,15 @@ A `Host` is a window of pages: Grove, or `Alone`, which is each one of today's f
 - A command is given to `sh -n`, which runs nothing, and its first word has to be there.
 - The command of an entry can be changed too, when it is not just what the app's own launcher says: then it would say nothing to anybody.
 
-## 4. What names today's apps
-Some 45 files: the four `.desktop` files and their icons, `blocks/desktop.py` (the Settings folder of the app grid), `blocks/own.py`, `look.py`, `face.py`, `shortcuts.py`, `run.py` (`WINDOWS`), `launch.py`, `do.py`, `willow/settings_tools.py`, the welcome tour, the extension's texts, six languages (also inside the pages: "Echo tells you…"), three skills, README, the tests of the windows. In an update the four old icons go and the new one takes the place of Seasons in the app grid, only if the person had not moved them out of the folder.
+## 4. What named the four apps
+Some 45 files: the four `.desktop` files and their icons, `blocks/desktop.py` (the Settings folder of the app grid), `blocks/own.py`, `look.py`, `face.py`, `shortcuts.py`, `run.py` (`WINDOWS`), `launch.py`, `do.py`, `willow/settings_tools.py`, the welcome tour, the extension's texts, six languages (also inside the pages: "Echo tells you…"), three skills, README, the tests of the windows. The modules keep their names (`ripple.py`, `echo.py`, `iris.py`, `seasons*.py`), and so do the person's files (`ripple.json`, `echo.json`), which the version of before reads too.
 
-## 5. To be looked at before it wakes (G7)
-- How a rollback to 0.7.x finds the four icons again: the version that comes back has to put them, for its `kinobu update --restore` runs its own steps.
+## 5. In the place of four (`blocks/own.py`)
+- `own.before-grove`: the four launchers and their icons go, as Kinobu's files that they are.
+- `own.grove-place`, only for a user that comes from before 0.8.0: Grove goes just before Seasons (or the first of the four that is there) in the dock and in one folder of the app grid, wherever the person had put it. A list that they had made theirs goes on being theirs: what Kinobu does there is not written down as its own (`ledger.quiet`). An update never arranges the app grid (that is `desktop`, only in an install).
+- **The four old names stay in those lists**: GNOME passes over an app that is not there, and with a rollback to 0.7.x, whose own steps put the four launchers again and take Grove's, they are where they were. A whole install writes the folder clean, if it is not the person's.
+- `kinobu-launch themes | gestures | notices | face`, the words of before, go on opening their section: a key or a notice of a session that began before the update has them.
+- Both steps go once every computer has passed 0.8.0.
 
 ## 6. Not ours
 - The arrow of a row that opens points up when it is closed, with Yaru's icons: Ubuntu's link sends the new arrow of libadwaita to the old "down" one, in every app.

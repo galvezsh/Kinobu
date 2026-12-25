@@ -7,12 +7,12 @@ gnome_accent = "blue"
 icons = "Papirus"
 cursor = { dark = "Nordzy-cursors", light = "Nordzy-cursors-white" }
 button_layout = "appmenu:minimize,maximize,close"
-wallhaven = "snow mountains"                # Seasons' "For this theme" search on Wallhaven (in English)
+wallhaven = "snow mountains"                # Grove's "For this theme" search on Wallhaven (in English)
 # Its four wallpapers, from Wallhaven: downloaded by the user when the theme is applied
 wallpapers = ["wallhaven:nmmvvk", "wallhaven:ey7prw", "wallhaven:3z2med", "wallhaven:nr7zq0"]
 intensity = 0.7
 
-# The palettes, in the order Seasons shows them (the first is the default). Each one is dark
+# The palettes, in the order Grove shows them (the first is the default). Each one is dark
 # or light; "pair" is the palette of the other mode the dark-style switch moves to.
 
 [palettes.polar-night]

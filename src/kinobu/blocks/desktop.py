@@ -34,6 +34,7 @@ FAVORITE_APPS = (                   # dock, only the ones that are installed
     "spotify.desktop",
 )
 APP_DIRS = ("/usr/share/applications", "/usr/local/share/applications", "/var/lib/snapd/desktop/applications")
+GROVE = "os.kinobu.Grove.desktop"
 # App grid (full install only): these folders first; anything else where GNOME or the user puts it
 APP_FOLDERS = (   # (id, name, translate the name, apps)
     ("System", "X-GNOME-Shell-System.directory", "true", (
@@ -42,8 +43,7 @@ APP_FOLDERS = (   # (id, name, translate the name, apps)
         "org.gnome.DiskUtility.desktop", "org.gnome.baobab.desktop", "nm-connection-editor.desktop",
         "org.gnome.Logs.desktop", "org.gnome.Sysprof.desktop")),
     ("Settings", "Kinobu-Settings.directory", "true", (
-        "org.gnome.Settings.desktop", "os.kinobu.Themes.desktop", "os.kinobu.Ripple.desktop",
-        "os.kinobu.Echo.desktop", "os.kinobu.Iris.desktop", "org.gnome.Extensions.desktop")),
+        "org.gnome.Settings.desktop", GROVE, "org.gnome.Extensions.desktop")),
     ("Utilities", "X-GNOME-Shell-Utilities.directory", "true", (
         "org.gnome.Papers.desktop", "org.gnome.Loupe.desktop", "org.gnome.Showtime.desktop",
         "org.gnome.Characters.desktop", "org.gnome.font-viewer.desktop", "gnome-language-selector.desktop",

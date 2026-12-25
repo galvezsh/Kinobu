@@ -10,7 +10,7 @@ Part of [spec.md](spec.md). All of "The package" and "Who asks" was tried in the
 | `src/kinobu/tools/face.py` (new) | `kinobu-face`: what needs root, run with `pkexec` |
 | `src/kinobu/apps/iris.py` (new) | The window |
 | `files/face/` (new) | `face-gate`, `pam-config`, `control`, `postinst`, `prerm`, `postrm`, `os.kinobu.face.policy` |
-| `files/apps/iris.{desktop,svg}`, `files/i18n/*.json` | The launcher (`os.kinobu.Iris`), its icon, its texts under `iris` |
+| `files/i18n/*.json` | Its texts, under `iris`. Its launcher and its icon are Grove's since 0.8.0 ([../grove/](../grove/spec.md)) |
 | `catalogue.py`, `menus.py` | `W("extra", "face", "Face unlock", "open the locked screen by looking at it")` under a new section `This computer`. `preselected` adds it when `infrared()` gives a camera; without one, `items` shows `needs an infrared camera, like Windows Hello's: none found`. `offered` is false for it with the package `howdy` |
 
 ## The camera (`infrared`)

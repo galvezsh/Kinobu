@@ -1,5 +1,5 @@
 # ruff: noqa: F401
-"""The look: the engine behind Seasons, Willow and the kinobu-theme command. A theme fills Kinobu's templates with its colours (the GTK CSS, a
+"""The look: the engine behind Grove, Willow and the kinobu-theme command. A theme fills Kinobu's templates with its colours (the GTK CSS, a
 Ptyxis palette) and sets GNOME's settings; nothing runs in the background. Design: specs/themes.md. No window in here.
 
 Each part has its module, and none asks for one that is below it: base, colours, packs, themes, sheets, terminal, wallpapers, choice, own,

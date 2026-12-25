@@ -753,7 +753,7 @@ class TestLeft(InAnotherHome):
         self.assertEqual(self.listed()["each"], there)
 
     def test_who_does_not_want_it(self):
-        """One wallpaper everywhere, also after another theme; until they choose the one of a workspace in Seasons."""
+        """One wallpaper everywhere, also after another theme; until they choose the one of a workspace."""
         for on in (True, False):
             pictures, back, _lock, hang = self.hanging(on)
             self.engine.write_list({"each": ["file:///old.png"], "off": True})
@@ -1042,7 +1042,7 @@ class TestPackLinks(unittest.TestCase):
 
 
 class TestRipple(unittest.TestCase):
-    """What Ripple saves and what the extension understands."""
+    """What the touchpad's page saves and what the extension understands."""
 
     def setUp(self):
         """Its file in a temp folder."""
@@ -1107,7 +1107,7 @@ class TestRipple(unittest.TestCase):
             self.assertEqual(self.ripple.scroll_speed(), 100)
 
     def test_what_kinobu_starts_with(self):
-        """The install writes what Ripple would: its gestures are all valid, and the same speed chosen again changes nothing."""
+        """The install writes what its page would: its gestures are all valid, and the same speed chosen again changes nothing."""
         self.file.parent.mkdir()
         self.file.write_text(json.dumps({"gestures": own.GESTURES}))
         self.assertEqual(self.ripple.gestures(), own.GESTURES)
@@ -1136,7 +1136,7 @@ class TestRipple(unittest.TestCase):
 
 
 class TestEcho(unittest.TestCase):
-    """Echo's switches and the extension's notices."""
+    """The switches of the notices and the extension's notices."""
 
     def test_switches_and_notices(self):
         """What it saves is what it reads, and the extension has each notice with its texts."""
@@ -1334,7 +1334,7 @@ class TestRepair(unittest.TestCase):
 
 
 class TestTheExtension(unittest.TestCase):
-    """Why Kinobu's part in GNOME does not work, for Ripple and Echo to say it."""
+    """Why Kinobu's part in GNOME does not work, for Grove to say it."""
 
     def test_why(self):
         """By the state that GNOME gives; a new one is not known yet, and each reason has its text."""
@@ -1436,8 +1436,8 @@ class TestThatCannotOpen(unittest.TestCase):
 
     def test_not_told(self):
         """One that opened, one that failed long after, and what is not a window: whoever started it hears it."""
-        self.assertEqual(self.opened("seasons", lambda: 0), ([], 0))
-        self.assertEqual(self.opened("seasons", self.signal, visible=True), ([], 0))
+        self.assertEqual(self.opened("grove", lambda: 0), ([], 0))
+        self.assertEqual(self.opened("grove", self.signal, visible=True), ([], 0))
         self.assertEqual(self.opened("willow", self.signal, seconds=300.0), ([], 0))
         told, ended = self.opened("theme", self.breaks)
         self.assertEqual((told, str(ended)), ([], "no such namespace"))
@@ -1703,7 +1703,7 @@ class TestTexts(unittest.TestCase):
     """The translations."""
 
     def test_same_keys_everywhere(self):
-        """Every language has every text of Seasons, and no file repeats a key."""
+        """Every language has every text of the look, and no file repeats a key."""
         def pairs(items):
             keys = [k for k, _ in items]
             self.assertEqual(len(keys), len(set(keys)))

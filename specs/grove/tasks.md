@@ -19,10 +19,10 @@ In order; each leaves the tests green. What and why: [spec.md](spec.md). How: [p
   - Check: `windows.py`, case `grove`: each page, narrow, large letters, by keyboard, a second call on another page. Pictures in the six languages.
 - [x] G6: The whole in the test VM, on a real desktop, with nothing of it installed: `tests/vm/grove.sh` (every line `ok`, 2026-12-25; the four apps of today too, and a `kinobu remove` with entries in place)
 
-## Awake, after Steam: 0.8.0
-- [ ] G7: The app grid, the icon, the commands and the keys (AC4, AC5): the four `.desktop` files give way to one, in an update too
-- [ ] G8: The line of the installer (AC10)
+## In its place: 0.8.0 (before Steam, at the author's word of 2026-12-25)
+- [x] G7: The app grid, the icon, the commands and the keys (AC4, AC5): the four `.desktop` files give way to one, in an update too
+- [x] G8: The line of the installer (AC10)
 - [ ] G9: Willow's tool, and its evals (AC21)
-- [ ] G10: `page.Alone`, the four commands and what is left of the four windows go
-- [ ] G11: The documents: README, AGENTS.md, the skills, facts.md, trust.md
+- [x] G10: `page.Alone`, the four commands and what is left of the four windows go
+- [x] G11: The documents: README, AGENTS.md, the skills, facts.md, trust.md
 - [ ] G12: The whole trial in the VM: an update, a rollback, a removal, a second user

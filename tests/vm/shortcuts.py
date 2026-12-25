@@ -140,7 +140,7 @@ def main() -> int:
               (lambda: windows().strip()) if entry else (lambda text=text: said_that(text)))
     for what, key in (("sound", "a"), ("bluetooth", "b"), ("network", "n"), ("display", "d"), ("power", "p")):
         press(f"Settings: {what}", (*page, key), lambda what=what: "Settings" in windows() and what in setting("org.gnome.Settings", "last-panel"))
-    press("Seasons", (*page, "t"), lambda: "os.kinobu.Themes" in windows())
+    press("Grove", (*page, "t"), lambda: "os.kinobu.Grove" in windows())
     press("the screen's recorder", (*app, "r"), lambda: js("Main.screenshotUI.visible && Main.screenshotUI._castButton.checked") == "true")
     js("Main.screenshotUI.close(); 1")
     press("files again, in front", (*app, "f"), lambda: "Nautilus" in front())

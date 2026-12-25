@@ -8,13 +8,13 @@ gnome_accent = "green"
 icons = "Yaru"
 cursor = "Yaru"
 button_layout = "appmenu:minimize,maximize,close"
-wallhaven = "forest"                # Seasons' "For this theme" search on Wallhaven (in English)
+wallhaven = "forest"                # Grove's "For this theme" search on Wallhaven (in English)
 wallhaven_colour = "336600"          # one of Wallhaven's colours
 # Its four wallpapers, from Wallhaven: downloaded by the user when the theme is applied
 wallpapers = ["wallhaven:3zgdd3", "wallhaven:rrpp6m", "wallhaven:5wk153", "wallhaven:399d26"]
 intensity = 1
 
-# The palettes, in the order Seasons shows them (the first is the default). Each one is dark
+# The palettes, in the order Grove shows them (the first is the default). Each one is dark
 # or light; "pair" is the palette of the other mode the dark-style switch moves to.
 
 [palettes.forest]

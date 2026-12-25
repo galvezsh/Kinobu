@@ -1,11 +1,11 @@
 <!-- Managed by Kinobu: rewritten on every run and update. Do not edit it, changes are lost: add your own skills next to this one. -->
 # The look: themes, wallpapers, login and boot screens
 
-## Themes (Seasons)
+## Themes (Grove)
 
 A theme changes everything at once: GNOME's accent, the colours of every app, the icons, the
 cursor, the window buttons, the terminal and four wallpapers (one per workspace). Each theme has
-palettes, each dark or light; the palette sets the mode. Seasons (`@LAUNCHER@ themes`) is the app;
+palettes, each dark or light; the palette sets the mode. Grove (`@LAUNCHER@ grove look`) is the app;
 `kinobu-theme` does the same from the command line:
 
 ```bash
@@ -28,9 +28,9 @@ kinobu-theme delete my-nord                  # to the Trash (not the theme in us
 - All the text larger or smaller, the terminal's too: `gsettings set org.gnome.desktop.interface text-scaling-factor 1.1` (1 is the
   usual), not the fonts.
 - GNOME's top bar, calendar, notifications and quick settings take the theme's colours through the
-  extension `shell@kinobu.os`; `kinobu-theme pick panels off` (or `theme`) is Seasons' switch.
+  extension `shell@kinobu.os`; `kinobu-theme pick panels off` (or `theme`) is Grove's switch.
 - The user's picks live in `~/.config/kinobu/look.toml`: updates never change it, and picks stay
-  when the theme changes (Seasons' "Follow the theme" switches). Change it with `kinobu-theme`; when it
+  when the theme changes (Grove's "Follow the theme" switches). Change it with `kinobu-theme`; when it
   cannot be read, a pick says so, and choosing a theme again keeps it as `look.toml.broken`.
 - What the user changes in GNOME's own Settings (accent, font, cursor, a wallpaper, a terminal profile's palette…) stays in the
   updates and when they pick something else. `kinobu-theme set <the theme in use>` puts all of the theme's again.

@@ -39,7 +39,7 @@ HANDY_SETTINGS = {
 }
 # Names Handy should hear right; added to the user's own. Only what no ordinary word sounds like: with some models
 # Handy swaps similar words, and "Ollama" would change "llama", or "Claude" alone "callado" (specs/facts.md)
-HANDY_WORDS = ["Willow", "Kinobu", "Seasons", "Claude Code", "Wayland"]
+HANDY_WORDS = ["Willow", "Kinobu", "Grove", "Claude Code", "Wayland"]
 
 
 # --- repositories ---
