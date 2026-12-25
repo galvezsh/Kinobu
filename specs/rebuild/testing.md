@@ -129,3 +129,4 @@ Runs (each from its snapshot; the log copied back to the host for review):
 12. Face unlock: `bash tests/vm/face.sh camera`, then `kinobu install`, which finds the pretend camera, and
    `bash tests/vm/face.sh checks`. When `REVISION` (`face.py`) has gone up, from the version before too, with a face added (`face.sh root 'howdy -U tester add -y Collins'`): updated,
    the face is still there and opens; and back again with `kinobu rollback`. The camera has to be put again after each start.
+13. Grove, from this tree with nothing of it installed: `bash tests/vm/grove.sh [PART...]` (specs/grove; every line `ok`), after `lock.sh prepare`. `login` starts the computer again twice (a minute and a half); `camera` needs `face.sh camera` and face unlock.

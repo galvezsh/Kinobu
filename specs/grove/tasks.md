@@ -17,7 +17,7 @@ In order; each leaves the tests green. What and why: [spec.md](spec.md). How: [p
 - [x] G5: The window (AC1, AC2, AC5, AC6)
   - Files: `apps/grove.py`, `run.py`
   - Check: `windows.py`, case `grove`: each page, narrow, large letters, by keyboard, a second call on another page. Pictures in the six languages.
-- [ ] G6: The whole in the test VM, on a real desktop, with nothing of it installed: `tests/vm/grove.sh`
+- [x] G6: The whole in the test VM, on a real desktop, with nothing of it installed: `tests/vm/grove.sh` (every line `ok`, 2026-12-25; the four apps of today too, and a `kinobu remove` with entries in place)
 
 ## Awake, after Steam: 0.8.0
 - [ ] G7: The app grid, the icon, the commands and the keys (AC4, AC5): the four `.desktop` files give way to one, in an update too
