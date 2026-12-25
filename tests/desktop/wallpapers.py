@@ -247,6 +247,15 @@ def chosen(t: Trial, there: dict[str, str]) -> None:
     time.sleep(4.2)
     look("the one of the other mode is let go", t.js(f"[...{EACH}._pictures._there.keys()].some(k => k.includes('night'))"), "false")
 
+    # Without the list, which goes the first when Kinobu is taken out
+    LIST.unlink()
+    time.sleep(1)
+    t.pick(there["olive"])
+    time.sleep(2.4)
+    look("without the list, no pick is kept and it is GNOME's", (LIST.exists(), t.setting()), (False, ["olive", "olive"]))
+    look("the same one everywhere", [t.slide(place) for place in range(4)], ["GNOME GNOME GNOME GNOME: olive"] * 4)
+    write(four)
+
 
 def moves(t: Trial, there: dict[str, str]) -> None:
     """Workspaces that go, only a colour, a lock, two screens, and the extension off and on."""

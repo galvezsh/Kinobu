@@ -534,14 +534,14 @@ export class EachWallpaper {
         this._wrote = now;
         if (!pick || this._aside)
             return;
-        const file = this._watch.target;
+        const file = this._watch.target, written = contentsOf(file);        // again: the engine may have written it now
         let list = null;
         try {
-            list = JSON.parse(contentsOf(file));        // again: the engine may have written it now
+            list = JSON.parse(written);
         } catch {}
         if (!(list instanceof Object) || Array.isArray(list))
             list = {};
-        if (list.off)
+        if (written === null || list.off)       // without the file there is one for all of them: Kinobu may be on its way out
             return;
         // A path, which GNOME takes too, written as an address
         const addresses = now.map(uri => uri && Gio.File.new_for_commandline_arg(uri).get_uri());

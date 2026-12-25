@@ -115,11 +115,13 @@ class TestEverything(RemoveTest):
         self.assertEqual(one.call_count + other.call_count, sum(map(len, changes)))           # none of them alone
         self.same_as_before()
 
-    def test_the_theme_is_not_put_on_again(self):
-        """GNOME's mode goes back while Kinobu's extension may be there: with no note of the mode that is dressed, it asks for nothing."""
-        note, real, there = f"{STATE}look.mode", self.sys.dconf._change, []
-        self.files.put_user(note, "dark\n")
-        with mock.patch.object(self.sys.dconf, "_change", lambda change: there.append(self.files.exists(note)) or real(change)):
+    def test_the_look_is_not_put_on_again(self):
+        """GNOME's mode and its wallpaper go back while Kinobu's extension may be there: with no note of the mode that is dressed it asks
+        for nothing, and with no list of the wallpapers it writes none."""
+        notes, real, there = [f"{STATE}look.mode", f"{STATE}wallpapers.json"], self.sys.dconf._change, []
+        self.files.put_user(notes[0], "dark\n")
+        self.files.put_user(notes[1], '{"each": ["file:///one.jpg"]}')
+        with mock.patch.object(self.sys.dconf, "_change", lambda change: there.append(any(map(self.files.exists, notes))) or real(change)):
             run(self.w, REMOVE, self.menu | EVERYTHING)
         self.assertEqual(set(there), {False})
         self.same_as_before()
