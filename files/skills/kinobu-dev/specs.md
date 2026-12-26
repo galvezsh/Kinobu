@@ -132,8 +132,10 @@ Before planning code against a language, library or framework, bring what you kn
 
 ## The loop
 
-1. **Think.** Ask until no open question is left, then write `spec.md`, `plan.md` and `tasks.md`
-   and pass "Ready to build?". For a new app, the architecture goes into `AGENTS.md`.
+1. **Think.** In a project that has code, look first for what already does this or part of it, and
+   for all that uses what will change: the plan reuses it, or says why not. Ask until no open
+   question is left, then write `spec.md`, `plan.md` and `tasks.md` and pass "Ready to build?". For a
+   new app, the architecture goes into `AGENTS.md`.
 2. **Agree.** Tell the user in their language and plain words what the app will and will not do,
    and wait for their yes: `Status: approved`. Commit it.
 3. **Build, stop at a hole, review.** Those rules are in [SKILL.md](SKILL.md), "Building an approved
